@@ -8,7 +8,7 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 stop() { echo "witness: $1"; exit 1; }
-crash=(test_crash.py test_crash_round.py test_deaf.py test_row.py test_row_beside.py)
+crash=(test_cluster_spread.py test_crash.py test_crash_round.py test_deaf.py test_row.py test_row_beside.py)
 plain=(test_accept.py test_again.py test_form.py test_judge.py test_plain.py test_provenance.py)
 
 case ${1:-} in

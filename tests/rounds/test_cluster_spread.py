@@ -1,11 +1,15 @@
 """results/cluster-spread keeps the tests that judged its runs, in its folder tools. They are those of the commit that judged
-the runs, byte for byte, except where tools/BLOBS.txt says why not."""
+the runs, byte for byte, except where tools/BLOBS.txt says why not. Its list begins with the plan as it was published, and its
+summaries say what its runs wrote of themselves as they ended."""
 from hashlib import sha1, sha256
 import importlib.util
 import json
+import os
 from pathlib import Path
 import re
 import shutil
+import subprocess
+import sys
 
 import pytest
 
@@ -152,3 +156,52 @@ def test_the_list_says_how_each_run_ended():
     runs = ordered.read(PAGE / "orders.txt")
     assert all(run["written"][:19] <= run["began"] <= run["ended"] for run in runs.values())
     assert sorted(name for name, run in runs.items() if run["code"]) == ["plain-3", "run-27"]
+
+
+def check(*folders):
+    """What the kept tests say of these folders, as the README of the page asks it."""
+    return subprocess.run([sys.executable, "-B", TOOLS / "tests/rounds/cluster_sum.py", "--check", *folders], capture_output=True,
+                          text=True, timeout=900, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+
+
+def test_the_page_is_what_its_runs_say():
+    done = check(PAGE / "ours-0c6fcfa0f832", PAGE / "plain-0.1.19")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert done.stdout.count("as the files of its runs say") == 2
+
+
+def test_a_summary_that_says_another_number_is_refused(tmp_path):
+    # The names of the numbers come from the place below results/, and the list has to find all the runs that it ordered.
+    copy = tmp_path / "results/cluster-spread"
+    copy.mkdir(parents=True)
+    shutil.copy(PAGE / "orders.txt", copy)
+    for name in ("ours-0c6fcfa0f832", "plain-0.1.19"):
+        shutil.copytree(PAGE / name, copy / name)
+    summary = copy / "plain-0.1.19/summary.txt"
+    text = summary.read_text()
+    assert check(copy / "plain-0.1.19").returncode == 0
+    went_on = '"id": "cluster-spread-plain-0.1.19-went-on", "value": '
+    summary.write_text(text.replace(f"{went_on}0,", f"{went_on}1,"))
+    assert summary.read_text() != text and check(copy / "plain-0.1.19").returncode == 1
+
+
+page = importlib.util.module_from_spec(spec := importlib.util.spec_from_file_location("spread_verdicts", PAGE / "verdicts.py"))
+spec.loader.exec_module(page)
+
+
+def facts(folder):
+    rows = [json.loads(line[5:]) for line in (PAGE / folder / "summary.txt").read_text().splitlines() if line.startswith("FACT ")]
+    return {row["id"].removeprefix(f"cluster-spread-{folder}-"): row for row in rows}
+
+
+@pytest.mark.parametrize("folder", ["ours-0c6fcfa0f832", "plain-0.1.19"])
+def test_the_summary_gives_what_the_runs_wrote_as_they_ended(folder):
+    """The summaries were written after the runs, with the reader changed. What each run wrote of itself when it ended
+    says the same."""
+    runs, said = page.verdicts(PAGE / folder), facts(folder)
+    assert len(runs) >= 3 and said["went-on"]["value"] == sum(run["kept"] for run in runs.values())
+    assert said["new-answered"]["value"] == sum(run["new"]["answered"] for run in runs.values())
+
+
+def test_verdicts_txt_is_what_the_files_say():
+    assert (PAGE / "verdicts.txt").read_text() == page.report()

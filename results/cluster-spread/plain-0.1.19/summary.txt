@@ -1,0 +1,132 @@
+cluster-spread-plain-0.1.19: 3 runs, vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04. Tests at 0c6fcfa0f832384c4eae844b706a80969fa05be1: 3 FAIL
+Which runs there would be was written down before the first one began, and each of them is accounted for
+
+run plain-1, ordered as plain-1, as planned
+machine 1 on worker-2, moved there from worker-3, 72.2 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 48 (42 before the order to crash, 48 until the panic was seen), on its disk 0; marker True; started again after 15.4 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+  longest time without an answer at the crash of server 1: 51 ms, server 2: None ms, server 3: None ms
+machine 2 on worker-2, 77.5 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 73 (66 before the order to crash, 73 until the panic was seen), on its disk 0; marker True; started again after 15.4 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+  longest time without an answer at the crash of server 1: 70 ms, server 2: None ms, server 3: None ms
+machine 3 on worker-3, 72.0 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 48 (42 before the order to crash, 48 until the panic was seen), on its disk 0; marker True; started again after 15.8 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+  longest time without an answer at the crash of server 1: 69 ms, server 2: None ms, server 3: None ms
+machine 4 on worker-3, 72.0 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 56 (50 before the order to crash, 56 until the panic was seen), on its disk 0; marker True; started again after 15.7 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+  longest time without an answer at the crash of server 1: 61 ms, server 2: None ms, server 3: None ms
+machine 5 on worker-2, 71.6 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 49 (43 before the order to crash, 49 until the panic was seen), on its disk 18; marker True; started again after 15.8 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+  longest time without an answer at the crash of server 1: 66 ms, server 2: None ms, server 3: None ms
+machine 6 on worker-2, made from a point, 62.0 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 63 (55 before the order to crash, 63 until the panic was seen), on its disk 0; marker True; started again after 15.1 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+  longest time without an answer at the crash of server 1: 35 ms, server 2: None ms, server 3: None ms
+machine 7 on worker-3, 67.0 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 56 (50 before the order to crash, 56 until the panic was seen), on its disk 0; marker True; started again after 17.0 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+  longest time without an answer at the crash of server 1: 53 ms, server 2: None ms, server 3: None ms
+machine 8 on worker-3, 64.9 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 57 (50 before the order to crash, 57 until the panic was seen), on its disk 0; marker True; started again after 15.2 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+  longest time without an answer at the crash of server 1: 64 ms, server 2: None ms, server 3: None ms
+planned, in seconds after the first crash: server 1 0, server 3 2, server 2 4.8
+one more machine on worker-3: it ran 3.9 s after the order, and it answered
+server 1: crashed after 94.9 s, came back by reset
+server 2: crashed after 98.4 s, came back by reset
+server 3: crashed after 97.7 s, came back by reset
+last panic 5.03 s, leader 10.68 s, server 1 login 8.07 s, server 1 virtax 8.28 s, server 2 login 13.04 s, server 2 virtax 13.33 s, server 3 login 10.37 s, server 3 virtax 10.64 s
+the crash met 5 requests and 3 lines of a guest
+virtax called no server dead
+leader: ctl-3 before, ctl-3 after
+FAIL: 0 of 8 machines went on; guest_restarted; wrong_word; connection_reset; machine_started_again; disk_lost_writes; original_connection_lost
+
+run plain-2, ordered as plain-2, as planned
+machine 1 on worker-2, moved there from worker-3, 68.0 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 57 (51 before the order to crash, 57 until the panic was seen), on its disk 0; marker True; started again after 16.5 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+  longest time without an answer at the crash of server 1: None ms, server 2: 72 ms, server 3: None ms
+machine 2 on worker-2, 70.9 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 54 (49 before the order to crash, 54 until the panic was seen), on its disk 0; marker True; started again after 18.1 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+  longest time without an answer at the crash of server 1: None ms, server 2: 72 ms, server 3: None ms
+machine 3 on worker-3, 72.9 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 196 (53 before the order to crash, 195 until the panic was seen), on its disk 0; marker True; started again after 15.3 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+  longest time without an answer at the crash of server 1: None ms, server 2: 51 ms, server 3: 56 ms
+machine 4 on worker-3, 72.5 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 140 (46 before the order to crash, 140 until the panic was seen), on its disk 0; marker True; started again after 15.4 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+  longest time without an answer at the crash of server 1: None ms, server 2: 75 ms, server 3: 61 ms
+machine 5 on worker-2, 65.0 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 80 (74 before the order to crash, 80 until the panic was seen), on its disk 0; marker True; started again after 30.0 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+  longest time without an answer at the crash of server 1: None ms, server 2: 51 ms, server 3: None ms
+machine 6 on worker-2, made from a point, 57.0 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 54 (48 before the order to crash, 54 until the panic was seen), on its disk 0; marker True; started again after 18.0 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+  longest time without an answer at the crash of server 1: None ms, server 2: 64 ms, server 3: None ms
+machine 7 on worker-3, 67.7 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 193 (57 before the order to crash, 193 until the panic was seen), on its disk 0; marker True; started again after 15.3 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+  longest time without an answer at the crash of server 1: None ms, server 2: 77 ms, server 3: 71 ms
+machine 8 on worker-3, 65.9 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 140 (47 before the order to crash, 140 until the panic was seen), on its disk 0; marker True; started again after 15.6 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+  longest time without an answer at the crash of server 1: None ms, server 2: 65 ms, server 3: 64 ms
+planned, in seconds after the first crash: server 2 0, server 3 3.2, server 1 4.2
+one more machine on worker-3: it ran 3.9 s after the order, and it answered
+server 1: crashed after 93.9 s, came back by reset
+server 2: crashed after 91.9 s, came back by reset
+server 3: crashed after 93.9 s, came back by reset
+last panic 4.28 s, leader 13.35 s, server 1 login 12.09 s, server 1 virtax 12.33 s, server 2 login 9.6 s, server 2 virtax 9.83 s, server 3 login 12.01 s, server 3 virtax 12.29 s
+the crash met 4 requests and 4 lines of a guest
+virtax called no server dead
+leader: ctl-3 before, ctl-3 after
+FAIL: 0 of 8 machines went on; guest_restarted; wrong_word; connection_reset; machine_started_again; disk_lost_writes; original_connection_lost
+
+run plain-3, ordered as plain-3, NOT as planned
+machine 1 on worker-2, moved there from worker-3, 85.7 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 272 (50 before the order to crash, 272 until the panic was seen), on its disk 2; marker True; started again after 16.8 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+  longest time without an answer at the crash of server 1: 63 ms, server 2: None ms, server 3: 83 ms
+machine 2 on worker-2, 88.2 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 387 (54 before the order to crash, 387 until the panic was seen), on its disk 2; marker True; started again after 16.2 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+  longest time without an answer at the crash of server 1: 47 ms, server 2: None ms, server 3: 72 ms
+machine 3 on worker-3, 69.1 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 52 (47 before the order to crash, 52 until the panic was seen), on its disk 0; marker True; started again after 22.3 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+  longest time without an answer at the crash of server 1: None ms, server 2: None ms, server 3: 91 ms
+machine 4 on worker-3, 69.2 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 72 (66 before the order to crash, 72 until the panic was seen), on its disk 0; marker True; started again after 21.0 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+  longest time without an answer at the crash of server 1: None ms, server 2: None ms, server 3: 80 ms
+machine 5 on worker-2, 83.4 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 272 (47 before the order to crash, 272 until the panic was seen), on its disk 133; marker True; started again after 16.8 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+  longest time without an answer at the crash of server 1: 52 ms, server 2: None ms, server 3: 75 ms
+machine 6 on worker-2, made from a point, 74.7 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 383 (55 before the order to crash, 383 until the panic was seen), on its disk 0; marker True; started again after 16.0 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+  longest time without an answer at the crash of server 1: 44 ms, server 2: None ms, server 3: 64 ms
+machine 7 on worker-3, 64.4 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 58 (53 before the order to crash, 58 until the panic was seen), on its disk 0; marker True; started again after 22.2 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+  longest time without an answer at the crash of server 1: None ms, server 2: None ms, server 3: 74 ms
+machine 8 on worker-3, 63.4 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 61 (55 before the order to crash, 61 until the panic was seen), on its disk 0; marker True; started again after 21.0 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+  longest time without an answer at the crash of server 1: None ms, server 2: None ms, server 3: 82 ms
+planned, in seconds after the first crash: server 3 0, server 1 7.9, server 2 17.6
+one more machine on worker-2: it ran 3.8 s after the order, and it answered
+server 1: crashed after 97.3 s, came back by reset
+server 2: crashed after 109.1 s, came back by reset
+server 3: crashed after 90.4 s, came back by reset
+last panic 17.83 s, leader 19.08 s, server 1 login 19.24 s, server 1 virtax 19.45 s, server 2 login 25.85 s, server 2 virtax 26.09 s, server 3 login 19.79 s, server 3 virtax 20.04 s
+the crash met 2 requests and 4 lines of a guest
+virtax called no server dead
+leader: ctl-3 before, ctl-3 after
+FAIL: 0 of 8 machines went on; guest_restarted; wrong_word; connection_reset; machine_started_again; disk_lost_writes; original_connection_lost; not shown: round_does_not_count
+Something is wrong with this run itself (round_does_not_count). So none of its machines counts as one that went on, and all of them stay in every count below
+
+FACT {"id": "cluster-spread-plain-0.1.19-runs", "value": 3, "unit": "runs", "n": 3, "worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-plain-0.1.19"}
+FACT {"id": "cluster-spread-plain-0.1.19-went-on", "value": 0, "unit": "machines", "n": 24, "worst": 0, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-plain-0.1.19"}
+FACT {"id": "cluster-spread-plain-0.1.19-marker-kept", "value": 16, "unit": "machines", "n": 24, "worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-plain-0.1.19"}
+FACT {"id": "cluster-spread-plain-0.1.19-disks-read", "value": 16, "unit": "machines", "n": 24, "worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-plain-0.1.19"}
+FACT {"id": "cluster-spread-plain-0.1.19-confirmed-on-disk", "value": 18, "unit": "writes", "n": 2921, "worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-plain-0.1.19"}
+FACT {"id": "cluster-spread-plain-0.1.19-confirmed-before-on-disk", "value": 18, "unit": "writes", "n": 2920, "worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-plain-0.1.19"}
+FACT {"id": "cluster-spread-plain-0.1.19-confirmed-before-order-on-disk", "value": 18, "unit": "writes", "n": 1250, "worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-plain-0.1.19"}
+FACT {"id": "cluster-spread-plain-0.1.19-met-request", "value": 9, "unit": "machines", "n": 24, "worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-plain-0.1.19"}
+FACT {"id": "cluster-spread-plain-0.1.19-met-guest-line", "value": 7, "unit": "machines", "n": 24, "worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-plain-0.1.19"}
+FACT {"id": "cluster-spread-plain-0.1.19-new-answered", "value": 3, "unit": "machines", "n": 3, "worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-plain-0.1.19"}
+FACT {"id": "cluster-spread-plain-0.1.19-new-ready-s", "value": 3.9, "unit": "seconds", "n": 3, "worst": 3.9, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-plain-0.1.19"}
+FACT {"id": "cluster-spread-plain-0.1.19-called-dead", "value": 0, "unit": "servers", "n": 9, "worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-plain-0.1.19"}
+FACT {"id": "cluster-spread-plain-0.1.19-pause-at-a-crash-s", "value": 0.1, "unit": "seconds", "n": 32, "worst": 0.1, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-plain-0.1.19"}
+FACT {"id": "cluster-spread-plain-0.1.19-started-again-s", "value": 15.6, "unit": "seconds", "n": 16, "worst": 30.0, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-plain-0.1.19"}
+FACT {"id": "cluster-spread-plain-0.1.19-wrote-s", "value": 5.3, "unit": "seconds", "n": 24, "worst": 20.4, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-plain-0.1.19"}
+FACT {"id": "cluster-spread-plain-0.1.19-last-panic-s", "value": 5.0, "unit": "seconds", "n": 3, "worst": 17.8, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-plain-0.1.19"}
+FACT {"id": "cluster-spread-plain-0.1.19-leader-s", "value": 13.3, "unit": "seconds", "n": 3, "worst": 19.1, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-plain-0.1.19"}
+FACT {"id": "cluster-spread-plain-0.1.19-machine-age-s", "value": 70.1, "unit": "seconds", "n": 24, "worst": 88.2, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-plain-0.1.19"}
+FACT {"id": "cluster-spread-plain-0.1.19-server-up-s", "value": 94.9, "unit": "seconds", "n": 9, "worst": 109.1, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-plain-0.1.19"}
+FACT {"id": "cluster-spread-plain-0.1.19-load-before", "value": 1.65, "unit": "load", "n": 3, "worst": 1.71, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-plain-0.1.19"}

@@ -1,0 +1,6 @@
+ours-0c6fcfa0f832: 29 verdict.json files, 29 PASS; machines that went on 232 of 232; rounds that count 232; new machines that answered 29
+ours-0c6fcfa0f832: runs without a verdict.json: run-27
+plain-0.1.19: 3 verdict.json files, 0 PASS; machines that went on 0 of 24; rounds that count 22; new machines that answered 3
+plain-0.1.19: runs without a verdict.json: none
+in the window: 8 runs (run-22 run-23 run-24 run-25 run-26 run-28 run-29 run-30): the median of each run's longest silence 5825.5 ms, the median of the runs' medians 4124.0 ms, the median load as a run began 1.8, the median time of a run 222.5 s
+the others: 21 runs (run-1 run-2 run-3 run-4 run-5 run-6 run-7 run-8 run-9 run-10 run-11 run-12 run-13 run-14 run-15 run-16 run-17 run-18 run-19 run-20 run-21): the median of each run's longest silence 5452 ms, the median of the runs' medians 4182.5 ms, the median load as a run began 1.9, the median time of a run 210 s

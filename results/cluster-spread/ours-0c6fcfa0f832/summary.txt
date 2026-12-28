@@ -1,0 +1,864 @@
+cluster-spread-ours-0c6fcfa0f832: 30 runs, vx 0.1.19+ayw.0c6fcfa0f832, built from 0c6fcfa0f832384c4eae844b706a80969fa05be1. Tests at 0c6fcfa0f832384c4eae844b706a80969fa05be1: 1 FAIL, 29 PASS
+Which runs there would be was written down before the first one began, and each of them is accounted for
+
+run run-1, ordered as run-1, as planned
+machine 1 on worker-2, moved there from worker-3, 75.3 s old: PASS crash_survived; confirmed 211 (50 before the order to crash, 83 until the panic was seen), on its disk 211; marker True; silent for 2.9 s
+  longest time without an answer at the crash of server 1: 3636 ms, server 2: 2885 ms, server 3: 3636 ms
+machine 2 on worker-2, 82.4 s old: PASS crash_survived; confirmed 237 (56 before the order to crash, 111 until the panic was seen), on its disk 237; marker True; silent for 3.2 s
+  longest time without an answer at the crash of server 1: 3426 ms, server 2: 3165 ms, server 3: 3426 ms
+machine 3 on worker-3, 75.5 s old: PASS crash_survived; confirmed 197 (57 before the order to crash, 62 until the panic was seen), on its disk 197; marker True; silent for 5.1 s
+  longest time without an answer at the crash of server 1: 5059 ms, server 2: 5059 ms, server 3: 5059 ms
+machine 4 on worker-3, 75.5 s old: PASS crash_survived; confirmed 206 (66 before the order to crash, 70 until the panic was seen), on its disk 206; marker True; silent for 5.1 s
+  longest time without an answer at the crash of server 1: 5052 ms, server 2: 5052 ms, server 3: 5052 ms
+machine 5 on worker-2, 76.4 s old: PASS crash_survived; confirmed 197 (44 before the order to crash, 78 until the panic was seen), on its disk 197; marker True; silent for 3.4 s
+  longest time without an answer at the crash of server 1: 3670 ms, server 2: 3358 ms, server 3: 3670 ms
+machine 6 on worker-2, made from a point, 64.0 s old: PASS crash_survived; confirmed 230 (51 before the order to crash, 103 until the panic was seen), on its disk 230; marker True; silent for 3.1 s
+  longest time without an answer at the crash of server 1: 3448 ms, server 2: 3150 ms, server 3: 3448 ms
+machine 7 on worker-3, 69.3 s old: PASS crash_survived; confirmed 187 (50 before the order to crash, 54 until the panic was seen), on its disk 187; marker True; silent for 5.1 s
+  longest time without an answer at the crash of server 1: 5070 ms, server 2: 5070 ms, server 3: 5070 ms
+machine 8 on worker-3, 67.5 s old: PASS crash_survived; confirmed 209 (61 before the order to crash, 66 until the panic was seen), on its disk 209; marker True; silent for 5.0 s
+  longest time without an answer at the crash of server 1: 5007 ms, server 2: 5007 ms, server 3: 5007 ms
+planned, in seconds after the first crash: server 1 0, server 3 2, server 2 4.8
+one more machine on worker-3: it ran 5.2 s after the order, and it answered
+server 1: crashed after 102.9 s, came back by second_linux
+server 2: crashed after 108.9 s, came back by second_linux
+server 3: crashed after 107.0 s, came back by second_linux
+last panic 5.1 s, leader 16.97 s, server 1 login 6.78 s, server 1 virtax 7.0 s, server 2 login 16.11 s, server 2 virtax 17.5 s, server 3 login 25.75 s, server 3 virtax 26.46 s
+the crash met 5 requests and 3 lines of a guest
+virtax called no server dead
+leader: ctl-1 before, ctl-1 after
+PASS: 8 of 8 machines went on
+
+run run-10, ordered as run-10, as planned
+machine 1 on worker-2, moved there from worker-3, 72.7 s old: PASS crash_survived; confirmed 181 (47 before the order to crash, 64 until the panic was seen), on its disk 181; marker True; silent for 5.1 s
+  longest time without an answer at the crash of server 1: 2104 ms, server 2: 5122 ms, server 3: 2104 ms
+machine 2 on worker-2, 79.1 s old: PASS crash_survived; confirmed 190 (52 before the order to crash, 72 until the panic was seen), on its disk 190; marker True; silent for 4.3 s
+  longest time without an answer at the crash of server 1: 2109 ms, server 2: 4301 ms, server 3: 2109 ms
+machine 3 on worker-3, 74.1 s old: PASS crash_survived; confirmed 177 (50 before the order to crash, 54 until the panic was seen), on its disk 177; marker True; silent for 3.6 s
+  longest time without an answer at the crash of server 1: 3580 ms, server 2: 3580 ms, server 3: 3580 ms
+machine 4 on worker-3, 73.5 s old: PASS crash_survived; confirmed 200 (52 before the order to crash, 58 until the panic was seen), on its disk 200; marker True; silent for 3.5 s
+  longest time without an answer at the crash of server 1: 3509 ms, server 2: 3509 ms, server 3: 3509 ms
+machine 5 on worker-2, 72.1 s old: PASS crash_survived; confirmed 181 (44 before the order to crash, 62 until the panic was seen), on its disk 181; marker True; silent for 5.1 s
+  longest time without an answer at the crash of server 1: 2106 ms, server 2: 5123 ms, server 3: 2106 ms
+machine 6 on worker-2, made from a point, 61.2 s old: PASS crash_survived; confirmed 186 (48 before the order to crash, 69 until the panic was seen), on its disk 186; marker True; silent for 3.4 s
+  longest time without an answer at the crash of server 1: 2101 ms, server 2: 3423 ms, server 3: 2101 ms
+machine 7 on worker-3, 67.5 s old: PASS crash_survived; confirmed 175 (45 before the order to crash, 50 until the panic was seen), on its disk 175; marker True; silent for 3.6 s
+  longest time without an answer at the crash of server 1: 3553 ms, server 2: 3553 ms, server 3: 3553 ms
+machine 8 on worker-3, 65.4 s old: PASS crash_survived; confirmed 192 (48 before the order to crash, 53 until the panic was seen), on its disk 192; marker True; silent for 3.6 s
+  longest time without an answer at the crash of server 1: 3565 ms, server 2: 3565 ms, server 3: 3565 ms
+planned, in seconds after the first crash: server 1 0, server 3 0.7, server 2 2.8
+one more machine on worker-2: it ran 5.1 s after the order, and it answered
+server 1: crashed after 100.4 s, came back by second_linux
+server 2: crashed after 105.5 s, came back by second_linux
+server 3: crashed after 102.2 s, came back by second_linux
+last panic 3.12 s, leader 13.23 s, server 1 login 5.37 s, server 1 virtax 5.82 s, server 2 login 23.75 s, server 2 virtax 25.26 s, server 3 login 12.61 s, server 3 virtax 13.78 s
+the crash met 4 requests and 4 lines of a guest
+virtax called no server dead
+leader: ctl-1 before, ctl-1 after
+PASS: 8 of 8 machines went on
+
+run run-11, ordered as run-11, as planned
+machine 1 on worker-2, moved there from worker-3, 69.9 s old: PASS crash_survived; confirmed 169 (46 before the order to crash, 53 until the panic was seen), on its disk 169; marker True; silent for 6.6 s
+  longest time without an answer at the crash of server 1: 6613 ms, server 2: 6613 ms, server 3: 6613 ms
+machine 2 on worker-2, 76.5 s old: PASS crash_survived; confirmed 161 (58 before the order to crash, 64 until the panic was seen), on its disk 161; marker True; silent for 6.1 s
+  longest time without an answer at the crash of server 1: 6110 ms, server 2: 3230 ms, server 3: 6110 ms
+machine 3 on worker-3, 76.2 s old: PASS crash_survived; confirmed 249 (49 before the order to crash, 137 until the panic was seen), on its disk 249; marker True; silent for 3.8 s
+  longest time without an answer at the crash of server 1: 3829 ms, server 2: 68 ms, server 3: 3829 ms
+machine 4 on worker-3, 77.0 s old: PASS crash_survived; confirmed 303 (57 before the order to crash, 172 until the panic was seen), on its disk 303; marker True; silent for 3.2 s
+  longest time without an answer at the crash of server 1: 3223 ms, server 2: 80 ms, server 3: 3223 ms
+machine 5 on worker-2, 69.3 s old: PASS crash_survived; confirmed 165 (55 before the order to crash, 60 until the panic was seen), on its disk 165; marker True; silent for 8.2 s
+  longest time without an answer at the crash of server 1: 8187 ms, server 2: 8187 ms, server 3: 8187 ms
+machine 6 on worker-2, made from a point, 58.0 s old: PASS crash_survived; confirmed 177 (55 before the order to crash, 62 until the panic was seen), on its disk 177; marker True; silent for 7.2 s
+  longest time without an answer at the crash of server 1: 7212 ms, server 2: 7212 ms, server 3: 7212 ms
+machine 7 on worker-3, 70.5 s old: PASS crash_survived; confirmed 237 (45 before the order to crash, 128 until the panic was seen), on its disk 237; marker True; silent for 4.0 s
+  longest time without an answer at the crash of server 1: 4045 ms, server 2: 97 ms, server 3: 4045 ms
+machine 8 on worker-3, 67.9 s old: PASS crash_survived; confirmed 295 (52 before the order to crash, 164 until the panic was seen), on its disk 295; marker True; silent for 3.2 s
+  longest time without an answer at the crash of server 1: 3222 ms, server 2: 78 ms, server 3: 3222 ms
+planned, in seconds after the first crash: server 2 0, server 3 3.2, server 1 4.2
+one more machine on worker-3: it ran 4.6 s after the order, and it answered
+server 1: crashed after 105.6 s, came back by second_linux
+server 2: crashed after 100.4 s, came back by second_linux
+server 3: crashed after 105.8 s, came back by second_linux
+last panic 4.37 s, leader 15.42 s, server 1 login 10.82 s, server 1 virtax 11.14 s, server 2 login 21.42 s, server 2 virtax 22.36 s, server 3 login 14.96 s, server 3 virtax 16.19 s
+the crash met 6 requests and 2 lines of a guest
+virtax called no server dead
+leader: ctl-1 before, ctl-1 after
+PASS: 8 of 8 machines went on
+
+run run-12, ordered as run-12, as planned
+machine 1 on worker-2, moved there from worker-3, 85.9 s old: PASS crash_survived; confirmed 479 (53 before the order to crash, 361 until the panic was seen), on its disk 479; marker True; silent for 4.9 s
+  longest time without an answer at the crash of server 1: 3504 ms, server 2: 4906 ms, server 3: 1306 ms
+machine 2 on worker-2, 92.2 s old: PASS crash_survived; confirmed 425 (54 before the order to crash, 310 until the panic was seen), on its disk 425; marker True; silent for 3.8 s
+  longest time without an answer at the crash of server 1: 3674 ms, server 2: 3791 ms, server 3: 537 ms
+machine 3 on worker-3, 112.8 s old: PASS crash_survived; confirmed 1072 (52 before the order to crash, 976 until the panic was seen), on its disk 1072; marker True; silent for 3.7 s
+  longest time without an answer at the crash of server 1: 3505 ms, server 2: 76 ms, server 3: 3742 ms
+machine 4 on worker-3, 112.8 s old: PASS crash_survived; confirmed 917 (47 before the order to crash, 810 until the panic was seen), on its disk 917; marker True; silent for 3.7 s
+  longest time without an answer at the crash of server 1: 3747 ms, server 2: 98 ms, server 3: 3723 ms
+machine 5 on worker-2, 85.1 s old: PASS crash_survived; confirmed 490 (64 before the order to crash, 370 until the panic was seen), on its disk 490; marker True; silent for 3.1 s
+  longest time without an answer at the crash of server 1: 3477 ms, server 2: 3121 ms, server 3: 653 ms
+machine 6 on worker-2, made from a point, 74.2 s old: PASS crash_survived; confirmed 431 (50 before the order to crash, 314 until the panic was seen), on its disk 431; marker True; silent for 5.5 s
+  longest time without an answer at the crash of server 1: 3791 ms, server 2: 5549 ms, server 3: 527 ms
+machine 7 on worker-3, 106.6 s old: PASS crash_survived; confirmed 1069 (51 before the order to crash, 965 until the panic was seen), on its disk 1069; marker True; silent for 3.3 s
+  longest time without an answer at the crash of server 1: 3741 ms, server 2: 85 ms, server 3: 3288 ms
+machine 8 on worker-3, 104.6 s old: PASS crash_survived; confirmed 903 (45 before the order to crash, 800 until the panic was seen), on its disk 903; marker True; silent for 4.0 s
+  longest time without an answer at the crash of server 1: 3707 ms, server 2: 67 ms, server 3: 4033 ms
+planned, in seconds after the first crash: server 1 0, server 2 15.9, server 3 39.8
+one more machine on worker-3: it ran 4.4 s after the order, and it answered
+server 1: crashed after 99.3 s, came back by second_linux
+server 2: crashed after 116.6 s, came back by second_linux
+server 3: crashed after 141.5 s, came back by second_linux
+last panic 40.21 s, leader 41.38 s, server 1 login 41.56 s, server 1 virtax 41.77 s, server 2 login 43.25 s, server 2 virtax 43.96 s, server 3 login 52.98 s, server 3 virtax 53.44 s
+the crash met 4 requests and 4 lines of a guest
+virtax called no server dead
+leader: ctl-1 before, ctl-2 after
+PASS: 8 of 8 machines went on
+
+run run-13, ordered as run-13, as planned
+machine 1 on worker-2, moved there from worker-3, 70.3 s old: PASS crash_survived; confirmed 175 (88 before the order to crash, 94 until the panic was seen), on its disk 175; marker True; silent for 4.5 s
+  longest time without an answer at the crash of server 1: 3535 ms, server 2: 4492 ms, server 3: 4492 ms
+machine 2 on worker-2, 77.0 s old: PASS crash_survived; confirmed 139 (62 before the order to crash, 67 until the panic was seen), on its disk 139; marker True; silent for 3.8 s
+  longest time without an answer at the crash of server 1: 3792 ms, server 2: 3550 ms, server 3: 3550 ms
+machine 3 on worker-3, 75.1 s old: PASS crash_survived; confirmed 179 (53 before the order to crash, 110 until the panic was seen), on its disk 179; marker True; silent for 4.3 s
+  longest time without an answer at the crash of server 1: 3451 ms, server 2: 72 ms, server 3: 4264 ms
+machine 4 on worker-3, 75.4 s old: PASS crash_survived; confirmed 149 (46 before the order to crash, 85 until the panic was seen), on its disk 149; marker True; silent for 3.9 s
+  longest time without an answer at the crash of server 1: 3891 ms, server 2: 82 ms, server 3: 3413 ms
+machine 5 on worker-2, 70.3 s old: PASS crash_survived; confirmed 175 (89 before the order to crash, 94 until the panic was seen), on its disk 175; marker True; silent for 4.6 s
+  longest time without an answer at the crash of server 1: 3577 ms, server 2: 4552 ms, server 3: 4552 ms
+machine 6 on worker-2, made from a point, 58.8 s old: PASS crash_survived; confirmed 125 (44 before the order to crash, 50 until the panic was seen), on its disk 125; marker True; silent for 4.5 s
+  longest time without an answer at the crash of server 1: 3802 ms, server 2: 4513 ms, server 3: 4513 ms
+machine 7 on worker-3, 69.4 s old: PASS crash_survived; confirmed 181 (57 before the order to crash, 116 until the panic was seen), on its disk 181; marker True; silent for 4.9 s
+  longest time without an answer at the crash of server 1: 3467 ms, server 2: 75 ms, server 3: 4874 ms
+machine 8 on worker-3, 66.2 s old: PASS crash_survived; confirmed 155 (48 before the order to crash, 89 until the panic was seen), on its disk 155; marker True; silent for 4.3 s
+  longest time without an answer at the crash of server 1: 3891 ms, server 2: 88 ms, server 3: 4296 ms
+planned, in seconds after the first crash: server 2 0, server 3 1.4, server 1 12.2
+one more machine on worker-2: it ran 4.6 s after the order, and it answered
+server 1: crashed after 114.1 s, came back by second_linux
+server 2: crashed after 100.8 s, came back by second_linux
+server 3: crashed after 104.4 s, came back by second_linux
+last panic 12.38 s, leader 20.21 s, server 1 login 18.0 s, server 1 virtax 18.44 s, server 2 login 16.55 s, server 2 virtax 18.39 s, server 3 login 16.91 s, server 3 virtax 18.36 s
+the crash met 6 requests and 2 lines of a guest
+virtax called no server dead
+leader: ctl-2 before, ctl-1 after
+PASS: 8 of 8 machines went on
+
+run run-14, ordered as run-14, as planned
+machine 1 on worker-2, moved there from worker-3, 79.7 s old: PASS crash_survived; confirmed 369 (56 before the order to crash, 304 until the panic was seen), on its disk 369; marker True; silent for 6.2 s
+  longest time without an answer at the crash of server 1: 6164 ms, server 2: 6164 ms, server 3: 69 ms
+machine 2 on worker-2, 86.3 s old: PASS crash_survived; confirmed 417 (65 before the order to crash, 388 until the panic was seen), on its disk 417; marker True; silent for 5.3 s
+  longest time without an answer at the crash of server 1: 5254 ms, server 2: 2684 ms, server 3: 63 ms
+machine 3 on worker-3, 73.1 s old: PASS crash_survived; confirmed 123 (44 before the order to crash, 49 until the panic was seen), on its disk 123; marker True; silent for 3.7 s
+  longest time without an answer at the crash of server 1: 3749 ms, server 2: 171 ms, server 3: 3482 ms
+machine 4 on worker-3, 73.6 s old: PASS crash_survived; confirmed 126 (51 before the order to crash, 56 until the panic was seen), on its disk 126; marker True; silent for 4.8 s
+  longest time without an answer at the crash of server 1: 3535 ms, server 2: 195 ms, server 3: 4777 ms
+machine 5 on worker-2, 79.2 s old: PASS crash_survived; confirmed 349 (48 before the order to crash, 291 until the panic was seen), on its disk 349; marker True; silent for 6.7 s
+  longest time without an answer at the crash of server 1: 6698 ms, server 2: 6698 ms, server 3: 75 ms
+machine 6 on worker-2, made from a point, 68.4 s old: PASS crash_survived; confirmed 456 (50 before the order to crash, 371 until the panic was seen), on its disk 456; marker True; silent for 5.6 s
+  longest time without an answer at the crash of server 1: 5607 ms, server 2: 5607 ms, server 3: 79 ms
+machine 7 on worker-3, 67.1 s old: PASS crash_survived; confirmed 121 (50 before the order to crash, 56 until the panic was seen), on its disk 121; marker True; silent for 4.8 s
+  longest time without an answer at the crash of server 1: 3939 ms, server 2: 224 ms, server 3: 4774 ms
+machine 8 on worker-3, 64.5 s old: PASS crash_survived; confirmed 136 (56 before the order to crash, 63 until the panic was seen), on its disk 136; marker True; silent for 4.3 s
+  longest time without an answer at the crash of server 1: 3495 ms, server 2: 191 ms, server 3: 4335 ms
+planned, in seconds after the first crash: server 3 0, server 2 10, server 1 12.9
+one more machine on worker-3: it ran 4.9 s after the order, and it answered
+server 1: crashed after 114.8 s, came back by second_linux
+server 2: crashed after 110.9 s, came back by second_linux
+server 3: crashed after 99.8 s, came back by second_linux
+last panic 13.15 s, leader 21.14 s, server 1 login 19.55 s, server 1 virtax 19.9 s, server 2 login 20.47 s, server 2 virtax 21.77 s, server 3 login 18.4 s, server 3 virtax 19.65 s
+the crash met 5 requests and 3 lines of a guest
+virtax called no server dead
+leader: ctl-1 before, ctl-1 after
+PASS: 8 of 8 machines went on
+
+run run-15, ordered as run-15, as planned
+machine 1 on worker-2, moved there from worker-3, 70.6 s old: PASS crash_survived; confirmed 192 (48 before the order to crash, 54 until the panic was seen), on its disk 192; marker True; silent for 3.7 s
+  longest time without an answer at the crash of server 1: 3721 ms, server 2: 3721 ms, server 3: 191 ms
+machine 2 on worker-2, 76.7 s old: PASS crash_survived; confirmed 183 (45 before the order to crash, 51 until the panic was seen), on its disk 183; marker True; silent for 5.3 s
+  longest time without an answer at the crash of server 1: 5260 ms, server 2: 5260 ms, server 3: 194 ms
+machine 3 on worker-3, 81.3 s old: PASS crash_survived; confirmed 311 (53 before the order to crash, 188 until the panic was seen), on its disk 311; marker True; silent for 4.1 s
+  longest time without an answer at the crash of server 1: 3381 ms, server 2: 67 ms, server 3: 4115 ms
+machine 4 on worker-3, 80.8 s old: PASS crash_survived; confirmed 271 (47 before the order to crash, 146 until the panic was seen), on its disk 271; marker True; silent for 3.8 s
+  longest time without an answer at the crash of server 1: 3586 ms, server 2: 79 ms, server 3: 3792 ms
+machine 5 on worker-2, 69.4 s old: PASS crash_survived; confirmed 199 (60 before the order to crash, 65 until the panic was seen), on its disk 199; marker True; silent for 3.7 s
+  longest time without an answer at the crash of server 1: 3743 ms, server 2: 3743 ms, server 3: 189 ms
+machine 6 on worker-2, made from a point, 58.1 s old: PASS crash_survived; confirmed 193 (55 before the order to crash, 60 until the panic was seen), on its disk 193; marker True; silent for 4.5 s
+  longest time without an answer at the crash of server 1: 4537 ms, server 2: 4537 ms, server 3: 193 ms
+machine 7 on worker-3, 74.6 s old: PASS crash_survived; confirmed 311 (60 before the order to crash, 188 until the panic was seen), on its disk 311; marker True; silent for 4.7 s
+  longest time without an answer at the crash of server 1: 3403 ms, server 2: 76 ms, server 3: 4715 ms
+machine 8 on worker-3, 71.9 s old: PASS crash_survived; confirmed 263 (46 before the order to crash, 138 until the panic was seen), on its disk 263; marker True; silent for 4.7 s
+  longest time without an answer at the crash of server 1: 3625 ms, server 2: 67 ms, server 3: 4735 ms
+planned, in seconds after the first crash: server 2 0, server 1 1.6, server 3 7.2
+one more machine on worker-2: it ran 5.1 s after the order, and it answered
+server 1: crashed after 103.1 s, came back by second_linux
+server 2: crashed after 100.5 s, came back by second_linux
+server 3: crashed after 109.9 s, came back by second_linux
+last panic 7.51 s, leader 25.07 s, server 1 login 9.39 s, server 1 virtax 9.68 s, server 2 login 21.69 s, server 2 virtax 23.87 s, server 3 login 28.26 s, server 3 virtax 28.9 s
+the crash met 5 requests and 3 lines of a guest
+virtax called no server dead
+leader: ctl-1 before, ctl-1 after
+PASS: 8 of 8 machines went on
+
+run run-16, ordered as run-16, as planned
+machine 1 on worker-2, moved there from worker-3, 70.8 s old: PASS crash_survived; confirmed 197 (55 before the order to crash, 61 until the panic was seen), on its disk 197; marker True; silent for 4.8 s
+  longest time without an answer at the crash of server 1: 4820 ms, server 2: 4820 ms, server 3: 4820 ms
+machine 2 on worker-2, 77.2 s old: PASS crash_survived; confirmed 193 (50 before the order to crash, 57 until the panic was seen), on its disk 193; marker True; silent for 5.8 s
+  longest time without an answer at the crash of server 1: 5755 ms, server 2: 5755 ms, server 3: 5755 ms
+machine 3 on worker-3, 73.8 s old: PASS crash_survived; confirmed 189 (55 before the order to crash, 60 until the panic was seen), on its disk 189; marker True; silent for 4.5 s
+  longest time without an answer at the crash of server 1: 4451 ms, server 2: 4451 ms, server 3: 4451 ms
+machine 4 on worker-3, 73.9 s old: PASS crash_survived; confirmed 187 (58 before the order to crash, 64 until the panic was seen), on its disk 187; marker True; silent for 4.4 s
+  longest time without an answer at the crash of server 1: 4404 ms, server 2: 4404 ms, server 3: 4404 ms
+machine 5 on worker-2, 70.1 s old: PASS crash_survived; confirmed 175 (46 before the order to crash, 50 until the panic was seen), on its disk 175; marker True; silent for 4.9 s
+  longest time without an answer at the crash of server 1: 4874 ms, server 2: 4874 ms, server 3: 4874 ms
+machine 6 on worker-2, made from a point, 59.8 s old: PASS crash_survived; confirmed 214 (54 before the order to crash, 60 until the panic was seen), on its disk 214; marker True; silent for 4.8 s
+  longest time without an answer at the crash of server 1: 4847 ms, server 2: 4847 ms, server 3: 4847 ms
+machine 7 on worker-3, 68.3 s old: PASS crash_survived; confirmed 185 (51 before the order to crash, 56 until the panic was seen), on its disk 185; marker True; silent for 4.4 s
+  longest time without an answer at the crash of server 1: 4425 ms, server 2: 4425 ms, server 3: 4425 ms
+machine 8 on worker-3, 65.7 s old: PASS crash_survived; confirmed 191 (57 before the order to crash, 64 until the panic was seen), on its disk 191; marker True; silent for 4.4 s
+  longest time without an answer at the crash of server 1: 4418 ms, server 2: 4418 ms, server 3: 4418 ms
+planned, in seconds after the first crash: server 1 0, server 3 1.6, server 2 2
+one more machine on worker-3: it ran 4.0 s after the order, and it answered
+server 1: crashed after 101.3 s, came back by second_linux
+server 2: crashed after 102.1 s, came back by second_linux
+server 3: crashed after 100.6 s, came back by second_linux
+last panic 2.2 s, leader 16.57 s, server 1 login 6.58 s, server 1 virtax 7.04 s, server 2 login 15.53 s, server 2 virtax 17.01 s, server 3 login 14.85 s, server 3 virtax 15.49 s
+the crash met 5 requests and 3 lines of a guest
+virtax called no server dead
+leader: ctl-1 before, ctl-1 after
+PASS: 8 of 8 machines went on
+
+run run-17, ordered as run-17, as planned
+machine 1 on worker-2, moved there from worker-3, 70.0 s old: PASS crash_survived; confirmed 225 (54 before the order to crash, 60 until the panic was seen), on its disk 225; marker True; silent for 3.8 s
+  longest time without an answer at the crash of server 1: 3790 ms, server 2: 3567 ms, server 3: 3790 ms
+machine 2 on worker-2, 76.5 s old: PASS crash_survived; confirmed 236 (54 before the order to crash, 60 until the panic was seen), on its disk 236; marker True; silent for 3.5 s
+  longest time without an answer at the crash of server 1: 3532 ms, server 2: 3500 ms, server 3: 3532 ms
+machine 3 on worker-3, 91.0 s old: PASS crash_survived; confirmed 443 (52 before the order to crash, 341 until the panic was seen), on its disk 443; marker True; silent for 7.2 s
+  longest time without an answer at the crash of server 1: 7223 ms, server 2: 89 ms, server 3: 7223 ms
+machine 4 on worker-3, 90.5 s old: PASS crash_survived; confirmed 502 (49 before the order to crash, 403 until the panic was seen), on its disk 502; marker True; silent for 7.3 s
+  longest time without an answer at the crash of server 1: 7322 ms, server 2: 53 ms, server 3: 7322 ms
+machine 5 on worker-2, 69.4 s old: PASS crash_survived; confirmed 203 (45 before the order to crash, 50 until the panic was seen), on its disk 203; marker True; silent for 4.3 s
+  longest time without an answer at the crash of server 1: 3778 ms, server 2: 4277 ms, server 3: 3778 ms
+machine 6 on worker-2, made from a point, 58.5 s old: PASS crash_survived; confirmed 243 (56 before the order to crash, 64 until the panic was seen), on its disk 243; marker True; silent for 4.2 s
+  longest time without an answer at the crash of server 1: 3523 ms, server 2: 4161 ms, server 3: 3523 ms
+machine 7 on worker-3, 84.5 s old: PASS crash_survived; confirmed 443 (52 before the order to crash, 339 until the panic was seen), on its disk 443; marker True; silent for 7.3 s
+  longest time without an answer at the crash of server 1: 7333 ms, server 2: 88 ms, server 3: 7333 ms
+machine 8 on worker-3, 82.0 s old: PASS crash_survived; confirmed 501 (52 before the order to crash, 400 until the panic was seen), on its disk 501; marker True; silent for 7.3 s
+  longest time without an answer at the crash of server 1: 7327 ms, server 2: 66 ms, server 3: 7327 ms
+planned, in seconds after the first crash: server 2 0, server 1 13.9, server 3 17.2
+one more machine on worker-3: it ran 5.6 s after the order, and it answered
+server 1: crashed after 115.2 s, came back by second_linux
+server 2: crashed after 102.4 s, came back by second_linux
+server 3: crashed after 120.7 s, came back by second_linux
+last panic 17.5 s, leader 21.73 s, server 1 login 19.8 s, server 1 virtax 20.26 s, server 2 login 19.63 s, server 2 virtax 20.2 s, server 3 login 39.03 s, server 3 virtax 39.54 s
+the crash met 7 requests and 1 lines of a guest
+virtax called no server dead
+leader: ctl-1 before, ctl-2 after
+PASS: 8 of 8 machines went on
+
+run run-18, ordered as run-18, as planned
+machine 1 on worker-2, moved there from worker-3, 76.3 s old: PASS crash_survived; confirmed 204 (48 before the order to crash, 94 until the panic was seen), on its disk 204; marker True; silent for 4.4 s
+  longest time without an answer at the crash of server 1: 3651 ms, server 2: 4367 ms, server 3: 4367 ms
+machine 2 on worker-2, 83.6 s old: PASS crash_survived; confirmed 203 (40 before the order to crash, 93 until the panic was seen), on its disk 203; marker True; silent for 4.3 s
+  longest time without an answer at the crash of server 1: 3582 ms, server 2: 4340 ms, server 3: 4340 ms
+machine 3 on worker-3, 81.1 s old: PASS crash_survived; confirmed 301 (51 before the order to crash, 147 until the panic was seen), on its disk 301; marker True; silent for 3.4 s
+  longest time without an answer at the crash of server 1: 3378 ms, server 2: 3362 ms, server 3: 3362 ms
+machine 4 on worker-3, 81.2 s old: PASS crash_survived; confirmed 245 (43 before the order to crash, 107 until the panic was seen), on its disk 245; marker True; silent for 3.8 s
+  longest time without an answer at the crash of server 1: 3708 ms, server 2: 3784 ms, server 3: 3784 ms
+machine 5 on worker-2, 75.9 s old: PASS crash_survived; confirmed 248 (67 before the order to crash, 135 until the panic was seen), on its disk 248; marker True; silent for 5.3 s
+  longest time without an answer at the crash of server 1: 3425 ms, server 2: 5345 ms, server 3: 5345 ms
+machine 6 on worker-2, made from a point, 64.9 s old: PASS crash_survived; confirmed 211 (52 before the order to crash, 101 until the panic was seen), on its disk 211; marker True; silent for 4.5 s
+  longest time without an answer at the crash of server 1: 3640 ms, server 2: 4462 ms, server 3: 4462 ms
+machine 7 on worker-3, 74.6 s old: PASS crash_survived; confirmed 300 (63 before the order to crash, 130 until the panic was seen), on its disk 300; marker True; silent for 3.5 s
+  longest time without an answer at the crash of server 1: 3774 ms, server 2: 3533 ms, server 3: 3533 ms
+machine 8 on worker-3, 71.8 s old: PASS crash_survived; confirmed 253 (41 before the order to crash, 111 until the panic was seen), on its disk 253; marker True; silent for 3.9 s
+  longest time without an answer at the crash of server 1: 3609 ms, server 2: 3853 ms, server 3: 3853 ms
+planned, in seconds after the first crash: server 1 0, server 2 6.1, server 3 7
+one more machine on worker-2: it ran 5.0 s after the order, and it answered
+server 1: crashed after 102.6 s, came back by second_linux
+server 2: crashed after 111.2 s, came back by second_linux
+server 3: crashed after 110.8 s, came back by second_linux
+last panic 7.34 s, leader 23.02 s, server 1 login 8.89 s, server 1 virtax 9.12 s, server 2 login 28.67 s, server 2 virtax 29.38 s, server 3 login 20.31 s, server 3 virtax 20.83 s
+the crash met 8 requests and 0 lines of a guest
+virtax called no server dead
+leader: ctl-2 before, ctl-1 after
+PASS: 8 of 8 machines went on
+
+run run-19, ordered as run-19, as planned
+machine 1 on worker-2, moved there from worker-3, 69.2 s old: PASS crash_survived; confirmed 141 (52 before the order to crash, 57 until the panic was seen), on its disk 141; marker True; silent for 4.7 s
+  longest time without an answer at the crash of server 1: 3089 ms, server 2: 4682 ms, server 3: 220 ms
+machine 2 on worker-2, 75.7 s old: PASS crash_survived; confirmed 159 (69 before the order to crash, 75 until the panic was seen), on its disk 159; marker True; silent for 4.4 s
+  longest time without an answer at the crash of server 1: 2803 ms, server 2: 4372 ms, server 3: 210 ms
+machine 3 on worker-3, 84.3 s old: PASS crash_survived; confirmed 337 (44 before the order to crash, 236 until the panic was seen), on its disk 337; marker True; silent for 3.9 s
+  longest time without an answer at the crash of server 1: 3676 ms, server 2: 69 ms, server 3: 3918 ms
+machine 4 on worker-3, 84.0 s old: PASS crash_survived; confirmed 418 (52 before the order to crash, 320 until the panic was seen), on its disk 418; marker True; silent for 3.6 s
+  longest time without an answer at the crash of server 1: 3385 ms, server 2: 76 ms, server 3: 3578 ms
+machine 5 on worker-2, 68.6 s old: PASS crash_survived; confirmed 109 (51 before the order to crash, 56 until the panic was seen), on its disk 109; marker True; silent for 5.2 s
+  longest time without an answer at the crash of server 1: 5226 ms, server 2: 3228 ms, server 3: 338 ms
+machine 6 on worker-2, made from a point, 58.0 s old: PASS crash_survived; confirmed 164 (77 before the order to crash, 83 until the panic was seen), on its disk 164; marker True; silent for 7.7 s
+  longest time without an answer at the crash of server 1: 7723 ms, server 2: 7723 ms, server 3: 202 ms
+machine 7 on worker-3, 78.3 s old: PASS crash_survived; confirmed 349 (47 before the order to crash, 248 until the panic was seen), on its disk 349; marker True; silent for 3.0 s
+  longest time without an answer at the crash of server 1: 3640 ms, server 2: 68 ms, server 3: 2998 ms
+machine 8 on worker-3, 75.7 s old: PASS crash_survived; confirmed 422 (57 before the order to crash, 319 until the panic was seen), on its disk 422; marker True; silent for 3.9 s
+  longest time without an answer at the crash of server 1: 3431 ms, server 2: 83 ms, server 3: 3883 ms
+planned, in seconds after the first crash: server 2 0, server 1 5.5, server 3 11.5
+one more machine on worker-2: it ran 4.4 s after the order, and it answered
+server 1: crashed after 106.8 s, came back by second_linux
+server 2: crashed after 100.2 s, came back by second_linux
+server 3: crashed after 110.8 s, came back by second_linux
+last panic 11.94 s, leader 22.25 s, server 1 login 13.78 s, server 1 virtax 13.99 s, server 2 login 17.9 s, server 2 virtax 18.87 s, server 3 login 30.82 s, server 3 virtax 31.26 s
+the crash met 6 requests and 2 lines of a guest
+virtax called no server dead
+leader: ctl-1 before, ctl-1 after
+PASS: 8 of 8 machines went on
+
+run run-2, ordered as run-2, as planned
+machine 1 on worker-2, moved there from worker-3, 70.2 s old: PASS crash_survived; confirmed 200 (53 before the order to crash, 58 until the panic was seen), on its disk 200; marker True; silent for 3.6 s
+  longest time without an answer at the crash of server 1: 3561 ms, server 2: 3561 ms, server 3: 271 ms
+machine 2 on worker-2, 76.7 s old: PASS crash_survived; confirmed 175 (39 before the order to crash, 45 until the panic was seen), on its disk 175; marker True; silent for 3.5 s
+  longest time without an answer at the crash of server 1: 3540 ms, server 2: 3540 ms, server 3: 280 ms
+machine 3 on worker-3, 80.9 s old: PASS crash_survived; confirmed 374 (57 before the order to crash, 221 until the panic was seen), on its disk 374; marker True; silent for 3.4 s
+  longest time without an answer at the crash of server 1: 2147 ms, server 2: 2147 ms, server 3: 3400 ms
+machine 4 on worker-3, 81.5 s old: PASS crash_survived; confirmed 309 (46 before the order to crash, 172 until the panic was seen), on its disk 309; marker True; silent for 3.5 s
+  longest time without an answer at the crash of server 1: 2148 ms, server 2: 2148 ms, server 3: 3503 ms
+machine 5 on worker-2, 69.7 s old: PASS crash_survived; confirmed 202 (53 before the order to crash, 60 until the panic was seen), on its disk 202; marker True; silent for 3.5 s
+  longest time without an answer at the crash of server 1: 3531 ms, server 2: 3531 ms, server 3: 232 ms
+machine 6 on worker-2, made from a point, 58.9 s old: PASS crash_survived; confirmed 187 (48 before the order to crash, 53 until the panic was seen), on its disk 187; marker True; silent for 5.2 s
+  longest time without an answer at the crash of server 1: 5227 ms, server 2: 5227 ms, server 3: 193 ms
+machine 7 on worker-3, 75.0 s old: PASS crash_survived; confirmed 386 (62 before the order to crash, 237 until the panic was seen), on its disk 386; marker True; silent for 3.6 s
+  longest time without an answer at the crash of server 1: 2154 ms, server 2: 2154 ms, server 3: 3558 ms
+machine 8 on worker-3, 72.5 s old: PASS crash_survived; confirmed 309 (44 before the order to crash, 174 until the panic was seen), on its disk 309; marker True; silent for 2.7 s
+  longest time without an answer at the crash of server 1: 2144 ms, server 2: 2144 ms, server 3: 2690 ms
+planned, in seconds after the first crash: server 1 0, server 2 0.3, server 3 7.3
+one more machine on worker-3: it ran 4.4 s after the order, and it answered
+server 1: crashed after 103.9 s, came back by second_linux
+server 2: crashed after 105.3 s, came back by second_linux
+server 3: crashed after 110.1 s, came back by second_linux
+last panic 7.56 s, leader 8.69 s, server 1 login 8.88 s, server 1 virtax 9.11 s, server 2 login 23.51 s, server 2 virtax 24.23 s, server 3 login 18.89 s, server 3 virtax 20.11 s
+the crash met 6 requests and 2 lines of a guest
+virtax called no server dead
+leader: ctl-1 before, ctl-1 after
+PASS: 8 of 8 machines went on
+
+run run-20, ordered as run-20, as planned
+machine 1 on worker-2, moved there from worker-3, 71.5 s old: PASS crash_survived; confirmed 457 (46 before the order to crash, 52 until the panic was seen), on its disk 457; marker True; silent for 5.5 s
+  longest time without an answer at the crash of server 1: 5452 ms, server 2: 5452 ms, server 3: 85 ms
+machine 2 on worker-2, 77.5 s old: PASS crash_survived; confirmed 511 (48 before the order to crash, 56 until the panic was seen), on its disk 511; marker True; silent for 5.4 s
+  longest time without an answer at the crash of server 1: 5394 ms, server 2: 5394 ms, server 3: 80 ms
+machine 3 on worker-3, 101.8 s old: PASS crash_survived; confirmed 685 (46 before the order to crash, 572 until the panic was seen), on its disk 685; marker True; silent for 4.0 s
+  longest time without an answer at the crash of server 1: 3745 ms, server 2: 3745 ms, server 3: 3951 ms
+machine 4 on worker-3, 101.6 s old: PASS crash_survived; confirmed 807 (67 before the order to crash, 681 until the panic was seen), on its disk 807; marker True; silent for 2.7 s
+  longest time without an answer at the crash of server 1: 3474 ms, server 2: 3474 ms, server 3: 2657 ms
+machine 5 on worker-2, 70.4 s old: PASS crash_survived; confirmed 455 (44 before the order to crash, 50 until the panic was seen), on its disk 455; marker True; silent for 5.4 s
+  longest time without an answer at the crash of server 1: 5439 ms, server 2: 5439 ms, server 3: 80 ms
+machine 6 on worker-2, made from a point, 60.2 s old: PASS crash_survived; confirmed 527 (67 before the order to crash, 74 until the panic was seen), on its disk 527; marker True; silent for 5.4 s
+  longest time without an answer at the crash of server 1: 5431 ms, server 2: 5431 ms, server 3: 49 ms
+machine 7 on worker-3, 95.4 s old: PASS crash_survived; confirmed 679 (44 before the order to crash, 567 until the panic was seen), on its disk 679; marker True; silent for 3.0 s
+  longest time without an answer at the crash of server 1: 3621 ms, server 2: 3621 ms, server 3: 3033 ms
+machine 8 on worker-3, 93.5 s old: PASS crash_survived; confirmed 788 (56 before the order to crash, 674 until the panic was seen), on its disk 788; marker True; silent for 2.9 s
+  longest time without an answer at the crash of server 1: 3478 ms, server 2: 3478 ms, server 3: 2907 ms
+planned, in seconds after the first crash: server 1 0, server 2 2.3, server 3 29.2
+one more machine on worker-2: it ran 4.4 s after the order, and it answered
+server 1: crashed after 100.5 s, came back by second_linux
+server 2: crashed after 101.7 s, came back by second_linux
+server 3: crashed after 131.1 s, came back by second_linux
+last panic 29.67 s, leader 30.88 s, server 1 login 31.72 s, server 1 virtax 31.94 s, server 2 login 31.26 s, server 2 virtax 31.63 s, server 3 login 41.69 s, server 3 virtax 42.78 s
+the crash met 5 requests and 3 lines of a guest
+virtax called no server dead
+leader: ctl-1 before, ctl-1 after
+PASS: 8 of 8 machines went on
+
+run run-21, ordered as run-21, as planned
+machine 1 on worker-2, moved there from worker-3, 86.1 s old: PASS crash_survived; confirmed 641 (51 before the order to crash, 509 until the panic was seen), on its disk 641; marker True; silent for 3.3 s
+  longest time without an answer at the crash of server 1: 3374 ms, server 2: 3299 ms, server 3: 61 ms
+machine 2 on worker-2, 92.8 s old: PASS crash_survived; confirmed 489 (43 before the order to crash, 373 until the panic was seen), on its disk 489; marker True; silent for 3.2 s
+  longest time without an answer at the crash of server 1: 3597 ms, server 2: 3195 ms, server 3: 87 ms
+machine 3 on worker-3, 71.6 s old: PASS crash_survived; confirmed 117 (57 before the order to crash, 63 until the panic was seen), on its disk 117; marker True; silent for 5.5 s
+  longest time without an answer at the crash of server 1: 3605 ms, server 2: 289 ms, server 3: 5453 ms
+machine 4 on worker-3, 71.7 s old: PASS crash_survived; confirmed 119 (50 before the order to crash, 55 until the panic was seen), on its disk 119; marker True; silent for 3.1 s
+  longest time without an answer at the crash of server 1: 2986 ms, server 2: 256 ms, server 3: 3090 ms
+machine 5 on worker-2, 85.8 s old: PASS crash_survived; confirmed 600 (52 before the order to crash, 481 until the panic was seen), on its disk 600; marker True; silent for 3.1 s
+  longest time without an answer at the crash of server 1: 3385 ms, server 2: 3127 ms, server 3: 65 ms
+machine 6 on worker-2, made from a point, 75.5 s old: PASS crash_survived; confirmed 487 (45 before the order to crash, 372 until the panic was seen), on its disk 487; marker True; silent for 3.1 s
+  longest time without an answer at the crash of server 1: 3625 ms, server 2: 3137 ms, server 3: 74 ms
+machine 7 on worker-3, 66.0 s old: PASS crash_survived; confirmed 122 (60 before the order to crash, 68 until the panic was seen), on its disk 122; marker True; silent for 4.5 s
+  longest time without an answer at the crash of server 1: 3614 ms, server 2: 334 ms, server 3: 4469 ms
+machine 8 on worker-3, 63.2 s old: PASS crash_survived; confirmed 107 (46 before the order to crash, 52 until the panic was seen), on its disk 107; marker True; silent for 3.9 s
+  longest time without an answer at the crash of server 1: 3891 ms, server 2: 230 ms, server 3: 3694 ms
+planned, in seconds after the first crash: server 3 0, server 1 7.9, server 2 17.6
+one more machine on worker-2: it ran 4.4 s after the order, and it answered
+server 1: crashed after 107.1 s, came back by second_linux
+server 2: crashed after 116.0 s, came back by second_linux
+server 3: crashed after 100.4 s, came back by second_linux
+last panic 18.02 s, leader 19.15 s, server 1 login 19.42 s, server 1 virtax 19.64 s, server 2 login 29.41 s, server 2 virtax 30.64 s, server 3 login 19.9 s, server 3 virtax 20.48 s
+the crash met 7 requests and 1 lines of a guest
+virtax called no server dead
+leader: ctl-1 before, ctl-1 after
+PASS: 8 of 8 machines went on
+
+run run-22, ordered as run-22, as planned
+machine 1 on worker-2, moved there from worker-3, 97.1 s old: PASS crash_survived; confirmed 707 (55 before the order to crash, 597 until the panic was seen), on its disk 707; marker True; silent for 2.9 s
+  longest time without an answer at the crash of server 1: 3622 ms, server 2: 2909 ms, server 3: 70 ms
+machine 2 on worker-2, 102.9 s old: PASS crash_survived; confirmed 865 (53 before the order to crash, 759 until the panic was seen), on its disk 865; marker True; silent for 3.9 s
+  longest time without an answer at the crash of server 1: 3398 ms, server 2: 3892 ms, server 3: 72 ms
+machine 3 on worker-3, 72.3 s old: PASS crash_survived; confirmed 215 (52 before the order to crash, 56 until the panic was seen), on its disk 215; marker True; silent for 3.7 s
+  longest time without an answer at the crash of server 1: 2434 ms, server 2: 435 ms, server 3: 3739 ms
+machine 4 on worker-3, 72.3 s old: PASS crash_survived; confirmed 225 (54 before the order to crash, 61 until the panic was seen), on its disk 225; marker True; silent for 4.6 s
+  longest time without an answer at the crash of server 1: 4585 ms, server 2: 365 ms, server 3: 4585 ms
+machine 5 on worker-2, 95.7 s old: PASS crash_survived; confirmed 705 (48 before the order to crash, 594 until the panic was seen), on its disk 705; marker True; silent for 3.6 s
+  longest time without an answer at the crash of server 1: 3697 ms, server 2: 3645 ms, server 3: 90 ms
+machine 6 on worker-2, made from a point, 85.5 s old: PASS crash_survived; confirmed 871 (55 before the order to crash, 759 until the panic was seen), on its disk 871; marker True; silent for 4.1 s
+  longest time without an answer at the crash of server 1: 3375 ms, server 2: 4069 ms, server 3: 66 ms
+machine 7 on worker-3, 66.4 s old: PASS crash_survived; confirmed 219 (44 before the order to crash, 51 until the panic was seen), on its disk 219; marker True; silent for 4.6 s
+  longest time without an answer at the crash of server 1: 4576 ms, server 2: 382 ms, server 3: 4576 ms
+machine 8 on worker-3, 63.8 s old: PASS crash_survived; confirmed 213 (54 before the order to crash, 61 until the panic was seen), on its disk 213; marker True; silent for 3.7 s
+  longest time without an answer at the crash of server 1: 3738 ms, server 2: 398 ms, server 3: 3731 ms
+planned, in seconds after the first crash: server 3 0, server 1 4.8, server 2 27.8
+one more machine on worker-2: it ran 4.5 s after the order, and it answered
+server 1: crashed after 103.3 s, came back by second_linux
+server 2: crashed after 128.8 s, came back by second_linux
+server 3: crashed after 99.7 s, came back by second_linux
+last panic 28.21 s, leader 29.36 s, server 1 login 29.55 s, server 1 virtax 29.77 s, server 2 login 39.77 s, server 2 virtax 40.93 s, server 3 login 30.19 s, server 3 virtax 30.79 s
+the crash met 5 requests and 3 lines of a guest
+virtax called no server dead
+leader: ctl-1 before, ctl-3 after
+PASS: 8 of 8 machines went on
+
+run run-23, ordered as run-23, as planned
+machine 1 on worker-2, moved there from worker-3, 69.1 s old: PASS crash_survived; confirmed 447 (49 before the order to crash, 55 until the panic was seen), on its disk 447; marker True; silent for 3.6 s
+  longest time without an answer at the crash of server 1: 3584 ms, server 2: 3314 ms, server 3: 71 ms
+machine 2 on worker-2, 75.6 s old: PASS crash_survived; confirmed 521 (54 before the order to crash, 60 until the panic was seen), on its disk 521; marker True; silent for 4.1 s
+  longest time without an answer at the crash of server 1: 3725 ms, server 2: 4107 ms, server 3: 77 ms
+machine 3 on worker-3, 95.7 s old: PASS crash_survived; confirmed 569 (43 before the order to crash, 543 until the panic was seen), on its disk 569; marker True; silent for 4.3 s
+  longest time without an answer at the crash of server 1: 3703 ms, server 2: 64 ms, server 3: 4328 ms
+machine 4 on worker-3, 95.2 s old: PASS crash_survived; confirmed 668 (49 before the order to crash, 644 until the panic was seen), on its disk 668; marker True; silent for 4.6 s
+  longest time without an answer at the crash of server 1: 3477 ms, server 2: 55 ms, server 3: 4622 ms
+machine 5 on worker-2, 68.6 s old: PASS crash_survived; confirmed 437 (48 before the order to crash, 54 until the panic was seen), on its disk 437; marker True; silent for 4.1 s
+  longest time without an answer at the crash of server 1: 3725 ms, server 2: 4078 ms, server 3: 84 ms
+machine 6 on worker-2, made from a point, 57.8 s old: PASS crash_survived; confirmed 512 (48 before the order to crash, 55 until the panic was seen), on its disk 512; marker True; silent for 4.2 s
+  longest time without an answer at the crash of server 1: 3393 ms, server 2: 4244 ms, server 3: 72 ms
+machine 7 on worker-3, 89.6 s old: PASS crash_survived; confirmed 563 (42 before the order to crash, 531 until the panic was seen), on its disk 563; marker True; silent for 3.7 s
+  longest time without an answer at the crash of server 1: 3697 ms, server 2: 63 ms, server 3: 3712 ms
+machine 8 on worker-3, 86.8 s old: PASS crash_survived; confirmed 691 (65 before the order to crash, 661 until the panic was seen), on its disk 691; marker True; silent for 3.9 s
+  longest time without an answer at the crash of server 1: 3455 ms, server 2: 58 ms, server 3: 3928 ms
+planned, in seconds after the first crash: server 2 0, server 3 22.7, server 1 28.1
+one more machine on worker-2: it ran 4.4 s after the order, and it answered
+server 1: crashed after 129.5 s, came back by second_linux
+server 2: crashed after 100.2 s, came back by second_linux
+server 3: crashed after 125.3 s, came back by second_linux
+last panic 28.36 s, leader 34.92 s, server 1 login 33.34 s, server 1 virtax 33.73 s, server 2 login 29.91 s, server 2 virtax 30.17 s, server 3 login 32.69 s, server 3 virtax 33.9 s
+the crash met 7 requests and 1 lines of a guest
+virtax called no server dead
+leader: ctl-3 before, ctl-2 after
+PASS: 8 of 8 machines went on
+
+run run-24, ordered as run-24, as planned
+machine 1 on worker-2, moved there from worker-3, 101.3 s old: PASS crash_survived; confirmed 701 (41 before the order to crash, 596 until the panic was seen), on its disk 701; marker True; silent for 4.5 s
+  longest time without an answer at the crash of server 1: 3730 ms, server 2: 4482 ms, server 3: 68 ms
+machine 2 on worker-2, 107.8 s old: PASS crash_survived; confirmed 796 (53 before the order to crash, 694 until the panic was seen), on its disk 796; marker True; silent for 5.9 s
+  longest time without an answer at the crash of server 1: 3538 ms, server 2: 5910 ms, server 3: 63 ms
+machine 3 on worker-3, 100.1 s old: PASS crash_survived; confirmed 645 (47 before the order to crash, 544 until the panic was seen), on its disk 645; marker True; silent for 4.0 s
+  longest time without an answer at the crash of server 1: 3716 ms, server 2: 407 ms, server 3: 3969 ms
+machine 4 on worker-3, 100.6 s old: PASS crash_survived; confirmed 718 (57 before the order to crash, 616 until the panic was seen), on its disk 718; marker True; silent for 4.0 s
+  longest time without an answer at the crash of server 1: 3619 ms, server 2: 321 ms, server 3: 3966 ms
+machine 5 on worker-2, 100.6 s old: PASS crash_survived; confirmed 719 (50 before the order to crash, 616 until the panic was seen), on its disk 719; marker True; silent for 3.3 s
+  longest time without an answer at the crash of server 1: 3788 ms, server 2: 3348 ms, server 3: 73 ms
+machine 6 on worker-2, made from a point, 89.9 s old: PASS crash_survived; confirmed 791 (47 before the order to crash, 689 until the panic was seen), on its disk 791; marker True; silent for 4.4 s
+  longest time without an answer at the crash of server 1: 3507 ms, server 2: 4432 ms, server 3: 66 ms
+machine 7 on worker-3, 94.4 s old: PASS crash_survived; confirmed 629 (43 before the order to crash, 527 until the panic was seen), on its disk 629; marker True; silent for 3.1 s
+  longest time without an answer at the crash of server 1: 3755 ms, server 2: 363 ms, server 3: 3100 ms
+machine 8 on worker-3, 91.8 s old: PASS crash_survived; confirmed 719 (46 before the order to crash, 610 until the panic was seen), on its disk 719; marker True; silent for 3.1 s
+  longest time without an answer at the crash of server 1: 3508 ms, server 2: 205 ms, server 3: 3134 ms
+planned, in seconds after the first crash: server 1 0, server 3 27.9, server 2 32.2
+one more machine on worker-2: it ran 4.9 s after the order, and it answered
+server 1: crashed after 100.4 s, came back by second_linux
+server 2: crashed after 134.0 s, came back by second_linux
+server 3: crashed after 127.5 s, came back by second_linux
+last panic 32.66 s, leader 33.89 s, server 1 login 34.04 s, server 1 virtax 34.27 s, server 2 login 53.17 s, server 2 virtax 53.62 s, server 3 login 39.91 s, server 3 virtax 41.13 s
+the crash met 5 requests and 3 lines of a guest
+virtax called no server dead
+leader: ctl-2 before, ctl-1 after
+PASS: 8 of 8 machines went on
+
+run run-25, ordered as run-25, as planned
+machine 1 on worker-2, moved there from worker-3, 68.5 s old: PASS crash_survived; confirmed 235 (56 before the order to crash, 62 until the panic was seen), on its disk 235; marker True; silent for 6.0 s
+  longest time without an answer at the crash of server 1: 3463 ms, server 2: 6011 ms, server 3: 276 ms
+machine 2 on worker-2, 75.1 s old: PASS crash_survived; confirmed 219 (44 before the order to crash, 49 until the panic was seen), on its disk 219; marker True; silent for 4.8 s
+  longest time without an answer at the crash of server 1: 3773 ms, server 2: 4803 ms, server 3: 204 ms
+machine 3 on worker-3, 78.7 s old: PASS crash_survived; confirmed 439 (61 before the order to crash, 306 until the panic was seen), on its disk 439; marker True; silent for 4.3 s
+  longest time without an answer at the crash of server 1: 2369 ms, server 2: 60 ms, server 3: 4251 ms
+machine 4 on worker-3, 79.0 s old: PASS crash_survived; confirmed 359 (49 before the order to crash, 225 until the panic was seen), on its disk 359; marker True; silent for 4.7 s
+  longest time without an answer at the crash of server 1: 2644 ms, server 2: 89 ms, server 3: 4693 ms
+machine 5 on worker-2, 67.5 s old: PASS crash_survived; confirmed 233 (51 before the order to crash, 57 until the panic was seen), on its disk 233; marker True; silent for 4.0 s
+  longest time without an answer at the crash of server 1: 3522 ms, server 2: 3971 ms, server 3: 235 ms
+machine 6 on worker-2, made from a point, 57.7 s old: PASS crash_survived; confirmed 229 (44 before the order to crash, 49 until the panic was seen), on its disk 229; marker True; silent for 3.9 s
+  longest time without an answer at the crash of server 1: 2028 ms, server 2: 3894 ms, server 3: 212 ms
+machine 7 on worker-3, 73.1 s old: PASS crash_survived; confirmed 443 (61 before the order to crash, 313 until the panic was seen), on its disk 443; marker True; silent for 4.3 s
+  longest time without an answer at the crash of server 1: 2316 ms, server 2: 75 ms, server 3: 4253 ms
+machine 8 on worker-3, 70.2 s old: PASS crash_survived; confirmed 371 (56 before the order to crash, 243 until the panic was seen), on its disk 371; marker True; silent for 3.4 s
+  longest time without an answer at the crash of server 1: 2634 ms, server 2: 58 ms, server 3: 3365 ms
+planned, in seconds after the first crash: server 2 0, server 3 6.9, server 1 27.4
+one more machine on worker-2: it ran 4.9 s after the order, and it answered
+server 1: crashed after 127.3 s, came back by second_linux
+server 2: crashed after 101.0 s, came back by second_linux
+server 3: crashed after 105.7 s, came back by second_linux
+last panic 27.64 s, leader 33.95 s, server 1 login 32.14 s, server 1 virtax 32.46 s, server 2 login 29.31 s, server 2 virtax 29.8 s, server 3 login 29.86 s, server 3 virtax 30.98 s
+the crash met 7 requests and 1 lines of a guest
+virtax called worker-2 dead after 27.4 s
+leader: ctl-1 before, ctl-2 after
+PASS: 8 of 8 machines went on
+
+run run-26, ordered as run-26, as planned
+machine 1 on worker-2, moved there from worker-3, 122.6 s old: PASS crash_survived; confirmed 1333 (52 before the order to crash, 1234 until the panic was seen), on its disk 1333; marker True; silent for 4.0 s
+  longest time without an answer at the crash of server 1: 3538 ms, server 2: 4015 ms, server 3: 86 ms
+machine 2 on worker-2, 129.0 s old: PASS crash_survived; confirmed 1141 (44 before the order to crash, 1039 until the panic was seen), on its disk 1141; marker True; silent for 3.8 s
+  longest time without an answer at the crash of server 1: 3737 ms, server 2: 3799 ms, server 3: 79 ms
+machine 3 on worker-3, 96.3 s old: PASS crash_survived; confirmed 682 (56 before the order to crash, 543 until the panic was seen), on its disk 682; marker True; silent for 5.4 s
+  longest time without an answer at the crash of server 1: 3508 ms, server 2: 131 ms, server 3: 5404 ms
+machine 4 on worker-3, 95.8 s old: PASS crash_survived; confirmed 613 (52 before the order to crash, 466 until the panic was seen), on its disk 613; marker True; silent for 3.4 s
+  longest time without an answer at the crash of server 1: 3684 ms, server 2: 143 ms, server 3: 3369 ms
+machine 5 on worker-2, 122.3 s old: PASS crash_survived; confirmed 1338 (51 before the order to crash, 1245 until the panic was seen), on its disk 1338; marker True; silent for 2.8 s
+  longest time without an answer at the crash of server 1: 3493 ms, server 2: 2831 ms, server 3: 76 ms
+machine 6 on worker-2, made from a point, 111.3 s old: PASS crash_survived; confirmed 1135 (50 before the order to crash, 1036 until the panic was seen), on its disk 1135; marker True; silent for 4.1 s
+  longest time without an answer at the crash of server 1: 3726 ms, server 2: 4053 ms, server 3: 82 ms
+machine 7 on worker-3, 90.2 s old: PASS crash_survived; confirmed 686 (55 before the order to crash, 540 until the panic was seen), on its disk 686; marker True; silent for 5.4 s
+  longest time without an answer at the crash of server 1: 3529 ms, server 2: 124 ms, server 3: 5416 ms
+machine 8 on worker-3, 87.8 s old: PASS crash_survived; confirmed 611 (51 before the order to crash, 471 until the panic was seen), on its disk 611; marker True; silent for 6.8 s
+  longest time without an answer at the crash of server 1: 3708 ms, server 2: 165 ms, server 3: 6752 ms
+planned, in seconds after the first crash: server 1 0, server 3 24, server 2 53.6
+one more machine on worker-3: it ran 4.5 s after the order, and it answered
+server 1: crashed after 99.1 s, came back by second_linux
+server 2: crashed after 153.9 s, came back by second_linux
+server 3: crashed after 125.5 s, came back by second_linux
+last panic 53.99 s, leader 55.13 s, server 1 login 55.8 s, server 1 virtax 56.01 s, server 2 login 67.27 s, server 2 virtax 67.75 s, server 3 login 55.83 s, server 3 virtax 56.36 s
+the crash met 6 requests and 2 lines of a guest
+virtax called worker-3 dead after 46.8 s
+leader: ctl-2 before, ctl-1 after
+PASS: 8 of 8 machines went on
+
+run run-27, ordered as run-27, NOT as planned
+machine 1 on worker-2, moved there from worker-3, 94.4 s old: PASS crash_survived; confirmed 583 (46 before the order to crash, 488 until the panic was seen), on its disk 583; marker True; silent for 4.2 s
+  longest time without an answer at the crash of server 1: 3728 ms, server 2: 4214 ms, server 3: 4214 ms
+machine 2 on worker-2, 100.1 s old: PASS crash_survived; confirmed 652 (54 before the order to crash, 568 until the panic was seen), on its disk 652; marker True; silent for 4.3 s
+  longest time without an answer at the crash of server 1: 3452 ms, server 2: 3231 ms, server 3: 3231 ms
+machine 3 on worker-3, 99.3 s old: PASS crash_survived; confirmed 609 (50 before the order to crash, 525 until the panic was seen), on its disk 609; marker True; silent for 6.7 s
+  longest time without an answer at the crash of server 1: 3775 ms, server 2: 118 ms, server 3: 6651 ms
+machine 4 on worker-3, 99.4 s old: PASS crash_survived; confirmed 706 (56 before the order to crash, 620 until the panic was seen), on its disk 706; marker True; silent for 3.1 s
+  longest time without an answer at the crash of server 1: 3469 ms, server 2: 79 ms, server 3: 3138 ms
+machine 5 on worker-2, 93.1 s old: PASS crash_survived; confirmed 581 (42 before the order to crash, 488 until the panic was seen), on its disk 581; marker True; silent for 4.4 s
+  longest time without an answer at the crash of server 1: 3740 ms, server 2: 4412 ms, server 3: 4412 ms
+machine 6 on worker-2, made from a point, 83.1 s old: PASS crash_survived; confirmed 664 (51 before the order to crash, 575 until the panic was seen), on its disk 664; marker True; silent for 4.4 s
+  longest time without an answer at the crash of server 1: 3393 ms, server 2: 4365 ms, server 3: 4365 ms
+machine 7 on worker-3, 93.2 s old: PASS crash_survived; confirmed 611 (46 before the order to crash, 526 until the panic was seen), on its disk 611; marker True; silent for 3.2 s
+  longest time without an answer at the crash of server 1: 3691 ms, server 2: 116 ms, server 3: 3234 ms
+machine 8 on worker-3, 91.2 s old: PASS crash_survived; confirmed 715 (76 before the order to crash, 634 until the panic was seen), on its disk 715; marker True; silent for 4.3 s
+  longest time without an answer at the crash of server 1: 3480 ms, server 2: 82 ms, server 3: 4310 ms
+planned, in seconds after the first crash: server 1 0, server 2 25, server 3 27
+one more machine on worker-3: ValueError: missing or ambiguous run label, and nothing shows that it answered
+server 1: crashed after 101.0 s, came back by second_linux
+server 2: crashed after 125.2 s, came back by second_linux
+server 3: crashed after 129.3 s, came back by second_linux
+last panic 27.42 s, leader 28.73 s, server 1 login 28.92 s, server 1 virtax 29.12 s, server 2 login 45.16 s, server 2 virtax 46.28 s, server 3 login 46.54 s, server 3 virtax 47.1 s
+the crash met 5 requests and 3 lines of a guest
+virtax called no server dead
+leader: ctl-1 before, ctl-3 after
+FAIL: 8 of 8 machines went on; no_new_machine
+Something is wrong with this run itself (no_new_machine). So none of its machines counts as one that went on, and all of them stay in every count below
+
+run run-28, ordered as run-28, as planned
+machine 1 on worker-2, moved there from worker-3, 71.8 s old: PASS crash_survived; confirmed 173 (44 before the order to crash, 52 until the panic was seen), on its disk 173; marker True; silent for 5.4 s
+  longest time without an answer at the crash of server 1: 5365 ms, server 2: 5365 ms, server 3: 5365 ms
+machine 2 on worker-2, 78.3 s old: PASS crash_survived; confirmed 184 (52 before the order to crash, 61 until the panic was seen), on its disk 184; marker True; silent for 5.3 s
+  longest time without an answer at the crash of server 1: 5272 ms, server 2: 5272 ms, server 3: 5272 ms
+machine 3 on worker-3, 73.2 s old: PASS crash_survived; confirmed 171 (48 before the order to crash, 53 until the panic was seen), on its disk 171; marker True; silent for 6.6 s
+  longest time without an answer at the crash of server 1: 6559 ms, server 2: 6559 ms, server 3: 6559 ms
+machine 4 on worker-3, 73.0 s old: PASS crash_survived; confirmed 203 (65 before the order to crash, 71 until the panic was seen), on its disk 203; marker True; silent for 4.5 s
+  longest time without an answer at the crash of server 1: 4508 ms, server 2: 4508 ms, server 3: 4508 ms
+machine 5 on worker-2, 71.3 s old: PASS crash_survived; confirmed 173 (47 before the order to crash, 54 until the panic was seen), on its disk 173; marker True; silent for 5.5 s
+  longest time without an answer at the crash of server 1: 5477 ms, server 2: 5477 ms, server 3: 5477 ms
+machine 6 on worker-2, made from a point, 60.4 s old: PASS crash_survived; confirmed 177 (48 before the order to crash, 56 until the panic was seen), on its disk 177; marker True; silent for 5.3 s
+  longest time without an answer at the crash of server 1: 5291 ms, server 2: 5291 ms, server 3: 5291 ms
+machine 7 on worker-3, 67.3 s old: PASS crash_survived; confirmed 185 (55 before the order to crash, 61 until the panic was seen), on its disk 185; marker True; silent for 4.7 s
+  longest time without an answer at the crash of server 1: 4679 ms, server 2: 4679 ms, server 3: 4679 ms
+machine 8 on worker-3, 64.8 s old: PASS crash_survived; confirmed 191 (58 before the order to crash, 64 until the panic was seen), on its disk 191; marker True; silent for 4.7 s
+  longest time without an answer at the crash of server 1: 4703 ms, server 2: 4703 ms, server 3: 4703 ms
+planned, in seconds after the first crash: server 3 0, server 1 0.2, server 2 2
+one more machine on worker-3: it ran 5.0 s after the order, and it answered
+server 1: crashed after 101.5 s, came back by second_linux
+server 2: crashed after 104.4 s, came back by second_linux
+server 3: crashed after 100.3 s, came back by second_linux
+last panic 2.08 s, leader 28.69 s, server 1 login 7.72 s, server 1 virtax 8.09 s, server 2 login 24.28 s, server 2 virtax 25.03 s, server 3 login 24.3 s, server 3 virtax 24.91 s
+the crash met 6 requests and 2 lines of a guest
+virtax called no server dead
+leader: ctl-3 before, ctl-1 after
+PASS: 8 of 8 machines went on
+
+run run-29, ordered as run-29, as planned
+machine 1 on worker-2, moved there from worker-3, 68.2 s old: PASS crash_survived; confirmed 179 (49 before the order to crash, 57 until the panic was seen), on its disk 179; marker True; silent for 5.0 s
+  longest time without an answer at the crash of server 1: 4959 ms, server 2: 4959 ms, server 3: 4959 ms
+machine 2 on worker-2, 74.4 s old: PASS crash_survived; confirmed 167 (44 before the order to crash, 50 until the panic was seen), on its disk 167; marker True; silent for 3.2 s
+  longest time without an answer at the crash of server 1: 3247 ms, server 2: 3247 ms, server 3: 1670 ms
+machine 3 on worker-3, 75.5 s old: PASS crash_survived; confirmed 261 (64 before the order to crash, 114 until the panic was seen), on its disk 261; marker True; silent for 5.7 s
+  longest time without an answer at the crash of server 1: 5714 ms, server 2: 5714 ms, server 3: 5714 ms
+machine 4 on worker-3, 74.8 s old: PASS crash_survived; confirmed 211 (48 before the order to crash, 81 until the panic was seen), on its disk 211; marker True; silent for 5.7 s
+  longest time without an answer at the crash of server 1: 5707 ms, server 2: 5707 ms, server 3: 5707 ms
+machine 5 on worker-2, 67.3 s old: PASS crash_survived; confirmed 172 (52 before the order to crash, 60 until the panic was seen), on its disk 172; marker True; silent for 4.9 s
+  longest time without an answer at the crash of server 1: 4899 ms, server 2: 4899 ms, server 3: 4899 ms
+machine 6 on worker-2, made from a point, 57.7 s old: PASS crash_survived; confirmed 171 (42 before the order to crash, 49 until the panic was seen), on its disk 171; marker True; silent for 3.8 s
+  longest time without an answer at the crash of server 1: 3825 ms, server 2: 3825 ms, server 3: 3825 ms
+machine 7 on worker-3, 69.3 s old: PASS crash_survived; confirmed 258 (54 before the order to crash, 98 until the panic was seen), on its disk 258; marker True; silent for 5.7 s
+  longest time without an answer at the crash of server 1: 5740 ms, server 2: 5740 ms, server 3: 5740 ms
+machine 8 on worker-3, 66.9 s old: PASS crash_survived; confirmed 211 (46 before the order to crash, 80 until the panic was seen), on its disk 211; marker True; silent for 5.7 s
+  longest time without an answer at the crash of server 1: 5741 ms, server 2: 5741 ms, server 3: 5741 ms
+planned, in seconds after the first crash: server 2 0, server 1 1.2, server 3 3.9
+one more machine on worker-3: it ran 4.6 s after the order, and it answered
+server 1: crashed after 101.3 s, came back by second_linux
+server 2: crashed after 99.2 s, came back by second_linux
+server 3: crashed after 101.8 s, came back by second_linux
+last panic 4.03 s, leader 17.43 s, server 1 login 6.25 s, server 1 virtax 6.57 s, server 2 login 22.44 s, server 2 virtax 24.09 s, server 3 login 16.03 s, server 3 virtax 17.31 s
+the crash met 6 requests and 2 lines of a guest
+virtax called no server dead
+leader: ctl-1 before, ctl-1 after
+PASS: 8 of 8 machines went on
+
+run run-3, ordered as run-3, as planned
+machine 1 on worker-2, moved there from worker-3, 73.8 s old: PASS crash_survived; confirmed 231 (45 before the order to crash, 163 until the panic was seen), on its disk 231; marker True; silent for 3.8 s
+  longest time without an answer at the crash of server 1: 3804 ms, server 2: 2625 ms, server 3: 69 ms
+machine 2 on worker-2, 80.2 s old: PASS crash_survived; confirmed 288 (45 before the order to crash, 209 until the panic was seen), on its disk 288; marker True; silent for 3.4 s
+  longest time without an answer at the crash of server 1: 3394 ms, server 2: 2624 ms, server 3: 54 ms
+machine 3 on worker-3, 73.4 s old: PASS crash_survived; confirmed 117 (47 before the order to crash, 52 until the panic was seen), on its disk 117; marker True; silent for 3.9 s
+  longest time without an answer at the crash of server 1: 3877 ms, server 2: 760 ms, server 3: 3617 ms
+machine 4 on worker-3, 72.8 s old: PASS crash_survived; confirmed 147 (73 before the order to crash, 80 until the panic was seen), on its disk 147; marker True; silent for 4.3 s
+  longest time without an answer at the crash of server 1: 3541 ms, server 2: 4340 ms, server 3: 4340 ms
+machine 5 on worker-2, 72.7 s old: PASS crash_survived; confirmed 219 (41 before the order to crash, 154 until the panic was seen), on its disk 219; marker True; silent for 3.6 s
+  longest time without an answer at the crash of server 1: 3632 ms, server 2: 3584 ms, server 3: 58 ms
+machine 6 on worker-2, made from a point, 62.6 s old: PASS crash_survived; confirmed 286 (54 before the order to crash, 212 until the panic was seen), on its disk 286; marker True; silent for 3.7 s
+  longest time without an answer at the crash of server 1: 3442 ms, server 2: 3678 ms, server 3: 60 ms
+machine 7 on worker-3, 67.2 s old: PASS crash_survived; confirmed 121 (46 before the order to crash, 52 until the panic was seen), on its disk 121; marker True; silent for 4.4 s
+  longest time without an answer at the crash of server 1: 3801 ms, server 2: 4395 ms, server 3: 4395 ms
+machine 8 on worker-3, 64.2 s old: PASS crash_survived; confirmed 131 (58 before the order to crash, 65 until the panic was seen), on its disk 131; marker True; silent for 4.9 s
+  longest time without an answer at the crash of server 1: 3614 ms, server 2: 4872 ms, server 3: 4872 ms
+planned, in seconds after the first crash: server 3 0, server 2 4.4, server 1 11.5
+one more machine on worker-2: it ran 4.4 s after the order, and it answered
+server 1: crashed after 122.2 s, came back by second_linux
+server 2: crashed after 112.8 s, came back by second_linux
+server 3: crashed after 109.5 s, came back by second_linux
+last panic 11.82 s, leader 18.42 s, server 1 login 17.47 s, server 1 virtax 17.77 s, server 2 login 14.9 s, server 2 virtax 16.23 s, server 3 login 18.52 s, server 3 virtax 19.29 s
+the crash met 4 requests and 4 lines of a guest
+virtax called no server dead
+leader: ctl-1 before, ctl-1 after
+PASS: 8 of 8 machines went on
+
+run run-30, ordered as run-30, as planned
+machine 1 on worker-2, moved there from worker-3, 70.7 s old: PASS crash_survived; confirmed 221 (43 before the order to crash, 88 until the panic was seen), on its disk 221; marker True; silent for 4.3 s
+  longest time without an answer at the crash of server 1: 4273 ms, server 2: 3404 ms, server 3: 72 ms
+machine 2 on worker-2, 76.9 s old: PASS crash_survived; confirmed 263 (59 before the order to crash, 124 until the panic was seen), on its disk 263; marker True; silent for 5.0 s
+  longest time without an answer at the crash of server 1: 3878 ms, server 2: 5026 ms, server 3: 54 ms
+machine 3 on worker-3, 72.1 s old: PASS crash_survived; confirmed 191 (49 before the order to crash, 55 until the panic was seen), on its disk 191; marker True; silent for 4.0 s
+  longest time without an answer at the crash of server 1: 3980 ms, server 2: 3604 ms, server 3: 3604 ms
+machine 4 on worker-3, 72.2 s old: PASS crash_survived; confirmed 213 (63 before the order to crash, 67 until the panic was seen), on its disk 213; marker True; silent for 3.7 s
+  longest time without an answer at the crash of server 1: 3662 ms, server 2: 3627 ms, server 3: 3627 ms
+machine 5 on worker-2, 70.4 s old: PASS crash_survived; confirmed 237 (43 before the order to crash, 90 until the panic was seen), on its disk 237; marker True; silent for 4.0 s
+  longest time without an answer at the crash of server 1: 2476 ms, server 2: 4038 ms, server 3: 77 ms
+machine 6 on worker-2, made from a point, 59.4 s old: PASS crash_survived; confirmed 263 (53 before the order to crash, 122 until the panic was seen), on its disk 263; marker True; silent for 4.5 s
+  longest time without an answer at the crash of server 1: 3856 ms, server 2: 4539 ms, server 3: 44 ms
+machine 7 on worker-3, 66.6 s old: PASS crash_survived; confirmed 203 (61 before the order to crash, 66 until the panic was seen), on its disk 203; marker True; silent for 4.6 s
+  longest time without an answer at the crash of server 1: 3713 ms, server 2: 4624 ms, server 3: 4624 ms
+machine 8 on worker-3, 64.4 s old: PASS crash_survived; confirmed 223 (66 before the order to crash, 72 until the panic was seen), on its disk 223; marker True; silent for 3.8 s
+  longest time without an answer at the crash of server 1: 3779 ms, server 2: 3569 ms, server 3: 3569 ms
+planned, in seconds after the first crash: server 3 0, server 2 1.7, server 1 25
+one more machine on worker-2: it ran 4.4 s after the order, and it answered
+server 1: crashed after 125.0 s, came back by second_linux
+server 2: crashed after 102.8 s, came back by second_linux
+server 3: crashed after 102.3 s, came back by second_linux
+last panic 25.22 s, leader 31.63 s, server 1 login 29.81 s, server 1 virtax 30.18 s, server 2 login 27.16 s, server 2 virtax 27.61 s, server 3 login 27.09 s, server 3 virtax 27.52 s
+the crash met 6 requests and 2 lines of a guest
+virtax called no server dead
+leader: ctl-1 before, ctl-3 after
+PASS: 8 of 8 machines went on
+
+run run-4, ordered as run-4, as planned
+machine 1 on worker-2, moved there from worker-3, 69.9 s old: PASS crash_survived; confirmed 183 (44 before the order to crash, 50 until the panic was seen), on its disk 183; marker True; silent for 5.6 s
+  longest time without an answer at the crash of server 1: 3727 ms, server 2: 5591 ms, server 3: 3727 ms
+machine 2 on worker-2, 76.3 s old: PASS crash_survived; confirmed 197 (48 before the order to crash, 57 until the panic was seen), on its disk 197; marker True; silent for 4.5 s
+  longest time without an answer at the crash of server 1: 2614 ms, server 2: 4475 ms, server 3: 2614 ms
+machine 3 on worker-3, 96.3 s old: PASS crash_survived; confirmed 623 (45 before the order to crash, 534 until the panic was seen), on its disk 623; marker True; silent for 5.3 s
+  longest time without an answer at the crash of server 1: 5309 ms, server 2: 115 ms, server 3: 5309 ms
+machine 4 on worker-3, 96.6 s old: PASS crash_survived; confirmed 761 (60 before the order to crash, 667 until the panic was seen), on its disk 761; marker True; silent for 5.2 s
+  longest time without an answer at the crash of server 1: 5250 ms, server 2: 108 ms, server 3: 5250 ms
+machine 5 on worker-2, 69.2 s old: PASS crash_survived; confirmed 191 (48 before the order to crash, 54 until the panic was seen), on its disk 191; marker True; silent for 4.4 s
+  longest time without an answer at the crash of server 1: 3016 ms, server 2: 4434 ms, server 3: 3016 ms
+machine 6 on worker-2, made from a point, 58.4 s old: PASS crash_survived; confirmed 201 (50 before the order to crash, 57 until the panic was seen), on its disk 201; marker True; silent for 3.6 s
+  longest time without an answer at the crash of server 1: 2358 ms, server 2: 3626 ms, server 3: 514 ms
+machine 7 on worker-3, 90.0 s old: PASS crash_survived; confirmed 651 (51 before the order to crash, 554 until the panic was seen), on its disk 651; marker True; silent for 5.3 s
+  longest time without an answer at the crash of server 1: 5318 ms, server 2: 111 ms, server 3: 5318 ms
+machine 8 on worker-3, 87.7 s old: PASS crash_survived; confirmed 820 (59 before the order to crash, 727 until the panic was seen), on its disk 820; marker True; silent for 5.3 s
+  longest time without an answer at the crash of server 1: 5263 ms, server 2: 71 ms, server 3: 5263 ms
+planned, in seconds after the first crash: server 2 0, server 1 21.1, server 3 23.5
+one more machine on worker-3: it ran 4.9 s after the order, and it answered
+server 1: crashed after 123.3 s, came back by second_linux
+server 2: crashed after 104.4 s, came back by second_linux
+server 3: crashed after 126.8 s, came back by second_linux
+last panic 23.71 s, leader 30.06 s, server 1 login 27.03 s, server 1 virtax 27.38 s, server 2 login 25.86 s, server 2 virtax 26.44 s, server 3 login 43.45 s, server 3 virtax 44.27 s
+the crash met 4 requests and 4 lines of a guest
+virtax called no server dead
+leader: ctl-3 before, ctl-2 after
+PASS: 8 of 8 machines went on
+
+run run-5, ordered as run-5, as planned
+machine 1 on worker-2, moved there from worker-3, 94.1 s old: PASS crash_survived; confirmed 665 (56 before the order to crash, 552 until the panic was seen), on its disk 665; marker True; silent for 3.9 s
+  longest time without an answer at the crash of server 1: 3403 ms, server 2: 3921 ms, server 3: 67 ms
+machine 2 on worker-2, 100.4 s old: PASS crash_survived; confirmed 577 (52 before the order to crash, 468 until the panic was seen), on its disk 577; marker True; silent for 4.3 s
+  longest time without an answer at the crash of server 1: 3681 ms, server 2: 4290 ms, server 3: 72 ms
+machine 3 on worker-3, 73.7 s old: PASS crash_survived; confirmed 406 (64 before the order to crash, 71 until the panic was seen), on its disk 406; marker True; silent for 4.2 s
+  longest time without an answer at the crash of server 1: 3620 ms, server 2: 57 ms, server 3: 4243 ms
+machine 4 on worker-3, 73.7 s old: PASS crash_survived; confirmed 357 (47 before the order to crash, 53 until the panic was seen), on its disk 357; marker True; silent for 4.0 s
+  longest time without an answer at the crash of server 1: 3984 ms, server 2: 74 ms, server 3: 3123 ms
+machine 5 on worker-2, 93.7 s old: PASS crash_survived; confirmed 674 (58 before the order to crash, 560 until the panic was seen), on its disk 674; marker True; silent for 4.3 s
+  longest time without an answer at the crash of server 1: 3412 ms, server 2: 4334 ms, server 3: 76 ms
+machine 6 on worker-2, made from a point, 82.2 s old: PASS crash_survived; confirmed 571 (50 before the order to crash, 464 until the panic was seen), on its disk 571; marker True; silent for 4.0 s
+  longest time without an answer at the crash of server 1: 3602 ms, server 2: 3981 ms, server 3: 77 ms
+machine 7 on worker-3, 67.8 s old: PASS crash_survived; confirmed 405 (56 before the order to crash, 62 until the panic was seen), on its disk 405; marker True; silent for 3.8 s
+  longest time without an answer at the crash of server 1: 3626 ms, server 2: 51 ms, server 3: 3766 ms
+machine 8 on worker-3, 65.3 s old: PASS crash_survived; confirmed 353 (43 before the order to crash, 49 until the panic was seen), on its disk 353; marker True; silent for 3.9 s
+  longest time without an answer at the crash of server 1: 3911 ms, server 2: 72 ms, server 3: 3793 ms
+planned, in seconds after the first crash: server 3 0, server 1 10.9, server 2 23.4
+one more machine on worker-2: it ran 4.5 s after the order, and it answered
+server 1: crashed after 119.2 s, came back by second_linux
+server 2: crashed after 130.6 s, came back by second_linux
+server 3: crashed after 109.3 s, came back by second_linux
+last panic 23.83 s, leader 25.16 s, server 1 login 25.39 s, server 1 virtax 25.63 s, server 2 login 35.64 s, server 2 virtax 37.11 s, server 3 login 25.75 s, server 3 virtax 26.15 s
+the crash met 6 requests and 2 lines of a guest
+virtax called no server dead
+leader: ctl-2 before, ctl-3 after
+PASS: 8 of 8 machines went on
+
+run run-6, ordered as run-6, as planned
+machine 1 on worker-2, moved there from worker-3, 70.2 s old: PASS crash_survived; confirmed 396 (58 before the order to crash, 64 until the panic was seen), on its disk 396; marker True; silent for 3.0 s
+  longest time without an answer at the crash of server 1: 2030 ms, server 2: 3050 ms, server 3: 3050 ms
+machine 2 on worker-2, 77.0 s old: PASS crash_survived; confirmed 357 (48 before the order to crash, 53 until the panic was seen), on its disk 357; marker True; silent for 3.0 s
+  longest time without an answer at the crash of server 1: 2084 ms, server 2: 2994 ms, server 3: 2994 ms
+machine 3 on worker-3, 75.6 s old: PASS crash_survived; confirmed 412 (49 before the order to crash, 122 until the panic was seen), on its disk 412; marker True; silent for 3.5 s
+  longest time without an answer at the crash of server 1: 2067 ms, server 2: 76 ms, server 3: 3455 ms
+machine 4 on worker-3, 76.0 s old: PASS crash_survived; confirmed 371 (44 before the order to crash, 104 until the panic was seen), on its disk 371; marker True; silent for 3.5 s
+  longest time without an answer at the crash of server 1: 2047 ms, server 2: 65 ms, server 3: 3466 ms
+machine 5 on worker-2, 69.9 s old: PASS crash_survived; confirmed 385 (50 before the order to crash, 57 until the panic was seen), on its disk 385; marker True; silent for 3.1 s
+  longest time without an answer at the crash of server 1: 2131 ms, server 2: 3075 ms, server 3: 3075 ms
+machine 6 on worker-2, made from a point, 58.6 s old: PASS crash_survived; confirmed 349 (50 before the order to crash, 55 until the panic was seen), on its disk 349; marker True; silent for 3.8 s
+  longest time without an answer at the crash of server 1: 2059 ms, server 2: 3778 ms, server 3: 3778 ms
+machine 7 on worker-3, 69.4 s old: PASS crash_survived; confirmed 413 (49 before the order to crash, 125 until the panic was seen), on its disk 413; marker True; silent for 3.4 s
+  longest time without an answer at the crash of server 1: 2077 ms, server 2: 59 ms, server 3: 3421 ms
+machine 8 on worker-3, 67.1 s old: PASS crash_survived; confirmed 369 (46 before the order to crash, 104 until the panic was seen), on its disk 369; marker True; silent for 3.4 s
+  longest time without an answer at the crash of server 1: 2066 ms, server 2: 71 ms, server 3: 3403 ms
+planned, in seconds after the first crash: server 2 0, server 3 2.1, server 1 23.4
+one more machine on worker-2: it ran 4.5 s after the order, and it answered
+server 1: crashed after 130.8 s, came back by second_linux
+server 2: crashed after 105.1 s, came back by second_linux
+server 3: crashed after 108.3 s, came back by second_linux
+last panic 23.7 s, leader 28.88 s, server 1 login 28.49 s, server 1 virtax 28.75 s, server 2 login 25.08 s, server 2 virtax 25.39 s, server 3 login 25.09 s, server 3 virtax 25.36 s
+the crash met 6 requests and 2 lines of a guest
+virtax called no server dead
+leader: ctl-3 before, ctl-2 after
+PASS: 8 of 8 machines went on
+
+run run-7, ordered as run-7, as planned
+machine 1 on worker-2, moved there from worker-3, 82.0 s old: PASS crash_survived; confirmed 563 (51 before the order to crash, 472 until the panic was seen), on its disk 563; marker True; silent for 6.2 s
+  longest time without an answer at the crash of server 1: 6236 ms, server 2: 6236 ms, server 3: 67 ms
+machine 2 on worker-2, 88.6 s old: PASS crash_survived; confirmed 457 (48 before the order to crash, 354 until the panic was seen), on its disk 457; marker True; silent for 5.3 s
+  longest time without an answer at the crash of server 1: 5259 ms, server 2: 5259 ms, server 3: 86 ms
+machine 3 on worker-3, 73.0 s old: PASS crash_survived; confirmed 149 (67 before the order to crash, 74 until the panic was seen), on its disk 149; marker True; silent for 5.7 s
+  longest time without an answer at the crash of server 1: 2327 ms, server 2: 2327 ms, server 3: 5713 ms
+machine 4 on worker-3, 73.9 s old: PASS crash_survived; confirmed 141 (52 before the order to crash, 57 until the panic was seen), on its disk 141; marker True; silent for 4.0 s
+  longest time without an answer at the crash of server 1: 2265 ms, server 2: 2265 ms, server 3: 4030 ms
+machine 5 on worker-2, 81.0 s old: PASS crash_survived; confirmed 566 (53 before the order to crash, 466 until the panic was seen), on its disk 566; marker True; silent for 5.8 s
+  longest time without an answer at the crash of server 1: 5835 ms, server 2: 5835 ms, server 3: 76 ms
+machine 6 on worker-2, made from a point, 70.6 s old: PASS crash_survived; confirmed 447 (42 before the order to crash, 350 until the panic was seen), on its disk 447; marker True; silent for 6.4 s
+  longest time without an answer at the crash of server 1: 6399 ms, server 2: 6399 ms, server 3: 89 ms
+machine 7 on worker-3, 67.4 s old: PASS crash_survived; confirmed 137 (51 before the order to crash, 57 until the panic was seen), on its disk 137; marker True; silent for 4.0 s
+  longest time without an answer at the crash of server 1: 2242 ms, server 2: 2242 ms, server 3: 3997 ms
+machine 8 on worker-3, 64.4 s old: PASS crash_survived; confirmed 133 (50 before the order to crash, 55 until the panic was seen), on its disk 133; marker True; silent for 4.1 s
+  longest time without an answer at the crash of server 1: 2315 ms, server 2: 2315 ms, server 3: 4068 ms
+planned, in seconds after the first crash: server 3 0, server 2 12.3, server 1 13
+one more machine on worker-3: it ran 4.9 s after the order, and it answered
+server 1: crashed after 113.0 s, came back by second_linux
+server 2: crashed after 114.6 s, came back by second_linux
+server 3: crashed after 101.1 s, came back by second_linux
+last panic 13.21 s, leader 21.47 s, server 1 login 18.05 s, server 1 virtax 18.39 s, server 2 login 32.69 s, server 2 virtax 33.35 s, server 3 login 18.32 s, server 3 virtax 19.13 s
+the crash met 6 requests and 2 lines of a guest
+virtax called no server dead
+leader: ctl-2 before, ctl-1 after
+PASS: 8 of 8 machines went on
+
+run run-8, ordered as run-8, as planned
+machine 1 on worker-2, moved there from worker-3, 119.8 s old: PASS crash_survived; confirmed 1362 (57 before the order to crash, 1266 until the panic was seen), on its disk 1362; marker True; silent for 4.2 s
+  longest time without an answer at the crash of server 1: 3407 ms, server 2: 4248 ms, server 3: 54 ms
+machine 2 on worker-2, 126.3 s old: PASS crash_survived; confirmed 1135 (49 before the order to crash, 1028 until the panic was seen), on its disk 1135; marker True; silent for 2.6 s
+  longest time without an answer at the crash of server 1: 3756 ms, server 2: 2636 ms, server 3: 68 ms
+machine 3 on worker-3, 73.2 s old: PASS crash_survived; confirmed 455 (67 before the order to crash, 73 until the panic was seen), on its disk 455; marker True; silent for 4.7 s
+  longest time without an answer at the crash of server 1: 2570 ms, server 2: 105 ms, server 3: 4698 ms
+machine 4 on worker-3, 73.2 s old: PASS crash_survived; confirmed 421 (49 before the order to crash, 56 until the panic was seen), on its disk 421; marker True; silent for 4.6 s
+  longest time without an answer at the crash of server 1: 2903 ms, server 2: 120 ms, server 3: 4628 ms
+machine 5 on worker-2, 119.7 s old: PASS crash_survived; confirmed 1374 (54 before the order to crash, 1266 until the panic was seen), on its disk 1374; marker True; silent for 3.3 s
+  longest time without an answer at the crash of server 1: 3361 ms, server 2: 3319 ms, server 3: 56 ms
+machine 6 on worker-2, made from a point, 108.4 s old: PASS crash_survived; confirmed 1151 (56 before the order to crash, 1043 until the panic was seen), on its disk 1151; marker True; silent for 4.1 s
+  longest time without an answer at the crash of server 1: 3773 ms, server 2: 4060 ms, server 3: 74 ms
+machine 7 on worker-3, 67.4 s old: PASS crash_survived; confirmed 444 (56 before the order to crash, 64 until the panic was seen), on its disk 444; marker True; silent for 4.9 s
+  longest time without an answer at the crash of server 1: 2702 ms, server 2: 107 ms, server 3: 4892 ms
+machine 8 on worker-3, 64.8 s old: PASS crash_survived; confirmed 415 (43 before the order to crash, 48 until the panic was seen), on its disk 415; marker True; silent for 3.8 s
+  longest time without an answer at the crash of server 1: 3230 ms, server 2: 123 ms, server 3: 3827 ms
+planned, in seconds after the first crash: server 3 0, server 1 22, server 2 49.7
+one more machine on worker-3: it ran 4.9 s after the order, and it answered
+server 1: crashed after 123.3 s, came back by second_linux
+server 2: crashed after 152.3 s, came back by second_linux
+server 3: crashed after 100.2 s, came back by second_linux
+last panic 50.1 s, leader 51.33 s, server 1 login 52.07 s, server 1 virtax 52.28 s, server 2 login 63.87 s, server 2 virtax 64.19 s, server 3 login 52.21 s, server 3 virtax 52.74 s
+the crash met 5 requests and 3 lines of a guest
+virtax called no server dead
+leader: ctl-1 before, ctl-3 after
+PASS: 8 of 8 machines went on
+
+run run-9, ordered as run-9, as planned
+machine 1 on worker-2, moved there from worker-3, 70.6 s old: PASS crash_survived; confirmed 189 (52 before the order to crash, 69 until the panic was seen), on its disk 189; marker True; silent for 5.0 s
+  longest time without an answer at the crash of server 1: 4954 ms, server 2: 4954 ms, server 3: 4954 ms
+machine 2 on worker-2, 76.6 s old: PASS crash_survived; confirmed 205 (56 before the order to crash, 78 until the panic was seen), on its disk 205; marker True; silent for 5.0 s
+  longest time without an answer at the crash of server 1: 4960 ms, server 2: 4960 ms, server 3: 4960 ms
+machine 3 on worker-3, 73.1 s old: PASS crash_survived; confirmed 189 (46 before the order to crash, 52 until the panic was seen), on its disk 189; marker True; silent for 4.2 s
+  longest time without an answer at the crash of server 1: 4235 ms, server 2: 4235 ms, server 3: 4235 ms
+machine 4 on worker-3, 73.1 s old: PASS crash_survived; confirmed 209 (58 before the order to crash, 64 until the panic was seen), on its disk 209; marker True; silent for 5.2 s
+  longest time without an answer at the crash of server 1: 5162 ms, server 2: 5162 ms, server 3: 5162 ms
+machine 5 on worker-2, 68.5 s old: PASS crash_survived; confirmed 195 (55 before the order to crash, 73 until the panic was seen), on its disk 195; marker True; silent for 4.7 s
+  longest time without an answer at the crash of server 1: 4732 ms, server 2: 4732 ms, server 3: 4732 ms
+machine 6 on worker-2, made from a point, 58.8 s old: PASS crash_survived; confirmed 211 (68 before the order to crash, 91 until the panic was seen), on its disk 211; marker True; silent for 6.8 s
+  longest time without an answer at the crash of server 1: 6816 ms, server 2: 6816 ms, server 3: 6816 ms
+machine 7 on worker-3, 67.2 s old: PASS crash_survived; confirmed 189 (45 before the order to crash, 51 until the panic was seen), on its disk 189; marker True; silent for 5.1 s
+  longest time without an answer at the crash of server 1: 5144 ms, server 2: 5144 ms, server 3: 5144 ms
+machine 8 on worker-3, 64.8 s old: PASS crash_survived; confirmed 195 (50 before the order to crash, 58 until the panic was seen), on its disk 195; marker True; silent for 5.1 s
+  longest time without an answer at the crash of server 1: 5144 ms, server 2: 5144 ms, server 3: 5144 ms
+planned, in seconds after the first crash: server 3 0, server 2 0.5, server 1 2.1
+one more machine on worker-3: it ran 4.9 s after the order, and it answered
+server 1: crashed after 102.4 s, came back by second_linux
+server 2: crashed after 103.1 s, came back by second_linux
+server 3: crashed after 101.5 s, came back by second_linux
+last panic 2.29 s, leader 23.33 s, server 1 login 7.19 s, server 1 virtax 7.58 s, server 2 login 21.03 s, server 2 virtax 21.86 s, server 3 login 21.92 s, server 3 virtax 22.69 s
+the crash met 5 requests and 3 lines of a guest
+virtax called no server dead
+leader: ctl-3 before, ctl-1 after
+PASS: 8 of 8 machines went on
+
+FACT {"id": "cluster-spread-ours-0c6fcfa0f832-runs", "value": 30, "unit": "runs", "n": 30, "worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-ours-0c6fcfa0f832"}
+FACT {"id": "cluster-spread-ours-0c6fcfa0f832-went-on", "value": 232, "unit": "machines", "n": 240, "worst": 0, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-ours-0c6fcfa0f832"}
+FACT {"id": "cluster-spread-ours-0c6fcfa0f832-marker-kept", "value": 232, "unit": "machines", "n": 240, "worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-ours-0c6fcfa0f832"}
+FACT {"id": "cluster-spread-ours-0c6fcfa0f832-disks-read", "value": 232, "unit": "machines", "n": 240, "worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-ours-0c6fcfa0f832"}
+FACT {"id": "cluster-spread-ours-0c6fcfa0f832-confirmed-on-disk", "value": 86393, "unit": "writes", "n": 91514, "worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-ours-0c6fcfa0f832"}
+FACT {"id": "cluster-spread-ours-0c6fcfa0f832-confirmed-before-on-disk", "value": 54219, "unit": "writes", "n": 58643, "worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-ours-0c6fcfa0f832"}
+FACT {"id": "cluster-spread-ours-0c6fcfa0f832-confirmed-before-order-on-disk", "value": 12085, "unit": "writes", "n": 12506, "worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-ours-0c6fcfa0f832"}
+FACT {"id": "cluster-spread-ours-0c6fcfa0f832-met-request", "value": 163, "unit": "machines", "n": 240, "worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-ours-0c6fcfa0f832"}
+FACT {"id": "cluster-spread-ours-0c6fcfa0f832-met-guest-line", "value": 69, "unit": "machines", "n": 240, "worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-ours-0c6fcfa0f832"}
+FACT {"id": "cluster-spread-ours-0c6fcfa0f832-new-answered", "value": 29, "unit": "machines", "n": 30, "worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-ours-0c6fcfa0f832"}
+FACT {"id": "cluster-spread-ours-0c6fcfa0f832-new-ready-s", "value": 4.6, "unit": "seconds", "n": 29, "worst": 5.6, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-ours-0c6fcfa0f832"}
+FACT {"id": "cluster-spread-ours-0c6fcfa0f832-called-dead", "value": 2, "unit": "servers", "n": 90, "worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-ours-0c6fcfa0f832"}
+FACT {"id": "cluster-spread-ours-0c6fcfa0f832-pause-at-a-crash-s", "value": 3.6, "unit": "seconds", "n": 720, "worst": 8.2, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-ours-0c6fcfa0f832"}
+FACT {"id": "cluster-spread-ours-0c6fcfa0f832-silent-s", "value": 4.3, "unit": "seconds", "n": 232, "worst": 8.2, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-ours-0c6fcfa0f832"}
+FACT {"id": "cluster-spread-ours-0c6fcfa0f832-wrote-s", "value": 5.3, "unit": "seconds", "n": 240, "worst": 56.8, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-ours-0c6fcfa0f832"}
+FACT {"id": "cluster-spread-ours-0c6fcfa0f832-last-panic-s", "value": 15.4, "unit": "seconds", "n": 30, "worst": 54.0, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-ours-0c6fcfa0f832"}
+FACT {"id": "cluster-spread-ours-0c6fcfa0f832-leader-s", "value": 24.2, "unit": "seconds", "n": 30, "worst": 55.1, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-ours-0c6fcfa0f832"}
+FACT {"id": "cluster-spread-ours-0c6fcfa0f832-machine-age-s", "value": 74.0, "unit": "seconds", "n": 240, "worst": 129.0, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-ours-0c6fcfa0f832"}
+FACT {"id": "cluster-spread-ours-0c6fcfa0f832-server-up-s", "value": 105.7, "unit": "seconds", "n": 90, "worst": 153.9, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-ours-0c6fcfa0f832"}
+FACT {"id": "cluster-spread-ours-0c6fcfa0f832-load-before", "value": 1.79, "unit": "load", "n": 30, "worst": 5.11, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "cluster-spread-ours-0c6fcfa0f832"}
