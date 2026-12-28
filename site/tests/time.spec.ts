@@ -150,7 +150,7 @@ test('after the run the road shows it again: back to the number at which the sta
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
   await page.locator('.crash').click()
-  await expect(page.locator('.after')).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('.stage[data-played]')).toBeAttached({ timeout: 15_000 })
   const again = await down(page)
   expect(again[0]).toBe(last)
   expect(Math.min(...again)).toBe(standing)

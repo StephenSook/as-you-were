@@ -509,6 +509,7 @@ set -- "$AYW_STATE/try-20260102T000000Z" {recorded} "$AYW_STATE/ours-20260102T00
             said += run.stdout + run.stderr
             if run.returncode:
                 break
+        self.summary = (folder / "summary").read_text() if (folder / "summary").exists() else ""
         return name, run.returncode, said
 
     def test_only_a_whole_new_round_of_this_checkout_is_green(self):
@@ -589,6 +590,33 @@ set -- "$AYW_STATE/try-20260102T000000Z" {recorded} "$AYW_STATE/ours-20260102T00
             self.assertEqual((step, got), ("./try --yes", code), said)
             self.assertNotIn("::notice", said)
         self.assertEqual(self.job("", True, event="schedule")[:2], ("./try check", 1))
+
+    def test_a_red_mark_says_what_the_judge_said(self):
+        """A sentence of ours once stood there for each round that ended with 1: that the machine of the control had not lost
+        everything. In run 52303743223 it had lost everything, and only the machine that was started anew fell silent later."""
+        later = HERE.parent.parent / "results/github-plain-0.1.24/job-5"
+        ours = 'cp -R "$4" "$3"; as_of "$3" "$tree"'
+        for what, script, published, ask, title, words in (
+                ("virtax alone, silent later", f'cp -R "{later}" "$1"; as_of "$1" "$tree"; exit 1', False, "", "a half failed",
+                 ["SILENT: none of 48 new connections to the machine was answered any more from 233 s to 265 s after the crash",
+                  "  plain virtax v0.1.24: connection silent, boot id different, value gone",
+                  "1 rounds with virtax v0.1.24: 0 lost everything, 0 did not, 1 silent later"]),
+                ("our build, asked for longer", f"{ours}; exit 1", True, "5", "our half failed",
+                 ["CARRIED ON As You Were on virtax v0.1.19: connection kept, boot id same, value kept",
+                  "1 rounds with our build of commit 365fe78ab60e, armed by a unit of the test: 1 carried on, 0 did not carry on"]),
+                ("no round", "exit 1", False, "", "a half failed", ["No round of this run is there."])):
+            with self.subTest(what):
+                step, code, said = self.job(script, published, ask=ask, event="schedule" if not ask else "workflow_dispatch")
+                self.assertEqual((step, code), ("./try --yes", 1), said)
+                for gone in ("One of the two was not so", "and it did not."):
+                    self.assertNotIn(gone, said + self.summary)
+                note = next(line for line in said.splitlines() if line.startswith("::error title=1"))
+                self.assertTrue(note.startswith(f"::error title=1, {title}::What ./try check says of the round:%0A"), note)
+                self.assertEqual([line for line in note.split("::", 2)[2].split("%0A") if line in words], words, note)
+                self.assertIn(f"./try ended with 1, {title}::What ./try check says of the round:\n```\n", self.summary)
+                for line in words:
+                    self.assertIn(f"\n{line}\n", self.summary)
+                self.assertTrue(self.summary.endswith("```\n"), self.summary)
 
     def test_a_long_look_plays_our_half_alone_also_on_the_slow_processor(self):
         ours, slow = 'cp -R "$4" "$3"; as_of "$3" "$tree"', "AMD EPYC 7763 64-Core Processor"

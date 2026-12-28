@@ -344,7 +344,7 @@
     font-size: calc(13px * var(--far));
   }
 
-  /* The links have a line of their own: with the words before them they are wider than the screen. */
+  /* The links have two lines of their own: with the words before them they are wider than the screen. */
   .space .ways {
     display: block;
   }

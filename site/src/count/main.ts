@@ -117,8 +117,7 @@ function finish(result: Result, hashes: Recording): void {
     ? `Line ${format(first.line)} ${first.reason} (${first.file === 'panics' ? 'panic times' : `caller ${first.file}`}).${malformed ? ` Lines with the wrong form: ${format(malformed)}.` : ''}`
     : `No. The caller got ${format(result.asks.lines)} lines by asking and ${format(result.listens.lines)} by listening, each once and in order, from one start of the machine.`
   // The buttons under it stay where they are when a shorter verdict comes.
-  if (!first) get('outcome').style.minHeight = `${verdict.offsetHeight}px`
-  if (again && verdict.getBoundingClientRect().top < 0) verdict.scrollIntoView({ block: 'nearest' })
+  if (!first) get('outcome').style.minHeight = `${get('outcome').offsetHeight}px`
 }
 
 function ask(request: Request): void {

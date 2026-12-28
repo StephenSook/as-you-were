@@ -32,7 +32,7 @@ from xml.sax.saxutils import escape
 ROOT = Path(__file__).resolve().parents[2]
 FONTS = Path(__file__).with_name("fonts")
 W, H, EDGE = 1600, 1000, 64
-# The three pictures of the front page are drawn a second time for a narrow screen, with two charts one below the other.
+# The four pictures of the front page are drawn a second time for a narrow screen, with what stands side by side one below the other.
 NARROW, SIDE = 720, 36
 
 # The colours of the project's page.
@@ -850,9 +850,9 @@ def how_picture(root):
         for file, name in places:
             need(name in read(root / file), f"{file} has no {name} any more: the drawing of a comeback has to change")
     title = "The Linux goes. The memory stays."
-    alt = ("A drawing in three columns: before, the panic, after. On top a caller has one connection to the server through all three, "
-           "with a pause at the panic. In the middle the server's Linux runs virtax while a second Linux waits, then it panics and "
-           "jumps, then the second Linux runs virtax. Below, one band of memory with the machines in it goes through all three.")
+    alt = ("A drawing in three parts: before, the panic, after. A caller has one connection to the server through all three, "
+           "with a pause at the panic. The server's Linux runs virtax while a second Linux waits, then it panics and "
+           "jumps, then the second Linux runs virtax. One band of memory with the machines in it goes through all three.")
     wide, gap = 456, 52
     at = [EDGE + i * (wide + gap) for i in range(3)]
     top, foot = 340, 678
@@ -888,8 +888,31 @@ def how_picture(root):
         inset = 28
         parts.append(box(x + inset, 790, wide - 2 * inset, 102, TEAL if runs else "none", stroke=TEAL, stroke_width="4", rx="6"))
         parts.append(text(x + wide / 2, 852, words, "big", fill=INK if runs else FROST, text_anchor="middle"))
-    parts.append(text(EDGE, 966, "When a check of the server fails, no machine goes on and it restarts as usual. docs/DESIGN.md names the code of each step.", "small"))
-    return svg(FROST, INK, title, alt, parts, ("Anybody", "Instrument Sans")), alt
+    foot = "When a check of the server fails, no machine goes on and it restarts as usual. docs/DESIGN.md names the code of each step."
+    parts.append(text(EDGE, 966, foot, "small"))
+
+    # On a narrow screen the time goes down. The caller's connection is a line on the left, and the memory a band on the right.
+    high, pitch, first = 304, 368, 330
+    left, beside, end = SIDE + 32, 366, NARROW - SIDE
+    band, floor = left + beside + 10, first + 3 * pitch - 24
+    small = [text(SIDE, 92, "The Linux goes.", "head less"), text(SIDE, 172, "The memory stays.", "head less"),
+             text(SIDE, 222, "How the machines of a server", "lead"), text(SIDE, 258, "outlive a panic of its Linux", "lead"),
+             box(band, first, end - band, floor - first + 60, INK, rx="10"), box(SIDE, floor, end - SIDE, 126, INK, rx="10"),
+             text(SIDE + 24, floor + 56, "Memory that both leave alone", "name", fill=f"{FROST};font-size:40px"),
+             text(SIDE + 24, floor + 98, "with the state of devices and open disk requests", "note", fill=f"{SOFT};font-size:24px")]
+    calls = ("a caller, connected", "no answer for a while", "the same connection")
+    for i, ((name, fill, ink, *blocks), said, words) in enumerate(zip(columns, calls, ("the machines run", "they stand still", "they run on"))):
+        y, waits = first + i * pitch, i == 1
+        small += [f'<path d="M{SIDE + 6} {y - 32 + 14 * waits}V{y + high + 28 - 12 * waits}" stroke="{INK}" stroke-width="8"{waits * ' stroke-dasharray="4 18"'}/>',
+                  text(left, y - 12, said, "note"), box(left, y, beside, high, fill, rx="10"), text(left + 22, y + 52, name, "name", fill=ink)]
+        for start, block in zip((94, 94 + 34 * len(blocks[0]) + 18), blocks):
+            small += [text(left + 22, y + start + n * 34, line, "tick", fill=ink) for n, line in enumerate(block)]
+        small += [box(band + 12, y + 12, end - band - 24, high - 24, "none" if waits else TEAL, stroke=TEAL, stroke_width="4", rx="6"),
+                  text((band + end) / 2, y + high / 2 + 9, words, "big", fill=f"{FROST if waits else INK};font-size:24px", text_anchor="middle")]
+    rows = textwrap.wrap(foot, 56, break_on_hyphens=False)
+    small += [text(SIDE, floor + 166 + i * 32, line, "small") for i, line in enumerate(rows)]
+    size = NARROW, floor + 166 + 32 * len(rows)
+    return svg(FROST, INK, title, alt, parts, ("Anybody", "Instrument Sans")), alt, svg(FROST, INK, title, alt, small, ("Anybody", "Instrument Sans"), size)
 
 
 def browser():
@@ -939,12 +962,12 @@ READ = "<!-- not a result: two sessions, read from their recordings -->"
 
 
 def readme_parts(r, alts, shown):
-    """What stands in the three places of the front page, from top to bottom. A narrow screen gets the narrow drawing."""
+    """What stands in the four places of the front page, from top to bottom. A narrow screen gets the narrow drawing."""
     def place(name, mark, *below):
-        image = f'<img alt="{escape(alts[name], {QUOTE: "&quot;"})}" src="docs/pictures/{name}.svg"> {mark}'
+        image = f'<img alt="{escape(alts[name], {QUOTE: "&quot;"})}" src="docs/pictures/{name}.svg"> {mark}'.rstrip()
         source = f'<source media="(max-width: 640px)" srcset="docs/pictures/{name}-narrow.svg">'
         return "\n".join([MARKS[0], "", "<picture>", source, image, "</picture>", "", *(line for words in below for line in (words, "")), MARKS[1]])
-    return [place("contrast", f"<!-- fact: {r.fact} -->"), place("commit", READ), place("silences", SUMMED, shown)]
+    return [place("contrast", f"<!-- fact: {r.fact} -->"), place("commit", READ), place("how", ""), place("silences", SUMMED, shown)]
 
 
 def put(readme, parts):
@@ -979,7 +1002,7 @@ def page(r, p, alts, elsewhere):
     files = "`caller.jsonl`, `guest.jsonl`, `tcp.jsonl`, `events.jsonl`, `meta.json`"
     return f"""# Pictures
 
-Made by `{command(r, p)}`, and not by hand. Each is there as SVG and, for posts, as PNG. `contrast`, `commit` and `silences` are there a second time for narrow screens: [`contrast-narrow.svg`](contrast-narrow.svg), [`commit-narrow.svg`](commit-narrow.svg) and [`silences-narrow.svg`](silences-narrow.svg). They say the same in shorter small print.
+Made by `{command(r, p)}`, and not by hand. Each is there as SVG and, for posts, as PNG. `contrast`, `commit`, `how` and `silences` are there a second time for narrow screens: [`contrast-narrow.svg`](contrast-narrow.svg), [`commit-narrow.svg`](commit-narrow.svg), [`how-narrow.svg`](how-narrow.svg) and [`silences-narrow.svg`](silences-narrow.svg). They say the same in shorter small print.
 
 ## contrast
 
@@ -1015,6 +1038,7 @@ What is not in it: the three rounds of virtax alone in the left column of the ta
 
 Also not in it, with As You Were:
 
+- The 3 crashes of [`results/rented-3`](../../results/rented-3/README.md) and the 100 of [`results/rented-4`](../../results/rented-4/README.md), with the release. On the rented server virtax alone was crashed beside the two builds that are drawn here, and not beside the release. So these crashes would have no line of virtax alone to stand against. The machine went on in 3 of 3 and in 100 of 100, and its caller heard nothing for 1,860 to 3,367 ms and for 1,842 to 3,535 ms. [`hundred-real`](#hundred-real) draws the 100. <!-- fact: rented-3-went-on-metal-de53afe1-de53afe1, rented-4-went-on-after-100, rented-3-silence-e-1, rented-3-silence-e-3, rented-4-silent-after-100 --> The crashes of `results/rented-5`, `results/rented-6` and `results/rented-7`, with later builds, are left out for the same reason.
 - {n(carried['n'])} judged crashes of `./try` on public computers of GitHub, with my build {carried['commit'][:12]}. `./try` writes files of another form, and most of these are only in the public runs. In {n(carried['value'])} of {n(carried['n'])} the machine and its caller's connection carried on, and {n(lost['value'])} of {n(lost['n'])} is lost: [`results/github-ours`](../../results/github-ours/README.md) lists them, and has the files of the lost one. In {n(short['value'])} of {n(short['n'])} that carried on I asked that connection only until {soonest['value']} to {latest['value']} s after the crash, so a loss as late as this one would not have shown there. <!-- fact: {", ".join(ELSEWHERE)} -->
 - Rounds in which I planted a fault, took a card away or left a part of mine out, and the machine did not go on: `results/rented-controls-1`, `results/rented-controls-2`, `results/late-monitor`, server 3 of `results/cluster-ours-one-normal`, `results/card-taken-away`.
 - Trials with programs that were still being changed. [`results/vx/orders.txt`](../../results/vx/orders.txt) lists them, with those in which a machine did not go on.

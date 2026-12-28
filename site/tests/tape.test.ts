@@ -27,15 +27,16 @@ test('a link leads to the silence, to the answer after it, or to a time of the r
 
 test('at each moment both sides are told, with the crashes at one place', () => {
   expect([200, 201, 899, 900].map((t) => here(run, t))).toEqual(['Answer 2', 'No answer for 1 of 700 ms', 'No answer for 699 of 700 ms', 'Answer 3'])
-  // 1,000 ms later on its own clock. After its last answer no other one comes.
+  // 1,000 ms later on its own clock. Its count began elsewhere, so no number of it stands beside the other one.
   expect([150, 200, 201, 1000].map((t) => there(run, t))).toEqual([
-    'virtax alone: answer 11', 'virtax alone: answer 12', 'virtax alone: the count stops at 12', 'virtax alone: the count stops at 12',
+    'virtax alone: still answering', 'virtax alone: still answering', 'virtax alone: no more answers', 'virtax alone: no more answers',
   ])
 })
 
 test('beside a moment stand the round, the build and the line of the raw file, for both sides', () => {
   const html = filesHtml(run, 'https://x.y/z', 899)
-  expect(html.replace(/<[^>]*>/g, '')).toBe('My change, an earlier build, 0123456789abcdef: ours/b-1, g.jsonl:6. virtax v0.1.19 alone: plain/d-1, g.jsonl:22.')
+  expect(html.replace(/<[^>]*>/g, '')).toBe('My change, an earlier build, 0123456789abcdef: ours/b-1, g.jsonl:6. virtax v0.1.19 alone, its last answer: plain/d-1, g.jsonl:22.')
+  expect(filesHtml(run, 'https://x.y/z', 150).replace(/<[^>]*>/g, '')).toMatch(/ virtax v0\.1\.19 alone: plain\/d-1, g\.jsonl:21\.$/)
   expect([...html.matchAll(/href="([^"]*)"/g)].map(([, href]) => href)).toEqual(['https://x.y/z/blob/abc/results/ours/b-1/judged/g.jsonl#L6', 'https://x.y/z/blob/def/results/plain/d-1/judged/g.jsonl#L22'])
   expect(filesHtml({ ...run, sample: true }, 'https://x.y/z', 899)).toMatch(/^Made-up sample\. Not a run\. /)
 })

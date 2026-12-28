@@ -75,11 +75,14 @@ def places(text, more):
 
 
 def cleaned(text, more):
+    """Places that overlap are one: the one that begins first and is longest names it, and all of them go."""
     out, at = [], 0
-    for start, end, what in sorted(places(text, more)):
+    for start, end, what in sorted(places(text, more), key=lambda place: (place[0], -place[1])):
         if start >= at:
             out += text[at:start], what
             at = end
+        else:
+            at = max(at, end)
     return "".join(out) + text[at:]
 
 
@@ -143,10 +146,15 @@ def selftest():
     fine = "10.64.0.1 192.0.2.7 127.0.0.1 7.0.0-56 0000:01:00.0 02:ff:00:00:01:02 fe80::1 fe80::ff:fe00:102 a::b 2::3 12:34:56 1.2.3 10.64.0.1.443"
     with tempfile.TemporaryDirectory() as d:
         room = Path(d)
-        (room / "words").write_text("secret-host\tserver-a\n", encoding="utf-8")
+        # One word inside another, and two that overlap: nothing of either may stay.
+        (room / "words").write_text("secret-host\tserver-a\nsecret\tserver-b\nalpha-beta\tserver-c\nbeta-gamma\tserver-d\n",
+                                    encoding="utf-8")
         os.environ["PRIVATE"] = str(room / "words")
         more = words()
         failed = [f"{fine[a:b]} was taken for one" for a, b, _ in places(fine, more)]
+        for text, want in (("a secret-host b", "a server-a b"), ("a alpha-beta-gamma b", "a server-c b")):
+            if cleaned(text, more) != want:
+                failed.append(f"a word in another one, or two that overlap, leave a part: {cleaned(text, more)!r}")
         failed += [f"{what} was not seen" for what, text in planted.items() if not list(places(text, more))]
         failed += [f"{what} is still there" for what, text in planted.items() if list(places(cleaned(text, more), more))]
         source, target = room / "from", room / "to"

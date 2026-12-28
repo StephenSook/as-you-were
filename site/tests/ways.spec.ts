@@ -1,6 +1,7 @@
 // Every link and every button of the first page, pressed one after the other on the recorded page as GitHub Pages has it. A way that
 // leads to a run without a film, to a page that is not there or to a line that no commit holds is a fault.
 import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { expect, folder, inFolder, still, test } from './serve.ts'
@@ -10,13 +11,14 @@ test.skip(!!process.env.BASE, 'BASE names one built page, and it lies where it l
 
 const root = join(import.meta.dirname, '..', '..')
 const all = 'a[href], button'
+const front = (JSON.parse(readFileSync(join(import.meta.dirname, '..', 'package.json'), 'utf8')) as { repository: string }).repository
 
 async function open(page: Page, path: string, played: boolean): Promise<void> {
   await page.goto(path)
   await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
   if (!played) return
   await page.locator('.crash').click()
-  await expect(page.locator('.stage[data-played] .after')).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('.stage[data-told] .after')).toBeVisible({ timeout: 15_000 })
 }
 
 for (const path of ['./', './?run=three'])
@@ -43,11 +45,11 @@ for (const path of ['./', './?run=three'])
       const found = await page.locator(all).evaluateAll((every) => every.map((el) => ({
         what: `${el.tagName} "${(el.textContent!.trim() || el.getAttribute('aria-label'))!.replace(/\s+/g, ' ')}" ${el.getAttribute('href') ?? ''}`,
         href: el.getAttribute('href'),
-        part: el.matches('.crash') ? 'crash' : el.closest('.rail') ? 'rail' : el.closest('.close') ? 'close' : el.closest('.notes') ? 'top' : el.closest('.road') ? 'road' : el.closest('.after') || el.matches('.recovery') ? 'after' : 'stage',
+        part: el.matches('.crash') ? 'crash' : el.matches('.again') ? 'again' : el.closest('.rail') ? 'rail' : el.closest('.close') ? 'close' : el.closest('.notes') ? 'top' : el.closest('.road') ? 'road' : el.closest('.after') || el.matches('.recovery') ? 'after' : 'stage',
         seen: el.getClientRects().length > 0,
       })))
       expect(found.length).toBeGreaterThan(15)
-      let fresh = true
+      let [fresh, crashed] = [true, true]
       for (const [i, { what, href, part, seen }] of found.entries()) {
         // The crash itself was pressed when the page was opened.
         if (part === 'crash') continue
@@ -57,7 +59,11 @@ for (const path of ['./', './?run=three'])
         if (!seen) continue
         at = `${what} at ${width}`
         // A way that led to another page has to be gone back first. What the crash brings needs the crash.
-        if (!fresh) await open(page, path, part === 'after')
+        const needs = part === 'after' || part === 'again'
+        if (!fresh || (needs && !crashed)) {
+          await open(page, path, needs)
+          crashed = needs
+        }
         fresh = true
         const one = page.locator(all).nth(i)
         if (part === 'road') {
@@ -82,11 +88,21 @@ for (const path of ['./', './?run=three'])
         const was = part === 'after' && href === null ? await words.textContent() : ''
         await one.click({ timeout: 5_000 })
         pressed.add(what)
+        if (part === 'again') {
+          await expect(page.locator('.after'), at).toBeHidden()
+          await expect(page.locator('.crash'), at).toContainText('Waiting for answer')
+          fresh = false
+          continue
+        }
         if (href === null) {
           await expect.poll(() => words.textContent(), { message: at }).not.toBe(was)
           continue
         }
         const to = new URL(href, new URL(path, own))
+        if (!to.href.startsWith(own)) {
+          await expect.poll(() => outside.has(to.href.split('#')[0]!), { message: at }).toBe(true)
+          continue
+        }
         if (to.pathname === new URL(own).pathname && !to.search && to.hash) {
           // A place on this page.
           await expect.poll(() => page.evaluate(() => scrollY), { message: at }).toBeGreaterThan(100)
@@ -142,7 +158,9 @@ for (const path of ['./', './?run=three'])
 
     // The files and the folders outside are those of this repository, at a commit that has them.
     expect(outside.size).toBeGreaterThan(1)
-    for (const url of outside) {
+    // The front of the repository, and else a file or a folder of it.
+    expect([...outside]).toContain(front)
+    for (const url of [...outside].filter((one) => one !== front)) {
       const [, commit, file] = /^https:\/\/github\.com\/[^/]+\/[^/]+\/(?:blob|tree)\/([0-9a-f]{40})\/([^#]+)$/.exec(url) ?? []
       expect(file, url).toBeTruthy()
       expect(spawnSync('git', ['cat-file', '-e', `${commit}:${decodeURIComponent(file!)}`], { cwd: root }).status, url).toBe(0)

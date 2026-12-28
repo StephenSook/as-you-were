@@ -16,6 +16,7 @@ Node 22.18 or newer, and Python 3 as `python3`.
 | `npm run build:sample` | the same build from the made-up rounds in `tests/rounds/sample/`. The page then says "Sample data. Not a run." in large letters |
 | `npm test` | all tests, the pages in Chromium. The page tests build three pages first: `dist/` from the sample, on which most tests run, `dist-recorded/` from the recorded rounds, which `recorded.spec.ts`, `corner.spec.ts`, `moving.spec.ts` and `kubernetes.spec.ts` look at, and `dist-folder/`, the same for a folder of the host, which `folder.spec.ts` and `ways.spec.ts` look at. `npm test -- tokens` runs one group |
 | `BROWSERS=all npm test` | the pages in Firefox and WebKit too. Install them with `npx playwright install firefox webkit`. On Windows WebKit has to run on a Linux, `playwright.config.ts` says how |
+| `npm run share` | draws `public/share.png` and `public/share-count.png` again, the pictures that a chat shows beside a link to a page. It needs a build from the recorded rounds in `dist/`, or the name of another folder with one |
 | `npm run tokens` | writes `src/styles/tokens.css` again after a change in `tokens/tokens.json` |
 
 ## Publishing
@@ -23,6 +24,8 @@ Node 22.18 or newer, and Python 3 as `python3`.
 `.github/workflows/pages.yml` puts the site on GitHub Pages. It starts by hand and from `main` alone.
 It builds the site from the rounds of that commit and stops for sample data or the address of a computer.
 Then `tests/ci/served.py` asks the public address for each file that was built and compares the bytes.
+
+Each page names its title, its sentence and one picture for a link in a chat, at the address in `homepage` of `package.json`. The picture is the first page at the end of its run (`scripts/share.ts`). On the beam stands the count of the long series and not the caller's one. `count/` has a picture of its own, because it is about two virtual servers and not about a real one. `tests/share.spec.ts` compares its words with the page and its numbers with `results/facts.json`.
 
 ## Which rounds the page shows
 
@@ -138,6 +141,13 @@ A link to a raw file leads to the commit that holds the file as it is now, not t
 
 A round is refused, and nothing is written, when for example: a folder or a file is missing, git does not hold it as it is, a judge did not say PASS (or, for virtax alone, the machine was not lost), somebody helped by hand, a console was not checked or does not show the panic and the Linux after it, a time or the count goes back, an answer is not the one to its question, there is a silence before the crash or at the end, the count after the silence is not the one before it plus 1, a confirmed write is not on the disk, or the facts and the files say different things. `tests/build-run.test.ts` has the whole list, each with a round that has this one fault.
 
+## The page that says how it works
+
+`how/` has the drawing of `docs/pictures/how.svg`, on a phone `how-narrow.svg`, and under it the crash of the first page step by step (`src/how/page.ts`).
+The times are those of the round. Each of them links to the line of `kept.txt` that says when its step was done. `readComeback` in `scripts/rounds.ts` finds the lines while it reads the steps.
+Each step names its functions. The build looks for the words with which a function begins and links to that line at the commit that holds the file. When a function has gone, or its words stand there twice, the build stops: then the step has to be told anew. The steps in `docs/DESIGN.md` name the same code.
+The made-up sample has no steps of a server, so the page of the sample shows the drawing alone.
+
 ## The page that counts
 
 `count/` loads the lines that the caller got on its two connections in [the hundred crashes](../results/hundred/README.md), and the times of the panics. It does so only when the button is pressed.
@@ -185,7 +195,9 @@ never made up between two lines. When the scroll rests, a move that has begun go
 
 The road is to the scale of the time, but no stretch of it is without a word for more than a third of a screen. A longer one is made shorter. Between the step of the crash and that of the comeback lie the words that say how long the pause was.
 
-Two bars stand over the button: the answers of the run with my change, and under them those of virtax alone, with both crashes at one place. That is the time at which the line of the panic was seen, and a few answers can still come after it. The round of virtax alone beside `one` has only the time of the order to crash, which is a moment earlier. A bar ends where the caller waited for an answer. What has not been played yet is pale. The slider over them stops the run at any moment. Then the page says what holds there on both sides, and links to the line of each raw file.
+A moment after the answer (`RESULT_MS` in `render.ts`) the result takes the place of the button, and the replay goes on behind it. With several servers that moment counts from the last machine that runs again. The button of the result plays the crash once more, and every server stands again before it falls.
+
+Two bars stand over the button: the answers of the run with my change, and under them those of virtax alone, with both crashes at one place. That is the time at which the line of the panic was seen, and a few answers can still come after it. The round of virtax alone beside `one` has only the time of the order to crash, which is a moment earlier. A bar ends where the caller waited for an answer. What has not been played yet is pale. The slider over them stops the run at any moment. Then the page says what holds there on both sides, and links to the line of each raw file. Of virtax alone it says whether answers still come, and no count: the two recordings began at different ones, and the larger number would look like the better side.
 A link can open the replay at such a moment, with or without `?run=<id>` before it:
 
 | Link | Opens the replay |

@@ -145,19 +145,35 @@ jobs:
           before=$(received)
           ./try "${how[@]}" 2>&1 | python3 tests/qemu/record.py "$(dirname "$AYW_STATE")/try.cast" || code=$?
           echo "Loaded meanwhile: $((($(received) - before) / 1000000)) MB" | tee -a "$GITHUB_STEP_SUMMARY"
+          judged=''
           case $code in
             0) said="notice title=0, the control ran::A server with plain virtax crashed, and its machine lost everything, as it has to.${LEFT_OUT:+ With our build: $LEFT_OUT.}"
                [ "$HALVES" = try ] ||
                  said='notice title=0, both halves ran::With plain virtax the machine lost everything. With our build it went on, on the same connection.'
                [ -z "$ASK" ] || said="notice title=0, our half ran::With our build the machine went on, and its first caller was asked for $ASK s after the crash." ;;
-            1) said='error title=1, a half failed::With plain virtax the machine has to lose everything, and with our build nothing. One of the two was not so.'
-               [ -z "$ASK" ] || said='error title=1, our half failed::With our build the machine has to go on, on the same connection, and it did not.' ;;
+            1) # Why, in the words of the judge. A sentence of ours stood here once, and in run 52303743223 it said that the machine
+               # of the control had not lost everything, where it had lost it and only the one that was started anew fell silent later.
+               said='error title=1, a half failed::What ./try check says of the round:'
+               [ -z "$ASK" ] || said='error title=1, our half failed::What ./try check says of the round:'
+               shopt -s nullglob
+               for round in "$AYW_STATE"/try-*Z "$AYW_STATE"/ours-*Z; do
+                 judged+="$(./try check "$round" 2>&1)"$'\n' || true # ignored: it ends with 1 for such a round, and its words are what is wanted
+               done
+               shopt -u nullglob
+               judged=${judged:-No round of this run is there.$'\n'} ;;
             2) said='error title=2, no result::This computer lacks something, or the round is not complete. It says nothing about virtax.' ;;
             3) said='error title=3, no result::The server died of the computer under it. It says nothing about virtax.' ;;
             *) said="error title=$code::./try ended in a way that it does not know itself." ;;
           esac
-          echo "::$said"
+          # A message of the runner is one line: its own way of writing a new line is %0A, and of writing % is %25.
+          note=${judged%$'\n'}
+          note=${note//'%'/%25}
+          note=${note//$'\r'/%0D}
+          note=${note//$'\n'/%0A}
+          echo "::$said${note:+%0A$note}"
           echo "$said" | sed 's/^[a-z]* title=/.\/try ended with /' >> "$GITHUB_STEP_SUMMARY"
+          # shellcheck disable=SC2016 # the marks of a block of Markdown, and no command
+          if [ -n "$judged" ]; then printf '```\n%s```\n' "$judged" >> "$GITHUB_STEP_SUMMARY"; fi
           exit "$code"
       # The files have to say it too: one round for each half, new, with a crash, of this very checkout.
       - name: ./try check

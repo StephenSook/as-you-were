@@ -821,3 +821,37 @@ results/kernels/joined-617-1/judged/1-restart/meta.json:generic-api-key:1
 results/kernels/joined-56-1/judged/1-live/meta.json:generic-api-key:1
 results/kernels/joined-56-1/judged/1-panic/meta.json:generic-api-key:1
 results/kernels/joined-56-1/judged/1-restart/meta.json:generic-api-key:1
+# In the rounds of the two rented servers of one cluster (results/rented-cluster): meta.json lists the SHA-256 of each program and
+# script, and the rule takes apic.sh, key_search.py, look_for_keys.py and test_look_for_keys.py for names of keys; looked-up.jsonl
+# holds the fingerprint of the key that the image of Python is signed with (GPG_KEY). Each was looked at by hand.
+results/rented-cluster/real-1/1-live/meta.json:generic-api-key:1
+results/rented-cluster/real-1/1-panic/meta.json:generic-api-key:1
+results/rented-cluster/real-1/17-live/meta.json:generic-api-key:1
+results/rented-cluster/real-1/2-live/meta.json:generic-api-key:1
+results/rented-cluster/real-1/2-panic/meta.json:generic-api-key:1
+results/rented-cluster/real-1/3-live/meta.json:generic-api-key:1
+results/rented-cluster/real-1/4-live/meta.json:generic-api-key:1
+results/rented-cluster/real-1/4-panic/meta.json:generic-api-key:1
+results/rented-cluster/real-1/5-live/meta.json:generic-api-key:1
+results/rented-cluster/real-1/5-panic/meta.json:generic-api-key:1
+results/rented-cluster/real-1/6-live/meta.json:generic-api-key:1
+results/rented-cluster/real-1/6-panic/meta.json:generic-api-key:1
+results/rented-cluster/real-1/7-live/meta.json:generic-api-key:1
+results/rented-cluster/real-1/8-live/meta.json:generic-api-key:1
+results/rented-cluster/real-1/8-panic/meta.json:generic-api-key:1
+results/rented-cluster/real-1/looked-up.jsonl:generic-api-key:1
+results/rented-cluster/real-1/looked-up.jsonl:generic-api-key:10
+results/rented-cluster/real-1/looked-up.jsonl:generic-api-key:11
+results/rented-cluster/real-1/looked-up.jsonl:generic-api-key:12
+results/rented-cluster/real-1/looked-up.jsonl:generic-api-key:13
+results/rented-cluster/real-1/looked-up.jsonl:generic-api-key:14
+results/rented-cluster/real-1/looked-up.jsonl:generic-api-key:15
+results/rented-cluster/real-1/looked-up.jsonl:generic-api-key:16
+results/rented-cluster/real-1/looked-up.jsonl:generic-api-key:2
+results/rented-cluster/real-1/looked-up.jsonl:generic-api-key:3
+results/rented-cluster/real-1/looked-up.jsonl:generic-api-key:4
+results/rented-cluster/real-1/looked-up.jsonl:generic-api-key:5
+results/rented-cluster/real-1/looked-up.jsonl:generic-api-key:6
+results/rented-cluster/real-1/looked-up.jsonl:generic-api-key:7
+results/rented-cluster/real-1/looked-up.jsonl:generic-api-key:8
+results/rented-cluster/real-1/looked-up.jsonl:generic-api-key:9

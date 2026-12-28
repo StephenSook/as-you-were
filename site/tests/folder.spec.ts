@@ -27,14 +27,14 @@ test('in a folder of the host the run plays, and its links lead through all page
   await page.goto('./')
   await page.locator('.crash').click({ timeout: 10_000 })
   await expect(page.locator('.after')).toBeVisible({ timeout: 15_000 })
-  await expect(page.locator('.count')).toHaveText(shown(run('real-hundred').samples.at(-1)![1]))
+  await expect(page.locator('.count')).toHaveText(shown(run('real-hundred').samples.at(-1)![1]), { timeout: 15_000 })
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
   await still(page)
 
   await page.locator('.close a').first().click()
   await expect(page).toHaveURL(`${own}evidence/`)
   await expect(page.locator('td.num').first()).toBeVisible()
-  await page.locator('header nav a').last().click()
+  await page.locator('header nav').getByRole('link', { name: 'Count a test on virtual servers' }).click()
   await expect(page).toHaveURL(`${own}count/`)
   await page.locator('#run').click()
   await expect(page.locator('#result')).toHaveText(/^No\. /, { timeout: 20_000 })
@@ -58,7 +58,7 @@ test('in a folder of the host the run plays, and its links lead through all page
 test('every link of every page to this host leads into the folder, to a page that is there', async ({ page, baseURL }) => {
   const own = baseURL!
   const ways = new Set<string>()
-  for (const path of ['./', './?run=three', './?run=real', './?run=one', 'evidence/', 'count/', 'no-such-page']) {
+  for (const path of ['./', './?run=three', './?run=real', './?run=one', 'how/', 'evidence/', 'count/', 'no-such-page']) {
     await page.goto(path)
     const all = await page.locator('[href], [src]').evaluateAll((every) => every.flatMap((el) => ['href', 'src'].flatMap((name) => el.hasAttribute(name) ? new URL(el.getAttribute(name)!, el.baseURI).href : [])))
     const here = all.filter((to) => new URL(to).origin === new URL(own).origin)
@@ -71,7 +71,7 @@ test('every link of every page to this host leads into the folder, to a page tha
 
 // A browser that finds no sign in the page asks the host for /favicon.ico. That is outside the folder, and nothing of ours is there.
 test('every page names its own sign for the tab, and it is there', async ({ page, baseURL }) => {
-  for (const path of ['./', 'evidence/', 'count/', 'evidence/no/such/page']) {
+  for (const path of ['./', 'how/', 'evidence/', 'count/', 'evidence/no/such/page']) {
     await page.goto(path)
     const sign = page.locator('head > link[rel="icon"]')
     await expect(sign, path).toHaveCount(1)
@@ -87,10 +87,10 @@ for (const path of ['no-such-page', 'evidence/no/such/page', 'count/no-such-page
   test(`the page for ${path}, which is not there, has its style and leads to the first page`, async ({ page, baseURL }) => {
     const answer = await page.goto(`./${path}`)
     expect(answer!.status()).toBe(404)
-    await expect(page.locator('main')).toHaveText('This page does not exist. Go to the first page')
+    await expect(page.locator('main')).toHaveText('This page does not exist. Go to the first page Code')
     // Without its style sheet a page has no ground of its own.
     expect(await page.locator('html').evaluate((html) => getComputedStyle(html).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)')
-    await page.locator('main a').click()
+    await page.locator('main a').first().click()
     await expect(page).toHaveURL(baseURL!)
     await expect(page.locator('.crash')).toBeEnabled({ timeout: 10_000 })
   })

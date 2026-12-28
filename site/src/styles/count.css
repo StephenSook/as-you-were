@@ -33,8 +33,18 @@ html:has(.recount), .paper:has(.recount) {
 .recount [hidden] { display: none !important; }
 .missing { display: none; margin-block: var(--s-16); }
 .no-script .missing { display: block; }
-#outcome:has(#result:not(:empty)), .recount:has(#spoil:not([hidden])) #outcome { margin-top: var(--s-24); }
-.recount .name svg { width: 28px; margin-right: var(--s-8); vertical-align: -2px; }
+
+/* The answer stands over the bars, and goes along with the reader down to the buttons that spoil a line. Its room is there while the
+   crashes are drawn, so that the bars do not move when it comes. */
+#outcome {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--paper);
+}
+#outcome:has(#result:not(:empty)), .recount:has(#board:not([hidden])) #outcome { margin-top: var(--s-12); padding-block: var(--s-8); }
+.recount:has(#board:not([hidden])) #outcome { min-height: 75px; }
+#counted :is(button, input, select, summary) { scroll-margin-block: 140px var(--s-24); }
 
 .recount header {
   margin: clamp(48px, 12vh, 144px) 0 var(--s-32);
@@ -109,14 +119,14 @@ html:has(.recount), .paper:has(.recount) {
 #run:active { transform: translateY(5px); box-shadow: 0 2px var(--line); }
 #run:focus-visible { outline: 3px solid var(--print); outline-offset: 7px; }
 #hint { color: var(--muted); font-size: 17px; flex: 1 1 320px; }
-#spoil:not([hidden]) ~ footer { margin-top: var(--s-48); }
+.recount:has(#spoil:not([hidden])) footer { margin-top: var(--s-48); }
 
 #board {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(240px, 24%);
   gap: var(--s-32);
   align-items: center;
-  margin-top: var(--s-24);
+  margin-top: var(--s-8);
   font-variant-numeric: tabular-nums;
 }
 
@@ -224,7 +234,7 @@ html:has(.recount), .paper:has(.recount) {
   .setup, #hint { font-size: 16px; line-height: 1.45; }
   #hint { min-height: 4.35em; }
   #action { gap: var(--s-8); }
-  #board { margin-top: var(--s-16); }
+  .recount:has(#board:not([hidden])) #outcome { min-height: 117px; }
   .recount figure { padding: var(--s-12); font-size: 14px; }
   #bars { height: 100px; }
   .legend b { display: block; margin-left: 15px; }

@@ -50,7 +50,7 @@ test('three servers stand, and after the press the count goes on at the run\'s o
   await page.locator('.crash').click()
   await expect(page.locator('.after')).toBeVisible({ timeout: 15_000 })
   // The result is what became of the machines, and beside it the same of virtax alone. It is not a time.
-  await expect(page.locator('.after')).toHaveText(`${data.went_on.value} of ${data.of.value} machines went on, in ${data.rounds.value} run${data.rounds.value === 1 ? '' : 's'}. virtax v0.1.19 alone: ${data.plain.went_on.value} of ${data.plain.of.value}. See the proof, or count a test on virtual servers`)
+  await expect(page.locator('.after')).toHaveText(`${data.went_on.value} of ${data.of.value} machines went on, in ${data.rounds.value} run${data.rounds.value === 1 ? '' : 's'}. virtax v0.1.19 alone: ${data.plain.went_on.value} of ${data.plain.of.value}. See the proof, or count a test on virtual servers Crash all three again`)
   expect(await page.locator('.after a').evaluateAll((all) => all.map((a) => a.getAttribute('href')))).toEqual(['evidence/', 'count/'])
 
   const { click, counts } = await seen(page)
@@ -211,7 +211,7 @@ test('at the name stands what this is, clear of the name, the headline and the n
     for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1100, 700], [1024, 768], [768, 1024], [641, 900], [414, 896], [390, 844], [375, 667], [360, 740], [320, 568]] as const) {
       await page.setViewportSize({ width, height })
       const at = `${path} at ${width} x ${height}`
-      await expect(page.locator('.about')).toHaveText(width > 640 ? 'a change to virtax, which runs virtual machines' : 'a change to virtax', { useInnerText: true })
+      await expect(page.locator('.about')).toHaveText(width >= 1100 ? 'a change to virtax, which runs virtual machines How it works Code' : width > 640 ? 'a change to virtax, which runs virtual machines Code' : 'a change to virtax Code', { useInnerText: true })
       const [about, ...others] = await page.evaluate(() => ['.about', '.name', 'h1', '.count', '.beam'].map((what) => {
         // The letters themselves: a line can be as wide as the screen.
         const words = document.createRange()
@@ -355,7 +355,8 @@ test('two fast presses give one replay, and the number never goes back', async (
   })
   await page.waitForTimeout(700)
   await page.locator('.crash').click({ force: true })
-  await expect(page.locator('.after')).toBeVisible({ timeout: 15_000 })
+  // To the end: on a slow computer few numbers have been painted when the result comes.
+  await expect(page.locator('.stage[data-played]')).toBeAttached({ timeout: 15_000 })
 
   const { counts, falls } = await seen(page)
   const numbers = counts.map(([, text]) => digits(text))

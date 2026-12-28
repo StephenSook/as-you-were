@@ -199,6 +199,8 @@ jobs:
       - run: python3 tests/ci/named.py
       - run: python3 tests/ci/jump.py --check
       - run: python3 -B tests/ci/test_jump.py
+      - run: python3 tests/ci/anchors.py
+      - run: python3 -B tests/ci/test_anchors.py
       - run: python3 -B tests/ci/test_one_crash.py
       - run: python3 tests/ci/theirs.py
       - run: python3 -B tests/ci/test_theirs.py
@@ -207,6 +209,7 @@ jobs:
       - run: python3 -B tests/ci/test_served.py
       - run: python3 -B tests/ci/test_watch.py
       - run: python3 -B tests/ci/test_watch_workflow.py
+      - run: python3 -B tests/ci/test_seen_ok.py
       - run: bash tests/ci/selftest.sh papers
 
   rust:
@@ -402,6 +405,9 @@ jobs:
       - run: git cat-file -e "$(python3 -c 'import json; print(json.load(open("results/facts.json"))["control-plain"]["commit"])')^{commit}"
       # Here alone: it takes two to three minutes, and it needs nothing of the other jobs.
       - run: python3 tests/facts.py check
+      - run: python3 tests/zeros.py --check
+      - run: python3 tests/test_zeros.py
+      - run: python3 tests/test_limits.py
       - run: python3 tests/claims.py
       - run: bash tests/ci/selftest.sh claims
 

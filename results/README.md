@@ -116,6 +116,15 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 | [`rented-7`](rented-7/) | Six crashes in a row with no restart in between: the machine went on in 6 of 6, and the server made itself ready for the next crash each time. With that switched off the machine was lost with the second crash | daaf1fff1e64, a lab commit | counted |
 | [`rented-cost-2`](rented-cost-2/) | What keeping a machine costs by itself, beside a machine of the same build that is not kept and beside virtax v0.1.19 alone | 592c7376d606, a lab commit | measured |
 
+## On branches of their own
+
+These four are public and not in this folder yet. Each has its page, its plan and its raw files on a branch.
+
+- [`rented-8`](https://github.com/StephenSook/as-you-were/tree/suite/rented-8/results/rented-8): eight crashes of a second rented server in a row, with no restart in between. The machine went on in 8 of 8, and the server made itself ready for the next crash each time. With that switched off the machine was lost with the second crash. Some hours before, in another test, one comeback of this same server with this same build had failed, and its machines were lost. The build is 16489dd1d84f, a lab commit. Counted. <!-- not a result: its own page and raw files are on that branch -->
+- [`virtax-suite`](https://github.com/StephenSook/as-you-were/tree/suite/virtax-suite/results/virtax-suite): 4,703 of virtax's own tests ran in one machine while the virtual server under it panicked five times, with no restart in between. 4,703 of 4,703 passed. In the run with no panic 4,702 of 4,703 did, so by the test's own plan the result is **NOT THE SAME**. One run of each kind. In the control the machine and its tests were lost. The build is 16489dd1d84f, a lab commit. Counted. <!-- not a result: its own page and raw files are on that branch -->
+- [`sentence`](https://github.com/StephenSook/as-you-were/tree/suite/sentence-plan/results/sentence): a language model streams an answer while its virtual server panics, in two rounds with a plan each. By its plan round 1 was **NOT AS EXPECTED**: the answer came to its end over the same connection, but the silence had two parts, 4.882 s and 2.075 s, and by the plan every pause but one has to be shorter than 2 s. Round 2 **WENT ON**, silent for 6.849 s. In both, the answer with virtax v0.1.19 alone stopped. The build is 16489dd1d84f, a lab commit. Not counted. <!-- not a result: its own page and raw files are on that branch -->
+- [`on-0121`](https://github.com/StephenSook/as-you-were/tree/suite/on-0121/results/on-0121): my changes on virtax v0.1.21 in place of v0.1.19, three crashes of a virtual server: 3 of 3 passed. No round of virtax v0.1.21 alone was played beside them. The build is 036859a4f. Counted. <!-- not a result: its own page and raw files are on that branch -->
+
 ## The real server, with earlier builds
 
 | Folder | What it shows | My build | Counts |
@@ -221,6 +230,7 @@ This part is in work: the tests close the gate, and no worker does yet. [`docs/H
 | [`github-ours`](github-ours/) | Crashes on computers of GitHub: 21 of 22 judged ones went on, one is LOST, eleven have no verdict | 9f075e0ac7ff | counted |
 | [`github-plain-0.1.21`](github-plain-0.1.21/) | The same crash with the virtax that came out that day: the machine was lost in 4 of 4 judged ones | virtax v0.1.21 alone | control |
 | [`github-plain-0.1.24`](github-plain-0.1.24/) | The same crash with the newest virtax of 27 December: the machine was lost in 4 of 4 judged ones | virtax v0.1.24 alone | control |
+| [`github-daily-silent-later`](github-daily-silent-later/) | The run of each day of 28 December: the machine lost everything, and the one that was started anew fell silent later | virtax v0.1.19 alone | not counted |
 | [`github-long`](github-long/) | The plan of a longer look. No round of it is here | 59704e324c85 | not counted |
 | [`first-answer`](first-answer/) | How long a new machine takes to its first answer there, and whether its program starts twice | 9201a574d, f8ffffaf5, and virtax v0.1.19 alone | not counted |
 | [`started-twice`](started-twice/) | The same on my test server with a slow drive | 9201a574d, and virtax v0.1.19 alone | not counted |
