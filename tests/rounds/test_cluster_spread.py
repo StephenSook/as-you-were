@@ -37,7 +37,7 @@ def differs(tools):
 
 
 def test_the_tools_are_those_that_judged_the_runs():
-    assert differs(TOOLS) == (27, [])
+    assert differs(TOOLS) == (31, [])
 
 
 @pytest.fixture
@@ -49,26 +49,26 @@ def copy(tmp_path):
 def test_one_byte_more_is_seen(copy):
     path = copy / "tests/rounds/judge.py"
     path.write_bytes(path.read_bytes() + b"\n")
-    assert differs(copy) == (27, ["tests/rounds/judge.py has another blob id"])
+    assert differs(copy) == (31, ["tests/rounds/judge.py has another blob id"])
 
 
 def test_a_file_that_the_list_does_not_name_is_seen(copy):
     (copy / "tests/rounds/judge_2.py").write_text("")
-    assert differs(copy) == (27, ["tests/rounds/judge_2.py is not in the list"])
+    assert differs(copy) == (31, ["tests/rounds/judge_2.py is not in the list"])
 
 
 def test_a_file_that_is_not_there_is_seen(copy):
     (copy / "tests/rounds/ordered.py").unlink()
-    assert differs(copy) == (27, ["tests/rounds/ordered.py is not here"])
+    assert differs(copy) == (31, ["tests/rounds/ordered.py is not here"])
 
 
 def test_a_change_needs_its_reason(copy):
     text = (copy / "BLOBS.txt").read_text(encoding="utf-8")
     then = re.search(r"^tests/rounds/work.py +([0-9a-f]{40})", text, re.MULTILINE)[1]
     (copy / "BLOBS.txt").write_text(text.replace(f"{then} {then}", f"{'0' * 40} {then}"), encoding="utf-8")
-    assert differs(copy) == (27, ["tests/rounds/work.py is not as at the commit, and nothing says why"])
+    assert differs(copy) == (31, ["tests/rounds/work.py is not as at the commit, and nothing says why"])
     (copy / "BLOBS.txt").write_text(text + "tests/rounds/work.py was changed after the runs: it was not\n", encoding="utf-8")
-    assert differs(copy) == (27, ["tests/rounds/work.py is said to have changed, and has not"])
+    assert differs(copy) == (31, ["tests/rounds/work.py is said to have changed, and has not"])
 
 
 def kept(name):
