@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 import draw
-from draw import FROST, INK, PANIC, SILENCE, TEAL, box, n, need, text
+from draw import TEAL, box, n, need, text
 
 ROOT = Path(__file__).resolve().parents[2]
 PANIC_MS = 2500
@@ -111,8 +111,8 @@ def plot(run, x, top, width, start, resume):
         return height - count * height / 1400
 
     side = "plain" if run.kind == "plain" else "ours"
-    grid = "".join(box(0, y, edge, 2, draw.FOG) for y in (0, height // 2, height))
-    parts = [box(px(start), 0, px(resume) - px(start), height, SILENCE), grid]
+    grid = "".join(box(0, y, edge, 2, "var(--grid)") for y in (0, height // 2, height))
+    parts = [box(px(start), 0, px(resume) - px(start), height, "var(--silence)"), grid]
     dots, events = [], []
     path = ""
     for row in run.answers:
@@ -125,7 +125,7 @@ def plot(run, x, top, width, start, resume):
                 path += f"H{u:.2f}V{v:.2f}"
             if time == start or (time == resume and resume < STOP):
                 name = side + ("Stop" if time == start else "Start")
-                dot = f'<circle cx="{x+u:.2f}" cy="{top+v:.2f}" r="10" fill="{TEAL}" stroke="{INK}" stroke-width="5"/>'
+                dot = f'<circle cx="{x+u:.2f}" cy="{top+v:.2f}" r="10" fill="{TEAL}" stroke="var(--ink)" stroke-width="5"/>'
                 # The two answers around the silence are the numbers to remember.
                 look = "note halo" if side == "plain" else "pair halo"
                 if time == start:
@@ -134,15 +134,15 @@ def plot(run, x, top, width, start, resume):
                     dot += text(x + u + 16, top + v + 54, n(row["count"]), look)
                 dots.append(group(name, dot, True))
                 events.append(animation(name, [(0, 0), (time, 1)]))
-    parts.append(f'<path d="{path}" stroke="{INK}" stroke-width="6" fill="none"/>')
+    parts.append(f'<path d="{path}" stroke="var(--ink)" stroke-width="6" fill="none"/>')
     # Cover future answers with an empty grid. With motion off it sits outside the plot.
-    cover = box(0, 0, edge, height + 2, FROST) + grid
+    cover = box(0, 0, edge, height + 2, "var(--paper)") + grid
     parts.append(f'<g id="{side}" transform="translate({width})">{cover}</g>')
     sweep = animation(side, [(0, f"translateX({px(0):.4f}px)"), (STOP, f"translateX({width}px)"),
                              (LOOP, f"translateX({width}px)")], "transform", "linear")
     chart = f'<svg x="{x}" y="{top}" width="{edge}" height="{height+2}" overflow="hidden">{"".join(parts)}</svg>'
     mark = x + px(PANIC_MS)
-    line = (f'<path d="M{mark:.2f} {top}v{height}" stroke="{PANIC}" stroke-width="6" stroke-dasharray="16 12"/>'
+    line = (f'<path d="M{mark:.2f} {top}v{height}" stroke="var(--panic)" stroke-width="6" stroke-dasharray="16 12"/>'
             + text(mark, top - 16, "panic", "note", text_anchor="middle"))
     return chart, line, dots, [sweep, *events]
 
@@ -199,7 +199,7 @@ def picture(plain, ours, narrow):
         parts.append(group(side + "Up", say(x, "Connected")))
     parts.extend([group("panic", "".join(marks), True), *dots, group("live", "".join(live)),
                   group("waiting", say(margin, "No answer")), group("quiet", say(right, "No answer"))])
-    parts.append(group("outcome", say(margin, "Connection", "lost", fill=PANIC) +
+    parts.append(group("outcome", say(margin, "Connection", "lost", fill="var(--panic)") +
                        text(margin, status, f"{n(len(plain.answers))}, then a TCP reset", "state") +
                        text(margin, status + 40, f"Part of the {n(plain.gap)} ms", "note") +
                        text(margin, status + 76, "wait skipped", "note"), True))
@@ -216,8 +216,7 @@ def picture(plain, ours, narrow):
            f".state{{font-size:{28 if narrow else 36}px;font-weight:700}}.pair{{font-size:40px;font-weight:700}}\n"
            + ".name{font-size:38px}\n" * narrow
            + "@media screen and (prefers-reduced-motion: no-preference){\n" + "".join(styles) + "}\n")
-    svg = draw.svg(FROST, INK, " ".join(heading), description(plain, ours), parts, ("Anybody", "Instrument Sans"),
-                   (width, foot))
+    svg = draw.chart_svg(" ".join(heading), description(plain, ours), parts, (width, foot))
     return svg.replace("pictures/draw.py", "pictures/moving.py").replace("</style>", css + "</style>").encode("utf-8")
 
 
