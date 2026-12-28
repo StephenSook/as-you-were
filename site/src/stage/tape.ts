@@ -38,18 +38,19 @@ export function here(run: Run, t: number): string {
 
 export function there(run: Run, t: number): string {
   // Which version that is stands under it, beside its file.
-  const { count, past } = lastAt(run.plain, beside(run, t))
-  // The connection itself broke later, or stayed open without an answer. The count tells it for both.
-  return `virtax alone: ${past ? 'the count stops at' : 'answer'} ${shown(count)}`
+  const { past } = lastAt(run.plain, beside(run, t))
+  // No number of it: the two recordings began at different counts, and the larger one would look like the better one. The connection
+  // itself broke later, or stayed open without an answer. These words are true for both.
+  return `virtax alone: ${past ? 'no more answers' : 'still answering'}`
 }
 
 // The round, the build and the line of the raw file, for each of the two.
 export function filesHtml(run: Run, repo: string, t: number): string {
   const file = (of: Run | Control, at: number): string => {
-    const { line } = lastAt(of, at)
-    return `<a href="${lineOf(repo, of, of.answers, line)}">${escape(of.folder.replace(/^.*?results\//, ''))}, ${escape(of.answers.split('/').at(-1)!)}:${line}</a>`
+    const { line, past } = lastAt(of, at)
+    return `${past ? ', its last answer' : ''}: <a href="${lineOf(repo, of, of.answers, line)}">${escape(of.folder.replace(/^.*?results\//, ''))}, ${escape(of.answers.split('/').at(-1)!)}:${line}</a>`
   }
-  return `${run.sample ? 'Made-up sample. Not a run. ' : ''}My change, ${mine(run)}: ${file(run, t)}. ${plainOf(run.plain)}: ${file(run.plain, beside(run, t))}.`
+  return `${run.sample ? 'Made-up sample. Not a run. ' : ''}My change, ${mine(run)}${file(run, t)}. ${plainOf(run.plain)}${file(run.plain, beside(run, t))}.`
 }
 
 export type Tape = {
