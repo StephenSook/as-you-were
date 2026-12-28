@@ -7,12 +7,14 @@ scan.py write <folder> <list> <digits> <revisions>...
                                            writes what is behind the revisions into the empty folder, each object whole, when its id begins with
                                            one of the digits: every version of every file, every commit and every tag, with their messages. One
                                            more file has the names of all files, and what comes on the standard input. The list says which
-                                           paths a file had. All revisions go to one "git rev-list". Prints "<files> <bytes>": gitleaks has to
-                                           have read that many bytes
-scan.py hits <report> <list> <ignored>     prints what gitleaks found in that folder and .gitleaksignore does not name, and ends with 1 then
+                                           paths a file had. All revisions go to one "git rev-list". Prints "<files> <bytes> <objects>":
+                                           gitleaks has to have read that many bytes
+scan.py hits <report> <list> <not-keys.txt>
+                                           prints where gitleaks found a value that not-keys.txt does not have, and ends with 1 then
 
 The commits alone do not do. gitleaks reads no line of a file whose name says picture, archive or list of packages, it does not see what
 two commits make together, or a key between NUL bytes, and a message, a tag and a name are in no file."""
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -72,6 +74,18 @@ def paths_of(revisions):
     return paths
 
 
+def names_of(tags):
+    """Every path in a folder that a tag stands on, by the id of the file. "rev-list --objects" gives one path for each file."""
+    paths = {}
+    ends = git("cat-file", "--batch-check=%(objectname) %(objecttype)", data="".join(f"{tag}^{{}}\n" for tag in tags).encode()).decode().split("\n")
+    for folder in {end.split()[0] for end in ends if end.endswith(" tree")}:
+        for entry in git("ls-tree", "-r", "-t", "-z", folder).split(b"\0"):
+            if entry:
+                about, _, path = entry.partition(b"\t")
+                paths.setdefault(about.split()[2].decode(), set()).add(path)
+    return paths
+
+
 def write(into, listing, digits, revisions):
     into, paths, objects = Path(into), paths_of(revisions), []
     for line in git("rev-list", "--objects", *revisions).split(b"\n"):
@@ -84,6 +98,9 @@ def write(into, listing, digits, revisions):
     kinds = dict(line.split() for line in kinds.splitlines())
     if len(kinds) != len(objects):
         sys.exit(f"scan: git knows {len(kinds)} of {len(objects)} objects")
+    # A folder is behind a commit, whose files are listed above, or a tag stands on it, by itself or by another tag.
+    for name, more in names_of([n for n in objects if kinds[n] in ("tag", "tree")]).items():
+        paths.setdefault(name, set()).update(more)
     own = [n for n in objects if kinds[n] != "tree" and n[0] in digits]
     files = size = 0
     reader = subprocess.Popen(["git", "cat-file", "--batch"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
@@ -111,19 +128,18 @@ def write(into, listing, digits, revisions):
         sys.exit("scan: not every object was written")
     listed = {n: [kinds[n], *sorted(p.decode("utf-8", "replace") for p in paths.get(n, ()))] for n in own}
     Path(listing).write_text(json.dumps(listed), encoding="utf-8")
-    print(files, size)
+    print(files, size, len(own))
 
 
-def hits(report, listing, ignored):
+def hits(report, listing, not_keys):
     listed = json.loads(Path(listing).read_text(encoding="utf-8"))
-    ignored = Path(ignored)
-    allowed = set(ignored.read_text(encoding="utf-8").splitlines()) if ignored.exists() else set()
+    allowed = {tuple(line.split()[:2]) for line in Path(not_keys).read_text(encoding="utf-8").splitlines() if line and line[0] != "#"}
     found = []
     for hit in json.loads(Path(report).read_text(encoding="utf-8")):
         name = re.split(r"[\\/]", hit["File"])[-1]
         kind, *paths = listed.get(name[:40], ["the names", "a file, a folder, a branch or a tag"])
         line = hit["StartLine"] - LINE.count(b"\n")
-        if not any(f"{path}:{hit['RuleID']}:{line}" in allowed for path in paths):
+        if (hashlib.sha256(hit["Secret"].encode()).hexdigest(), hit["RuleID"]) not in allowed:
             found.append(f"{hit['RuleID']}: {kind} {name}, line {line}: {', '.join(paths[:3]) or 'its message, or a file that only a tag holds'}")
     print("\n".join(sorted(found)))
     sys.exit(1 if found else 0)
@@ -135,7 +151,7 @@ if __name__ == "__main__":
             count(revisions)
         case ["write", into, listing, digits, *revisions] if revisions:
             write(into, listing, digits, revisions)
-        case ["hits", report, listing, ignored]:
-            hits(report, listing, ignored)
+        case ["hits", report, listing, not_keys]:
+            hits(report, listing, not_keys)
         case _:
             sys.exit(__doc__)

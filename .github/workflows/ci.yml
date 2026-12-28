@@ -1,6 +1,6 @@
 name: ci
 
-# On a push to any other branch only the search for keys runs, by secrets.yml.
+# On a push to any other branch or of a tag only the search for keys runs, by secrets.yml.
 on:
   push:
     branches: [main, 'suite/**']
@@ -9,8 +9,9 @@ on:
 permissions:
   contents: read
 
+# main has a group of its own: a run of suite/** at the same commit would end the one that reads every branch for keys.
 concurrency:
-  group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}
+  group: ci-${{ github.ref == 'refs/heads/main' && 'main-' || '' }}${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 env:

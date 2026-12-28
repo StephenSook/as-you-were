@@ -782,6 +782,3 @@ results/rented-5/n-09/judged/9-restart/meta.json:generic-api-key:1
 results/rented-5/n-10/judged/10-live/meta.json:generic-api-key:1
 results/rented-5/n-10/judged/10-panic/meta.json:generic-api-key:1
 results/rented-5/n-10/judged/10-restart/meta.json:generic-api-key:1
-# 28 Dec 2026: virtax's list of Go packages. The rule takes the name docker-credential-helpers and the checksum behind it for a key. The
-# checksum is the one that sum.golang.org gives for version 0.7.0 of that package.
-virtax/worker/images/go.sum:generic-api-key:18

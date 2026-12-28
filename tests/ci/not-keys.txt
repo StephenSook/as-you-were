@@ -1,0 +1,34 @@
+# What gitleaks takes for a key and a person has looked at: it is none, or one that is public on purpose. scan.py goes by this list when it reads
+# the objects of the history whole. The first word is the SHA-256 of the value itself, so another value in the same place is a finding, and the
+# same value in another place is none. (.gitleaksignore goes by path and line. gitleaks reads it for the lines of the commits.)
+# <SHA-256 of the value> <rule of gitleaks> <what it is>
+17c7031738705890d1d042be92f1231e82b46a2da2c76f9896662c1f68016998 generic-api-key the SHA-256 of tests/rounds/apic.sh, a public file: a judge writes the sum of each program of a round into meta.json
+0971acfa32465b0a3d240cdcc46c98d93b3797394647ea42a63642f8e975681e generic-api-key the SHA-256 of raise/install/apic.sh, a public file, in the same places
+ec91de073dda2a03a19166a8290a200d2a6a7bdc46f90c0dfc8cebb36e6450e5 generic-api-key the SHA-256 of the installed /usr/lib/raise/apic.sh in the rounds of results/rented-5, between the sums of other programs
+6c3b7674b58d9f7266cd8b823ecf469b0a03d1bf2c8c24df1d0121d8e818f1fa generic-api-key the fingerprint of the public key that Python's releases are signed with, as the image of Python 3.12 names it in GPG_KEY
+69e4ca0a920d8b5e57fd60e7a2ad91454c2db20854b78b9a8f5304a86d06ae41 generic-api-key the name of a setting, FLANNEL_IPV6_SUBNET, in a sentence of K3s
+b92468af405f9049faee3855aa205f53278db6dbcc61318a232908cfda360a5b generic-api-key the id of the public key in the certificate that a Linux was built with, as Linux says it at its start
+15cef4b629cc2d07a4563df9516739d4c8d6097eb283e5260fd59299a3c99c56 generic-api-key the sample of RFC 6455 for the head Sec-WebSocket-Key, in a test of virtax
+1d0fdac0dd2982de1c40d9a6b861bcc9fa24ed171171401c81b6e4ad5beb5865 generic-api-key the name of a file with a test key, in a test of virtax
+cd157ee90b1a55df1cc657b45daa0ca40b537c6be39cbe10c6c695690010f4d4 generic-api-key the name of a file with a test key, in a test of virtax
+ac408312a562bd3e7f7605aa59febb71c99c57922aafe65d4d1f6d2f80bacadd generic-api-key the checksum of the Go package docker-credential-helpers v0.7.0, as sum.golang.org gives it
+cf3562f8776324963d2bfcacc3affb80b21fd6fc808d79c48e2d9033aa4194a3 private-key a test key that virtax publishes: virtax/control/bin/tests/fixtures/given/rsa.key-first.pem
+d6273427aa3104690c0ca7786aa5d50074d5d603dd4fec5c14ffe282e2568caf private-key a test key that virtax publishes: virtax/control/bin/tests/fixtures/given/ed25519.key.pem
+246f4186534f8a8935369837c6b9b565cca9a9aa6cff97e2218888423a4aad69 private-key a test key that virtax publishes: virtax/control/bin/tests/fixtures/given/ed25519b.key.pem
+05bc5baa16fb847f59c129ff03318b605f8667dedf9db75fe1f5acb2d7b45ab4 private-key a test key that virtax publishes: virtax/control/bin/tests/fixtures/given/p256.explicit.key.pem
+0d1bc6f69d615cb465646ea339d9645c3ca7a035a700e20c126aed09b8f95bda private-key a test key that virtax publishes: virtax/control/bin/tests/fixtures/given/p256.explicit.sec1.key.pem
+6840a7afe39a90b39f25868534d4d9c9fb9fca564d55f5bec69e39e54f9f1aa4 private-key a test key that virtax publishes: virtax/control/bin/tests/fixtures/given/p256.key.pem
+d00d20946d59684484680c7f31d75ac827db7801d8e2bfaa3158978e20890df7 private-key a test key that virtax publishes: virtax/control/bin/tests/fixtures/given/p256.no-public.key.pem
+df858041daa41212028d6d61094c1d87093db3c168fe68bbe006aad175214444 private-key a test key that virtax publishes: virtax/control/bin/tests/fixtures/given/p256.no-public.sec1.key.pem
+171819f1b08e4f23d5acf7b8bea93a262a9388145f4907f671df10cbb3cfc12a private-key a test key that virtax publishes: virtax/control/bin/tests/fixtures/given/p256.sec1.key.pem
+78c28d9c733fc29964768d58d7a549b9cb7fb678c67397a2a5985202d5f7c36c private-key a test key that virtax publishes: virtax/control/bin/tests/fixtures/given/p384.key.pem
+9c79041e74821db3b13d685b31fbe3d26c76021f1f1102dbe982ac7ca52d17af private-key a test key that virtax publishes: virtax/control/bin/tests/fixtures/given/p521.key.pem
+263c3c3f5c0834c39c0eb57439d22b2590ddd6ecb02fe8090a4c1cb152992a3d private-key a test key that virtax publishes: virtax/control/bin/tests/fixtures/given/rsa.pkcs1.key.pem
+bbd614b0747a55f2ac2bc6287872fc9d77a610d6d71f652ab1811fdeb8840a25 private-key a test key that virtax publishes: virtax/control/bin/tests/fixtures/given/rsa1024.key.pem
+b209042604061a2af147750c2efbe0c08cfe3a314a3b69859e554186c6c23adf private-key a test key that virtax publishes: virtax/control/bin/tests/fixtures/given/rsa2.key.pem
+dc362774bcc79091242e3d03dbaf8feed11a0d725751d747d1ef50afa14b87ee private-key a test key that virtax publishes: virtax/control/bin/tests/fixtures/given/rsa8192.key.pem
+6db69de2aca07daf5d28ce48923168ffb37dc84d433c6a370fff8f4a2b8a7221 private-key a test key that virtax publishes: virtax/control/bin/tests/fixtures/given/rsa8192.pkcs1.key.pem
+e8aa999eb0c6560ed8f8184dffa5b31de58ce0fe710f9c85e789a054624cae63 private-key a test key that virtax publishes: virtax/control/bin/tests/fixtures/key.pem
+ecc8d28855f841fc981c325bae521fd81c49ac8f88bbc871ca2cbe30365069d2 private-key a test key that virtax publishes: virtax/sdk/python/tests/test_certificate.py
+a9a76ae7a6893f0d663fd2b71da7f5e623ff64ec465fee9fb7978711170fd3e5 private-key a test key that virtax publishes: virtax/sdk/typescript/test/tls/elsewhere.example.key
+89117e727324cec114181bf14143d34d63e8fdb9ad01437428bc4881faec6a4e private-key a test key that virtax publishes: virtax/sdk/typescript/test/tls/localhost.key

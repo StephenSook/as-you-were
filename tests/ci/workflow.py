@@ -7,11 +7,43 @@
 #   facts    results/facts.json is read where main is in it: a branch can hold other facts than what GitHub would merge.
 #   others   another workflow is left alone when no merge waits for all of it: it runs on no pull request and
 #            no push to main, or only for its own paths (merge-ok.sh refuses its red checks when it ran).
-#   secrets  secrets.yml has the search for keys that ci.yml has, job by job, for a push to every other branch.
+#   secrets  secrets.yml has the search for keys that ci.yml has, job by job, for every other push and for each day. When both files run,
+#            and which of their runs ends another one, stands here once more, word for word: who changes it has to change it twice.
+#   tip      each job that reads the commits of the branch takes them at the commit of its run, and the search for keys has no condition.
 # It reads the few shapes that ci.yml uses and refuses any other, so that nothing is passed over.
 import re, sys
+from itertools import zip_longest
 from pathlib import Path
 
+BEGINS = {'ci.yml': '''
+name: ci
+on:
+  push:
+    branches: [main, 'suite/**']
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && 'main-' || '' }}${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: true
+env:
+  COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+''', 'secrets.yml': '''
+name: branch secrets
+on:
+  push:
+    branches: ['**', '!main', '!suite/**']
+    tags: ['**']
+  schedule:
+    - cron: '23 4 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: branch-secrets-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+env:
+  COMMIT: ${{ github.sha }}
+'''}
 HISTORY = {'history', 'secrets', 'secrets-part', 'secrets-tips', 'papers'}
 folder = Path('.github/workflows')
 others = sorted(p.name for p in folder.iterdir() if p.name != 'ci.yml')
@@ -59,21 +91,27 @@ def jobs_of(file):
             if key is None or not line.startswith('    '):
                 sys.exit(f'workflow: a line under "jobs:" that this check cannot read: {line.strip()}')
             jobs[key].append(line)
-    return jobs, lines[:start]
+    begins = [line for line in lines[:start] if line.strip() and not line.lstrip().startswith('#')]
+    for has, wants in zip_longest(begins, BEGINS[file].split('\n')[1:-1]):
+        if has != wants:
+            bad.append(f'workflow: {file} begins otherwise than this check wants: "{(has or "nothing").strip()}" and not "{(wants or "nothing").strip()}"')
+            break
+    return jobs
 
 
-jobs, _ = jobs_of('ci.yml')
 names, bad = [], []
+jobs = jobs_of('ci.yml')
 if 'secrets.yml' not in others:
     sys.exit('workflow: secrets.yml is gone, so no push to a branch has its search for keys')
-search, head = jobs_of('secrets.yml')
-if [line for line in head if not line.startswith('#')][:5] != ['name: branch secrets', '', 'on:', '  push:', "    branches: ['**', '!main', '!suite/**']"]:
-    bad.append('workflow: secrets.yml does not run on a push to every branch but main and suite/**')
+search = jobs_of('secrets.yml')
 for key in sorted({k for k in jobs if k.startswith('secrets')} | set(search)):
     if [line for line in jobs.get(key, []) if not line.startswith('    name:')] != [line for line in search.get(key, []) if not line.startswith('    name:')]:
         bad.append(f'workflow: the job {key} in secrets.yml is not the one of ci.yml')
-if not any('COMMIT:' in line for line in head) or 'env:' not in head:
-    bad.append('workflow: secrets.yml does not say which COMMIT its jobs read')
+    if any(re.match(r'    (if|env):|\s+-? ?if:', line) and line != '    if: always()' for line in jobs.get(key, [])):
+        bad.append(f'workflow: the job {key} has a condition, or changes what its steps are told')
+for key in sorted(HISTORY & set(jobs)):
+    if sum('uses: actions/checkout@' in line for line in jobs[key]) != jobs[key].count('          ref: ${{ env.COMMIT }}'):
+        bad.append(f'workflow: the job {key} does not read the commit of its run')
 for key, body in jobs.items():
     text = '\n'.join(body)
     if re.search(r'^    uses:|^\s+(include|exclude):', text, re.M):

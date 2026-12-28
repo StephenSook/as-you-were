@@ -6,7 +6,8 @@
 #   - A push to a branch has its run by .github/workflows/secrets.yml. GitHub takes that file from the branch, so a branch that began
 #     before it has such a run only after main was merged into it. Until then the run on main reads it, and that of its pull request.
 #   - A pull request from another repository is read by its own run alone. The run on main does not read refs/pull/*/head.
-#   - The run on main goes by the .gitleaksignore of main. What a line on a branch allows there has to reach main first, or main turns red.
+#   - The run on main goes by the .gitleaksignore and the not-keys.txt of main. What a line on a branch allows there has to reach main first,
+#     or main turns red.
 #   secrets.sh [folder]      reads everything by itself
 # With each branch there is more to read, and one job of GitHub came to its limit with it. So there it is shared out:
 #   secrets.sh tips          the commits where the branches stand now. The parts begin at different times, and all have to go by one list
@@ -37,16 +38,27 @@ if [ -n "${GITHUB_REF:-}" ] && [ "$GITHUB_REF" != refs/heads/main ]; then
   echo 'secrets: read the history of this commit; the run on main reads every branch'
 fi
 
-standing() { # where all branches stand now, as origin has them. The run of one branch has its own commit alone
-  if [ "$revisions" = HEAD ]; then
-    printf '%s\tHEAD\n' "$(git rev-parse HEAD)"
-  else
+standing() { # where all branches and tags stand now, as origin has them. The run of one branch has its own commit, and its name
+  if [ "$revisions" = --all ]; then
     git ls-remote --heads --tags origin
+  elif [[ $GITHUB_REF = refs/tags/* ]]; then
+    # The tag itself, whose message is in no commit, and what it stands on.
+    git ls-remote origin "$GITHUB_REF" "$GITHUB_REF^{}"
+  else
+    printf '%s\t%s\n' "$(git rev-parse HEAD)" "$GITHUB_REF ${GITHUB_HEAD_REF:-}"
+  fi
+}
+ask() { # sets $now to that. An answer that lacks what has to be there is none
+  now=$(standing) || stop 'origin does not say where its branches stand'
+  if [ "$revisions" = --all ]; then
+    grep -qE $'^[0-9a-f]{40}\trefs/heads/main$' <<< "$now" || stop 'origin does not name its branch main'
+  else
+    grep -qE $'^[0-9a-f]{40}\trefs/' <<< "$now" || stop "origin does not name $GITHUB_REF"
   fi
 }
 
 if [ "$job" = tips ]; then
-  now=$(standing)
+  ask
   now=$({ git rev-parse HEAD; cut -f 1 <<< "$now"; } | sort -u)
   echo "tips=$(tr '\n' ' ' <<< "$now")" >> "${GITHUB_OUTPUT:-/dev/null}"
   echo "secrets: $(wc -l <<< "$now") commits where a branch stands"
@@ -92,23 +104,28 @@ look_at() { # look_at <file with commits>: these and no others. Each one that wa
 
 objects() { # objects <digits> <revisions>...: each object behind them, whole, whose id begins with one of the digits, and all names.
   # What comes on the standard input is read too
-  local digits=$1 into wrote rc=0 out seen left
+  local digits=$1 into wrote rc=0 out seen left there
   shift
   into=$(mktemp -d "$folder/objects.XXXXXX")
   wrote=$("$python" "$lib/scan.py" write "$into" "$into.list" "$digits" "$@") || { echo 'the objects of the history could not be written'; exit 1; }
-  out=$(gitleaks dir "$into" --no-banner --no-color --redact --exit-code 0 --report-format json --report-path "$into.json" \
+  # Counted once more, by git alone.
+  there=$(git rev-list --objects "$@" | cut -d ' ' -f 1 | git cat-file --batch-check='%(objecttype) %(objectname)' |
+    { grep -v '^tree ' || [ $? = 1 ]; } | { grep -c " [$digits]" || [ $? = 1 ]; })
+  [ "${wrote##* }" = "$there" ] || { echo "${wrote##* } of $there objects of the history were written"; exit 1; }
+  wrote=${wrote% *}
+  # The report has the values themselves. It stays in a folder that no other account may open, and goes at the end.
+  out=$(gitleaks dir "$into" --no-banner --no-color --ignore-gitleaks-allow --exit-code 0 --report-format json --report-path "$into.json" \
     --gitleaks-ignore-path "$folder" 2>&1) || rc=$?
   if [ "$rc" != 0 ] || grep -qwE 'ERR|FTL' <<< "$out"; then echo "$out"; echo 'gitleaks met an error'; exit 1; fi
   # It passes over some files without a word. So it has to have read as much as was written.
   seen=$(read_bytes <<< "$out")
   [ "$seen" = "${wrote#* }" ] || { echo "gitleaks read ${seen:-nothing} of ${wrote#* } bytes in the objects of the history"; exit 1; }
-  left=$("$python" "$lib/scan.py" hits "$into.json" "$into.list" .gitleaksignore) || {
+  left=$("$python" "$lib/scan.py" hits "$into.json" "$into.list" "$lib/not-keys.txt") || {
     echo "$left"
-    echo 'a secret was found in an object of the history. If it is none, .gitleaksignore takes <path>:<rule>:<line>'
+    echo 'a secret was found in an object of the history. If a person looked at it and it is none, tests/ci/not-keys.txt takes its SHA-256'
     exit 1
   }
-  files=${wrote% *}
-  echo "secrets: $files files with objects read whole, ${wrote#* } bytes"
+  echo "secrets: $there objects read whole, in ${wrote% *} files with ${wrote#* } bytes"
 }
 every=0123456789abcdef
 
@@ -142,22 +159,22 @@ if [ "$job" = part ]; then
   part=${2:-} share=''
   for n in "${!parts[@]}"; do [ "${parts[n]}" != "$part" ] || share=${shares[n]}; done
   [ -n "$share" ] || stop "no part called $part"
-  grep "^$share" "$folder/all" > "$folder/own" || stop "no commit is for $part"
+  # In a short history a part can have none. The last job sees whether the parts have all of them together.
+  { grep "^$share" "$folder/all" || [ $? = 1 ]; } > "$folder/own"
   look_at "$folder/own"
   for file in all own; do sed 's/^/listed\t/' "$folder/$file" > "$folder/$file.listed"; done
   # What was read is held against what is to be read, so a commit that no scan came to is missed here.
   sed 's/^/passed\t/' "$folder/read" > "$folder/passed"
-  said=$(AYW_WHAT=commit "$python" "$lib/which.py" share "$folder/all.listed" "$folder/own.listed" "$folder/passed" 2>&1) ||
+  said=$(AYW_WHAT=commit AYW_NONE=1 "$python" "$lib/which.py" share "$folder/all.listed" "$folder/own.listed" "$folder/passed" 2>&1) ||
     stop "not every commit of $part was read: $said"
-  [ "$with_text" -gt 0 ] || stop "no commit of $part has text"
   objects "${share//[^0-9a-f]/}" "${tips[@]}" < /dev/null
-  [ "$files" -gt 1 ] || stop "no object is for $part"
+  echo "secrets: $part has $(wc -l < "$folder/own") of $(wc -l < "$folder/all") commits, $with_text of them with text"
   echo "$part=$said" >> "${GITHUB_OUTPUT:-/dev/null}"
   exit 0
 fi
 
 [ "${RESULT:-}" = success ] || stop "the parts together ended with '${RESULT:-nothing}'"
-all=$(AYW_WHAT=commit "$python" "$lib/which.py" whole "${SAID:-}" "${parts[@]}" 2>&1) || stop "$all"
+all=$(AYW_WHAT=commit AYW_NONE=1 "$python" "$lib/which.py" whole "${SAID:-}" "${parts[@]}" 2>&1) || stop "$all"
 [ "$(jq -r '.["part-1"][:64]' <<< "$SAID")" = "$(head -c -1 "$folder/all" | sha256sum | cut -c 1-64)" ] ||
   stop 'the parts read another list of commits than the one behind the tips'
 echo "secrets: $all behind ${#tips[@]} tips, each read in one of ${#parts[@]} parts"
@@ -165,12 +182,12 @@ echo "secrets: $all behind ${#tips[@]} tips, each read in one of ${#parts[@]} pa
 # A branch or a tag can move, or come, while this reads. So it asks origin again after each time, until the answer is the one it has read.
 came=0 known=''
 for round in $(seq 0 10); do
-  now=$(standing) || stop 'origin does not say where its branches stand'
+  ask
   moment=$(date -u '+%H:%M:%S UTC on %Y-%m-%d')
   if [ "$now" = "$known" ]; then break; fi
   [ "$round" -lt 10 ] || stop 'the branches moved ten times while this job read, and what came last is not read'
   mapfile -t ids < <(cut -f 1 <<< "$now")
-  [ -n "$now" ] && [ "${#ids[@]}" = "$(wc -l <<< "$now")" ] || stop 'origin does not say where its branches stand'
+  [ "${#ids[@]}" = "$(wc -l <<< "$now")" ] || stop 'origin does not say where its branches stand'
   have "${ids[@]}"
   git rev-list "${ids[@]}" --not "${tips[@]}" > "$folder/new"
   : > "$folder/read"
@@ -182,7 +199,7 @@ for round in $(seq 0 10); do
 done
 echo "secrets: $came commits came since the parts began, and were read here"
 if [ "$revisions" = HEAD ]; then
-  echo "secrets: this covers the commit ${ids[0]} and all before it"
+  echo "secrets: this covers the commit $(git rev-parse HEAD) and all before it, and the name of what was pushed"
 else
   # A tag with a message is there twice: itself, and with ^{} the commit that it stands on.
   echo "secrets: this covers the $(grep -vc '\^{}$' <<< "$now") branches and tags that origin had at $moment, and nothing that came later. The sha256 of their list" \

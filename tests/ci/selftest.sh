@@ -264,13 +264,31 @@ secrets_group() {
   fresh on-a-folder
   git -C "$repo" tag alone "$(printf '100644 blob %s\tkey.md\n' "$(printf '%s\n' "$key" | git -C "$repo" hash-object -w --stdin)" | git -C "$repo" mktree)"
   want 1 'key.md' 'secrets: a key in a folder that only a tag holds' by_hand
-  # What a person has looked at stays allowed when the file is read whole.
-  fresh allowed
-  printf 'one\n%s\n' "$key" > "$repo/docs/sample.md"
-  printf 'docs/sample.md:github-pat:2\n' > "$repo/.gitleaksignore"
-  git -C "$repo" add .gitleaksignore
-  kept 'A sample'
-  want 0 'read whole' 'secrets: a line that .gitleaksignore names' by_hand
+  # A word in the same line silences gitleaks, and nobody has looked at that line.
+  fresh silenced
+  printf '%s # %s:allow\n' "$key" gitleaks > "$repo/docs/quiet.md"
+  kept 'A quiet line'
+  want 1 'docs/quiet.md' 'secrets: a key in a line that tells gitleaks to pass over it' by_hand
+  # Git names a file once when it lists the objects of a folder, also when it is there under two names.
+  fresh two-names
+  n=$(printf 'a\n' | git -C "$repo" hash-object -w --stdin)
+  git -C "$repo" tag alone "$(printf '100644 blob %s\ta.md\n100644 blob %s\t%s.md\n' "$n" "$n" 'ghp_''R7kQ2mX9vB4nT6wY1zL8cJ5hF3sD0gA2pE7u' | git -C "$repo" mktree)"
+  want 1 'the names' 'secrets: a key in the second name of a file that only a tag holds' by_hand
+  # What a person has looked at is allowed by its value, wherever it stands. gitleaks itself goes by the place, in the commits.
+  value=${key#*\"} value=${value%\"}
+  looked_at() { # looked_at <name of a file>: a repository where line 2 of it was looked at
+    fresh "$1"
+    printf '%s github-pat a sample\n' "$(printf '%s' "$value" | sha256sum | cut -c 1-64)" >> "$repo/tests/ci/not-keys.txt"
+    printf 'docs/%s:github-pat:2\n' "$1" > "$repo/.gitleaksignore"
+    printf 'one\n%s\n' "$key" > "$repo/docs/$1"
+    git -C "$repo" add .gitleaksignore
+    kept 'A sample'
+  }
+  looked_at go.sum
+  want 0 'read whole' 'secrets: a value that was looked at' by_hand
+  printf 'one\n%s\n' "${key/R7k/T8n}" > "$repo/docs/go.sum"
+  kept 'Another value in the same line'
+  want 1 'docs/go.sum' 'secrets: another value in a line that was looked at' by_hand
   # A link that becomes an empty file is a commit without a new line.
   fresh link
   git -C "$repo" update-index --add --cacheinfo "120000,$(printf 'LIMITS.md' | git -C "$repo" hash-object -w --stdin),docs/link"
@@ -411,6 +429,17 @@ secrets_group() {
   chmod +x "$work/cut/git"
   want 1 'origin does not say where its branches stand' 'secrets: a last job that hears of some branches only' with "$work/cut" last success .
 
+  # A git to which origin gives an answer without a branch, or without the branch main.
+  mkdir "$work/empty" "$work/mainless"
+  # shellcheck disable=SC2016 # the dollar signs belong to the planted program
+  printf '#!/bin/sh\n[ "$1" != ls-remote ] || exit 0\nexec "%s" "$@"\n' "$(command -v git)" > "$work/empty/git"
+  # shellcheck disable=SC2016 # the dollar signs belong to the planted program
+  printf '#!/bin/sh\n[ "$1" != ls-remote ] || { "%s" "$@" | grep -v "refs/heads/main$"; exit 0; }\nexec "%s" "$@"\n' "$(command -v git)" "$(command -v git)" \
+    > "$work/mainless/git"
+  chmod +x "$work/empty/git" "$work/mainless/git"
+  want 1 'origin does not name its branch main' 'secrets: a last job that hears of no branch' with "$work/empty" last success .
+  want 1 'origin does not name its branch main' 'secrets: a last job that does not hear of main' with "$work/mainless" last success .
+
   # While the last job reads the files with NUL bytes, a branch comes.
   # shellcheck disable=SC2016 # the dollar signs belong to the planted program
   printf '#!/bin/sh\n[ "$1" != dir ] || git -C "%s" update-ref refs/heads/new refs/put-away/new\nexec "%s" "$@"\n' "$origin" "$(command -v gitleaks)" \
@@ -473,6 +502,15 @@ secrets_group() {
   want 1 'a secret was found' 'secrets: a key that was on one branch, in its part' shared
   ref=refs/pull/7/merge
   want 0 'commits behind 1 tips' 'secrets: a pull request reads its own history in parts' shared
+  ref=refs/heads/$value
+  want 1 'the names' 'secrets: a key in the name of the branch that was pushed' shared
+  # A tag that is pushed has a run of its own, and its message is in no commit.
+  ref=refs/tags/v1
+  git -C "$origin" tag -a v1 -m 'A release' main
+  want 0 'secrets: this covers' 'secrets: a tag that was pushed' shared
+  git -C "$origin" tag -f -a v1 -m "$key" main > /dev/null
+  want 1 'a secret was found' 'secrets: a key in the message of a tag that was pushed' shared
+  git -C "$origin" tag -d v1 > /dev/null
   ref=refs/heads/main
   git -C "$origin" checkout -q main
   git -C "$origin" branch -q -D lane
@@ -482,6 +520,12 @@ secrets_group() {
   git -C "$origin" commit -qm 'A file in UTF-16'
   git -C "$here_too" fetch -q
   want 1 'a secret was found in an object of the history' 'secrets: a key in a UTF-16 file, in the last job' shared
+
+  # With one commit three of the four parts have none.
+  fresh short
+  origin=$repo here_too=$work/short-clone
+  git clone -q "$origin" "$here_too"
+  want 0 '1 of 1 commits behind 1 tips' 'secrets: a history of one commit' shared
 }
 
 base() { # a repository that stands for ours right after virtax came in
@@ -1225,6 +1269,7 @@ site_count() { # what the job says that waits for all parts. It needs no page an
     want 1 '9 of 10 tests ran' 'site: a test that is in no part' whole success '.["tests-1"] = $list + " 10 1"'
     want 1 'ran in tests-5 and in tests-6' 'site: as many tests as there are, but one of them twice' whole success '.["tests-6"] = $list + " 10 9"'
     want 1 'the part tests-6 did not say' 'site: a part that ran no test' whole success '.["tests-6"] = $list + " 10 "'
+    want 1 'the part tests-6 did not say' 'site: a part that says it had no test to run' whole success '.["tests-6"] = $list + " 10 none"'
     want 1 'do not agree' 'site: parts of two lists of tests' whole success '.["tests-2"] = $other + " 10 3-4"'
   }
   want 1 'no part called tests-7' 'site: a part that is not in the list' bash "$run" part tests-7
@@ -1454,7 +1499,27 @@ workflow_group() {
   want 1 'secrets.yml is gone' 'workflow: no search for keys on a push to a branch' check
   wf some-branches
   sed -i "s/^    branches: .*/    branches: ['wip\/**']/" "$repo/.github/workflows/secrets.yml"
-  want 1 'secrets.yml does not run on a push to every branch' 'workflow: a search for keys on some branches only' check
+  want 1 'secrets.yml begins otherwise' 'workflow: a search for keys on some branches only' check
+  wf some-files
+  sed -i "s|^    branches: .*|&\n    paths: ['docs/**']|" "$repo/.github/workflows/secrets.yml"
+  want 1 'secrets.yml begins otherwise' 'workflow: a search for keys only when some files change' check
+  wf no-day
+  sed -i '/^  schedule:/,/cron/d' "$repo/.github/workflows/secrets.yml"
+  want 1 'secrets.yml begins otherwise' 'workflow: no search for keys on each day' check
+  wf cancelled
+  sed -i 's/^  cancel-in-progress: false/  cancel-in-progress: true/' "$repo/.github/workflows/secrets.yml"
+  want 1 'secrets.yml begins otherwise' 'workflow: a push that ends the search of the one before it' check
+  wf main-cancelled
+  # shellcheck disable=SC2016 # the dollar signs belong to the workflow
+  sed -i 's/^  group: ci-.*/  group: ci-${{ github.sha }}/' "$repo/.github/workflows/ci.yml"
+  want 1 'ci.yml begins otherwise' 'workflow: a run of another branch that ends the one of main' check
+  wf of-main
+  # shellcheck disable=SC2016 # the dollar signs belong to the workflow
+  sed -i 's/ref: ${{ env.COMMIT }}/ref: main/' "$repo/.github/workflows/ci.yml" "$repo/.github/workflows/secrets.yml"
+  want 1 'secrets-part does not read the commit of its run' 'workflow: a search that reads main in place of the branch' check
+  wf sometimes
+  sed -i 's/^    needs: \[secrets-tips\]$/&\n    if: github.actor != '"'x'"'/' "$repo/.github/workflows/ci.yml" "$repo/.github/workflows/secrets.yml"
+  want 1 'secrets-part has a condition' 'workflow: a search that does not always run' check
   wf other-search
   sed -i 's/secrets.sh part/secrets.sh parts/' "$repo/.github/workflows/secrets.yml"
   want 1 'secrets-part in secrets.yml is not the one of ci.yml' 'workflow: a search for keys that is not the one of main' check
@@ -2394,9 +2459,9 @@ case $group in
     export AYW_ALOUD=9
     at='' run="$here/site.sh"
     case ${2:-} in
-      '') planned=24; for fault in number types skipped none count; do "site_$fault"; done ;;
+      '') planned=25; for fault in number types skipped none count; do "site_$fault"; done ;;
       number | types | skipped | none) planned=1; "site_$2" ;;
-      count) planned=20; site_count ;;
+      count) planned=21; site_count ;;
       *) echo "the group site has no fault called $2"; exit 1 ;;
     esac
     ;;
@@ -2421,7 +2486,7 @@ case $group in
     witness_group
     ;;
   workflow)
-    planned=13
+    planned=19
     workflow_group
     ;;
   chance)
@@ -2485,7 +2550,7 @@ case $group in
     history_group
     ;;
   secrets)
-    planned=52
+    planned=61
     secrets_group
     ;;
   *)
