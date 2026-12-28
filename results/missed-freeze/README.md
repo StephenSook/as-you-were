@@ -96,9 +96,9 @@ Each came out as written down before in [`expected-moves.txt`](expected-moves.tx
 ## A disk that a live move had brought
 
 Three more rounds were about a refusal that is not true. After this fault the storage server can call a disk another server's that a live move
-had brought here, although it is this server's. [`docs/LIMITS.md`](../../docs/LIMITS.md) tells of it. One more change of ours, commit 0e7856e9c,
-is against that. We call it the closure here. What we expected was written and hashed before the first round:
-[`expected-moved.txt`](expected-moved.txt).
+had brought here, although it is this server's. [`docs/LIMITS.md`](../../docs/LIMITS.md) tells of it. One more change of ours is against
+that: 0e7856e9c, a lab commit that is not public and not in this version. It has the storage server judge and open such a disk rightly. We
+call it the closure here. What we expected was written and hashed before the first round: [`expected-moved.txt`](expected-moved.txt).
 
 **These rounds do not show that the closure does anything.** The control lacks it, and its storage server should have called the disk another
 server's. It did not. The text from before the rounds says what that means: "If the control's storage server does not call the disk another
@@ -119,11 +119,13 @@ disk has them.
 
 - With the repair: commit 7aef95a28. That is 9c0ebec58 with our round program on it, and nothing else. The SHA-256 of its `virtax-worker` begins
   with 0085afc943e2.
-- The control: commit 592c7376d, a build of ours without the repair. The SHA-256 of its `virtax-worker` begins with 8bac0f0a7038.
+- The control: commit 592c7376d, a build of ours from before the repair was brought in. The SHA-256 of its `virtax-worker` begins with
+  8bac0f0a7038.
 - Under `virtax/` the two differ in the storage server and its tests alone. The control also has two newer commits on our second Linux and
-  what loads it (c564ee67b and d5dd41fb0), which the other build lacks. No server crashed in the control's round, so they had no part in it.
-- In the three rounds of a moved disk the control is the first build, with the repair. The other is commit b43d04cb8: the closure with our round
-  program on it. The SHA-256 of its `virtax-worker` begins with e232df0f22c9.
+  what loads it, which the other build lacks. c564ee67b gives a card to a driver that was loaded early, and d5dd41fb0 reads the IOMMU's second
+  kind of page tables too. No server crashed in the control's round, so they had no part in it.
+- In the three rounds of a moved disk the control is the first build, with the repair. The other is b43d04cb8, a lab commit that is not public
+  either: the closure with our round program on it. The SHA-256 of its `virtax-worker` begins with e232df0f22c9.
 
 ## What this does not show
 
@@ -137,5 +139,8 @@ disk has them.
 ## How to count again
 
 [`rounds.tar.xz`](rounds.tar.xz) has the raw output of all 24 rounds: `moves`, `try-1`, `try-2`, `try-3` and `moved`.
+One word was taken out of the servers' journals and consoles, the name of an application in Ubuntu's own list of AppArmor profiles. The
+`SHA256SUMS` of the 15 rounds that had it were made anew after that.
+
 `python3 tests/rounds/move_crash.py check <folder>...` reads those of `moves` again, and `python3 tests/rounds/missed_freeze.py check
 <folder>...` the others. `tests/rounds/test_missed_freeze.py` holds the tables above against them.
