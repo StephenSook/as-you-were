@@ -41,7 +41,7 @@ On virtual servers a small [Kubernetes](results/k3s/README.md) saw no change of 
 | --- | --- |
 | a minute | The lines at the top, and [the 100 crashes of the rented server](results/rented-4/README.md) <!-- not a result: a reading time and a link --> |
 | five minutes | [How it works](#how-it-works), with [its diagram](docs/pictures/how.svg) <!-- not a result: a reading time and links --> |
-| a quarter of an hour | [How I tested](#how-it-was-tested) and [what it cannot do](docs/LIMITS.md) <!-- not a result: a reading time and links --> |
+| a quarter of an hour | [How I tested](#how-it-was-tested) and [the limits to know first](docs/LIMITS.md#what-to-know-first) <!-- not a result: a reading time and links --> |
 | no server | [Count the 100 crashes of the rented server again](#try-it) from their saved files, on any computer with Python <!-- fact: rented-4-went-on-after-100 --> |
 
 ## On a real server
