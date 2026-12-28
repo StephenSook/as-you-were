@@ -102,7 +102,6 @@ jobs:
           fetch-depth: 0
           ref: ${{ env.COMMIT }}
       - run: bash tests/ci/history.sh
-      - run: git cat-file -e "$(python3 -c 'import json; print(json.load(open("results/facts.json"))["control-plain"]["commit"])')^{commit}"
       - run: env -u COMMIT bash tests/ci/selftest.sh history
       - run: bash tests/ci/selftest.sh merge
 
@@ -217,6 +216,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+      # The commit of the plain control has to be in the history. The facts are those of what would be merged, as in the next step.
+      - run: git cat-file -e "$(python3 -c 'import json; print(json.load(open("results/facts.json"))["control-plain"]["commit"])')^{commit}"
       # Here alone: it takes two to three minutes, and it needs nothing of the other jobs.
       - run: python3 tests/facts.py check
       - run: python3 tests/claims.py

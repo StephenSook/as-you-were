@@ -1122,6 +1122,9 @@ workflow_group() {
   # shellcheck disable=SC2016 # the dollar sign belongs to the planted workflow
   sed -i '/^  rust:/,/^  suite:/ s/persist-credentials: false/&\n          ref: ${{ env.COMMIT }}/' "$repo/.github/workflows/ci.yml"
   want 1 'job rust takes the tip' 'workflow: a build job that leaves main out' check
+  wf facts
+  sed -i 's|^      - run: bash tests/ci/history.sh$|&\n      - run: jq -r .planted.commit results/facts.json|' "$repo/.github/workflows/ci.yml"
+  want 1 'job history reads facts.json of the tip' 'workflow: a check of the facts that leaves main out' check
   wf other
   printf 'on:\n  pull_request:\n' > "$repo/.github/workflows/more.yml"
   want 1 'runs on every pull request' 'workflow: a second workflow that the list cannot cover' check
@@ -2091,7 +2094,7 @@ case $group in
     witness_group
     ;;
   workflow)
-    planned=8
+    planned=9
     workflow_group
     ;;
   chance)
