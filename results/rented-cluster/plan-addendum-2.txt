@@ -1,0 +1,145 @@
+Addendum 2 to plan.txt, written on 28 December 2026, 08:07 UTC, before the first counted crash of that plan.
+plan.txt and addendum 1 are not changed by it. It says what changed since addendum 1, and why.
+
+1. Where the callers run. A check on virtual servers, not counted, on 28 December 2026 from 06:52 to 06:56 UTC, with
+server 1 on server 4 (STAYS=1) as the plan has it. One machine on worker 2, its port asked from three places:
+  from server 4, where the ingress is: no answer (ConnectionRefusedError: [Errno 111] Connection refused)
+  from worker 2: answered
+  from the computer under them: answered
+Callers on the server that holds the way in do not reach it. So the callers, and with them the program of the rounds
+(three.sh and cluster.py), run on my build server instead. It does nothing else in this plan: it never crashes, and it is
+no node of the cluster.
+
+2. The way in. The build server is outside the private network of the three servers. So the machines' ports are on
+another address of server 1, its public one: a fourth column of server 1's line in cluster.txt. The ingress node puts its
+program on the card that has that address, and each worker sends its machines' traffic out of the card that it uses to
+reach the callers. A check on the real servers, with no crash and not counted, on 28 December from 07:29 to 07:32 UTC:
+  port 18387 on worker-2, its address the way in (from lets in: ['<the build server>/32'])
+  from lab-1, the callers' computer: answered
+  from the helper, which has the way in: no answer
+  from lab-2 (not let in by the port): no answer
+  from lab-1 once more: answered
+lab-1 is the build server, lab-2 is server 2, and the helper is servers 1 and 4.
+
+3. Each line of the known_hosts names its server twice: by its public address, by which the build server logs in, and by
+its address in cluster.txt, by which the helper logs in. Without the second one nothing is installed.
+
+4. Logins and firewall. The build server logs in to the three servers with a key of its own. It was made there on 28
+December at 07:18 UTC and is never copied off. On each server its line in root's authorized_keys begins with from= and
+the build server's address, no-agent-forwarding, no-X11-forwarding and no-port-forwarding. On the build server, ufw lets
+in tcp from server 2 and from server 3 on ports 32768 to 60999, where the callers listen, and nothing else new. These
+lines were added at 07:20:15 UTC; a third one, for the helper, was taken away at 07:55:47 UTC. The key and the lines are
+taken away, and all four places read again, when my run ends, at the latest on 29 December at 23:30 UTC.
+
+5. The release crosses no public network. A copy of the verified release goes to the helper by ssh, and so does its list
+of sums. The helper checks the copy, and every file that it fetches over HTTP, against that list, never against the list
+that comes over HTTP with it. It serves the release only at its address in the private network, where the servers fetch
+it. A test failed before the change: a planted wrong file, or a list changed with it, is refused, and nothing is
+installed. The install of the check in point 2 still fetched over plain HTTP from the build server. Afterwards every
+installed file on the three servers was held against the verified release, with sums carried by ssh: the same in 35 of 35
+programs and files, and in the 116 files of the memory module's package.
+
+6. Nothing that restarts, crashes or takes away follows a step that failed. up writes a mark only when it ends well, and on
+rented servers down restarts nothing without it. And a round on rented servers that did not come as written ends with no
+down: the servers stay as they are, so that their logs and state can be read and copied first, and the usual restart
+between runs is then done by hand. After a round that came as written, down runs as plan.txt says. Tests failed before
+both changes. Before the counted run, the practice on virtual servers plants an up that fails and shows that no server
+was restarted after it.
+
+7. The program of the rounds changes no firewall of the computer it runs on. After a round, after.sh takes server 4's line
+of ufw away and back for a moment, on virtual servers only. It now does so through server 4's login, never on the computer
+that runs it. A test failed before the change. Every other order that touches firewall, network, mounts or services goes
+through a login to a server. The exceptions are the virtual servers' own network on the computer under them, and, for the
+practice with its callers outside them, a network namespace and a cable of its own names on their bridge. The practice
+refuses to make those when a name is taken, and it takes away only what it made.
+
+8. The ears, and the bare crashes of step 2 of plan.txt, ran from my computer at home: the provider's serial console,
+read only, through tests/metal/hear.py. The key of that console stays there. In the counted run the ears stay there too,
+and their lines go to the build server over my login on it.
+  Server 2: crash at 07:07:21 UTC, panic seen on its console, back at 07:08:35 UTC.
+  Server 3: crash at 07:13:57 UTC, panic seen on its console, back at 07:15:23 UTC. A first try at 07:09:25 UTC was
+  refused, "its console is not heard here. NOTHING WAS CRASHED", because the ear's login had ended; nothing crashed.
+
+9. The automatic updates of the four servers are paused from 04:49 UTC until each server is given back: both timers
+stopped, needrestart only lists, and the packages of the running kernel are held. On 28 December at 01:31 UTC they had
+restarted sshd on server 2 until systemd gave up. A crash does not begin while dpkg, apt or unattended-upgrades runs, or
+on another kernel than KERNEL=7.0.0-56-generic (addendum 1).
+
+10. The limits. At most 11 usual restarts of each of servers 2 and 3, in the place of 6, and still at most 6 crashes of
+each, none of server 1 and none of the build server. Used before the first counted crash, by the times of the boots that
+they began:
+  Server 2, 5 restarts: 00:49:55 UTC (the kernel of the plan, under the watchdog), 04:30:35 UTC (a hard restart from
+  the provider's page, after the automatic updates had left sshd failed), 07:24:14 UTC (a down that my check script ran
+  after an up that installed nothing), 07:27:33 UTC (cluster.sh's own trap, after an up that failed: point 6), and
+  07:32:28 UTC (the down after the check of point 2). 1 crash: the bare one at 07:07:21 UTC.
+  Server 3, 4 restarts: 00:52:09 UTC (the kernel of the plan), 07:24:12 UTC, 07:27:33 UTC and 07:32:26 UTC, for the
+  same causes as server 2's last three. 1 crash: the bare one at 07:13:57 UTC.
+
+11. The tests of every crash of the plan from now on are those of the lab commit 9b73c234f, unless a later addendum names
+another one. After 2db3af771 (addendum 1) come, each test before its change: 7c799a517 and 6277d74e4 (points 2 and 3),
+a252a6ef6 and 6e89ca723 (point 6, the mark of up), a5caaf167 and 7cef5216f (point 5), ead2035be (the practice with its
+callers outside the virtual servers, and its planted up that fails), 32d1ab00e and ea144ff8d (point 7), f7275c8e2 (the
+practice's namespace and cable), aeacbb165 and 27ef38c5f (point 6, the round that did not come as written), and
+9b73c234f (a reason for a result that is thrown away). The files of the tests that the crashes run, at 9b73c234f, with
+their SHA-256, chosen as in addendum 1 and now with tests/qemu/fetch.sh. The list was made in a clone that has the
+commit, from its lines below, so:
+  grep -E '^[0-9a-f]{64}  tests/' plan-addendum-2.txt | cut -c67- | while read -r f; do
+    printf '%s  %s\n' "$(git cat-file blob 9b73c234f:"$f" | sha256sum | cut -c1-64)" "$f"; done
+A copy of the tests is checked against it in its own top folder, so:
+  grep -E '^[0-9a-f]{64}  tests/' plan-addendum-2.txt | sha256sum -c
+
+55d361d82d5ae8057ca8be941cce312a7679d5c7ed5473b19c8210097c6c6077  tests/metal/after.sh
+097fcc567ce00bccec36ec12e8f08fad7961b3ecca104068e700537b05b96bbb  tests/metal/clean.py
+923ac4ae3b0e1e5b33a56ac923496055ae7e06899828dd68fe3b3cae276442a1  tests/metal/clocks.py
+1f6da4775d967b52d59a81f376be70a3dbb17d889c0c7c587ba0cce06816c30a  tests/metal/cluster.sh
+1f97c99393b09963a693c9b1407a2693dc22b426d22535c472829da4cf08e608  tests/metal/hear.py
+1b975537b8e9224ad93e267a685b7cd075488b28aca4e870500b3332a4f4aebf  tests/metal/listen.py
+0b03fc966f4685c36587a23104cccf965d35de3350a52ccb65c7355e8b0a21da  tests/metal/pair.py
+e3ea2262bd70c54c8f8b465835d74bd4f714899761fee52d8b8acc80aebd6365  tests/metal/practice.sh
+a277e842658e58c2644453607a861bf7383fad1987b58937081bf8819a9aabb9  tests/metal/raise.sh
+c72c9fcd1b5f3f338ce95a9e7a5139f719b22d81f5a295d9356669ca9b2a83e0  tests/metal/server.sh
+3c6bb896cf2e989f4d5fbb94d57c92976d9f073b1de0722522a20f92e8521e7f  tests/metal/speak.sh
+468a34c273a65749be5ba12aa13570920d9fdd2eb2f32d01c3297d1b6f73826a  tests/metal/targets.py
+aa12541c62b56f95530c85f381e16b9c0edbcce70aeaffab2abda9f1a8cc7be6  tests/metal/ufw.sh
+cd36f4f63df4ef5c8bc4a638b9d3d4b03259f1181fe39212daf3de650fe255cc  tests/metal/virtax.sh
+6c8adf7e05438de7c2d18431393754be909e2b3dec81030f2223be7c644cfec8  tests/metal/watchdog.py
+ae01b704b9fbe8313ee613ad17587bf4cb77c7339e868bd7c5690aa037733e2c  tests/metal/wire/Makefile
+ccee765c91be024a70f2c6ded8a563445cb88c61b3f660061329bbb7e25c4edb  tests/metal/wire/test.sh
+217fae2a482608a5a717f157e9ece2cd42cdaa8b40fd5fbc6e748a72b3433c9f  tests/metal/wire/wire.c
+dd1c2d661a95646533b30823097687cabf1a526e863975383f04a2e0b16a5c39  tests/qemu/cluster.sh
+90147605b103f6f0d9bd11b72c3835f99875f739d6b1db80b0a8bec14d6d15f2  tests/qemu/cluster_crash.py
+839f72e353e43b3b1c8e923ad21ad4d0c39c5e2f658b57c75a26c7390fa32a16  tests/qemu/common.sh
+c4a035cbd2071d31b271cd01c4d5865be7490541205867d5b675581416a325cd  tests/qemu/fetch.sh
+03723e07fb93abcb2dc381b33fc990b7517659b31f3b7339495c7028ead0419a  tests/qemu/image.sh
+3dd4967e41e81ef73a476c81978886790b238ae6c8a9e3420002594a7f28dfed  tests/qemu/owned.py
+f380e18eb6facd54197b5a991c710a6d0f6746ded4eccfe0a9597d3037a7a962  tests/qemu/release.sh
+f014a0573e80986d0fe2d614ae2b9e2bb906e7f65b2cc0bbf0b66d18606b57d8  tests/qemu/server.sh
+3d5948bf7e4d422b0927be2a5d4db8538d7d473d9846594660fd0920508993eb  tests/qemu/session.py
+067f4b49ea793edaae74e32018a19796e30b626ff95b955a39dd9dd7ffcfd9d0  tests/qemu/virtax.txt
+d4a681dffed8f276b46bc00754de4dfafe38a5a64f916a9f350e8b4ddc402a6a  tests/rounds/again.py
+1897b268bd0f67e6a83257cd280eb3655dfabd67bd1a193973ac0d578e69c113  tests/rounds/bars.json
+2aecc74aa85073353bbcf7031654e569079613b013a06d5b07a8e0fbcc1c4d88  tests/rounds/bars.py
+6c622266ff3041ea898271f1f22ddbad1a9266d3b304a0cf61fb8e362c88b219  tests/rounds/cases.json
+fa6448dcc56b6e758af64ce4e76b377bebf28d756579b230ee8d6c68e84fea38  tests/rounds/cluster.py
+d62eaad53840e7ab7fd62cbf9f8672abd97cdf89f933c9772f63d751db071b9e  tests/rounds/cluster_judge.py
+0d0e409fc059969cdbe072ef5624f5ea565d1dc5e1ed983d2536a5b325a0189a  tests/rounds/cluster_sum.py
+cc321ef796b1fc5ace75ee0c5e59fb8080dd0c93d9b7643b4de0827a274a640e  tests/rounds/disks.py
+171b92eaabe2b5645f85cbef2119a2d841f03ea7b7679ac1dc40ee09452b2e5d  tests/rounds/disks_guest.py
+ae8e031fd4d00f04d687487667bcb0c69a412c9f5a0c7bf62ed8ccc47c1d4c4c  tests/rounds/disks_judge.py
+56ebd57b952b72c164a021ebdadcabf071a512baa441a846cc251760c8447d9c  tests/rounds/faults.py
+841a9780fd9c2e143a15720a288cf283c5dd6ee0bdb80d57ce0305f4466320de  tests/rounds/judge.py
+b75eb855ae45d9a20f1de5a2562b7eb78ab1d5da87fe669c017ba933fb5aea78  tests/rounds/key_search.py
+0f289f2c649fe997eaa14fa27fb988402a0f90b4be936022a66663ebd2ae3e60  tests/rounds/next.sh
+dc0435002b4fd97852a3ab55b8ffb7338a6296c2ebfbd608706e775910a2df3a  tests/rounds/ordered.py
+1e71ca41063dfbe86b85b93a9b092923c0bc58b7c717c37047a61fc73d9a09d3  tests/rounds/packets.py
+3036a45efb4800eed58c142acae2191eb08e4ca0e994ec516c7dd647c805089f  tests/rounds/plan.sha256
+f5417bbdac34af963732b412ee0e1eedf816a861acf8bb9400950ca6d196a5dd  tests/rounds/ready.py
+144f71536f165b08826caa8b345a5367d1e5cfd308fc15eca01a69deab5fe1d4  tests/rounds/recheck.go
+8dfec53567f6b971105039407b3701536acd5663247d28c06723f3ccca6ea448  tests/rounds/record.py
+3644a24a8ff88b022bcdf9d4937ac1e60b3b7feda3afafcbc64f17be6c9a8a78  tests/rounds/run.py
+ff8102b2ceb7c732141ec3a79677fb801cd73f98d4e698821333cc1ade316e0d  tests/rounds/stock.py
+5d4aef6555427b6b8fff0a39b0b739b0c08e935a7c28807138fdae511e5bcad2  tests/rounds/stock_judge.py
+78e1094d3cfe30dafc354e85300bfee2313efb4a32d86fc2b0c1694c4a852356  tests/rounds/three.sh
+1f1ae90309817895a148d60987208147bb91b29098e0e69bc6517d37e2cea5ab  tests/rounds/virtax.py
+8f1d27e3d572b93b1500cf1dbd5a282761b7cb4fa2105dd83c9f7f83d6b12ccb  tests/rounds/witness.py
+62e35096bd67825d2b60c6bde155682a818a561ca4e09663c312146e9db6021b  tests/rounds/work.py
