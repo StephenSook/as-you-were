@@ -2376,6 +2376,9 @@ suite_group() {
   cp "$work/doc.rs" "$repo/virtax/worker/storage/src/lib.rs"
   want 1 'planted' 'suite: a failing example in the documentation of storage' bash "$suite" part storage-rest "$repo"
 
+  want 0 - "order: the workflow runs every part" test \
+    "$(sed -n '/^  suite-order-part:$/,/^  [a-z]/s/^ *part: \[\(.*\)\]/\1/p' "$here/../../.github/workflows/ci.yml" | tr -d ' ' | tr ',' ' ')" \
+    = "$(bash "$here/order.sh" parts | tr '\n' ' ' | sed 's/ $//')"
   # Each job has a list of its own, and each is held against the script that the job runs.
   local job
   for job in suite witness site secrets; do
@@ -2385,6 +2388,115 @@ suite_group() {
   done
 
   branch_group
+}
+
+order_group() { # the slowest program of the cluster, shared out between jobs. A small one stands for it, with the same words in it
+  local order="tests/ci/order.sh" file=virtax/cluster/examples/order.rs part n at changed=1
+  python=$(command -v python3 || command -v python)
+  suite_base order-shared
+  mkdir -p "$repo/virtax/cluster/src" "$repo/virtax/cluster/examples"
+  printf '[package]\nname = "virtax-cluster"\nedition = "2024"\n\n[[example]]\nname = "order"\ntest = true\n' > "$repo/virtax/cluster/Cargo.toml"
+  printf '#[test]\nfn a() {}\n' > "$repo/virtax/cluster/src/lib.rs"
+  cat > "$repo/$file" << 'EOF'
+use std::collections::BTreeMap;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum How {
+    Reversed,
+    Shuffled,
+    MapsAnew,
+}
+
+type Tally = BTreeMap<(String, &'static str, How), (usize, usize, usize, Option<String>)>;
+
+fn lists() -> Vec<&'static str> {
+    vec!["one", "two"]
+}
+
+fn tallied(seeds: &[u64], rules: &[u32], steps: usize) -> Tally {
+    let mut all = Tally::new();
+    for seed in seeds {
+        let list = lists()[usize::from(*seed == 74)];
+        for how in [How::Reversed, How::Shuffled, How::MapsAnew] {
+            let entry = all.entry((format!("a kind of {}", rules[0]), list, how)).or_default();
+            entry.0 += steps;
+            entry.2 += 1;
+            entry.3.get_or_insert(format!("seed {seed}"));
+        }
+    }
+    all
+}
+
+fn main() {}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_long_one() {
+        let all = super::tallied(&[5, 7, 29, 74], &[5], 300);
+        // Only one of the seeds has this, and all of them together this many.
+        assert!(all.keys().any(|(_, list, _)| *list == "two"), "no seed has the list two");
+        assert_eq!(all.values().map(|(tried, ..)| tried).sum::<usize>(), 3600);
+        assert_eq!(all.values().next().unwrap().3.as_deref(), Some("seed 5"));
+    }
+
+    #[test]
+    fn a_short_one() {
+        assert_eq!(super::tallied(&[7], &[5], 120).len(), 3);
+    }
+}
+EOF
+  sed -i 's/"newplace"]/"newplace", "cluster"]/' "$repo/virtax/Cargo.toml"
+  (cd "$repo/virtax" && cargo generate-lockfile --offline -q)
+  git -C "$repo" add virtax
+  git -C "$repo" commit -qm 'The cluster'
+  cp "$repo/$file" "$work/order.rs"
+  one() { env AYW_SUITE_ALL="$changed" GITHUB_OUTPUT="$work/order-said" bash "$repo/$order" "$@" "$work/$at"; } # one <job> [name of a part]
+  last() { # last <how the build ended> <how the parts ended> <filter for jq>
+    env BUILT="$1" RESULT="$2" RUN="$(sed -n 's/^run=//p' "$work/order-said")" SAID="$(said_in "$work/order-said" | jq "$3")" \
+      bash "$repo/$order" whole "$work/$at"
+  }
+  each() { # each [command]: the whole way. The command is what goes wrong between the parts and the last job
+    : > "$work/order-said"
+    one build || return
+    if grep -q '^run=1$' "$work/order-said"; then
+      for part in $(bash "$repo/$order" parts); do one part "$part" || return; done
+    fi
+    "$@" || return 3
+    last success success .
+  }
+  other() { # other <expression for sed>: another version of the file, in a folder of its own
+    n=$((n + 1)) at=order-$n
+    sed "$1" "$work/order.rs" > "$repo/$file"
+  }
+  n=0
+  other ''
+  want 0 '2 of 2 tests of virtax-cluster' 'order: every test passes in one place' each
+  want 0 - 'order: the tree has its file back' git -C "$repo" diff --exit-code -- "$file"
+  want 1 "the parts together ended with 'failure'" 'order: a part that went red' last success failure .
+  want 1 "the build ended with 'cancelled'" 'order: a build that was cut off' last cancelled skipped .
+  want 1 'the part short did not say' 'order: a part that is missing' last success success 'del(.short)'
+  want 1 'did not run these seeds' 'order: a seed that no part ran' each mv "$work/$at/found/seed-29.txt" "$work/$at/gone"
+  want 1 'an entry that breaks off' 'order: a seed whose file is cut' each sed -i -e 21d -e 's/^3 entries/2 entries/' "$work/$at/found/seed-29.txt"
+  other 's/len(), 3)/len(), 4)/'
+  want 1 'test tests::a_short_one ... FAILED' 'order: a test that fails in its part' each
+  other 's/, 3600)/, 3601)/'
+  want 1 'test tests::a_long_one ... FAILED' 'order: the shared test fails in the last job' each
+  other 's/== 74/== 75/'
+  want 1 'no seed has the list two' 'order: a check of the shared test over all seeds' each
+  other 's/^    fn a_short_one() {/    fn a_new_one() {}\n\n    #[test]\n&/'
+  want 0 '3 of 3 tests of virtax-cluster' 'order: a new test has a place without a word about it' each
+  other 's/super::tallied(&\[5, 7, 29, 74\]/super::tallied(\&super::SEEDS/'
+  want 1 'its work cannot be shared out' 'order: a shared test with other words' each
+  other ''
+  printf 'virtax-cluster\t--example order\ttests::a_short_one\n' >> "$repo/tests/ci/alone.txt"
+  want 1 'alone.txt has a test of this program' 'order: a test on a list that order.sh does not go by' each
+  : > "$repo/tests/ci/alone.txt"
+  changed=0
+  git -C "$repo" commit -qam 'Nothing of virtax' || true # ignored: as a rule there is nothing to commit
+  # shellcheck disable=SC2016 # the backticks are part of the page
+  printf 'Import commit: `%s`\n' "$(git -C "$repo" rev-parse HEAD)" > "$repo/docs/VIRTAX-IMPORT.md"
+  want 0 'needs no test of it' 'order: a commit that changes no crate of virtax' each
 }
 
 zig_base() {
@@ -2588,8 +2700,12 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=94
+    planned=95
     suite_group
+    ;;
+  order)
+    planned=14
+    order_group
     ;;
   left)
     planned=5
