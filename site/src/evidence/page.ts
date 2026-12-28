@@ -101,7 +101,7 @@ function beside(run: Run, repo: string): string {
   if (!all) return ''
   const link = `<a href="${lineOf(repo, run, all.file, all.line)}">${all.value} machine${all.value === 1 ? '' : 's'}</a>`
   return all.value === 1 ? `<p>This server ran ${link}.</p>
-` : `<p>This server ran ${link}. The programs that judge a round looked at one of them, and the chart shows that one. ${run.third ? `In this round the caller of the third machine waited <a href="${linesOf(repo, run.third)}">${run.third.text}</a>. ` : ''}${run.plain.answers === run.answers ? 'The same programs judged one machine of virtax alone.' : 'virtax alone had one machine, and another program measured it.'}</p>
+` : `<p>This server ran ${link}. The programs that judge a round looked at one of them, and the chart shows that one. ${run.third ? `In this round the caller of the third machine waited <a href="${linesOf(repo, run.third)}">${escape(run.third.text)}</a>. ` : ''}${run.plain.answers === run.answers ? 'The same programs judged one machine of virtax alone.' : 'virtax alone had one machine, and another program measured it.'}</p>
 `
 }
 
@@ -109,7 +109,12 @@ function beside(run: Run, repo: string): string {
 function labelled(run: Run, repo: string): string {
   const said = escape(label(run))
   if (run.storage) return said.replace(fourth, `<a href="${linesOf(repo, run.storage)}">${fourth}</a>`)
-  if (run.caller) return said.replace(near(run.caller, run.plain.same !== null), near({ ...run.caller, text: `<a href="${linesOf(repo, run.caller)}">${run.caller.text}</a>` }, run.plain.same !== null))
+  if (run.caller) {
+    const both = run.plain.same !== null
+    const text = `<a href="${linesOf(repo, run.caller)}">${escape(run.caller.text)}</a>`
+    const linked = near({ ...run.caller, text }, both)
+    return said.replace(escape(near(run.caller, both)), () => linked)
+  }
   return said
 }
 
@@ -121,7 +126,7 @@ function jobsHtml({ jobs, of, plain }: Tally, repo: string): string {
   const said = [
     ...(plain ? [] : ['No row of virtax alone stands beside this one.']),
     ...(lost.length > 0 ? [`${shown(lost.length)} of the ${shown(of.value)} rounds ${lost.length > 1 ? 'are' : 'is'} lost: ${lost.map((one) => `${quote(one)}.${one.alive ? ` The machine went on, but its old connection gave its last answer ${one.after} s after the crash.` : ''}`).join(' ')}`] : []),
-    ...(cause ? [`<a href="${linesOf(repo, cause)}">${cause.text}</a>.`] : []),
+    ...(cause ? [`<a href="${linesOf(repo, cause)}">${escape(cause.text)}</a>.`] : []),
     ...(unjudged.value > 0 ? [`<a href="${linesOf(repo, unjudged)}">${shown(unjudged.value)}</a> more ended without a verdict: ${unjudged.why.map((one) => `${quote(one)} (${shown(one.times)})`).join(', ')}.`] : []),
   ]
   return said.length > 0 ? `<p>On the computers of GitHub: ${said.join(' ')}</p>\n` : ''
@@ -168,7 +173,7 @@ export function evidenceHtml(e: Evidence): string {
   const part = e.series.find((one) => !isRun(one) && one.among !== undefined && one.among !== one.servers)
   // And what the caller of virtax alone met there, from the rounds that stand beside those of mine.
   const alone = e.series.filter(isRun).find((run) => run.real)?.plain.anew
-  const wait = (one: Run['longest']): string => `<a href="${linesOf(e.repo, one)}">${one.text}</a>`
+  const wait = (one: Run['longest']): string => `<a href="${linesOf(e.repo, one)}">${escape(one.text)}</a>`
   // The wait of the caller whose machine no judge looked at.
   const second = e.series.flatMap(({ longest }) => (longest?.round ? [`${wait(longest)} in round ${escape(longest.round)}`] : []))
   const changed = e.changed.length === 0
