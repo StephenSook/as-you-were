@@ -1,0 +1,2 @@
+asks: LOST after 2,329 lines: no line of the machine came for 2330: 'ConnectionResetError: [Errno 104] Connection reset by peer'
+listens: LOST after 1,214 lines: no line of the machine came for 1215: 'ConnectionError: no line came until the end'

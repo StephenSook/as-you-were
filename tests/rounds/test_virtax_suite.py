@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """The programs of tests/virtax-suite on two small runs that are made up here: judge.py has to see each fault that is planted in one of them."""
+import hashlib
 import importlib.util
+import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -174,3 +177,56 @@ def test_only_a_failure_without_a_crash_takes_a_test_off_the_list(tmp_path):
     assert [line.split("\t")[3] for line in its["tests"]] == ["one", "three", "five", "four"]
     assert [line.split("\t")[3:5] for line in its["left-out"]] == [["two", "1 of 2"], ["six", "0 of 1"]]
     assert [line.split("\t")[5:] for line in its["programs"]] == [["--exact", "--skip", "two"], ["--exact", "--skip", "six"]]
+
+
+RESULTS = HERE.parents[1] / "results/virtax-suite"
+PLAN = "afd3a38ef7b528351610c6d4b2a93b2d9665b095b92e96454a812e097db63527"  # of plan.txt as it was public before the first run
+
+
+def said_by(*words):
+    done = subprocess.run([sys.executable, "-I", *map(str, words)], capture_output=True, text=True, cwd=HERE.parents[1])
+    return done.returncode, done.stdout
+
+
+def test_the_plan_and_its_files_are_the_ones_from_before_the_runs():
+    text = (RESULTS / "plan.txt").read_bytes()
+    assert hashlib.sha256(text).hexdigest() == PLAN
+    named = dict(reversed(line.split()) for line in text.decode().splitlines() if re.fullmatch(r"  [0-9a-f]{64}  (tests|results)/virtax-suite/\S+", line))
+    assert len(named) == 17
+    changed = [name for name, its in named.items() if hashlib.sha256((HERE.parents[1] / name).read_bytes()).hexdigest() != its]
+    assert not changed
+
+
+def test_the_moments_are_those_of_the_round_that_the_plan_names():
+    seed = program("seed")
+    number, signature, its = re.fullmatch(r"round (\d+), due 2026-12-28 13:30:00 UTC\nsignature ([0-9a-f]{96})\nseed (\d+)\n", (RESULTS / "seed.txt").read_text()).groups()
+    assert f"The round is {number}, due at 13:30:00 UTC" in (RESULTS / "plan.txt").read_text()
+    assert seed.seed(signature) == int(its)
+    assert all(json.loads((RESULTS / name / "meta.json").read_text())["seed"] == int(its) for name in ("crashes", "plain", "control"))
+    rounds = [json.loads(row) for row in (RESULTS / "crashes/rounds.jsonl").read_text().splitlines()]
+    drawn = seed.moments(int(its), 5, (240, 420), 4)
+    assert [one["processor"] for one in rounds] == [processor % one["of"] for (_, processor), one in zip(drawn, rounds)]
+    assert json.loads((RESULTS / "crashes/meta.json").read_text())["pause"] == [240, 420]
+
+
+def test_the_page_says_what_the_files_say():
+    page = (RESULTS / "README.md").read_text()
+    code, said = said_by("tests/virtax-suite/judge.py", RESULTS / "plain", RESULTS / "crashes", "--tests", RESULTS / "tests.tsv", "--crashes", 5)
+    # The first pair came out so, and the page has to say it in its first lines.
+    failed = "a_follower_that_stops_answering_while_the_leader_waits_is_brought_up_to_date_once_back"
+    assert (code, said.splitlines()[-3:]) == (1, [f"  without a crash: virtax-cluster test answering {failed}: FAILED", "  without a crash: virtax-cluster test answering ended with 101",
+                                                  "NOT THE SAME: 2 things are not as they have to be"])
+    assert "without a crash: 4,702 tests ok in 243 programs, 1 failed" in said and "with crashes: 4,703 tests ok in 243 programs, 0 failed" in said
+    first = page.split("| | with five panics |")[0]
+    assert 'the result is by [the plan](plan.txt) "not the same"' in first and "4,702 of the 4,703 passed" in first and failed in page
+    code, table = said_by("tests/virtax-suite/page.py", RESULTS / "crashes")
+    assert code == 0 and table in page
+    for name, verdict in ("crashes", 0), ("plain", 0), ("control", 1):
+        assert said_by("tests/hundred/count.py", RESULTS / name)[0] == verdict, name
+
+
+def test_the_control_lost_the_machine_and_its_tests():
+    its = program("judge").Run(RESULTS / "control")
+    assert len(its.panics) == 1 and len({boot for boot, _ in its.starts}) == 1 and not its.ends
+    wrote = program("judge").read(RESULTS / "control", "run.txt")
+    assert len(re.findall(r" == start ", wrote)) == 2

@@ -167,7 +167,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`two-builds`](two-builds/) | The comparison ran both builds on the EPYC 4345P under QEMU. | [new-1.log](two-builds/new-1.log)<br>[README.md](two-builds/README.md) | `planted crash on server 61, qemu`<br>`EPYC 4345P here` |
 | [`two-hooks`](two-hooks/) | QEMU made a fresh virtual server for the hooks. | [README.md](two-hooks/README.md) | `tests/qemu/server.sh` |
 | [`unlike-halves`](unlike-halves/) | QEMU gave one virtual server two different cache layouts. | [README.md](unlike-halves/README.md) | `QEMU` |
-| [`virtax-suite`](virtax-suite/) | The plan names one virtual server on an EPYC 4345P. | [plan.txt](virtax-suite/plan.txt) | `One virtual server on my test computer` |
+| [`virtax-suite`](virtax-suite/) | One virtual server crashed under the tests on an EPYC 4345P. | [plan.txt](virtax-suite/plan.txt) | `One virtual server on my test computer` |
 | [`vx`](vx/) | The crash series used QEMU on an EPYC 4345P. | [meta.json](vx/h-1/judged/2001-live/meta.json) | `"rig":"qemu"` |
 | [`ways-to-die`](ways-to-die/) | The cluster used three virtual servers. | [README.md](ways-to-die/README.md) | `Three virtual servers` |
 | [`witness-checks`](witness-checks/) | The round record names QEMU and an EPYC 4345P. | [meta.json](witness-checks/1-live/meta.json) | `"rig":"qemu"` |
