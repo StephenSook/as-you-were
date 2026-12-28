@@ -107,8 +107,8 @@ search = jobs_of('secrets.yml')
 for key in sorted({k for k in jobs if k.startswith('secrets')} | set(search)):
     if [line for line in jobs.get(key, []) if not line.startswith('    name:')] != [line for line in search.get(key, []) if not line.startswith('    name:')]:
         bad.append(f'workflow: the job {key} in secrets.yml is not the one of ci.yml')
-    if any(re.match(r'    (if|env):|\s+-? ?if:', line) and line != '    if: always()' for line in jobs.get(key, [])):
-        bad.append(f'workflow: the job {key} has a condition, or changes what its steps are told')
+    if any(re.match(r'    (if|env):|\s+-? ?(if|continue-on-error):', line) and line != '    if: always()' for line in jobs.get(key, [])):
+        bad.append(f'workflow: the job {key} has a condition, may fail, or changes what its steps are told')
 for key in sorted(HISTORY & set(jobs)):
     if sum('uses: actions/checkout@' in line for line in jobs[key]) != jobs[key].count('          ref: ${{ env.COMMIT }}'):
         bad.append(f'workflow: the job {key} does not read the commit of its run')

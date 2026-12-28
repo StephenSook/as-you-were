@@ -12,6 +12,9 @@ b92468af405f9049faee3855aa205f53278db6dbcc61318a232908cfda360a5b generic-api-key
 1d0fdac0dd2982de1c40d9a6b861bcc9fa24ed171171401c81b6e4ad5beb5865 generic-api-key the name of a file with a test key, in a test of virtax
 cd157ee90b1a55df1cc657b45daa0ca40b537c6be39cbe10c6c695690010f4d4 generic-api-key the name of a file with a test key, in a test of virtax
 ac408312a562bd3e7f7605aa59febb71c99c57922aafe65d4d1f6d2f80bacadd generic-api-key the checksum of the Go package docker-credential-helpers v0.7.0, as sum.golang.org gives it
+1ff46ea46c0a4a8e12bb9e728bdbcd554448d61216839657ff12153ebc06321d generic-api-key in the packed rounds of results/cluster-spread: the SHA-256 of key_search.py, as it lies in tools/tests/rounds there
+02bd31a403dd731d8c8f217a230249a1d78e636cbf21ebe95aad4f74f8663846 generic-api-key in the packed rounds of results/cluster-spread: the SHA-256 of look_for_keys.py, compared with the file (git id cb8e981d7)
+f05fe2fc60e6f956c1c579cdcc18c6f94d74c06100af8b3953d833ac3a224e93 generic-api-key in the packed rounds of results/cluster-spread: the SHA-256 of test_look_for_keys.py, compared with the file (git id 24b3c37fb)
 cf3562f8776324963d2bfcacc3affb80b21fd6fc808d79c48e2d9033aa4194a3 private-key a test key that virtax publishes: virtax/control/bin/tests/fixtures/given/rsa.key-first.pem
 d6273427aa3104690c0ca7786aa5d50074d5d603dd4fec5c14ffe282e2568caf private-key a test key that virtax publishes: virtax/control/bin/tests/fixtures/given/ed25519.key.pem
 246f4186534f8a8935369837c6b9b565cca9a9aa6cff97e2218888423a4aad69 private-key a test key that virtax publishes: virtax/control/bin/tests/fixtures/given/ed25519b.key.pem

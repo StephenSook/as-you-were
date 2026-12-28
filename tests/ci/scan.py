@@ -5,26 +5,38 @@ scan.py count <revisions of git log>...    prints "<n> <bytes>": so many of thes
                                            new lines. gitleaks has to say the same two numbers of them
 scan.py write <folder> <list> <digits> <revisions>...
                                            writes what is behind the revisions into the empty folder, each object whole, when its id begins with
-                                           one of the digits: every version of every file, every commit and every tag, with their messages. One
-                                           more file has the names of all files, and what comes on the standard input. The list says which
-                                           paths a file had. All revisions go to one "git rev-list". Prints "<files> <bytes> <objects>":
-                                           gitleaks has to have read that many bytes
+                                           one of the digits: every version of every file, every commit and every tag, with their messages. What
+                                           gzip, xz or bzip2 packed is there unpacked too. One more file has the names of all files, and what
+                                           comes on the standard input. The list says which paths a file had. All revisions go to one
+                                           "git rev-list". Prints "<files> <bytes> <packed> <broken off> <objects>": gitleaks has to have read
+                                           that many bytes
 scan.py hits <report> <list> <not-keys.txt>
                                            prints where gitleaks found a value that not-keys.txt does not have, and ends with 1 then
 
 The commits alone do not do. gitleaks reads no line of a file whose name says picture, archive or list of packages, it does not see what
-two commits make together, or a key between NUL bytes, and a message, a tag and a name are in no file."""
+two commits make together, or a key between NUL bytes, and a message, a tag and a name are in no file.
+
+What stays unread here too: a file that is packed in another way (zip, zstd), one that lies packed inside an archive, a key of more than
+20,000 bytes across the end of a piece, and what only an eye can read in a picture."""
+import bz2
 import hashlib
 import json
+import lzma
 from pathlib import Path
 import re
 import subprocess
 import sys
+import zlib
 
 # gitleaks looks at the first bytes of a file, and passes over what begins like a program, a PDF or an archive. So this comes first.
 LINE = b"one object of the history:\n"
 # Some of its rules hold only for files with such a name. Every other name is left out, because it passes over many of them.
-KIND = re.compile(rb"\.(?:php|tf|hcl|ya?ml)$", re.I)
+KIND = re.compile(rb"\.(?:php|tf|hcl|ya?ml|p12|pfx)$|nuget\.config$", re.I)
+# It reads a file in goes of 100,000 bytes, and later of fewer, and it does not see a key across the end of one. So a file is written in pieces
+# that it reads in one go. Each piece begins again so many bytes before the end of the one before it.
+PIECE, AGAIN = 90_000, 20_000
+PACKED = {b"\x1f\x8b": lambda: zlib.decompressobj(31), b"\xfd7zXZ\0": lzma.LZMADecompressor, b"BZh": bz2.BZ2Decompressor}
+MOST = 1 << 30  # bytes, of one unpacked file
 
 
 def git(*words, data=None):
@@ -88,6 +100,30 @@ def names_of(revisions):
     return paths
 
 
+def unpacked(data):
+    """What is packed in the data, and whether that came to its end. What was packed twice is unpacked twice."""
+    whole = True
+    while new := next((PACKED[magic] for magic in PACKED if data.startswith(magic)), None):
+        out, size = [], 0
+        # Several can stand one behind the other.
+        while data:
+            one, at = new(), 0
+            try:
+                while at < len(data) and not one.eof:
+                    out.append(one.decompress(data[at:at + (1 << 16)]))
+                    at, size = at + (1 << 16), size + len(out[-1])
+                    if size > MOST:
+                        sys.exit(f"scan: a packed file has more than {MOST} bytes")
+            except (zlib.error, lzma.LZMAError, OSError):
+                # Zeros at the end are no fault. Anything else is, and what came before it is read all the same.
+                whole = whole and at == 0 and bool(out) and not data.strip(b"\0")
+                break
+            whole = whole and one.eof
+            data = one.unused_data + data[at:]
+        data = b"".join(out)
+    return data, whole
+
+
 def write(into, listing, digits, revisions):
     into, paths, objects = Path(into), paths_of(revisions), []
     for line in git("rev-list", "--objects", *revisions).split(b"\n"):
@@ -103,12 +139,24 @@ def write(into, listing, digits, revisions):
     for name, more in names_of(revisions).items():
         paths.setdefault(name, set()).update(more)
     own = [n for n in objects if kinds[n] != "tree" and n[0] in digits]
-    files = size = 0
+    files = size = packed = broken = 0
+    pieces = {}
     reader = subprocess.Popen(["git", "cat-file", "--batch"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
 
-    def put(name, data):
+    def put(name, data, kind=""):
         nonlocal files, size
-        files, size = files + 1, size + (into / name).write_bytes(LINE + data)
+        lines = 0
+        for start in range(0, max(len(data) - AGAIN, 1), PIECE - AGAIN):
+            piece = f"{name}-{start}{kind}"
+            files, size = files + 1, size + (into / piece).write_bytes(LINE + data[start:start + PIECE])
+            pieces[piece] = [start > 0, start + PIECE < len(data), lines]
+            lines += data.count(b"\n", start, start + PIECE - AGAIN)
+
+    def put_both(name, data, kind=""):
+        # Without the NUL bytes, for text of 16 and 32 bits, and with each as the end of a line, for words that stand between two.
+        put(name, data.replace(b"\0", b""), kind)
+        if b"\0" in data:
+            put(name + "-lines", data.replace(b"\0", b"\n"), kind)
     for name in own:
         reader.stdin.write(f"{name}\n".encode())
         reader.stdin.flush()
@@ -117,10 +165,11 @@ def write(into, listing, digits, revisions):
         if len(data) != length or reader.stdout.read(1) != b"\n":
             sys.exit(f"scan: {name} could not be read whole")
         kind = next((found[0].decode().lower() for path in sorted(paths.get(name, ())) if (found := KIND.search(path))), "")
-        # Without the NUL bytes, for text of 16 and 32 bits, and with each as the end of a line, for words that stand between two.
-        put(name + kind, data.replace(b"\0", b""))
-        if b"\0" in data:
-            put(name + "-lines" + kind, data.replace(b"\0", b"\n"))
+        put_both(name, data, kind)
+        if data.startswith(tuple(PACKED)):
+            inside, whole = unpacked(data)
+            packed, broken = packed + 1, broken + (not whole)
+            put_both(name + "-unpacked", inside)
     reader.stdin.close()
     if reader.wait():
         sys.exit("scan: not every object was read")
@@ -128,20 +177,35 @@ def write(into, listing, digits, revisions):
     if len(list(into.iterdir())) != files:
         sys.exit("scan: not every object was written")
     listed = {n: [kinds[n], *sorted(p.decode("utf-8", "replace") for p in paths.get(n, ()))] for n in own}
-    Path(listing).write_text(json.dumps(listed), encoding="utf-8")
-    print(files, size, len(own))
+    Path(listing).write_text(json.dumps([listed, pieces]), encoding="utf-8")
+    print(files, size, packed, broken, len(own))
+
+
+def beside(hit, before, after):
+    """Does the finding touch an end of its piece where the file goes on? A part of a value can look like a value there. The piece beside
+    this one has the whole of it, and gitleaks says it there if it is one."""
+    data = Path(hit["File"]).read_bytes()
+    # It counts lines and columns from 1, and in every line but the first the end of the line before it is column 1.
+    ends = [0] + [found.start() for found in re.finditer(b"\n", data)]
+    start, end = ends[hit["StartLine"] - 1] + hit["StartColumn"] - 1, ends[hit["EndLine"] - 1] + hit["EndColumn"]
+    return before and start <= len(LINE) and end < len(LINE) + AGAIN or after and end >= len(data) and start > len(data) - AGAIN
 
 
 def hits(report, listing, not_keys):
-    listed = json.loads(Path(listing).read_text(encoding="utf-8"))
+    listed, pieces = json.loads(Path(listing).read_text(encoding="utf-8"))
     allowed = {tuple(line.split()[:2]) for line in Path(not_keys).read_text(encoding="utf-8").splitlines() if line and line[0] != "#"}
-    found = []
+    found = set()
     for hit in json.loads(Path(report).read_text(encoding="utf-8")):
         name = re.split(r"[\\/]", hit["File"])[-1]
         kind, *paths = listed.get(name[:40], ["the names", "a file, a folder, a branch or a tag"])
-        line = hit["StartLine"] - LINE.count(b"\n")
-        if (hashlib.sha256(hit["Secret"].encode()).hexdigest(), hit["RuleID"]) not in allowed:
-            found.append(f"{hit['RuleID']}: {kind} {name}, line {line}: {', '.join(paths[:3]) or 'its message, or a file that only a tag holds'}")
+        before, after, lines = pieces[name]
+        # Some rules go by the name of a file alone. Its value is the id of the file.
+        value = hit["Secret"] or name[:40]
+        if (hashlib.sha256(value.encode()).hexdigest(), hit["RuleID"]) in allowed or hit["Secret"] and beside(hit, before, after):
+            continue
+        what = name[:40] + (", unpacked" if "-unpacked-" in name else "")
+        line = lines + max(hit["StartLine"] - LINE.count(b"\n"), 1)
+        found.add(f"{hit['RuleID']}: {kind} {what}, line {line}: {', '.join(paths[:3]) or 'its message, or a file that only a tag holds'}")
     print("\n".join(sorted(found)))
     sys.exit(1 if found else 0)
 

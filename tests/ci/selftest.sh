@@ -274,8 +274,52 @@ secrets_group() {
   n=$(printf 'a\n' | git -C "$repo" hash-object -w --stdin)
   git -C "$repo" tag alone "$(printf '100644 blob %s\ta.md\n100644 blob %s\t%s.md\n' "$n" "$n" 'ghp_''R7kQ2mX9vB4nT6wY1zL8cJ5hF3sD0gA2pE7u' | git -C "$repo" mktree)"
   want 1 'the names' 'secrets: a key in the second name of a file that only a tag holds' by_hand
-  # What a person has looked at is allowed by its value, wherever it stands. gitleaks itself goes by the place, in the commits.
   value=${key#*\"} value=${value%\"}
+  # gitleaks reads a file in goes and sees no key across the end of one: after 125,000 bytes when no line is empty. Ours end after 90,000.
+  across() { # across <bytes before it> <text>: lines of 50 bytes, the text in one of them, and more lines
+    python3 -c 'import sys
+before, text = int(sys.argv[1]), sys.argv[2]
+lines = ("x" * 49 + "\n") * 9000
+print(lines[:before // 50 * 50] + "x" * (before % 50 - 1) + "\n" + text + "\n" + lines[before:], end="")' "$1" "$2"
+  }
+  for n in 125000 90000; do
+    fresh "across-$n"
+    # A line of 26 bytes stands before each object, so this one begins 20 bytes before the end. It stands alone: behind the word "key" its
+    # first half would look like a key too.
+    across "$((n - 46))" "$value" > "$repo/docs/long.svg"
+    kept 'A long picture'
+    want 1 'docs/long.svg' "secrets: a key across byte $n of a file" by_hand
+    fresh "allowed-across-$n"
+    # The first half of this value looks like a key of its own.
+    local long='7b2d9f04c6e18a35d0f7429be61c853f0a9d7e24b6c3158fe02a4d97631bc85e'
+    printf '%s generic-api-key a sample\n' "$(printf '%s' "$long" | sha256sum | cut -c 1-64)" >> "$repo/tests/ci/not-keys.txt"
+    across "$((n - 76))" "api_key = \"$long\"" > "$repo/docs/long.svg"
+    kept 'A long picture'
+    want 0 'read whole' "secrets: a value that was looked at, across byte $n of a file" by_hand
+  done
+  # 2: what is packed
+  fresh packed
+  printf 'one\n%s\n' "$key" | gzip > "$repo/docs/log.gz"
+  kept 'A packed file'
+  want 1 'docs/log.gz' 'secrets: a key in a file that gzip packed' by_hand
+  fresh packed-xz
+  printf 'one\n%s\n' "$key" > "$repo/docs/key.md"
+  tar -C "$repo/docs" -cJf "$repo/docs/run.tar.xz" key.md
+  rm "$repo/docs/key.md"
+  kept 'A packed folder'
+  want 1 'docs/run.tar.xz' 'secrets: a key in a folder that xz packed' by_hand
+  fresh broken
+  { seq 40000; printf '%s\n' "$key"; seq 40000; } | gzip | head -c -1000 > "$repo/docs/log.gz"
+  kept 'A file that breaks off'
+  want 1 'docs/log.gz' 'secrets: a key in a packed file that breaks off after it' by_hand
+  # 5: two rules go by the name of a file. The scan of the commits does not see a folder that only a tag holds.
+  for n in nuget.config a.p12; do
+    fresh "named-$n"
+    git -C "$repo" tag alone "$(printf '100644 blob %s\t%s\n' "$(printf '<add key="%s" value="%s" />\n' 'ClearTextPassword' 'nine-Planted-7' |
+      git -C "$repo" hash-object -w --stdin)" "$n" | git -C "$repo" mktree)"
+    want 1 "$n" "secrets: a file that a rule knows by its name, $n" by_hand
+  done
+  # What a person has looked at is allowed by its value, wherever it stands. gitleaks itself goes by the place, in the commits.
   looked_at() { # looked_at <name of a file>: a repository where line 2 of it was looked at
     fresh "$1"
     printf '%s github-pat a sample\n' "$(printf '%s' "$value" | sha256sum | cut -c 1-64)" >> "$repo/tests/ci/not-keys.txt"
@@ -372,7 +416,8 @@ secrets_group() {
   for n in $(seq 4); do commit_there lane lane.md "$n\n"; done
   git -C "$origin" checkout -q main
   git clone -q "$origin" "$here_too"
-  step_of() { env GITHUB_REF="$ref" GITHUB_OUTPUT="$work/shared-said" TIPS="$tips" bash "$here_too/tests/ci/secrets.sh" "$@"; }
+  after='' # what GitHub says was pushed
+  step_of() { env AFTER="$after" GITHUB_REF="$ref" GITHUB_OUTPUT="$work/shared-said" TIPS="$tips" bash "$here_too/tests/ci/secrets.sh" "$@"; }
   last() { # last <what the parts ended with> <filter for jq>
     RESULT=$1 SAID=$(said_in "$work/shared-said" | jq "$2") step_of whole
   }
@@ -442,26 +487,36 @@ secrets_group() {
 
   # While the last job reads the files with NUL bytes, a branch comes.
   # shellcheck disable=SC2016 # the dollar signs belong to the planted program
-  printf '#!/bin/sh\n[ "$1" != dir ] || git -C "%s" update-ref refs/heads/new refs/put-away/new\nexec "%s" "$@"\n' "$origin" "$(command -v gitleaks)" \
+  printf '#!/bin/sh\n[ "$1" != dir ] || git -C "%s" update-ref refs/heads/new "$(cat "%s")"\nexec "%s" "$@"\n' "$origin" "$work/new" "$(command -v gitleaks)" \
     > "$work/late/gitleaks"
   chmod +x "$work/late/gitleaks"
-  put_away() { # put_away <name> <text for printf>: a commit that is on no branch
+  put_away() { # put_away <name> <text for printf>: a commit that no ref names. Its id is in a file of that name
     git -C "$origin" branch -qf "$1" main
     commit_there "$1" new.md "$2"
     git -C "$origin" checkout -q main
-    git -C "$origin" update-ref "refs/put-away/$1" "$1"
+    git -C "$origin" rev-parse "$1" > "$work/$1"
     git -C "$origin" branch -q -D "$1"
   }
   put_away new 'clean\n'
-  want 0 'covers the 3 branches and tags that origin had at' 'secrets: a branch that came while the last job read' with "$work/late" shared
+  want 0 'covers the 3 branches, tags and other refs that origin had at' 'secrets: a branch that came while the last job read' with "$work/late" shared
   git -C "$origin" branch -q -D new
   put_away new "$key\n"
   want 1 'a secret was found' 'secrets: a key on a branch that came while the last job read' with "$work/late" shared
   git -C "$origin" branch -q -D new
 
+  # GitHub keeps more than branches and tags. The commits of pull requests are left out: each has a run of its own.
+  noted() { git -C "$origin" notes --ref "$1" add -f -m "$2" main; }
+  want 1 'a secret was found' 'secrets: a key in a note to a commit' shared noted commits "$key"
+  git -C "$origin" update-ref -d refs/notes/commits
+  noted commits "$key" > /dev/null 2>&1
+  git -C "$origin" update-ref refs/pull/7/head refs/notes/commits
+  git -C "$origin" update-ref -d refs/notes/commits
+  want 0 'secrets: this covers' 'secrets: a pull request is not read by the run on main' shared
+  git -C "$origin" update-ref -d refs/pull/7/head
+
   # A tag that comes meanwhile can stand on an old commit, and has words of its own. One with a message is in the list of origin twice.
   note() { git -C "$origin" tag -a "$1" -m "$2" main; }
-  want 0 'covers the 3 branches and tags that origin had at' 'secrets: a tag that came while the parts ran' shared note clean 'clean'
+  want 0 'covers the 3 branches, tags and other refs that origin had at' 'secrets: a tag that came while the parts ran' shared note clean 'clean'
   want 1 'a secret was found' 'secrets: a key in the message of a tag that came while the parts ran' shared note second "$key"
   git -C "$origin" tag -d clean second > /dev/null
 
@@ -483,18 +538,18 @@ secrets_group() {
     commit_there lane gone.md 'clean\n'
     git -C "$origin" checkout -q main
     tips=$(git -C "$origin" rev-parse main lane | tr '\n' ' ')
-    git -C "$origin" update-ref refs/put-away/lane lane
+    git -C "$origin" rev-parse lane > "$work/lane"
     git -C "$origin" branch -q -D lane
     : > "$work/shared-said"
     for n in $(bash "$here_too/tests/ci/secrets.sh" parts); do step_of part "$n" || return; done
     last success .
   }
   want 0 'behind 2 tips' 'secrets: a branch that was put away while the parts ran' gone
-  git -C "$origin" branch -q lane refs/put-away/lane
+  git -C "$origin" branch -q lane "$(cat "$work/lane")"
   git -C "$origin" checkout -q lane
   printf '%s\n' "$key" | iconv -f ASCII -t UTF-16LE > "$origin/docs/key.txt"
   want 1 'in an object of the history' 'secrets: a key in a UTF-16 file of a branch that was put away' gone
-  git -C "$origin" branch -q lane refs/put-away/lane~1
+  git -C "$origin" branch -q lane "$(cat "$work/lane")~1"
 
   want 1 'a secret was found' 'secrets: a key on a branch that came while the parts ran' shared commit_there lane key.md "$key\n"
   git -C "$origin" rm -q docs/key.md
@@ -510,7 +565,17 @@ secrets_group() {
   want 0 'secrets: this covers' 'secrets: a tag that was pushed' shared
   git -C "$origin" tag -f -a v1 -m "$key" main > /dev/null
   want 1 'a secret was found' 'secrets: a key in the message of a tag that was pushed' shared
+  # The tag is replaced, or gone, before the search begins. What was pushed is read all the same.
+  after=$(git -C "$origin" rev-parse refs/tags/v1)
+  git -C "$origin" tag -f -a v1 -m 'A better release' main > /dev/null
+  want 1 'a secret was found' 'secrets: a key in the message of a tag that was replaced since' shared
   git -C "$origin" tag -d v1 > /dev/null
+  want 1 'a secret was found' 'secrets: a key in the message of a tag that is gone again' shared
+  git -C "$origin" tag -a v1 -m 'A release' main
+  after=$(git -C "$origin" rev-parse refs/tags/v1)
+  git -C "$origin" tag -d v1 > /dev/null
+  want 0 'secrets: this covers' 'secrets: a clean tag that is gone again' shared
+  after=''
   ref=refs/heads/main
   git -C "$origin" checkout -q main
   git -C "$origin" branch -q -D lane
@@ -1520,6 +1585,9 @@ workflow_group() {
   wf sometimes
   sed -i 's/^    needs: \[secrets-tips\]$/&\n    if: github.actor != '"'x'"'/' "$repo/.github/workflows/ci.yml" "$repo/.github/workflows/secrets.yml"
   want 1 'secrets-part has a condition' 'workflow: a search that does not always run' check
+  wf in-spite
+  sed -i 's/^    needs: \[secrets-tips\]$/&\n    continue-on-error: true/' "$repo/.github/workflows/ci.yml" "$repo/.github/workflows/secrets.yml"
+  want 1 'secrets-part has a condition' 'workflow: a search that may fail' check
   wf other-search
   sed -i 's/secrets.sh part/secrets.sh parts/' "$repo/.github/workflows/secrets.yml"
   want 1 'secrets-part in secrets.yml is not the one of ci.yml' 'workflow: a search for keys that is not the one of main' check
@@ -2486,7 +2554,7 @@ case $group in
     witness_group
     ;;
   workflow)
-    planned=19
+    planned=20
     workflow_group
     ;;
   chance)
@@ -2550,7 +2618,7 @@ case $group in
     history_group
     ;;
   secrets)
-    planned=61
+    planned=75
     secrets_group
     ;;
   *)

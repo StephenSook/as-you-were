@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 # Looks for keys in the whole history, in two ways. gitleaks reads the new lines of every commit, against each of its parents (-m). And
-# it reads every object whole: each version of each file whatever its name, the messages of commits and tags, and all names. scan.py says why.
-# The run on main, and a run by hand, read every branch and tag. A run for a branch or a pull request reads the history of its own commit,
-# so that one branch's finding does not turn all others red. Three things about this:
-#   - A push to a branch has its run by .github/workflows/secrets.yml. GitHub takes that file from the branch, so a branch that began
-#     before it has such a run only after main was merged into it. Until then the run on main reads it, and that of its pull request.
-#   - A pull request from another repository is read by its own run alone. The run on main does not read refs/pull/*/head.
-#   - The run on main goes by the .gitleaksignore and the not-keys.txt of main. What a line on a branch allows there has to reach main first,
-#     or main turns red.
+# it reads every object whole: each version of each file whatever its name, unpacked too when gzip, xz or bzip2 packed it, the messages of
+# commits and tags, and all names. scan.py says why.
+# The run on main, the one of each day and a run by hand read every branch, every tag, and what else has a name (refs/notes). A run for a
+# branch, a tag or a pull request reads its own history, so that one branch's finding does not turn all others red. What stays unread:
+#   - Files that are packed in another way (zip, zstd), or packed inside an archive, and what only an eye can read in a picture.
+#   - The commits of pull requests (refs/pull/*), for the run on main. The run of the pull request reads them, but GitHub starts none while
+#     the pull request has a conflict, or waits for a person to approve the run of somebody new.
+#   - The first push to a branch that began before .github/workflows/secrets.yml: GitHub takes that file from the branch. And a push of
+#     more than three tags at once, for which GitHub starts nothing. The run of each day reads both.
+# And the run on main goes by the .gitleaksignore and the not-keys.txt of main. What a line on a branch allows there has to reach main first,
+# or main turns red.
 #   secrets.sh [folder]      reads everything by itself
 # With each branch there is more to read, and one job of GitHub came to its limit with it. So there it is shared out:
 #   secrets.sh tips          the commits where the branches stand now. The parts begin at different times, and all have to go by one list
@@ -38,11 +41,14 @@ if [ -n "${GITHUB_REF:-}" ] && [ "$GITHUB_REF" != refs/heads/main ]; then
   echo 'secrets: read the history of this commit; the run on main reads every branch'
 fi
 
-standing() { # where all branches and tags stand now, as origin has them. The run of one branch has its own commit, and its name
+pushed=${AFTER:-} # what GitHub says was pushed. Zeros when it was taken away
+[[ $pushed =~ [1-9a-f] ]] || pushed=''
+standing() { # where all branches, tags and other refs stand now, as origin has them. The run of one branch has its own commit, and its name
   if [ "$revisions" = --all ]; then
-    git ls-remote --heads --tags origin
+    git ls-remote origin | awk -F '\t' '$2 != "HEAD" && $2 !~ "^refs/pull/"'
   elif [[ $GITHUB_REF = refs/tags/* ]]; then
-    # The tag itself, whose message is in no commit, and what it stands on.
+    # The tag that was pushed, whose message is in no commit. It can stand elsewhere by now, or be gone.
+    [ -z "$pushed" ] || printf '%s\t%s\n' "$pushed" "$GITHUB_REF"
     git ls-remote origin "$GITHUB_REF" "$GITHUB_REF^{}"
   else
     printf '%s\t%s\n' "$(git rev-parse HEAD)" "$GITHUB_REF ${GITHUB_HEAD_REF:-}"
@@ -59,7 +65,7 @@ ask() { # sets $now to that. An answer that lacks what has to be there is none
 
 if [ "$job" = tips ]; then
   ask
-  now=$({ git rev-parse HEAD; cut -f 1 <<< "$now"; } | sort -u)
+  now=$({ git rev-parse HEAD; [ -z "$pushed" ] || echo "$pushed"; cut -f 1 <<< "$now"; } | sort -u)
   echo "tips=$(tr '\n' ' ' <<< "$now")" >> "${GITHUB_OUTPUT:-/dev/null}"
   echo "secrets: $(wc -l <<< "$now") commits where a branch stands"
   exit 0
@@ -104,28 +110,28 @@ look_at() { # look_at <file with commits>: these and no others. Each one that wa
 
 objects() { # objects <digits> <revisions>...: each object behind them, whole, whose id begins with one of the digits, and all names.
   # What comes on the standard input is read too
-  local digits=$1 into wrote rc=0 out seen left there
+  local digits=$1 into wrote rc=0 out seen left there files bytes packed broken own
   shift
   into=$(mktemp -d "$folder/objects.XXXXXX")
   wrote=$("$python" "$lib/scan.py" write "$into" "$into.list" "$digits" "$@") || { echo 'the objects of the history could not be written'; exit 1; }
   # Counted once more, by git alone.
   there=$(git rev-list --objects "$@" | cut -d ' ' -f 1 | git cat-file --batch-check='%(objecttype) %(objectname)' |
     { grep -v '^tree ' || [ $? = 1 ]; } | { grep -c " [$digits]" || [ $? = 1 ]; })
-  [ "${wrote##* }" = "$there" ] || { echo "${wrote##* } of $there objects of the history were written"; exit 1; }
-  wrote=${wrote% *}
+  read -r files bytes packed broken own <<< "$wrote"
+  [ "$own" = "$there" ] || { echo "$own of $there objects of the history were written"; exit 1; }
   # The report has the values themselves. It stays in a folder that no other account may open, and goes at the end.
   out=$(gitleaks dir "$into" --no-banner --no-color --ignore-gitleaks-allow --exit-code 0 --report-format json --report-path "$into.json" \
     --gitleaks-ignore-path "$folder" 2>&1) || rc=$?
   if [ "$rc" != 0 ] || grep -qwE 'ERR|FTL' <<< "$out"; then echo "$out"; echo 'gitleaks met an error'; exit 1; fi
   # It passes over some files without a word. So it has to have read as much as was written.
   seen=$(read_bytes <<< "$out")
-  [ "$seen" = "${wrote#* }" ] || { echo "gitleaks read ${seen:-nothing} of ${wrote#* } bytes in the objects of the history"; exit 1; }
+  [ "$seen" = "$bytes" ] || { echo "gitleaks read ${seen:-nothing} of $bytes bytes in the objects of the history"; exit 1; }
   left=$("$python" "$lib/scan.py" hits "$into.json" "$into.list" "$lib/not-keys.txt") || {
     echo "$left"
     echo 'a secret was found in an object of the history. If a person looked at it and it is none, tests/ci/not-keys.txt takes its SHA-256'
     exit 1
   }
-  echo "secrets: $there objects read whole, in ${wrote% *} files with ${wrote#* } bytes"
+  echo "secrets: $there objects read whole, in $files pieces with $bytes bytes. $packed were packed, and $broken of these break off"
 }
 every=0123456789abcdef
 
@@ -136,7 +142,7 @@ if [ "$job" = all ]; then
   if [ "$revisions" = HEAD ]; then
     echo "secrets: this covers the commit $(git rev-parse HEAD) and all before it"
   else
-    echo "secrets: this covers the $(git for-each-ref | wc -l) branches and tags of this clone, as they stand in it"
+    echo "secrets: this covers the $(git for-each-ref | wc -l) branches, tags and other refs of this clone, as they stand in it"
   fi
   exit 0
 fi
@@ -202,6 +208,6 @@ if [ "$revisions" = HEAD ]; then
   echo "secrets: this covers the commit $(git rev-parse HEAD) and all before it, and the name of what was pushed"
 else
   # A tag with a message is there twice: itself, and with ^{} the commit that it stands on.
-  echo "secrets: this covers the $(grep -vc '\^{}$' <<< "$now") branches and tags that origin had at $moment, and nothing that came later. The sha256 of their list" \
-    "(git ls-remote --heads --tags) is $(sha256sum <<< "$now" | cut -c 1-64)"
+  echo "secrets: this covers the $(grep -vc '\^{}$' <<< "$now") branches, tags and other refs that origin had at $moment, and nothing that came later." \
+    "The sha256 of their list (git ls-remote, without HEAD and refs/pull) is $(sha256sum <<< "$now" | cut -c 1-64)"
 fi

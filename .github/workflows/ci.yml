@@ -128,6 +128,8 @@ jobs:
           sparse-checkout: tests/ci
       - id: tips
         run: bash tests/ci/secrets.sh tips
+        env:
+          AFTER: ${{ github.event.after }}
 
   secrets-part:
     name: secrets (${{ matrix.part }})
@@ -174,6 +176,7 @@ jobs:
       # At the end: it looks again where the branches stand after all that it read.
       - run: bash tests/ci/secrets.sh whole
         env:
+          AFTER: ${{ github.event.after }}
           TIPS: ${{ needs.secrets-tips.outputs.tips }}
           RESULT: ${{ needs.secrets-part.result }}
           SAID: ${{ toJSON(needs.secrets-part.outputs) }}
