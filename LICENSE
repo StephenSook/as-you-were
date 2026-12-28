@@ -25,6 +25,8 @@ site/public/fonts/:
   anybody-*.woff2                             OFL-1.1                                   The Anybody Project Authors
   instrument-sans-*.woff2                     OFL-1.1                                   The Instrument Sans Project Authors
   martian-mono-*.woff2                        OFL-1.1                                   The Martian Mono Project Authors
+docs/pictures/*.svg (these fonts are in them) Apache-2.0 AND OFL-1.1                    Stephen Sookra and the authors of the
+                                                                                        three fonts above
 everything else outside virtax/               Apache-2.0                                Stephen Sookra
 
 virtax/LICENSE says which paths are edge, kernel or core. A change made here to a
