@@ -152,7 +152,7 @@ Of virtax's own 5,270 Rust tests, 5,239 stand unchanged in my tree. I changed 31
 
 ## What N of N shows
 
-If N rounds in a row go well, the true failure rate can still be as high as `1 - 0.05^(1/N)`, with 95% confidence. That holds only for rounds that are alike and independent, so it says little about another server, load or fault. <!-- not a result: a rule of statistics -->
+If N rounds in a row go well, the true failure rate can still be as high as `1 - 0.05^(1/N)`, with 95% confidence. That holds only for rounds that are alike and independent, so it says little about another server, load or fault. The bound of this table is one-sided. The page of the [100 crashes](../results/rented-4/README.md) gives a two-sided one, which leaves a little more room for failures with the same N. <!-- not a result: a rule of statistics -->
 
 | What went well | Folder | Rounds | May still fail in up to |
 |---|---|---|---|
