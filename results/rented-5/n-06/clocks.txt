@@ -1,0 +1,4 @@
+test: 5 right
+n-06 6-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+n-06 6-panic {"clocks": "fit", "exchanges": 2108, "room_ms": 4.2, "before_hole": [5947.4, 5951.4], "after_hole": [5944.5, 5958.9], "hole_ms": 1802.5}
+n-06 6-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

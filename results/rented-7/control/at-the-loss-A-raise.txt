@@ -1,0 +1,456 @@
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 1 now
+Linux 7.0.0-56-generic started 2026-12-27T23:47:06Z, in the usual way
+since then it was 18.0 s without a second Linux
+whole looks of raise-watch since then: 1, the last one because it was the first time since the start
+comebacks written down: 7; the last crash 2026-12-27T23:38:34Z: it went on in a second Linux with 1 of 1 machines. It died of: Kernel panic - not syncing: sysrq triggered crash
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+{
+  "keeps": "machines",
+  "kernel": {
+    "path": "/boot/vmlinuz-7.0.0-56-generic",
+    "sha256": "6519d9d01a2995ae4ebd99cd553ae567d9e1eda9ed7a41869d6bca32cd4389ca",
+    "bytes": 17095048
+  },
+  "initramfs": {
+    "path": "/usr/lib/raise/second-7.0.0-56-generic.img",
+    "sha256": "15c9c9a39ca78891d120d680851d17f90daad537bf2fa1730adce9e3db4b09f0",
+    "bytes": 68737260
+  },
+  "image_sha256": "db07bcc1fbe42755cc570928336e846110c53d3804ab1e6708a6b9ac5aebe00e",
+  "line": "memmap=8192M$0x100000000 memmap=2048M!0x300000000 console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0 maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3892699 setcpuid=tsc_known_freq raise.still=31e9d41fbd341068@0x101e00000 raise.boot=61345e26-3660-4496-b409-9273970cf064",
+  "ranges": [
+    {
+      "at": 32363249664,
+      "bytes": 4096,
+      "sha256": null
+    },
+    {
+      "at": 35383128064,
+      "bytes": 16384,
+      "sha256": "3c53b5ec95ee5c843d0705dcf2a9e1e39cdbece9fb8dc60e88fe8af6de17ee3a"
+    },
+    {
+      "at": 35383119872,
+      "bytes": 5392,
+      "sha256": "17f7dd5ca5c3e9cf6ccaa72aedb079f774a6dd9abfd67e0d9e629195f4e01005"
+    },
+    {
+      "at": 35309748224,
+      "bytes": 17074568,
+      "sha256": "84a79100fe03fb13d01acb3e200c49ade36a0b0068abf5c30f0fc6f926c85ee1"
+    },
+    {
+      "at": 35241009152,
+      "bytes": 68737260,
+      "sha256": "15c9c9a39ca78891d120d680851d17f90daad537bf2fa1730adce9e3db4b09f0"
+    }
+  ],
+  "kvm": [
+    "kvm.allow_unsafe_mappings=N",
+    "kvm.eager_page_split=Y",
+    "kvm.enable_pmu=Y",
+    "kvm.enable_virt_at_load=Y",
+    "kvm.enable_vmware_backdoor=N",
+    "kvm.flush_on_reuse=N",
+    "kvm.force_emulation_prefix=0",
+    "kvm.halt_poll_ns=200000",
+    "kvm.halt_poll_ns_grow=2",
+    "kvm.halt_poll_ns_grow_start=10000",
+    "kvm.halt_poll_ns_shrink=2",
+    "kvm.ignore_msrs=N",
+    "kvm.lapic_timer_advance=Y",
+    "kvm.min_timer_period_us=200",
+    "kvm.mitigate_smt_rsb=N",
+    "kvm.mmio_caching=Y",
+    "kvm.nx_huge_pages=N",
+    "kvm.nx_huge_pages_recovery_period_ms=0",
+    "kvm.nx_huge_pages_recovery_ratio=60",
+    "kvm.pi_inject_timer=0",
+    "kvm.report_ignored_msrs=Y",
+    "kvm.tdp_mmu=Y",
+    "kvm.tsc_tolerance_ppm=250",
+    "kvm.vector_hashing=Y",
+    "kvm_amd.avic=N",
+    "kvm_amd.ciphertext_hiding_asids=0",
+    "kvm_amd.dump_invalid_vmcb=N",
+    "kvm_amd.enable_device_posted_irqs=N",
+    "kvm_amd.enable_ipiv=N",
+    "kvm_amd.enable_mediated_pmu=N",
+    "kvm_amd.force_avic=N",
+    "kvm_amd.intercept_smi=Y",
+    "kvm_amd.lbrv=1",
+    "kvm_amd.nested=1",
+    "kvm_amd.npt=Y",
+    "kvm_amd.nrips=1",
+    "kvm_amd.pause_filter_count=3000",
+    "kvm_amd.pause_filter_count_grow=2",
+    "kvm_amd.pause_filter_count_max=65535",
+    "kvm_amd.pause_filter_count_shrink=0",
+    "kvm_amd.pause_filter_thresh=128",
+    "kvm_amd.sev=N",
+    "kvm_amd.sev_es=N",
+    "kvm_amd.sev_snp=N",
+    "kvm_amd.tsc_scaling=1",
+    "kvm_amd.vgif=1",
+    "kvm_amd.vls=1",
+    "kvm_amd.vnmi=Y"
+  ],
+  "abilities": "80094522e4477df402cc7a874c678b5bba1504b04c538cc6e4f11d89ab2cc6b0",
+  "module": [
+    "virtax_host.keep_at=4294967296",
+    "virtax_host.keep_size=8589934592",
+    "virtax_host.keep_room=16777216"
+  ],
+  "switches": [],
+  "cards": [
+    "0000:01:00.0 8086:159b ice held",
+    "0000:01:00.1 8086:159b ice held",
+    "0000:02:00.0 144d:a80a nvme held",
+    "0000:03:00.0 144d:a80a nvme held",
+    "0000:06:00.0 1b21:0622 ahci held",
+    "0000:07:00.0 1002:13c0 amdgpu free",
+    "0000:07:00.2 1022:1649 ccp held",
+    "0000:07:00.3 1022:15b6 xhci_hcd held",
+    "0000:07:00.4 1022:15b7 xhci_hcd held"
+  ],
+  "gone": [],
+  "reach": [
+    "card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it"
+  ],
+  "watchdogs": [],
+  "network": true,
+  "boot": "61345e26-3660-4496-b409-9273970cf064"
+}{"boot":"61345e26-3660-4496-b409-9273970cf064","at_ms":20697,"due_ms":57475797,"parts":0,"again_ms":null,"doubt":null,"looks":{"whole":1,"recent":[20697],"because":"it was the first time since the start"},"lacks":[],"marks":{"the drives":"34 2 9:0 / / rw,relatime shared:1 - ext4 /dev/md0 rw\n50 34 259:0 / /keep rw,nosuid,nodev,noexec,relatime shared:30 - ext4 /dev/pmem0 rw,sync,dax=always\n53 34 259:5 / /boot/efi rw,relatime shared:46 - vfat /dev/nvme1n1p1 rw,fmask=0022,dmask=0022,codepage=437,iocharset=iso8859-1,shortname=mixed,errors=remount-ro\n","the files that were loaded":"d02bd016f9f8b3b866cb936ad306146fc3b0459653b493bd1f010aeca2a8a2da","the kept disk":"40700 0 0","the machines on the kept disk":"1","the processors":"0-11\n0-11\n","the programs of virtax":"287b382b1a150d8729065198b6c9d8117fb5fbd821d9af7c18c417d140e41d8c","the rules of udev":"439184acc7a5272d84637971bf02cac656169a1081d5ed406a4e5d011a37a8a3","the second Linux in memory":"45ce6c8062b039cefcdb2e40ef59b8a0c01d3af175d5dcb563095c102a8781c2","the settings of KVM":"kvm.allow_unsafe_mappings=N kvm.eager_page_split=Y kvm.enable_pmu=Y kvm.enable_virt_at_load=Y kvm.enable_vmware_backdoor=N kvm.flush_on_reuse=N kvm.force_emulation_prefix=0 kvm.halt_poll_ns=200000 kvm.halt_poll_ns_grow=2 kvm.halt_poll_ns_grow_start=10000 kvm.halt_poll_ns_shrink=2 kvm.ignore_msrs=N kvm.lapic_timer_advance=Y kvm.min_timer_period_us=200 kvm.mitigate_smt_rsb=N kvm.mmio_caching=Y kvm.nx_huge_pages=N kvm.nx_huge_pages_recovery_period_ms=0 kvm.nx_huge_pages_recovery_ratio=60 kvm.pi_inject_timer=0 kvm.report_ignored_msrs=Y kvm.tdp_mmu=Y kvm.tsc_tolerance_ppm=250 kvm.vector_hashing=Y kvm_amd.avic=N kvm_amd.ciphertext_hiding_asids=0 kvm_amd.dump_invalid_vmcb=N kvm_amd.enable_device_posted_irqs=N kvm_amd.enable_ipiv=N kvm_amd.enable_mediated_pmu=N kvm_amd.force_avic=N kvm_amd.intercept_smi=Y kvm_amd.lbrv=1 kvm_amd.nested=1 kvm_amd.npt=Y kvm_amd.nrips=1 kvm_amd.pause_filter_count=3000 kvm_amd.pause_filter_count_grow=2 kvm_amd.pause_filter_count_max=65535 kvm_amd.pause_filter_count_shrink=0 kvm_amd.pause_filter_thresh=128 kvm_amd.sev=N kvm_amd.sev_es=N kvm_amd.sev_snp=N kvm_amd.tsc_scaling=1 kvm_amd.vgif=1 kvm_amd.vls=1 kvm_amd.vnmi=Y","the tables of virtax's network":"f50563dfbd34766968c93e1533299615afc08adf1f8f83a98f48e305bc959032","the units of systemd":"d4065c18220e1e4d2e070a82df2cc8ad22aca78761c5ee6e2c1ccb0ffbf5491b49445499e5808c0a16b46e31f16b1474c9534b900804e9a01a8093433771ceb4e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","this program and all beside it":"7fa1c19252111b8825a45c322253d3aaf04bee05575d8e49f5c9882b5534ec24","what can be asked at once":"","what is installed of virtax":"16ef76b2d6763ab68e7d84e3c9ec09d3a1de3fabaa15e8512c4de4009fc71713","what is known of crashes":"78dc2add48af16e9138a4277d328c10d7624dac60fabe027aa437b95a5517d65","what runs of virtax":"virtax-console 2304 6287 33261 14038856 1798076006.844242224 1798076006.854242550 1557 1702\nvirtax-control 2304 6317 33261 35949128 1798411250.227931074 1798411250.252931542 1546 1702\nvirtax-ingress 2304 6318 33261 36850760 1798411250.288932215 1798411250.313932682 1553 1702\nvirtax-vmm 2304 6315 33261 9635320 1798411266.455522079 1798411266.462234593\nvirtax-worker 2304 6223 33261 67219944 1798411266.404233508 1798411266.450234369 1543 1701\nvirtax-worker 2304 6223 33261 67219944 1798411266.404233508 1798411266.450234369 1671 1720","what the server's own system needs of its drives":"","what was written down here":"cbf26b024526b52bcb6a6f8c34bb9555010c1f6dd5a6cc045b4ec77c4011fcaf","whether the list of the network is looked after":"yes"},"made":"","held":{"pointer":18446744072062407392,"bytes":1008}}{"at_ms":22631,"boot":"61345e26-3660-4496-b409-9273970cf064","lacks":[],"restart":false}{"ms":18014,"since":null}/keep/machines:
+total 4
+drwxr-xr-x 2 root root 4096 Dec 27 23:47 mch_620cdb9ac8036492857a
+
+/keep/machines/mch_620cdb9ac8036492857a:
+total 32320
+-rw-r--r-- 1 root root    20416 Dec 27 23:47 access
+-rw-r--r-- 2 root root 79695872 Dec 27 23:47 asset-2339e4269e65b5e938b345ca4e69216cf240e03061484094fa62f32f3b4b223f
+-rw-r--r-- 2 root root 16745472 Dec 27 23:47 asset-272533abfd9e03c438644331abd9390ddfda771116cf53d9ecd40c7c2d48ce50
+-rw-r--r-- 1 root root  1052672 Dec 27 23:47 devices
+-rw-r--r-- 1 root root  1052672 Dec 27 23:47 hotplug
+-rw-r--r-- 1 root root  1052672 Dec 27 23:47 order
+-rw-r--r-- 1 root root  1052672 Dec 27 23:47 processors
+-rw-r--r-- 1 root root  1052672 Dec 27 23:47 serial
+
+/keep/raise:
+total 32784
+-rw------- 1 root root    15158 Dec 27 23:47 net.json
+-rw------- 1 root root        0 Dec 27 23:47 net.lock
+-rw------- 1 root root 33554432 Dec 27 23:47 spare
+               total        used        free      shared  buff/cache   available
+Mem:           17959        2010       15043          15        1211       15949
+Swap:           8191           0        8191
+    PID   RSS     ELAPSED COMMAND
+      1 13992       00:22 /sbin/init provider
+      2     0       00:22 [kthreadd]
+      3     0       00:22 [pool_workqueue_release]
+      4     0       00:22 [kworker/R-rcu_gp]
+      5     0       00:22 [kworker/R-sync_wq]
+      6     0       00:22 [kworker/R-kvfree_rcu_reclaim]
+      7     0       00:22 [kworker/R-slub_flushwq]
+      8     0       00:22 [kworker/R-netns]
+      9     0       00:22 [kworker/0:0-events]
+     10     0       00:22 [kworker/0:0H-kblockd]
+     11     0       00:22 [kworker/0:1-events]
+     12     0       00:22 [kworker/u48:0-events_power_efficient]
+     13     0       00:22 [kworker/R-mm_percpu_wq]
+     14     0       00:22 [ksoftirqd/0]
+     15     0       00:22 [rcu_preempt]
+     16     0       00:22 [rcu_exp_par_gp_kthread_worker/0]
+     17     0       00:22 [rcu_exp_gp_kthread_worker]
+     18     0       00:22 [migration/0]
+     19     0       00:22 [kprobe-optimizer]
+     20     0       00:22 [idle_inject/0]
+     21     0       00:22 [cpuhp/0]
+     22     0       00:22 [cpuhp/1]
+     23     0       00:22 [idle_inject/1]
+     24     0       00:22 [migration/1]
+     25     0       00:22 [ksoftirqd/1]
+     26     0       00:22 [kworker/1:0-events]
+     27     0       00:22 [kworker/1:0H-kblockd]
+     28     0       00:22 [cpuhp/2]
+     29     0       00:22 [idle_inject/2]
+     30     0       00:22 [migration/2]
+     31     0       00:22 [ksoftirqd/2]
+     32     0       00:22 [kworker/2:0-events]
+     33     0       00:22 [kworker/2:0H-kblockd]
+     34     0       00:22 [cpuhp/3]
+     35     0       00:22 [idle_inject/3]
+     36     0       00:22 [migration/3]
+     37     0       00:22 [ksoftirqd/3]
+     38     0       00:22 [kworker/3:0-events]
+     39     0       00:22 [kworker/3:0H-kblockd]
+     40     0       00:22 [cpuhp/4]
+     41     0       00:22 [idle_inject/4]
+     42     0       00:22 [migration/4]
+     43     0       00:22 [ksoftirqd/4]
+     44     0       00:22 [kworker/4:0-events]
+     45     0       00:22 [kworker/4:0H-kblockd]
+     46     0       00:22 [cpuhp/5]
+     47     0       00:22 [idle_inject/5]
+     48     0       00:22 [migration/5]
+     49     0       00:22 [ksoftirqd/5]
+     50     0       00:22 [kworker/5:0-memcg]
+     51     0       00:22 [kworker/5:0H-kblockd]
+     52     0       00:22 [cpuhp/6]
+     53     0       00:22 [idle_inject/6]
+     54     0       00:22 [migration/6]
+     55     0       00:22 [ksoftirqd/6]
+     56     0       00:22 [kworker/6:0-events]
+     57     0       00:22 [kworker/6:0H-kblockd]
+     58     0       00:22 [cpuhp/7]
+     59     0       00:22 [idle_inject/7]
+     60     0       00:22 [migration/7]
+     61     0       00:22 [ksoftirqd/7]
+     62     0       00:22 [kworker/7:0-events]
+     63     0       00:22 [kworker/7:0H-kblockd]
+     64     0       00:22 [cpuhp/8]
+     65     0       00:22 [idle_inject/8]
+     66     0       00:22 [migration/8]
+     67     0       00:22 [ksoftirqd/8]
+     68     0       00:22 [kworker/8:0-cgroup_free]
+     69     0       00:22 [kworker/8:0H-kblockd]
+     70     0       00:22 [cpuhp/9]
+     71     0       00:22 [idle_inject/9]
+     72     0       00:22 [migration/9]
+     73     0       00:22 [ksoftirqd/9]
+     74     0       00:22 [kworker/9:0-cgroup_free]
+     75     0       00:22 [kworker/9:0H-kblockd]
+     76     0       00:22 [cpuhp/10]
+     77     0       00:22 [idle_inject/10]
+     78     0       00:22 [migration/10]
+     79     0       00:22 [ksoftirqd/10]
+     80     0       00:22 [kworker/10:0-usb_hub_wq]
+     81     0       00:22 [kworker/10:0H-kblockd]
+     82     0       00:22 [cpuhp/11]
+     83     0       00:22 [idle_inject/11]
+     84     0       00:22 [migration/11]
+     85     0       00:22 [ksoftirqd/11]
+     86     0       00:22 [kworker/11:0-cgroup_free]
+     87     0       00:22 [kworker/11:0H-kblockd]
+     88     0       00:22 [kdevtmpfs]
+     89     0       00:22 [kworker/R-inet_frag_wq]
+     90     0       00:22 [rcu_tasks_kthread]
+     91     0       00:22 [rcu_tasks_rude_kthread]
+     92     0       00:22 [kworker/6:1-cgroup_free]
+     93     0       00:22 [kauditd]
+     94     0       00:22 [pr/ttyS1]
+     95     0       00:22 [khungtaskd]
+     96     0       00:22 [oom_reaper]
+     97     0       00:22 [kworker/u48:1-events_power_efficient]
+     98     0       00:22 [kworker/7:1-events]
+     99     0       00:22 [kworker/u48:2-events_unbound]
+    100     0       00:22 [kworker/R-writeback]
+    101     0       00:22 [kcompactd0]
+    102     0       00:22 [ksmd]
+    103     0       00:22 [khugepaged]
+    104     0       00:22 [kworker/R-kblockd]
+    105     0       00:22 [kworker/R-blkcg_punt_bio]
+    106     0       00:22 [kworker/R-kintegrityd]
+    107     0       00:22 [kworker/4:1-cgroup_free]
+    108     0       00:22 [irq/9-acpi]
+    109     0       00:22 [kworker/R-tpm_dev_wq]
+    110     0       00:22 [kworker/R-ata_sff]
+    111     0       00:22 [kworker/R-md_bitmap]
+    112     0       00:22 [kworker/R-md_llbitmap_io]
+    113     0       00:22 [kworker/R-md_llbitmap_unplug]
+    114     0       00:22 [kworker/R-edac-poller]
+    115     0       00:22 [kworker/R-devfreq_wq]
+    116     0       00:22 [watchdogd]
+    117     0       00:22 [kworker/5:1-cgroup_free]
+    118     0       00:22 [kworker/R-quota_events_unbound]
+    119     0       00:22 [irq/25-AMD-Vi]
+    120     0       00:22 [kworker/1:1-cgroup_release]
+    121     0       00:22 [kswapd0]
+    122     0       00:22 [ecryptfs-kthread]
+    123     0       00:21 [kworker/R-kthrotld]
+    124     0       00:21 [kworker/u49:0]
+    125     0       00:21 [kworker/R-acpi_thermal_pm]
+    126     0       00:21 [hwrng]
+    127     0       00:21 [kworker/u48:3-events_power_efficient]
+    128     0       00:21 [kworker/u48:4-events_power_efficient]
+    129     0       00:21 [kworker/R-mld]
+    130     0       00:21 [kworker/R-ipv6_addrconf]
+    131     0       00:21 [kworker/R-kstrp]
+    132     0       00:21 [kworker/3:1-events]
+    133     0       00:21 [kworker/10:1-events]
+    134     0       00:21 [kworker/10:2-events]
+    135     0       00:21 [kworker/10:3-mm_percpu_wq]
+    136     0       00:21 [kworker/2:1-events]
+    137     0       00:21 [kworker/8:1-events]
+    138     0       00:21 [kworker/9:1-rcu_gp]
+    150     0       00:21 [kworker/2:2]
+    151     0       00:21 [kworker/11:1-events]
+    152     0       00:21 [kworker/R-charger_manager]
+    153     0       00:21 [irq/26-ACPI:Event]
+    154     0       00:21 [irq/27-ACPI:Event]
+    155     0       00:21 [kworker/u48:5-events_power_efficient]
+    241     0       00:20 [kworker/0:2-events]
+    242     0       00:20 [scsi_eh_0]
+    243     0       00:20 [kworker/R-scsi_tmf_0]
+    244     0       00:20 [scsi_eh_1]
+    245     0       00:20 [kworker/R-scsi_tmf_1]
+    246     0       00:20 [scsi_eh_2]
+    247     0       00:20 [kworker/R-scsi_tmf_2]
+    248     0       00:20 [scsi_eh_3]
+    249     0       00:20 [kworker/R-scsi_tmf_3]
+    250     0       00:20 [scsi_eh_4]
+    251     0       00:20 [kworker/R-scsi_tmf_4]
+    252     0       00:20 [scsi_eh_5]
+    253     0       00:20 [kworker/R-scsi_tmf_5]
+    254     0       00:20 [scsi_eh_6]
+    255     0       00:20 [kworker/R-scsi_tmf_6]
+    256     0       00:20 [scsi_eh_7]
+    257     0       00:20 [kworker/R-scsi_tmf_7]
+    258     0       00:20 [scsi_eh_8]
+    259     0       00:20 [kworker/R-scsi_tmf_8]
+    260     0       00:20 [scsi_eh_9]
+    261     0       00:20 [kworker/R-scsi_tmf_9]
+    262     0       00:20 [scsi_eh_10]
+    263     0       00:20 [kworker/R-scsi_tmf_10]
+    264     0       00:20 [scsi_eh_11]
+    265     0       00:20 [kworker/R-scsi_tmf_11]
+    266     0       00:20 [kworker/u48:6-flush-9:0]
+    267     0       00:20 [kworker/u48:7-flush-259:4]
+    268     0       00:20 [kworker/u48:8-flush-9:0]
+    269     0       00:20 [kworker/u48:9-async]
+    270     0       00:20 [kworker/u48:10-flush-259:0]
+    271     0       00:20 [kworker/u48:11-async]
+    272     0       00:20 [kworker/u48:12-events_power_efficient]
+    273     0       00:20 [kworker/u48:13-events_unbound]
+    274     0       00:20 [kworker/u48:14-events_power_efficient]
+    275     0       00:16 [kworker/9:2-cgroup_free]
+    278     0       00:16 [kworker/R-nvme-wq]
+    279     0       00:16 [kworker/R-nvme-reset-wq]
+    280     0       00:16 [kworker/R-nvme-delete-wq]
+    281     0       00:16 [kworker/R-nvme-auth-wq]
+    295     0       00:16 [md0_raid1]
+    298     0       00:16 [kworker/6:1H-kblockd]
+    299     0       00:16 [kworker/8:1H-kblockd]
+    306     0       00:16 [irq/84-ice-0000:01:00.0:misc]
+    307     0       00:16 [ice-ptp-0000:01:00.0]
+    308     0       00:16 [irq/90-ice-0000:01:00.1:misc]
+    309     0       00:16 [ice-ptp-0000:01:00.1]
+    325     0       00:15 [kworker/1:2-events]
+    348     0       00:15 [kworker/R-raid5wq]
+    389     0       00:15 [kworker/1:1H-kblockd]
+    391     0       00:15 [kworker/2:1H-kblockd]
+    399     0       00:15 [jbd2/md0-8]
+    400     0       00:15 [kworker/R-ext4-rsv-conversion]
+    462     0       00:15 [kworker/10:1H-kblockd]
+    487     0       00:15 [kworker/0:3-events]
+    490     0       00:15 [kworker/0:4-events]
+    497 14804       00:15 /usr/lib/systemd/systemd-journald
+    554     0       00:15 [kworker/11:1H-kblockd]
+    557     0       00:15 [kworker/3:1H-kblockd]
+    567     0       00:15 [kworker/9:1H-kblockd]
+    573     0       00:15 [kworker/4:1H-kblockd]
+    574     0       00:15 [kworker/7:1H-kblockd]
+    633  8492       00:15 /usr/lib/systemd/systemd-udevd
+    695     0       00:15 [psimon]
+    705     0       00:15 [kworker/0:1H-kblockd]
+    758     0       00:15 [kworker/5:1H-kblockd]
+    768     0       00:15 [jbd2/pmem0-8]
+    769     0       00:15 [kworker/R-ext4-rsv-conversion]
+    773     0       00:15 [kworker/R-kmpathd]
+    774     0       00:15 [kworker/R-kmpath_handlerd]
+    805  2880       00:15 /sbin/mdadm --monitor --scan
+    863 27424       00:14 /sbin/multipathd -d -s
+    879  7232       00:14 /usr/lib/systemd/systemd-fsckd
+    890     0       00:14 [kworker/9:3-events]
+    891     0       00:14 [kworker/R-ixgbe]
+    895     0       00:14 [kworker/R-tls-strp]
+    896     0       00:14 [kworker/6:2-cgroup_free]
+    902     0       00:14 [kworker/3:2-events]
+    950     0       00:13 [kworker/R-amdgpu-reset-dev]
+    962     0       00:13 [kworker/R-ttm]
+    963     0       00:13 [virtax-away]
+    965  8076       00:13 /usr/lib/systemd/systemd-timesyncd
+    966     0       00:13 [kworker/R-amdgpu_dm_hpd_rx_offload_wq]
+    967     0       00:13 [kworker/R-dm_vblank_control_workqueue]
+    968     0       00:13 [card1-crtc0]
+    969     0       00:13 [card1-crtc1]
+    970     0       00:13 [card1-crtc2]
+    971     0       00:13 [card1-crtc3]
+    972     0       00:13 [kworker/R-gfx_0.0.0]
+    973     0       00:13 [kworker/R-gfx_0.1.0]
+    974     0       00:13 [kworker/R-comp_1.0.0]
+    975     0       00:13 [kworker/R-comp_1.1.0]
+    976     0       00:13 [kworker/R-comp_1.2.0]
+    977     0       00:13 [kworker/R-comp_1.3.0]
+    978     0       00:13 [kworker/R-comp_1.0.1]
+    979     0       00:13 [kworker/R-comp_1.1.1]
+    980     0       00:13 [kworker/R-comp_1.2.1]
+    981     0       00:13 [kworker/R-comp_1.3.1]
+    982     0       00:13 [kworker/R-sdma0]
+    983     0       00:13 [kworker/R-vcn_dec_0]
+    984     0       00:13 [kworker/R-vcn_enc_0.0]
+    985     0       00:13 [kworker/R-vcn_enc_0.1]
+    986     0       00:13 [kworker/R-jpeg_dec]
+    991     0       00:12 [kworker/11:2-cgroup_free]
+    994     0       00:12 [kworker/7:2-cgroup_offline]
+   1022 13048       00:12 /usr/lib/systemd/systemd-resolved
+   1139     0       00:12 [kworker/8:2-events]
+   1211     0       00:12 [kworker/R-cfg80211]
+   1264 10236       00:07 /usr/lib/systemd/systemd-networkd
+   1266     0       00:07 [kworker/4:2-cgroup_free]
+   1283  6444       00:05 (udev-worker)
+   1301  2820       00:05 /usr/bin/less /var/log/cloud-init.log
+   1302  3020       00:05 /usr/sbin/cron -f -P
+   1303  5600       00:05 @dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+   1307  8244       00:05 /usr/lib/polkit-1/polkitd --no-debug
+   1310  6684       00:05 /usr/sbin/smartd -n
+   1312 39744       00:05 /usr/lib/snapd/snapd
+   1316  9040       00:05 /usr/lib/systemd/systemd-logind
+   1329 13924       00:05 /usr/libexec/udisks2/udisksd
+   1341  8236       00:05 sshd: /usr/sbin/sshd -D [listener] 0 of 10-100 startups
+   1374  2316       00:05 /sbin/agetty -o -p -- \u --keep-baud 115200,57600,38400,9600 - vt220
+   1397  2164       00:05 /sbin/agetty -o -p -- \u --noclear - linux
+   1438  6468       00:05 /usr/sbin/rsyslogd -n -iNONE
+   1445  5556       00:05 (udev-worker)
+   1446  5556       00:05 (udev-worker)
+   1448  5556       00:05 (udev-worker)
+   1449  5556       00:05 (udev-worker)
+   1450  5556       00:05 (udev-worker)
+   1451  5556       00:05 (udev-worker)
+   1452  6120       00:05 (udev-worker)
+   1453  5556       00:05 (udev-worker)
+   1454  5556       00:05 (udev-worker)
+   1456  5556       00:05 (udev-worker)
+   1457  5556       00:05 (udev-worker)
+   1458  5556       00:05 (udev-worker)
+   1460  5556       00:05 (udev-worker)
+   1461  5556       00:05 (udev-worker)
+   1462  5556       00:05 (udev-worker)
+   1463  5560       00:05 (udev-worker)
+   1465  5556       00:05 (udev-worker)
+   1468  5556       00:05 (udev-worker)
+   1470  5556       00:05 (udev-worker)
+   1472  5556       00:05 (udev-worker)
+   1473  5556       00:05 (udev-worker)
+   1474  5556       00:05 (udev-worker)
+   1476  5556       00:05 (udev-worker)
+   1483 13040       00:05 /usr/sbin/ModemManager
+   1537  7724       00:05 /usr/lib/systemd/systemd-timedated
+   1543 81720       00:05 /usr/local/bin/virtax-worker storage --config /etc/virtax/storage.toml --blocks /run/virtax/storage/blocks.sock --link /run/virtax/storage/link.sock
+   1546 124060      00:05 /usr/local/bin/virtax-control --config /etc/virtax/control.toml
+   1553 123600      00:05 /usr/local/bin/virtax-ingress --config /etc/virtax/ingress.toml --edge vx-ing0 --pins /sys/fs/bpf/virtax-ingress --single-node-pins /sys/fs/bpf/virtax-single-node
+   1557 14820       00:05 /usr/local/bin/virtax-console --listen 10.255.255.251:7480 --control 10.255.255.251 --config /etc/virtax/control.toml
+   1670     0       00:05 [psimon]
+   1671 144588      00:05 /usr/local/bin/virtax-worker --config /etc/virtax/worker.toml --pools /etc/virtax/storage.toml --link /run/virtax/storage/link.sock --blocks /run/virtax/storage/blocks.sock --vmm /usr/local/bin/virtax-vmm --vmms /run/virtax/vmm --held /var/lib/virtax/worker/held.json --kernel /usr/share/virtax/guest/bzImage --firmware /usr/share/virtax/guest/firmware.fd --assets /usr/share/virtax/guest/assets --library 8b4636822e37dbbd0ff59cd01f2a9f135a3d05388b56bee28564c25e62f701af --taps virtax-x --network --outside enp1s0f0np0 --public-ports 30000-32767 --single-node-pins /sys/fs/bpf/virtax-single-node
+   1674  3880       00:05 /usr/lib/raise/raise-net follow /keep/raise/net.json
+   1681 11656       00:05 /usr/lib/systemd/systemd --user
+   1699  3652       00:05 (sd-pam)
+   1734     0       00:05 [psimon]
+   1920     0       00:05 [kworker/5:2]
+   2141  8844       00:04 /usr/local/bin/virtax-vmm --orders /run/virtax/vmm/vmm.18f54122c77ce861.sock --storage /run/virtax/storage/blocks.sock
+   2156 235040      00:04 /usr/local/bin/virtax-vmm --orders /run/virtax/vmm/vmm.18f54122c8d7680b.sock --storage /run/virtax/storage/blocks.sock
+   2978  9056       00:03 /usr/local/bin/virtax-vmm --orders /run/virtax/vmm/vmm.18f5412304b582f9.sock --storage /run/virtax/storage/blocks.sock
+   3270  2728       00:02 /usr/sbin/watchdog
+   3769 10752       00:00 sshd: root@notty
+   3816  4468       00:00 ps -eo pid,rss,etime,args

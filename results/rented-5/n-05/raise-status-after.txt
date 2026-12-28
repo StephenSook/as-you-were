@@ -1,0 +1,11 @@
+protected against a crash of this server's Linux: no
+protected against the loss of the whole server: no
+NOT PROTECTED: card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset
+NOT PROTECTED: 0000:07:00.0 has page tables of a kind that is not read yet
+this server keeps machines: 1 now
+Linux 7.0.0-56-generic started 2026-12-27T19:30:08Z, as a second Linux after a crash
+since then it was 219.7 s without a second Linux
+whole looks of raise-watch since then: 1, the last one because it was the first time since the start
+comebacks written down: 118; the last crash 2026-12-27T19:30:08Z: it went on in a second Linux with 8 of 8 machines. It died of: Kernel panic - not syncing: sysrq triggered crash
+note: until the next start this server's own Linux has 2958 MiB of memory, and its drives and cards take fewer requests at a time. The machines keep their own memory
+status 1

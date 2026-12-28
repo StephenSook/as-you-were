@@ -1,0 +1,73 @@
+2026-12-27T20:01:38Z
+Linux server-a 7.0.0-56-generic #56~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Thu Dec 10 13:49:54 UTC 2 x86_64 x86_64 x86_64 GNU/Linux
+elfcorehdr=0x789000000 memmap=8192M$0x100000000 memmap=2048M!0x300000000 console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0 maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3892691 setcpuid=tsc_known_freq raise.still=97a9ad216b9ac03f@0x101e00000 raise.boot=8184e7a7-a123-43f3-8831-1586eaa53775
+boot f8d37904-1e14-4eb5-a912-8af1ac11faf1
+ 20:01:38 up 1 min,  1 user,  load average: 0.13, 0.06, 0.02
+console ttyS1 tty0
+vx 0.1.19+ayw.0c6fcfa0f832, built from 0c6fcfa0f832384c4eae844b706a80969fa05be1.
+NAME       KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        10.255.255.251                                 f4b34be023851dd2  5-9
+ingress-0  ingress  x86-64        10.255.255.250  serving                alive   f4b34be023851dd2  5-9
+worker-0   worker   x86-64        10.255.255.249  serving     included   alive   f4b34be023851dd2  5-9
+ID                        NAME  KIND  PHASE    CPUS  MEMORY   WORKER    WAITING FOR
+mch_1d8f0e4dc826d172d54a  deaf  oci   running  2     512 MiB  worker-0  a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset; 0000:07:00.0 has page tables of a kind that is not read yet
+Personalities : [raid1] 
+md0 : active raid1 nvme0n1p2[0] nvme1n1p2[2]
+      937162055 blocks super 1.2 [2/2] [UU]
+      bitmap: 3/7 pages [12KB], 65536KB chunk
+
+unused devices: <none>
+limit 200000 (system) action idle state active mismatches 0
+same virtax-control
+same virtax-worker
+same virtax-vmm
+same virtax-ingress
+same raise
+same raise-first
+same raise-net
+same raise-next
+same raise-state
+same release
+the makers own virtax-console
+805c436539d8e6de19c45174bbc0e752978816b8e2b4ceeb46e0b794a93218a0  /usr/lib/raise/raise
+fdb3ab8e8cc2fd187edc6a5e1c4fadbb7bb13bedae9e84da3263d538356a27ad  /usr/lib/raise/raise-first
+bf40dd09c719bf4864b3ad8b7219d6d02b2d0a739156fee50ec62c4d86775b94  /usr/lib/raise/raise-net
+b8a2ba85755ed49b04043fb763acf7109db75460145f0f74b8e5c93ef142fa14  /usr/lib/raise/raise-next
+fe435d66bcddd34858f2acd7825d29c486dad0577eddf8feab8b2b33ae48f850  /usr/lib/raise/raise-state
+4eaa3a2717339bb99f3568bd265364c730cc1764142a851e0792c7d702e12681  /usr/lib/raise/second-7.0.0-56-generic.img
+836b10f7b2c201f034a55184abcfec02a4871fa3143dd83cc2eba8e0c59c2a59  /usr/local/bin/virtax-console
+e8c967226dd4686c67ed829198771b35dc0c752a69cf4a99c9f1f0b90b3a1b2c  /usr/local/bin/virtax-control
+5206a86ee3c22734ace9ba4ad7f1daed635364a712798a048bc69b5807972971  /usr/local/bin/virtax-ingress
+b26eb1e90f4ce620b5bef3b6be7f19d0563a6d9a9e4a710c81ee674f87fb1c14  /usr/local/bin/virtax-vmm
+e542473e7cde4217b0da159186e9d15bbd7652dae094d7f0782d918dfe64dbe1  /usr/local/bin/virtax-worker
+51b690172b039c68a2e70d94c053f49c5ae3d11e620b2f5af283a8d9bda14ebf  /root/ayw/release-0c6fcfa0f/release.txt
+running control e8c967226dd4686c67ed829198771b35dc0c752a69cf4a99c9f1f0b90b3a1b2c  -
+running worker e542473e7cde4217b0da159186e9d15bbd7652dae094d7f0782d918dfe64dbe1  -
+running ingress 5206a86ee3c22734ace9ba4ad7f1daed635364a712798a048bc69b5807972971  -
+running storage e542473e7cde4217b0da159186e9d15bbd7652dae094d7f0782d918dfe64dbe1  -
+module 01764A4D32C3BF4C8053E57 01764A4D32C3BF4C8053E57 0.1.19+ayw.3957f02277f4
+second Linux loaded 0
+805c436539d8e6de19c45174bbc0e752978816b8e2b4ceeb46e0b794a93218a0  raise
+fdb3ab8e8cc2fd187edc6a5e1c4fadbb7bb13bedae9e84da3263d538356a27ad  raise-first
+bf40dd09c719bf4864b3ad8b7219d6d02b2d0a739156fee50ec62c4d86775b94  raise-net
+b8a2ba85755ed49b04043fb763acf7109db75460145f0f74b8e5c93ef142fa14  raise-next
+fe435d66bcddd34858f2acd7825d29c486dad0577eddf8feab8b2b33ae48f850  raise-state
+e8c967226dd4686c67ed829198771b35dc0c752a69cf4a99c9f1f0b90b3a1b2c  virtax-control
+5206a86ee3c22734ace9ba4ad7f1daed635364a712798a048bc69b5807972971  virtax-ingress
+6bcb04f14b76731cdb787c919653bf94d8217ba6dee2bdeaa92fd90f805fd4b0  virtax-install
+b26eb1e90f4ce620b5bef3b6be7f19d0563a6d9a9e4a710c81ee674f87fb1c14  virtax-vmm
+e542473e7cde4217b0da159186e9d15bbd7652dae094d7f0782d918dfe64dbe1  virtax-worker
+3957f02277f47907e53abfb42bb415abd88987230fc96f7a890d005e29f8e5c2  virtax_host
+cat: /run/raise/load.json: No such file or directory
+
+/usr/lib/raise/raise-state
+
+/etc/systemd/system/virtax-storage.service.d/:
+50-virtax-single-node.conf
+of the rig here: 1 files, on: ; gateway given: no; trial link: 0
+2026-12-27T20:00:23+00:00 server-a systemd[1]: raise-arm.service - A second Linux waits for a crash of this one was skipped because of an unmet condition check (ConditionKernelCommandLine=!elfcorehdr).
+2026-12-27T20:00:29+00:00 server-a raise[1837]: NOT PROTECTED: card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset
+2026-12-27T20:00:29+00:00 server-a raise[1837]: NOT PROTECTED: 0000:07:00.0 has page tables of a kind that is not read yet
+card in 817102 out 1747082
+firewall: Status: active, 10 lines, 7 of run A; watchdog inactive SP5100 TCO timer
+kept region: size 8192 MiB, free 7907 MiB, layers 1, regions 1, for pages of machines 8018 MiB, armed 1, found 1

@@ -1,0 +1,83 @@
+[  148.184162] as-you-were round 2a33701800ad0a4566f1c1a9f83eb266
+[  148.479176] as-you-were heard 6d97ad0b1f42be13fccab025485ce3a4
+[  162.682032] sysrq: Trigger a crash
+[  162.682049] Kernel panic - not syncing: sysrq triggered crash
+[  162.692378] CPU: 0 UID: 0 PID: 8060 Comm: bash Kdump: loaded Tainted: G           OE       7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[  162.706656] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[  162.712646] Hardware name: Supermicro AS -3015MR-H10TNR/H13SRE-F, BIOS 2.6.V1 04/02/2026
+[  162.721759] Call Trace:
+[  162.724536]  <TASK>
+[  162.726923]  dump_stack_lvl+0x27/0xa0
+[  162.731069]  dump_stack+0x10/0x20
+[  162.734815]  vpanic+0x38c/0x450
+[  162.738367]  panic+0x5f/0x60
+[  162.741625]  sysrq_handle_crash+0x1a/0x20
+[  162.746160]  __handle_sysrq+0xe5/0x260
+[  162.750396]  write_sysrq_trigger+0x62/0x90
+[  162.755020]  proc_reg_write+0x69/0xa0
+[  162.759163]  vfs_write+0x10d/0x480
+[  162.763011]  ksys_write+0x71/0xf0
+[  162.766757]  __x64_sys_write+0x19/0x30
+[  162.770988]  x64_sys_call+0x259/0x26e0
+[  162.775221]  do_syscall_64+0xd9/0x5a0
+[  162.779358]  ? do_syscall_64+0x116/0x5a0
+[  162.783787]  ? __x64_sys_fcntl+0x97/0x130
+[  162.788317]  ? filp_flush+0x8f/0xb0
+[  162.792263]  ? __x64_sys_close+0x3e/0x90
+[  162.796693]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  162.803161]  ? do_syscall_64+0x116/0x5a0
+[  162.807595]  ? do_syscall_64+0x116/0x5a0
+[  162.812029]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0x100
+[  162.818605]  ? irqentry_exit+0x9d/0x640
+[  162.822940]  ? exc_page_fault+0x92/0x1c0
+[  162.827368]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  162.833065] RIP: 0033:0x778c61b1c484
+[  162.837109] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d c5 eb 0e 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[  162.858206] RSP: 002b:00007ffee18e11a8 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[  162.866732] RAX: ffffffffffffffda RBX: 0000000000000002 RCX: 0000778c61b1c484
+[  162.874771] RDX: 0000000000000002 RSI: 000055bd2a459a90 RDI: 0000000000000001
+[  162.882804] RBP: 00007ffee18e11d0 R08: 0000778c61c03b20 R09: 0000000000000410
+[  162.890841] R10: 0000000000000001 R11: 0000000000000202 R12: 0000000000000002
+[  162.898878] R13: 000055bd2a459a90 R14: 0000778c61c045c0 R15: 0000778c61c01ee0
+[  162.906921]  </TASK>
+[    0.029640] No irq handler for 0.36
+�[    0.000000] Linux version 7.0.0-56-generic (buildd@lcy02-amd64-058) (x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #56~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Thu Dec 10 13:49:54 UTC 2 (Ubuntu 7.0.0-56.56~24.04.1-generic 7.0.14)
+[    0.007409] Kernel command line: elfcorehdr=0x789000000 memmap=8192M$0x100000000 memmap=2048M!0x300000000 console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0 maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3892682 setcpuid=tsc_known_freq raise.still=d6d8b10d7c349141@0x101e00000 raise.boot=fc43fd4b-0e02-4a29-86e4-f67199f21d7d
+raise-first: all 12 processors of the dead Linux stopped, 861 ms ago; processor 0 had crashed
+raise-first: 32 MiB of the kept disk are free for what is written now
+raise-first: virtax's module found 8 regions and 8 layers of the dead Linux again, with 983891968 bytes
+raise-next:    952 ms the worker is told of 8 machines
+raise-next:    952 ms this program's place among those that are ended when memory runs out: -999
+raise-next:   1422 ms the server's own drives are there
+raise-next:   1448 ms the storage server is started
+raise-next:   1583 ms the network is there
+raise-next:   1604 ms machine mch_179f4975fc5dc60c4d01 runs, and waits for its disks: boot
+raise-next:   1604 ms machine mch_9cb6232aff36fa30700a runs, and waits for its disks: boot
+raise-next:   1606 ms machine mch_50ccde0ac0d532360682 runs, and waits for its disks: boot
+raise-next:   1609 ms machine mch_e829a4fb97568073d71f runs, and waits for its disks: boot
+raise-next:   1609 ms machine mch_7345008503299bc2e8dc runs, and waits for its disks: boot
+raise-next:   1609 ms machine mch_80a804f797a099c5afce runs, and waits for its disks: boot
+raise-next:   1628 ms machine mch_7345008503299bc2e8dc goes on
+raise-next:   1628 ms machine mch_50ccde0ac0d532360682 goes on
+raise-next:   1628 ms machine mch_9197d533bcc190f23944 goes on
+raise-next:   1628 ms machine mch_80a804f797a099c5afce goes on
+raise-next:   1628 ms machine mch_9efed3e4a8d2f1c5fc1b goes on
+raise-next:   1628 ms machine mch_179f4975fc5dc60c4d01 goes on
+raise-next:   1629 ms machine mch_9cb6232aff36fa30700a goes on
+raise-next:   1629 ms machine mch_e829a4fb97568073d71f goes on
+raise-next:   1629 ms of this crash no machine is known to be the cause
+raise-next:   1629 ms 12 processors run
+raise-next:   1630 ms what the dead Linux died of is kept
+raise-next:   2038 ms card 0000:00:14.0 (1022:790b) has no driver here and never had the bus in the dead Linux: nothing to forget
+raise-next:   2038 ms card 0000:05:00.0 (1a03:2000) has no driver here and never had the bus in the dead Linux: nothing to forget
+raise-next:   2038 ms card 0000:06:00.0 (1b21:0622) has no driver here: off the bus, reset, still off
+raise-next:   2038 ms card 0000:07:00.0 (1002:13c0) cannot be reset: Not a tty (os error 25): it only shows a picture, so it stays off the bus and without a driver until the server is restarted
+raise-next:   2038 ms card 0000:08:00.0 (1022:14de) has no driver here and never had the bus in the dead Linux: nothing to forget
+raise-next:   2038 ms NOT PROTECTED: card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset
+raise-next:   2038 ms NOT PROTECTED: 0000:07:00.0 has page tables of a kind that is not read yet
+raise-first: it went on in a second Linux with 8 of 8 machines
+raise-first: the server's own system starts beside the machines
+
+Ubuntu 24.04.5 LTS server-a ttyS1
+
+server-a login: 

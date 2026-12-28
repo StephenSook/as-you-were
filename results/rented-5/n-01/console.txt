@@ -1,0 +1,69 @@
+[  842.908520] as-you-were round f5ef061c1620801c4812cad21ca11572
+[  843.214796] as-you-were heard 1cbaa85184d1bb913a4f24ab5c4607d3
+[  853.858448] sysrq: Trigger a crash
+[  853.858467] Kernel panic - not syncing: sysrq triggered crash
+[  853.868795] CPU: 11 UID: 0 PID: 16626 Comm: bash Kdump: loaded Tainted: G           OE       7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[  853.883272] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[  853.889265] Hardware name: Supermicro AS -3015MR-H10TNR/H13SRE-F, BIOS 2.6.V1 04/02/2026
+[  853.898381] Call Trace:
+[  853.901155]  <TASK>
+[  853.903549]  dump_stack_lvl+0x27/0xa0
+[  853.907692]  dump_stack+0x10/0x20
+[  853.911442]  vpanic+0x38c/0x450
+[  853.914996]  panic+0x5f/0x60
+[  853.918256]  sysrq_handle_crash+0x1a/0x20
+[  853.922786]  __handle_sysrq+0xe5/0x260
+[  853.927018]  write_sysrq_trigger+0x62/0x90
+[  853.931644]  proc_reg_write+0x69/0xa0
+[  853.935783]  vfs_write+0x10d/0x480
+[  853.939626]  ? filp_close+0x1f/0x30
+[  853.943566]  ? do_dup2+0xbd/0x140
+[  853.947313]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  853.953801]  ksys_write+0x71/0xf0
+[  853.957564]  __x64_sys_write+0x19/0x30
+[  853.961812]  x64_sys_call+0x259/0x26e0
+[  853.966057]  do_syscall_64+0xd9/0x5a0
+[  853.970206]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  853.976697]  ? do_syscall_64+0x116/0x5a0
+[  853.981124]  ? exc_page_fault+0x92/0x1c0
+[  853.985555]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  853.991257] RIP: 0033:0x7271f2b1c484
+[  853.995307] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d c5 eb 0e 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[  854.016413] RSP: 002b:00007ffea0caae48 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[  854.024939] RAX: ffffffffffffffda RBX: 0000000000000002 RCX: 00007271f2b1c484
+[  854.032976] RDX: 0000000000000002 RSI: 000055ee92947a90 RDI: 0000000000000001
+[  854.041015] RBP: 00007ffea0caae70 R08: 00007271f2c03b20 R09: 0000000000000410
+[  854.049053] R10: 0000000000000001 R11: 0000000000000202 R12: 0000000000000002
+[  854.057090] R13: 000055ee92947a90 R14: 00007271f2c045c0 R15: 00007271f2c01ee0
+[  854.065138]  </TASK>
+�[    0.000000] Linux version 7.0.0-56-generic (buildd@lcy02-amd64-058) (x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #56~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Thu Dec 10 13:49:54 UTC 2 (Ubuntu 7.0.0-56.56~24.04.1-generic 7.0.14)
+[    0.007535] Kernel command line: elfcorehdr=0x789000000 memmap=8192M$0x100000000 memmap=2048M!0x300000000 console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0 maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3892687 setcpuid=tsc_known_freq raise.still=8313b72f853a9a57@0x101e00000 raise.boot=dc3066fa-41a6-4e3a-98ac-a7f5f08e1d7d
+raise-first: all 12 processors of the dead Linux stopped, 830 ms ago; processor 11 had crashed
+raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+raise-first: 32 MiB of the kept disk are free for what is written now
+raise-first: virtax's module found 3 regions and 3 layers of the dead Linux again, with 731787264 bytes
+raise-next:    946 ms the worker is told of 3 machines
+raise-next:    946 ms this program's place among those that are ended when memory runs out: -999
+raise-next:   1403 ms the server's own drives are there
+raise-next:   1417 ms the storage server is started
+raise-next:   1537 ms the network is there
+raise-next:   1558 ms machine mch_ff259debea7b3b2b5c89 runs, and waits for its disks: boot
+raise-next:   1574 ms machine mch_ff259debea7b3b2b5c89 goes on
+raise-next:   1574 ms machine mch_bd95086c4af82b8406c0 goes on
+raise-next:   1574 ms machine mch_1793db81432d842530ad goes on
+raise-next:   1575 ms of this crash no machine is known to be the cause
+raise-next:   1575 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+raise-next:   1576 ms what the dead Linux died of is kept
+raise-next:   1956 ms card 0000:00:14.0 (1022:790b) has no driver here and never had the bus in the dead Linux: nothing to forget
+raise-next:   1956 ms card 0000:05:00.0 (1a03:2000) has no driver here and never had the bus in the dead Linux: nothing to forget
+raise-next:   1957 ms card 0000:06:00.0 (1b21:0622) has no driver here: off the bus, reset, still off
+raise-next:   1957 ms card 0000:07:00.0 (1002:13c0) cannot be reset: Not a tty (os error 25): it only shows a picture, so it stays off the bus and without a driver until the server is restarted
+raise-next:   1958 ms card 0000:08:00.0 (1022:14de) has no driver here and never had the bus in the dead Linux: nothing to forget
+raise-next:   1958 ms NOT PROTECTED: card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset
+raise-next:   1959 ms NOT PROTECTED: 0000:07:00.0 has page tables of a kind that is not read yet
+raise-first: it went on in a second Linux with 3 of 3 machines
+raise-first: the server's own system starts beside the machines
+
+Ubuntu 24.04.5 LTS server-a ttyS1
+
+server-a login: 
