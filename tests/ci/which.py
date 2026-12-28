@@ -7,7 +7,8 @@ which.py share <every> <listed> <ran>     Such lines of three kinds: every test 
                                           them passed here, by their places in the sorted list
 which.py whole <said> <part>...           <said> is the JSON object with what the parts told. Is each test in exactly one of them?
 
-$AYW_WHAT is what the messages call one of them, when it is no test: secrets.sh compares the commits that it read.
+$AYW_WHAT is what the messages call one of them, when it is no test: secrets.sh compares the commits that it read. With AYW_NONE=1 a part can
+have none of them: it says "none", and the others have to have all.
 
 A test that does not pass ends this with 1, also when it was only skipped. tests/ci/pytest_told.py writes the same lines for pytest."""
 import hashlib
@@ -20,6 +21,7 @@ import sys
 # What the page has to be built with first. Each part runs these, so they are in no list, but they have to pass.
 FIRST = re.compile(r"\S+ \S+\.setup\.ts:")
 WHAT = os.environ.get("AYW_WHAT") or "test"
+NONE = os.environ.get("AYW_NONE") == "1"
 ENDED = dict(failed="failed", skipped="was skipped", flaky="was flaky", listed="did not run", xfailed="failed as expected", xpassed="passed against expectation")
 
 
@@ -77,7 +79,7 @@ def places(numbers):
 
 def share(every, listed, ran):
     every, listed, ran = sorted(rows(every)), rows(listed), rows(ran, ran=True)
-    if not listed:
+    if not listed and not NONE:
         sys.exit(f"there is no {WHAT}")
     for name, how in ran.items():
         if how != "passed":
@@ -86,17 +88,17 @@ def share(every, listed, ran):
         if gone := sorted(set(one) - set(other)):
             sys.exit(f"{why}: {gone[0]}")
     digest = hashlib.sha256("\n".join(every).encode()).hexdigest()
-    print(digest, len(every), places(n for n, name in enumerate(every, 1) if name in ran))
+    print(digest, len(every), places(n for n, name in enumerate(every, 1) if name in ran) or "none")
 
 
 def whole(said, parts):
     said, where, lists = json.loads(said or "{}"), {}, set()
     for part in parts:
-        told = re.fullmatch(r"([0-9a-f]{64}) (\d+) (\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*)", str(said.get(part, "")))
-        if not told:
+        told = re.fullmatch(r"([0-9a-f]{64}) (\d+) (none|\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*)", str(said.get(part, "")))
+        if not told or told[3] == "none" and not NONE:
             sys.exit(f"the part {part} did not say which {WHAT}s it ran: '{said.get(part, '')}'")
         lists.add(told.groups()[:2])
-        for run in told[3].split(","):
+        for run in told[3].split(",") if told[3] != "none" else []:
             first, _, last = run.partition("-")
             if int(last or first) < int(first):
                 sys.exit(f"the part {part} did not say which {WHAT}s it ran: '{run}'")

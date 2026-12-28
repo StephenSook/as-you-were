@@ -197,7 +197,7 @@ secrets_group() {
   git -C "$repo" commit -qm 'New name'
   git -C "$repo" rm -qf docs/limits-2.md
   git -C "$repo" commit -qm 'File gone'
-  want 0 ', 3 have no text' 'secrets: commits without a line of text' bash "$repo/tests/ci/secrets.sh" "$repo"
+  want 0 'secrets: 1 commits read, 3 have no text' 'secrets: commits without a line of text' bash "$repo/tests/ci/secrets.sh" "$repo"
 
   # Keys where git shows no line of text: each must be found all the same.
   local key
@@ -218,12 +218,197 @@ secrets_group() {
   want 1 'gitleaks met an error' 'secrets: a git that failed under gitleaks, which ends with 0 all the same' \
     played $'ERR [git] fatal: bad object\n2 commits scanned.'
 
+  # What gitleaks does not read in the commits. Each of these is a repository with one planted key.
+  by_hand() { bash "$repo/tests/ci/secrets.sh" "$repo"; }
+  kept() { # kept <file> <message>: commits what is in the folder docs
+    git -C "$repo" add docs
+    git -C "$repo" commit -qm "$1"
+  }
+  fresh picture
+  printf '<svg><!-- %s --></svg>\n' "$key" > "$repo/docs/picture.svg"
+  kept 'A picture'
+  want 1 'docs/picture.svg' 'secrets: a key in a file that gitleaks passes over for its name' by_hand
+  fresh packages
+  mkdir "$repo/docs/node_modules"
+  printf '%s\n' "$key" > "$repo/docs/node_modules/a.js"
+  kept 'Packages'
+  want 1 'docs/node_modules/a.js' 'secrets: a key in a folder that gitleaks passes over for its name' by_hand
+  # Without the NUL bytes this is one long word, and the rule wants a word of its own.
+  fresh between
+  printf 'usage\000%s%s\000next\n' 'AKIA' 'Q7RXZ2LMN5KPT3WV' > "$repo/docs/words.bin"
+  kept 'Words'
+  want 1 'docs/words.bin' 'secrets: a key between two NUL bytes' by_hand
+  fresh two-commits
+  printf -- '-----BEGIN %s-----\nq7Rk2mX9vB4nT6wY1zL8cJ5hF3sD0gA2pE7uq7Rk2mX9vB4n\n' 'PRIVATE KEY' > "$repo/docs/half.txt"
+  kept 'The first half'
+  printf -- 'T6wY1zL8cJ5hF3sD0gA2pE7uq7Rk2mX9vB4nT6wY1zL8cJ5h\n-----END %s-----\n' 'PRIVATE KEY' >> "$repo/docs/half.txt"
+  kept 'The second half'
+  want 1 'docs/half.txt' 'secrets: a key that two commits make together' by_hand
+  fresh message
+  git -C "$repo" commit -q --allow-empty -m 'Words' -m "$key"
+  want 1 'github-pat: commit' 'secrets: a key in the message of a commit' by_hand
+  fresh tag
+  git -C "$repo" tag -a noted -m "$key"
+  want 1 'github-pat: tag' 'secrets: a key in the message of a tag' by_hand
+  fresh name
+  printf 'a\n' > "$repo/docs/ghp_""R7kQ2mX9vB4nT6wY1zL8cJ5hF3sD0gA2pE7u.md"
+  kept 'A name'
+  want 1 'the names' 'secrets: a key in the name of a file' by_hand
+  fresh branch
+  git -C "$repo" branch "ghp_""R7kQ2mX9vB4nT6wY1zL8cJ5hF3sD0gA2pE7u"
+  want 1 'the names' 'secrets: a key in the name of a branch' by_hand
+  # A tag can stand on a file or a folder that no commit has.
+  fresh on-a-file
+  git -C "$repo" tag alone "$(printf '%s\n' "$key" | git -C "$repo" hash-object -w --stdin)"
+  want 1 'github-pat: blob' 'secrets: a key in a file that only a tag holds' by_hand
+  fresh on-a-folder
+  git -C "$repo" tag alone "$(printf '100644 blob %s\tkey.md\n' "$(printf '%s\n' "$key" | git -C "$repo" hash-object -w --stdin)" | git -C "$repo" mktree)"
+  want 1 'key.md' 'secrets: a key in a folder that only a tag holds' by_hand
+  # A word in the same line silences gitleaks, and nobody has looked at that line.
+  fresh silenced
+  printf '%s # %s:allow\n' "$key" gitleaks > "$repo/docs/quiet.md"
+  kept 'A quiet line'
+  want 1 'docs/quiet.md' 'secrets: a key in a line that tells gitleaks to pass over it' by_hand
+  # Git names a file once when it lists the objects of a folder, also when it is there under two names.
+  fresh two-names
+  n=$(printf 'a\n' | git -C "$repo" hash-object -w --stdin)
+  git -C "$repo" tag alone "$(printf '100644 blob %s\ta.md\n100644 blob %s\t%s.md\n' "$n" "$n" 'ghp_''R7kQ2mX9vB4nT6wY1zL8cJ5hF3sD0gA2pE7u' | git -C "$repo" mktree)"
+  want 1 'the names' 'secrets: a key in the second name of a file that only a tag holds' by_hand
+  value=${key#*\"} value=${value%\"}
+  # gitleaks reads a file in goes and sees no key across the end of one: after 125,000 bytes when no line is empty. Ours end after 90,000.
+  across() { # across <bytes before it> <text>: lines of 50 bytes, the text in one of them, and more lines
+    python3 -c 'import sys
+before, text = int(sys.argv[1]), sys.argv[2]
+lines = ("x" * 49 + "\n") * 9000
+print(lines[:before // 50 * 50] + "x" * (before % 50 - 1) + "\n" + text + "\n" + lines[before:], end="")' "$1" "$2"
+  }
+  for n in 125000 90000; do
+    fresh "across-$n"
+    # A line of 26 bytes stands before each object, so this one begins 20 bytes before the end. It stands alone: behind the word "key" its
+    # first half would look like a key too.
+    across "$((n - 46))" "$value" > "$repo/docs/long.svg"
+    kept 'A long picture'
+    want 1 'docs/long.svg' "secrets: a key across byte $n of a file" by_hand
+    fresh "allowed-across-$n"
+    # The first half of this value looks like a key of its own.
+    local long='7b2d9f04c6e18a35d0f7429be61c853f0a9d7e24b6c3158fe02a4d97631bc85e'
+    printf '%s generic-api-key a sample\n' "$(printf '%s' "$long" | sha256sum | cut -c 1-64)" >> "$repo/tests/ci/not-keys.txt"
+    across "$((n - 76))" "api_key = \"$long\"" > "$repo/docs/long.svg"
+    kept 'A long picture'
+    want 0 'read whole' "secrets: a value that was looked at, across byte $n of a file" by_hand
+  done
+  # 2: what is packed
+  fresh packed
+  printf 'one\n%s\n' "$key" | gzip > "$repo/docs/log.gz"
+  kept 'A packed file'
+  want 1 'docs/log.gz' 'secrets: a key in a file that gzip packed' by_hand
+  fresh packed-xz
+  printf 'one\n%s\n' "$key" > "$repo/docs/key.md"
+  tar -C "$repo/docs" -cJf "$repo/docs/run.tar.xz" key.md
+  rm "$repo/docs/key.md"
+  kept 'A packed folder'
+  want 1 'docs/run.tar.xz' 'secrets: a key in a folder that xz packed' by_hand
+  fresh broken
+  { seq 40000; printf '%s\n' "$key"; seq 40000; } | gzip | head -c -1000 > "$repo/docs/log.gz"
+  kept 'A file that breaks off'
+  want 1 'docs/log.gz' 'secrets: a key in a packed file that breaks off after it' by_hand
+  # A packed file that breaks with an error hides what stands behind it, so it is a finding by itself. What came before the error is read.
+  pack() { # pack <what is wrong> <text>: writes such a file
+    python3 -c 'import bz2, gzip, lzma, sys
+how, text = sys.argv[1], sys.argv[2].encode()
+def flip(data, at):
+    data = bytearray(data)
+    data[at] ^= 1
+    return bytes(data)
+if how == "sum":
+    data = flip(gzip.compress(text), -6)
+elif how == "xz":
+    data = lzma.compress(text)
+    # The sum of a block stands before the index, and how long that is stands near the end.
+    data = flip(data, len(data) - 12 - (int.from_bytes(data[-8:-4], "little") + 1) * 4 - 1)
+elif how == "bzip2":
+    data = flip(bz2.compress(text), 10)
+elif how == "false":
+    data = gzip.compress(b"BZh\n" + text)
+elif how == "behind":
+    data = gzip.compress(gzip.compress(b"clean\n") + text)
+elif how == "deep":
+    data = bytes(10_000_000)
+    for _ in range(8):
+        data = gzip.compress(data)
+elif how == "large":
+    data = gzip.compress(gzip.compress(bytes(300_000_000), 1))
+sys.stdout.buffer.write(data)' "$1" "$2"
+  }
+  for n in sum xz bzip2 false behind; do
+    fresh "pack-$n"
+    pack "$n" "one"$'\n'"$key"$'\n'"two"$'\n' > "$repo/docs/log.bin"
+    kept 'A packed file'
+    want 1 'github-pat: blob' "secrets: a key in a packed file that is wrong, $n" by_hand
+  done
+  fresh pack-clean
+  pack sum 'clean' > "$repo/docs/log.gz"
+  kept 'A packed file with a wrong sum'
+  want 1 'pack-broken: blob' 'secrets: a packed file that breaks with an error' by_hand
+  printf '%s pack-broken a sample\n' "$(printf '%s' "$(git -C "$repo" rev-parse HEAD:docs/log.gz)" | sha256sum | cut -c 1-64)" >> "$repo/tests/ci/not-keys.txt"
+  want 0 'read whole' 'secrets: a broken file that was looked at' by_hand
+  for n in deep large; do
+    fresh "pack-$n"
+    pack "$n" '' > "$repo/docs/log.gz"
+    kept 'A file that grows'
+    want 1 "pack-too-$n: blob" "secrets: a packed file that is too $n" timeout 60 bash "$repo/tests/ci/secrets.sh" "$repo"
+  done
+  # 5: two rules go by the name of a file. The scan of the commits does not see a folder that only a tag holds.
+  for n in nuget.config a.p12; do
+    fresh "named-$n"
+    git -C "$repo" tag alone "$(printf '100644 blob %s\t%s\n' "$(printf '<add key="%s" value="%s" />\n' 'ClearTextPassword' 'nine-Planted-7' |
+      git -C "$repo" hash-object -w --stdin)" "$n" | git -C "$repo" mktree)"
+    want 1 "$n" "secrets: a file that a rule knows by its name, $n" by_hand
+  done
+  # What a person has looked at is allowed by its value, wherever it stands. gitleaks itself goes by the place, in the commits.
+  looked_at() { # looked_at <name of a file>: a repository where line 2 of it was looked at
+    fresh "$1"
+    printf '%s github-pat a sample\n' "$(printf '%s' "$value" | sha256sum | cut -c 1-64)" >> "$repo/tests/ci/not-keys.txt"
+    printf 'docs/%s:github-pat:2\n' "$1" > "$repo/.gitleaksignore"
+    printf 'one\n%s\n' "$key" > "$repo/docs/$1"
+    git -C "$repo" add .gitleaksignore
+    kept 'A sample'
+  }
+  looked_at go.sum
+  want 0 'read whole' 'secrets: a value that was looked at' by_hand
+  printf 'one\n%s\n' "${key/R7k/T8n}" > "$repo/docs/go.sum"
+  kept 'Another value in the same line'
+  want 1 'docs/go.sum' 'secrets: another value in a line that was looked at' by_hand
+  # A link that becomes an empty file is a commit without a new line.
+  fresh link
+  git -C "$repo" update-index --add --cacheinfo "120000,$(printf 'LIMITS.md' | git -C "$repo" hash-object -w --stdin),docs/link"
+  git -C "$repo" commit -qm 'A link'
+  git -C "$repo" update-index --cacheinfo "100644,$(git -C "$repo" hash-object -w --stdin < /dev/null),docs/link"
+  git -C "$repo" commit -qm 'An empty file in its place'
+  want 0 'read whole' 'secrets: a link that becomes an empty file' by_hand
+  # A git that is killed under gitleaks, before the last file of the last commit, and says nothing.
+  fresh killed
+  mkdir "$work/killed-git"
+  # shellcheck disable=SC2016 # the dollar signs belong to the planted program
+  printf '%s\n' '#!/bin/sh' '[ "$1 $3" = "-C log" ] || exec "$REAL" "$@"' '"$REAL" "$@" > "$CUT"' \
+    'head -n "$(($(grep -an "^diff --git" "$CUT" | tail -n 1 | cut -d: -f1) - 1))" "$CUT"' 'exit 137' > "$work/killed-git/git"
+  chmod +x "$work/killed-git/git"
+  want 1 'bytes in the new lines' 'secrets: a file that got lost inside a commit' \
+    env REAL="$(command -v git)" CUT="$work/cut-patch" PATH="$work/killed-git:$PATH" bash "$repo/tests/ci/secrets.sh" "$repo"
+
+  # gitleaks loses this file. That is no key, and it has to be said all the same.
+  fresh odd-name
+  printf 'odd\n' > "$repo/docs/odd\\"
+  printf 'another\n' > "$repo/docs/another.md"
+  kept 'An odd name'
+  want 1 'bytes in the new lines' 'secrets: a file that gitleaks loses for a backslash at the end of its name' by_hand
+
   # What begins like a program, a PDF or an archive is passed over by gitleaks, if nothing stands before it.
   fresh in-program
   { printf '\177ELF\002\001\001\000\n'; printf '%s\n' "$key" | iconv -f ASCII -t UTF-16LE; } > "$repo/docs/program"
   git -C "$repo" add docs/program
   git -C "$repo" commit -qm 'Program'
-  want 1 'in a file with NUL bytes' 'secrets: a key in UTF-16 inside a program' bash "$repo/tests/ci/secrets.sh" "$repo"
+  want 1 'in an object of the history' 'secrets: a key in UTF-16 inside a program' bash "$repo/tests/ci/secrets.sh" "$repo"
 
   fresh no-diff
   printf 'docs/key.md -diff\n' >> "$repo/.gitattributes"
@@ -277,7 +462,8 @@ secrets_group() {
   for n in $(seq 4); do commit_there lane lane.md "$n\n"; done
   git -C "$origin" checkout -q main
   git clone -q "$origin" "$here_too"
-  step_of() { env GITHUB_REF="$ref" GITHUB_OUTPUT="$work/shared-said" TIPS="$tips" bash "$here_too/tests/ci/secrets.sh" "$@"; }
+  after='' # what GitHub says was pushed
+  step_of() { env AFTER="$after" GITHUB_REF="$ref" GITHUB_OUTPUT="$work/shared-said" TIPS="$tips" bash "$here_too/tests/ci/secrets.sh" "$@"; }
   last() { # last <what the parts ended with> <filter for jq>
     RESULT=$1 SAID=$(said_in "$work/shared-said" | jq "$2") step_of whole
   }
@@ -334,24 +520,51 @@ secrets_group() {
   chmod +x "$work/cut/git"
   want 1 'origin does not say where its branches stand' 'secrets: a last job that hears of some branches only' with "$work/cut" last success .
 
+  # A git to which origin gives an answer without a branch, or without the branch main.
+  mkdir "$work/empty" "$work/mainless"
+  # shellcheck disable=SC2016 # the dollar signs belong to the planted program
+  printf '#!/bin/sh\n[ "$1" != ls-remote ] || exit 0\nexec "%s" "$@"\n' "$(command -v git)" > "$work/empty/git"
+  # shellcheck disable=SC2016 # the dollar signs belong to the planted program
+  printf '#!/bin/sh\n[ "$1" != ls-remote ] || { "%s" "$@" | grep -v "refs/heads/main$"; exit 0; }\nexec "%s" "$@"\n' "$(command -v git)" "$(command -v git)" \
+    > "$work/mainless/git"
+  chmod +x "$work/empty/git" "$work/mainless/git"
+  want 1 'origin does not name its branch main' 'secrets: a last job that hears of no branch' with "$work/empty" last success .
+  want 1 'origin does not name its branch main' 'secrets: a last job that does not hear of main' with "$work/mainless" last success .
+
   # While the last job reads the files with NUL bytes, a branch comes.
   # shellcheck disable=SC2016 # the dollar signs belong to the planted program
-  printf '#!/bin/sh\n[ "$1" != dir ] || git -C "%s" update-ref refs/heads/new refs/put-away/new\nexec "%s" "$@"\n' "$origin" "$(command -v gitleaks)" \
+  printf '#!/bin/sh\n[ "$1" != dir ] || git -C "%s" update-ref refs/heads/new "$(cat "%s")"\nexec "%s" "$@"\n' "$origin" "$work/new" "$(command -v gitleaks)" \
     > "$work/late/gitleaks"
   chmod +x "$work/late/gitleaks"
-  put_away() { # put_away <name> <text for printf>: a commit that is on no branch
+  put_away() { # put_away <name> <text for printf>: a commit that no ref names. Its id is in a file of that name
     git -C "$origin" branch -qf "$1" main
     commit_there "$1" new.md "$2"
     git -C "$origin" checkout -q main
-    git -C "$origin" update-ref "refs/put-away/$1" "$1"
+    git -C "$origin" rev-parse "$1" > "$work/$1"
     git -C "$origin" branch -q -D "$1"
   }
   put_away new 'clean\n'
-  want 0 'covers the 3 branches and tags that origin had at' 'secrets: a branch that came while the last job read' with "$work/late" shared
+  want 0 'covers the 3 branches, tags and other refs that origin had at' 'secrets: a branch that came while the last job read' with "$work/late" shared
   git -C "$origin" branch -q -D new
   put_away new "$key\n"
   want 1 'a secret was found' 'secrets: a key on a branch that came while the last job read' with "$work/late" shared
   git -C "$origin" branch -q -D new
+
+  # GitHub keeps more than branches and tags. The commits of pull requests are left out: each has a run of its own.
+  noted() { git -C "$origin" notes --ref "$1" add -f -m "$2" main; }
+  want 1 'a secret was found' 'secrets: a key in a note to a commit' shared noted commits "$key"
+  git -C "$origin" update-ref -d refs/notes/commits
+  noted commits "$key" > /dev/null 2>&1
+  git -C "$origin" update-ref refs/pull/7/head refs/notes/commits
+  git -C "$origin" update-ref -d refs/notes/commits
+  want 0 'secrets: this covers' 'secrets: a pull request is not read by the run on main' shared
+  git -C "$origin" update-ref -d refs/pull/7/head
+
+  # A tag that comes meanwhile can stand on an old commit, and has words of its own. One with a message is in the list of origin twice.
+  note() { git -C "$origin" tag -a "$1" -m "$2" main; }
+  want 0 'covers the 3 branches, tags and other refs that origin had at' 'secrets: a tag that came while the parts ran' shared note clean 'clean'
+  want 1 'a secret was found' 'secrets: a key in the message of a tag that came while the parts ran' shared note second "$key"
+  git -C "$origin" tag -d clean second > /dev/null
 
   # A share of commits is read in several goes when it is long. One of them can have no line of text at all.
   git -C "$origin" checkout -q lane
@@ -371,18 +584,18 @@ secrets_group() {
     commit_there lane gone.md 'clean\n'
     git -C "$origin" checkout -q main
     tips=$(git -C "$origin" rev-parse main lane | tr '\n' ' ')
-    git -C "$origin" update-ref refs/put-away/lane lane
+    git -C "$origin" rev-parse lane > "$work/lane"
     git -C "$origin" branch -q -D lane
     : > "$work/shared-said"
     for n in $(bash "$here_too/tests/ci/secrets.sh" parts); do step_of part "$n" || return; done
     last success .
   }
   want 0 'behind 2 tips' 'secrets: a branch that was put away while the parts ran' gone
-  git -C "$origin" branch -q lane refs/put-away/lane
+  git -C "$origin" branch -q lane "$(cat "$work/lane")"
   git -C "$origin" checkout -q lane
   printf '%s\n' "$key" | iconv -f ASCII -t UTF-16LE > "$origin/docs/key.txt"
-  want 1 'in a file with NUL bytes' 'secrets: a key in a UTF-16 file of a branch that was put away' gone
-  git -C "$origin" branch -q lane refs/put-away/lane~1
+  want 1 'in an object of the history' 'secrets: a key in a UTF-16 file of a branch that was put away' gone
+  git -C "$origin" branch -q lane "$(cat "$work/lane")~1"
 
   want 1 'a secret was found' 'secrets: a key on a branch that came while the parts ran' shared commit_there lane key.md "$key\n"
   git -C "$origin" rm -q docs/key.md
@@ -390,6 +603,25 @@ secrets_group() {
   want 1 'a secret was found' 'secrets: a key that was on one branch, in its part' shared
   ref=refs/pull/7/merge
   want 0 'commits behind 1 tips' 'secrets: a pull request reads its own history in parts' shared
+  ref=refs/heads/$value
+  want 1 'the names' 'secrets: a key in the name of the branch that was pushed' shared
+  # A tag that is pushed has a run of its own, and its message is in no commit.
+  ref=refs/tags/v1
+  git -C "$origin" tag -a v1 -m 'A release' main
+  want 0 'secrets: this covers' 'secrets: a tag that was pushed' shared
+  git -C "$origin" tag -f -a v1 -m "$key" main > /dev/null
+  want 1 'a secret was found' 'secrets: a key in the message of a tag that was pushed' shared
+  # The tag is replaced, or gone, before the search begins. What was pushed is read all the same.
+  after=$(git -C "$origin" rev-parse refs/tags/v1)
+  git -C "$origin" tag -f -a v1 -m 'A better release' main > /dev/null
+  want 1 'a secret was found' 'secrets: a key in the message of a tag that was replaced since' shared
+  git -C "$origin" tag -d v1 > /dev/null
+  want 1 'a secret was found' 'secrets: a key in the message of a tag that is gone again' shared
+  git -C "$origin" tag -a v1 -m 'A release' main
+  after=$(git -C "$origin" rev-parse refs/tags/v1)
+  git -C "$origin" tag -d v1 > /dev/null
+  want 0 'secrets: this covers' 'secrets: a clean tag that is gone again' shared
+  after=''
   ref=refs/heads/main
   git -C "$origin" checkout -q main
   git -C "$origin" branch -q -D lane
@@ -398,7 +630,13 @@ secrets_group() {
   git -C "$origin" add docs/key.txt
   git -C "$origin" commit -qm 'A file in UTF-16'
   git -C "$here_too" fetch -q
-  want 1 'a secret was found in a file with NUL bytes' 'secrets: a key in a UTF-16 file, in the last job' shared
+  want 1 'a secret was found in an object of the history' 'secrets: a key in a UTF-16 file, in the last job' shared
+
+  # With one commit three of the four parts have none.
+  fresh short
+  origin=$repo here_too=$work/short-clone
+  git clone -q "$origin" "$here_too"
+  want 0 '1 of 1 commits behind 1 tips' 'secrets: a history of one commit' shared
 }
 
 base() { # a repository that stands for ours right after virtax came in
@@ -1142,6 +1380,7 @@ site_count() { # what the job says that waits for all parts. It needs no page an
     want 1 '9 of 10 tests ran' 'site: a test that is in no part' whole success '.["tests-1"] = $list + " 10 1"'
     want 1 'ran in tests-5 and in tests-6' 'site: as many tests as there are, but one of them twice' whole success '.["tests-6"] = $list + " 10 9"'
     want 1 'the part tests-6 did not say' 'site: a part that ran no test' whole success '.["tests-6"] = $list + " 10 "'
+    want 1 'the part tests-6 did not say' 'site: a part that says it had no test to run' whole success '.["tests-6"] = $list + " 10 none"'
     want 1 'do not agree' 'site: parts of two lists of tests' whole success '.["tests-2"] = $other + " 10 3-4"'
   }
   want 1 'no part called tests-7' 'site: a part that is not in the list' bash "$run" part tests-7
@@ -1330,7 +1569,7 @@ workflow_group() {
   wf() { # wf <name>: the real workflow and list in a place of their own
     repo="$work/$1"
     mkdir -p "$repo/.github/workflows" "$repo/tests/ci"
-    cp "$here/../../.github/workflows/ci.yml" "$repo/.github/workflows/"
+    cp "$here/../../.github/workflows/ci.yml" "$here/../../.github/workflows/secrets.yml" "$repo/.github/workflows/"
     cp "$here/jobs.txt" "$here/workflow.py" "$repo/tests/ci/"
   }
   check() { (cd "$repo" && "$python" tests/ci/workflow.py); }
@@ -1358,10 +1597,46 @@ workflow_group() {
   wf beside
   printf 'on:\n  push:\n    branches: ['"'"'try/**'"'"']\n  schedule:\n    - cron: x\n' > "$repo/.github/workflows/try.yml"
   printf 'on:\n  pull_request:\n    paths: [a]\n  push:\n    branches: [main]\n    paths: [a]\n' > "$repo/.github/workflows/models.yml"
-  want 0 'beside ci.yml: models.yml, try.yml' 'workflow: one that no merge waits for, and one for its own paths' check
+  want 0 'beside ci.yml: models.yml, secrets.yml, try.yml' 'workflow: one that no merge waits for, and one for its own paths' check
   wf main-push
   printf 'on:\n  push:\n    branches: [main]\n' > "$repo/.github/workflows/more.yml"
   want 1 'runs on every push to main' 'workflow: a second workflow on main' check
+  wf every-push
+  printf "on:\n  push:\n    branches: ['**']\n" > "$repo/.github/workflows/more.yml"
+  want 1 'runs on every push to main' 'workflow: a second workflow on every branch, main too' check
+  # The search for keys stands in two files.
+  wf no-secrets
+  rm "$repo/.github/workflows/secrets.yml"
+  want 1 'secrets.yml is gone' 'workflow: no search for keys on a push to a branch' check
+  wf some-branches
+  sed -i "s/^    branches: .*/    branches: ['wip\/**']/" "$repo/.github/workflows/secrets.yml"
+  want 1 'secrets.yml begins otherwise' 'workflow: a search for keys on some branches only' check
+  wf some-files
+  sed -i "s|^    branches: .*|&\n    paths: ['docs/**']|" "$repo/.github/workflows/secrets.yml"
+  want 1 'secrets.yml begins otherwise' 'workflow: a search for keys only when some files change' check
+  wf no-day
+  sed -i '/^  schedule:/,/cron/d' "$repo/.github/workflows/secrets.yml"
+  want 1 'secrets.yml begins otherwise' 'workflow: no search for keys on each day' check
+  wf cancelled
+  sed -i 's/^  cancel-in-progress: false/  cancel-in-progress: true/' "$repo/.github/workflows/secrets.yml"
+  want 1 'secrets.yml begins otherwise' 'workflow: a push that ends the search of the one before it' check
+  wf main-cancelled
+  # shellcheck disable=SC2016 # the dollar signs belong to the workflow
+  sed -i 's/^  group: ci-.*/  group: ci-${{ github.sha }}/' "$repo/.github/workflows/ci.yml"
+  want 1 'ci.yml begins otherwise' 'workflow: a run of another branch that ends the one of main' check
+  wf of-main
+  # shellcheck disable=SC2016 # the dollar signs belong to the workflow
+  sed -i 's/ref: ${{ env.COMMIT }}/ref: main/' "$repo/.github/workflows/ci.yml" "$repo/.github/workflows/secrets.yml"
+  want 1 'secrets-part does not read the commit of its run' 'workflow: a search that reads main in place of the branch' check
+  wf sometimes
+  sed -i 's/^    needs: \[secrets-tips\]$/&\n    if: github.actor != '"'x'"'/' "$repo/.github/workflows/ci.yml" "$repo/.github/workflows/secrets.yml"
+  want 1 'secrets-part has a condition' 'workflow: a search that does not always run' check
+  wf in-spite
+  sed -i 's/^    needs: \[secrets-tips\]$/&\n    continue-on-error: true/' "$repo/.github/workflows/ci.yml" "$repo/.github/workflows/secrets.yml"
+  want 1 'secrets-part has a condition' 'workflow: a search that may fail' check
+  wf other-search
+  sed -i 's/secrets.sh part/secrets.sh parts/' "$repo/.github/workflows/secrets.yml"
+  want 1 'secrets-part in secrets.yml is not the one of ci.yml' 'workflow: a search for keys that is not the one of main' check
 }
 
 green_group() {
@@ -2298,9 +2573,9 @@ case $group in
     export AYW_ALOUD=9
     at='' run="$here/site.sh"
     case ${2:-} in
-      '') planned=24; for fault in number types skipped none count; do "site_$fault"; done ;;
+      '') planned=25; for fault in number types skipped none count; do "site_$fault"; done ;;
       number | types | skipped | none) planned=1; "site_$2" ;;
-      count) planned=20; site_count ;;
+      count) planned=21; site_count ;;
       *) echo "the group site has no fault called $2"; exit 1 ;;
     esac
     ;;
@@ -2325,7 +2600,7 @@ case $group in
     witness_group
     ;;
   workflow)
-    planned=9
+    planned=20
     workflow_group
     ;;
   chance)
@@ -2389,7 +2664,7 @@ case $group in
     history_group
     ;;
   secrets)
-    planned=36
+    planned=84
     secrets_group
     ;;
   *)
