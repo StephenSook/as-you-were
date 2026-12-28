@@ -2,7 +2,7 @@
 
 The installer sets memory aside that a crash of this server's Linux leaves alone, and loads a second Linux that waits in it. After a crash that one starts, finds the machines in the kept memory and lets them go on. virtax has to run on the server before.
 
-What it does was tried on virtual servers (`tests/qemu/install.sh`), and it put the build before the release on the one real server (`results/rented-2/trials.txt`). `docs/LIMITS.md` says what was not.
+What it does was tried on virtual servers (`tests/qemu/install.sh`). On a rented real server it put on the build before the release (`results/rented-2/trials.txt`) and then the release (`results/rented-3/trials.txt`), which went through the crashes of [`results/rented-3`](../results/rented-3/README.md) and [`results/rented-4`](../results/rented-4/README.md) there. Later builds that are not published ran on that server too ([`rented-5`](../results/rented-5/README.md), [`rented-6`](../results/rented-6/README.md), [`rented-7`](../results/rented-7/README.md)). `docs/LIMITS.md` says what was not tried.
 
 ## How to install
 

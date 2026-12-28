@@ -9,6 +9,7 @@ These scripts check the repository and test whether GitHub reports a failure whe
 | [order.sh](order.sh) | `suite (cluster-order)` turns red if a test of the cluster's slowest program passed in no job, or in two. |
 | [which.py](which.py) | `site` and `witness` fail if one of their tests passed in no part, or in two. |
 | [jump.py](jump.py) | `papers` fails if a link to a function no longer leads to its line. `--write` puts it right. |
+| [anchors.py](anchors.py) | `papers` fails if a link in our Markdown files leads to a heading that is not there. |
 | [theirs.py](theirs.py) | `papers` fails if one of virtax's own Rust tests is gone from our tree. It names those that we changed. |
 | [ran.py](ran.py) | `papers` fails if the front page and [ran.txt](ran.txt) differ about how many of virtax's own tests ran in the release's CI run. |
 | [stranger.py](stranger.py) | `stranger` turns red if a command of the front page, or of the two pages with the other commands, fails as it stands there, if the program's list does not know it, or if the front page has no link to one of the two. |
