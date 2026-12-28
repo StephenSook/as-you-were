@@ -10110,6 +10110,386 @@
     "value": 50,
     "worst": null
   },
+  "rented-5-confirmed-before-on-disk-metal-0c6fcfa0-de53afe1": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 7919,
+    "run": "python3 tests/rounds/again.py results/rented-5",
+    "source_line": "results/rented-5/again.txt:42",
+    "source_sha256": "bc92fa01424d894b2e0725cef43dee338f38ccda203f34e5875ddc5f00005733",
+    "unit": "writes",
+    "value": 7919,
+    "worst": null
+  },
+  "rented-5-disk": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 3,
+    "run": "python3 results/rented-5/counted.py",
+    "source_line": "results/rented-5/counted.txt:8",
+    "source_sha256": "48cd22af839b9ac33eb2cf9a3bf6f566134bfdcaa4b9f66ef01f65e616f7f754",
+    "unit": "crashes with the load disk after which the machine went on",
+    "value": 3,
+    "worst": null
+  },
+  "rented-5-eight": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 3,
+    "run": "python3 results/rented-5/counted.py",
+    "source_line": "results/rented-5/counted.txt:9",
+    "source_sha256": "48cd22af839b9ac33eb2cf9a3bf6f566134bfdcaa4b9f66ef01f65e616f7f754",
+    "unit": "crashes with the load eight after which the machine went on",
+    "value": 3,
+    "worst": null
+  },
+  "rented-5-idle": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 2,
+    "run": "python3 results/rented-5/counted.py",
+    "source_line": "results/rented-5/counted.txt:6",
+    "source_sha256": "48cd22af839b9ac33eb2cf9a3bf6f566134bfdcaa4b9f66ef01f65e616f7f754",
+    "unit": "crashes with the load idle after which the machine went on",
+    "value": 2,
+    "worst": null
+  },
+  "rented-5-later-n-02": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-5",
+    "source_line": "results/rented-5/again.txt:19",
+    "source_sha256": "bc92fa01424d894b2e0725cef43dee338f38ccda203f34e5875ddc5f00005733",
+    "unit": "ms, the longest wait for work after the comeback",
+    "value": 66,
+    "worst": null
+  },
+  "rented-5-later-n-04": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-5",
+    "source_line": "results/rented-5/again.txt:24",
+    "source_sha256": "bc92fa01424d894b2e0725cef43dee338f38ccda203f34e5875ddc5f00005733",
+    "unit": "ms, the longest wait for work after the comeback",
+    "value": 58,
+    "worst": null
+  },
+  "rented-5-later-n-06": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-5",
+    "source_line": "results/rented-5/again.txt:29",
+    "source_sha256": "bc92fa01424d894b2e0725cef43dee338f38ccda203f34e5875ddc5f00005733",
+    "unit": "ms, the longest wait for work after the comeback",
+    "value": 68,
+    "worst": null
+  },
+  "rented-5-later-n-08": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-5",
+    "source_line": "results/rented-5/again.txt:34",
+    "source_sha256": "bc92fa01424d894b2e0725cef43dee338f38ccda203f34e5875ddc5f00005733",
+    "unit": "ms, the longest wait for work after the comeback",
+    "value": 50,
+    "worst": null
+  },
+  "rented-5-later-n-10": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-5",
+    "source_line": "results/rented-5/again.txt:39",
+    "source_sha256": "bc92fa01424d894b2e0725cef43dee338f38ccda203f34e5875ddc5f00005733",
+    "unit": "ms, the longest wait for work after the comeback",
+    "value": 64,
+    "worst": null
+  },
+  "rented-5-least": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 10,
+    "run": "python3 results/rented-5/counted.py",
+    "source_line": "results/rented-5/counted.txt:3",
+    "source_sha256": "48cd22af839b9ac33eb2cf9a3bf6f566134bfdcaa4b9f66ef01f65e616f7f754",
+    "unit": "% of such crashes, the lower end of the 95% interval (Clopper-Pearson)",
+    "value": 69.1,
+    "worst": null
+  },
+  "rented-5-net": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 2,
+    "run": "python3 results/rented-5/counted.py",
+    "source_line": "results/rented-5/counted.txt:7",
+    "source_sha256": "48cd22af839b9ac33eb2cf9a3bf6f566134bfdcaa4b9f66ef01f65e616f7f754",
+    "unit": "crashes with the load net after which the machine went on",
+    "value": 2,
+    "worst": null
+  },
+  "rented-5-new-n-01": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-5",
+    "source_line": "results/rented-5/again.txt:17",
+    "source_sha256": "bc92fa01424d894b2e0725cef43dee338f38ccda203f34e5875ddc5f00005733",
+    "unit": "ms from the order to crash to an answer on a new connection",
+    "value": 2296,
+    "worst": null
+  },
+  "rented-5-new-n-02": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-5",
+    "source_line": "results/rented-5/again.txt:20",
+    "source_sha256": "bc92fa01424d894b2e0725cef43dee338f38ccda203f34e5875ddc5f00005733",
+    "unit": "ms from the order to crash to an answer on a new connection",
+    "value": 2130,
+    "worst": null
+  },
+  "rented-5-new-n-03": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-5",
+    "source_line": "results/rented-5/again.txt:22",
+    "source_sha256": "bc92fa01424d894b2e0725cef43dee338f38ccda203f34e5875ddc5f00005733",
+    "unit": "ms from the order to crash to an answer on a new connection",
+    "value": 2179,
+    "worst": null
+  },
+  "rented-5-new-n-04": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-5",
+    "source_line": "results/rented-5/again.txt:25",
+    "source_sha256": "bc92fa01424d894b2e0725cef43dee338f38ccda203f34e5875ddc5f00005733",
+    "unit": "ms from the order to crash to an answer on a new connection",
+    "value": 2285,
+    "worst": null
+  },
+  "rented-5-new-n-05": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-5",
+    "source_line": "results/rented-5/again.txt:27",
+    "source_sha256": "bc92fa01424d894b2e0725cef43dee338f38ccda203f34e5875ddc5f00005733",
+    "unit": "ms from the order to crash to an answer on a new connection",
+    "value": 2132,
+    "worst": null
+  },
+  "rented-5-new-n-06": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-5",
+    "source_line": "results/rented-5/again.txt:30",
+    "source_sha256": "bc92fa01424d894b2e0725cef43dee338f38ccda203f34e5875ddc5f00005733",
+    "unit": "ms from the order to crash to an answer on a new connection",
+    "value": 2306,
+    "worst": null
+  },
+  "rented-5-new-n-07": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-5",
+    "source_line": "results/rented-5/again.txt:32",
+    "source_sha256": "bc92fa01424d894b2e0725cef43dee338f38ccda203f34e5875ddc5f00005733",
+    "unit": "ms from the order to crash to an answer on a new connection",
+    "value": 2183,
+    "worst": null
+  },
+  "rented-5-new-n-08": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-5",
+    "source_line": "results/rented-5/again.txt:35",
+    "source_sha256": "bc92fa01424d894b2e0725cef43dee338f38ccda203f34e5875ddc5f00005733",
+    "unit": "ms from the order to crash to an answer on a new connection",
+    "value": 2185,
+    "worst": null
+  },
+  "rented-5-new-n-09": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-5",
+    "source_line": "results/rented-5/again.txt:37",
+    "source_sha256": "bc92fa01424d894b2e0725cef43dee338f38ccda203f34e5875ddc5f00005733",
+    "unit": "ms from the order to crash to an answer on a new connection",
+    "value": 2405,
+    "worst": null
+  },
+  "rented-5-new-n-10": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-5",
+    "source_line": "results/rented-5/again.txt:40",
+    "source_sha256": "bc92fa01424d894b2e0725cef43dee338f38ccda203f34e5875ddc5f00005733",
+    "unit": "ms from the order to crash to an answer on a new connection",
+    "value": 2125,
+    "worst": null
+  },
+  "rented-5-said-no-after": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 10,
+    "run": "python3 results/rented-5/counted.py",
+    "source_line": "results/rented-5/counted.txt:11",
+    "source_sha256": "48cd22af839b9ac33eb2cf9a3bf6f566134bfdcaa4b9f66ef01f65e616f7f754",
+    "unit": "rounds in which raise status said no in the second Linux after the crash",
+    "value": 10,
+    "worst": null
+  },
+  "rented-5-said-yes-before": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 10,
+    "run": "python3 results/rented-5/counted.py",
+    "source_line": "results/rented-5/counted.txt:10",
+    "source_sha256": "48cd22af839b9ac33eb2cf9a3bf6f566134bfdcaa4b9f66ef01f65e616f7f754",
+    "unit": "rounds in which raise status said yes right before the order",
+    "value": 10,
+    "worst": null
+  },
+  "rented-5-silence-n-01": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-5",
+    "source_line": "results/rented-5/again.txt:16",
+    "source_sha256": "bc92fa01424d894b2e0725cef43dee338f38ccda203f34e5875ddc5f00005733",
+    "unit": "ms without an answer",
+    "value": 1987,
+    "worst": null
+  },
+  "rented-5-silence-n-02": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-5",
+    "source_line": "results/rented-5/again.txt:18",
+    "source_sha256": "bc92fa01424d894b2e0725cef43dee338f38ccda203f34e5875ddc5f00005733",
+    "unit": "ms without an answer",
+    "value": 1701,
+    "worst": null
+  },
+  "rented-5-silence-n-03": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-5",
+    "source_line": "results/rented-5/again.txt:21",
+    "source_sha256": "bc92fa01424d894b2e0725cef43dee338f38ccda203f34e5875ddc5f00005733",
+    "unit": "ms without an answer",
+    "value": 1721,
+    "worst": null
+  },
+  "rented-5-silence-n-04": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-5",
+    "source_line": "results/rented-5/again.txt:23",
+    "source_sha256": "bc92fa01424d894b2e0725cef43dee338f38ccda203f34e5875ddc5f00005733",
+    "unit": "ms without an answer",
+    "value": 1708,
+    "worst": null
+  },
+  "rented-5-silence-n-05": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-5",
+    "source_line": "results/rented-5/again.txt:26",
+    "source_sha256": "bc92fa01424d894b2e0725cef43dee338f38ccda203f34e5875ddc5f00005733",
+    "unit": "ms without an answer",
+    "value": 1744,
+    "worst": null
+  },
+  "rented-5-silence-n-06": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-5",
+    "source_line": "results/rented-5/again.txt:28",
+    "source_sha256": "bc92fa01424d894b2e0725cef43dee338f38ccda203f34e5875ddc5f00005733",
+    "unit": "ms without an answer",
+    "value": 1803,
+    "worst": null
+  },
+  "rented-5-silence-n-07": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-5",
+    "source_line": "results/rented-5/again.txt:31",
+    "source_sha256": "bc92fa01424d894b2e0725cef43dee338f38ccda203f34e5875ddc5f00005733",
+    "unit": "ms without an answer",
+    "value": 1660,
+    "worst": null
+  },
+  "rented-5-silence-n-08": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-5",
+    "source_line": "results/rented-5/again.txt:33",
+    "source_sha256": "bc92fa01424d894b2e0725cef43dee338f38ccda203f34e5875ddc5f00005733",
+    "unit": "ms without an answer",
+    "value": 3494,
+    "worst": null
+  },
+  "rented-5-silence-n-09": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-5",
+    "source_line": "results/rented-5/again.txt:36",
+    "source_sha256": "bc92fa01424d894b2e0725cef43dee338f38ccda203f34e5875ddc5f00005733",
+    "unit": "ms without an answer",
+    "value": 3410,
+    "worst": null
+  },
+  "rented-5-silence-n-10": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-5",
+    "source_line": "results/rented-5/again.txt:38",
+    "source_sha256": "bc92fa01424d894b2e0725cef43dee338f38ccda203f34e5875ddc5f00005733",
+    "unit": "ms without an answer",
+    "value": 1643,
+    "worst": null
+  },
+  "rented-5-silent": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 10,
+    "run": "python3 results/rented-5/counted.py",
+    "source_line": "results/rented-5/counted.txt:4",
+    "source_sha256": "48cd22af839b9ac33eb2cf9a3bf6f566134bfdcaa4b9f66ef01f65e616f7f754",
+    "unit": "ms that the caller heard nothing, the longest of the rounds, worst: the shortest",
+    "value": 3494,
+    "worst": 1643
+  },
+  "rented-5-silent-half": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 10,
+    "run": "python3 results/rented-5/counted.py",
+    "source_line": "results/rented-5/counted.txt:5",
+    "source_sha256": "48cd22af839b9ac33eb2cf9a3bf6f566134bfdcaa4b9f66ef01f65e616f7f754",
+    "unit": "ms that the caller heard nothing, in half of the rounds this long or less",
+    "value": 1732.5,
+    "worst": null
+  },
+  "rented-5-went-on": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 10,
+    "run": "python3 results/rented-5/counted.py",
+    "source_line": "results/rented-5/counted.txt:1",
+    "source_sha256": "48cd22af839b9ac33eb2cf9a3bf6f566134bfdcaa4b9f66ef01f65e616f7f754",
+    "unit": "crashes of a real server after which the machine went on",
+    "value": 10,
+    "worst": null
+  },
+  "rented-5-went-on-metal-0c6fcfa0-de53afe1": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 10,
+    "run": "python3 tests/rounds/again.py results/rented-5",
+    "source_line": "results/rented-5/again.txt:41",
+    "source_sha256": "bc92fa01424d894b2e0725cef43dee338f38ccda203f34e5875ddc5f00005733",
+    "unit": "crashes of a real server after which the machine went on, as both judges say (vx 0.1.19+ayw.0c6fcfa0f832)",
+    "value": 10,
+    "worst": null
+  },
+  "rented-5-whole": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 10,
+    "run": "python3 results/rented-5/counted.py",
+    "source_line": "results/rented-5/counted.txt:2",
+    "source_sha256": "48cd22af839b9ac33eb2cf9a3bf6f566134bfdcaa4b9f66ef01f65e616f7f754",
+    "unit": "rounds in which everything beside the judged machine was right too",
+    "value": 10,
+    "worst": null
+  },
   "rented-commit-1-sent-after-order-s": {
     "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
     "n": 1,

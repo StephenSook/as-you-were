@@ -1,0 +1,501 @@
+2026-12-27T18:58:56Z the plan is in f3ffffee0d5c1ae5703b5c840817056cff21f7c6
+2026-12-27T18:59:27Z n-01: this computer: processors 18 of 100 busy, drive 0 of 100 busy, 4.5 GiB of memory and 18 GB of its drive free
+2026-12-27T19:02:06Z n-01 seed 1321089082 kind ours load disk wait 121 hold 7.400 long 0: the order to crash counts from here
+2026-12-27T19:02:50Z n-01 judge exit 0: 1-panic PASS crash_survived silent for 1987 ms, met a guest_line hits 1;1-restart FAIL guest_restarted  hits 1;1-live PASS no_crash_continuous  hits 1; the caller's error file holds 0 bytes
+2026-12-27T19:03:34Z n-01 beside the judges, a second machine asked by deaf.py: WHOLE: each of the machine's 2 processors was still counting when we last looked, 66 s after the crash, and 224 of 224 new connections were answered, which came in on processors 0, 1; it was back 6 s after the crash at the latest|the same start of the machine before and after
+2026-12-27T19:03:38Z n-01 beside the judges, the load disk: RIGHT 31512 confirmed lines, all on the disk and none wrong, 22208 before the crash and 9304 after it, longest silence 1.88 s, beside 23408 MiB written
+2026-12-27T19:03:49Z n-01: the word is of this round and of 0c6fcfa0f: build, programs, scripts of de53afe1b, times, both starts of the server, the order and the lines fit
+n-01 panic PASS crash_survived silence_ms 1987 resent 0 confirmed 785
+n-01 restart FAIL guest_restarted,wrong_word,original_connection_lost,connection_reset,machine_started_again silence_ms None resent 0 confirmed 3
+n-01 live PASS no_crash_continuous silence_ms None resent 0 confirmed 7
+   raise-first: all 12 processors of the dead Linux stopped, 830 ms ago; processor 11 had crashed
+   raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+   raise-first: 32 MiB of the kept disk are free for what is written now
+   raise-first: virtax's module found 3 regions and 3 layers of the dead Linux again, with 731787264 bytes
+   raise-next:    946 ms the worker is told of 3 machines
+   raise-next:    946 ms this program's place among those that are ended when memory runs out: -999
+   raise-next:   1403 ms the server's own drives are there
+   raise-next:   1417 ms the storage server is started
+   raise-next:   1537 ms the network is there
+   raise-next:   1558 ms machine mch_ff259debea7b3b2b5c89 runs, and waits for its disks: boot
+   raise-next:   1574 ms machine mch_ff259debea7b3b2b5c89 goes on
+   raise-next:   1574 ms machine mch_bd95086c4af82b8406c0 goes on
+   raise-next:   1574 ms machine mch_1793db81432d842530ad goes on
+   raise-next:   1575 ms of this crash no machine is known to be the cause
+   raise-next:   1575 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+   raise-next:   1576 ms what the dead Linux died of is kept
+   raise-next:   1956 ms card 0000:00:14.0 (1022:790b) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   1956 ms card 0000:05:00.0 (1a03:2000) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   1957 ms card 0000:06:00.0 (1b21:0622) has no driver here: off the bus, reset, still off
+   raise-next:   1957 ms card 0000:07:00.0 (1002:13c0) cannot be reset: Not a tty (os error 25): it only shows a picture, so it stays off the bus and without a driver until the server is restarted
+   raise-next:   1958 ms card 0000:08:00.0 (1022:14de) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   1958 ms NOT PROTECTED: card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset
+   raise-next:   1959 ms NOT PROTECTED: 0000:07:00.0 has page tables of a kind that is not read yet
+   raise-first: it went on in a second Linux with 3 of 3 machines
+   raise-first: the server's own system starts beside the machines
+   longest step of the machine's own clock between two answers: 1704.5 ms, after answer 428 of 785
+   second ruler, uncounted: 4582 pings answered, the longest silence 1889 ms, after number 811 at 1798398145.289
+test: 5 right
+n-01 1-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+n-01 1-panic {"clocks": "fit", "exchanges": 785, "room_ms": 5.7, "before_hole": [2825.8, 2831.1], "after_hole": [2824.8, 2830.9], "hole_ms": 1704.5}
+n-01 1-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+2026-12-27T19:03:52Z n-01 WHOLE
+2026-12-27T19:03:58Z n-01: systemctl reboot in the second Linux
+2026-12-27T19:05:09Z n-01: back in its first Linux after 70 s, [0x00080800]: software wrote 0x6 to reset control register 0xCF9
+2026-12-27T19:05:12Z n-01: back to 200000 (system), action idle, mismatches 0
+2026-12-27T19:05:12Z the order is through for n-01
+2026-12-27T19:05:23Z the plan is in f3ffffee0d5c1ae5703b5c840817056cff21f7c6
+2026-12-27T19:05:53Z n-02: this computer: processors 46 of 100 busy, drive 3 of 100 busy, 3.7 GiB of memory and 18 GB of its drive free
+2026-12-27T19:08:17Z n-02 seed 325898311 kind ours load disk wait 105 hold 0.607 long 0: the order to crash counts from here
+2026-12-27T19:08:54Z n-02 judge exit 0: 2-restart FAIL guest_restarted  hits 1;2-panic PASS crash_survived silent for 1701 ms, met a request hits 1;2-live PASS no_crash_continuous  hits 1; the caller's error file holds 0 bytes
+2026-12-27T19:09:52Z n-02 beside the judges, a second machine asked by deaf.py: WHOLE: each of the machine's 2 processors was still counting when we last looked, 75 s after the crash, and 256 of 256 new connections were answered, which came in on processors 0, 1; it was back 5 s after the crash at the latest|the same start of the machine before and after
+2026-12-27T19:09:58Z n-02 beside the judges, the load disk: RIGHT 30625 confirmed lines, all on the disk and none wrong, 19648 before the crash and 10977 after it, longest silence 1.60 s, beside 22696 MiB written
+2026-12-27T19:10:16Z n-02: the word is of this round and of 0c6fcfa0f: build, programs, scripts of de53afe1b, times, both starts of the server, the order and the lines fit
+n-02 restart FAIL guest_restarted,wrong_word,original_connection_lost,connection_reset,machine_started_again silence_ms None resent 0 confirmed 2
+n-02 panic PASS crash_survived silence_ms 1701 resent 6 confirmed 1384
+n-02 live PASS no_crash_continuous silence_ms None resent 0 confirmed 6
+   raise-first: all 12 processors of the dead Linux stopped, 822 ms ago; processor 11 had crashed
+   raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+   raise-first: 32 MiB of the kept disk are free for what is written now
+   raise-first: virtax's module found 3 regions and 3 layers of the dead Linux again, with 751845376 bytes
+   raise-next:    937 ms the worker is told of 3 machines
+   raise-next:    938 ms this program's place among those that are ended when memory runs out: -999
+   raise-next:   1397 ms the server's own drives are there
+   raise-next:   1409 ms the storage server is started
+   raise-next:   1499 ms the network is there
+   raise-next:   1524 ms machine mch_8eeec4f12657ffa6683c runs, and waits for its disks: boot
+   raise-next:   1536 ms machine mch_8eeec4f12657ffa6683c goes on
+   raise-next:   1536 ms machine mch_d8aac2365729b466d810 goes on
+   raise-next:   1536 ms machine mch_7b183d70f7be6628f8e7 goes on
+   raise-next:   1537 ms of this crash no machine is known to be the cause
+   raise-next:   1666 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+   raise-next:   1667 ms what the dead Linux died of is kept
+   raise-next:   2047 ms card 0000:00:14.0 (1022:790b) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   2047 ms card 0000:05:00.0 (1a03:2000) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   2047 ms card 0000:06:00.0 (1b21:0622) has no driver here: off the bus, reset, still off
+   raise-next:   2047 ms card 0000:07:00.0 (1002:13c0) cannot be reset: Not a tty (os error 25): it only shows a picture, so it stays off the bus and without a driver until the server is restarted
+   raise-next:   2047 ms card 0000:08:00.0 (1022:14de) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   2047 ms NOT PROTECTED: card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset
+   raise-next:   2047 ms NOT PROTECTED: 0000:07:00.0 has page tables of a kind that is not read yet
+   raise-first: it went on in a second Linux with 3 of 3 machines
+   raise-first: the server's own system starts beside the machines
+   longest step of the machine's own clock between two answers: 1698.1 ms, after answer 581 of 1384
+   second ruler, uncounted: 5302 pings answered, the longest silence 1544 ms, after number 708 at 1798398513.890
+test: 5 right
+n-02 2-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+n-02 2-panic {"clocks": "fit", "exchanges": 1384, "room_ms": 4.4, "before_hole": [3089.6, 3093.6], "after_hole": [3088.4, 3095.2], "hole_ms": 1698.1}
+n-02 2-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+2026-12-27T19:10:18Z n-02 WHOLE
+2026-12-27T19:10:25Z n-02: systemctl reboot in the second Linux
+2026-12-27T19:11:52Z n-02: back in its first Linux after 88 s, [0x00080800]: software wrote 0x6 to reset control register 0xCF9
+2026-12-27T19:11:55Z n-02: back to 200000 (system), action idle, mismatches 0
+2026-12-27T19:11:55Z the order is through for n-02
+2026-12-27T19:12:06Z the plan is in f3ffffee0d5c1ae5703b5c840817056cff21f7c6
+2026-12-27T19:12:37Z n-03: this computer: processors 14 of 100 busy, drive 1 of 100 busy, 4.6 GiB of memory and 17 GB of its drive free
+2026-12-27T19:14:13Z n-03 seed 958394832 kind ours load eight wait 57 hold 0.997 long 0: the order to crash counts from here
+2026-12-27T19:14:50Z n-03 judge exit 0: 3-live PASS no_crash_continuous  hits 1;3-restart FAIL guest_restarted  hits 1;3-panic PASS crash_survived silent for 1721 ms, met a guest_line hits 1; the caller's error file holds 0 bytes
+2026-12-27T19:15:46Z n-03 beside the judges, a second machine asked by deaf.py: WHOLE: each of the machine's 2 processors was still counting when we last looked, 70 s after the crash, and 224 of 224 new connections were answered, which came in on processors 0, 1; it was back 10 s after the crash at the latest|the same start of the machine before and after
+2026-12-27T19:17:48Z n-03 beside the judges, the load eight: RIGHT none of 6 machines missed anything
+2026-12-27T19:18:00Z n-03: the word is of this round and of 0c6fcfa0f: build, programs, scripts of de53afe1b, times, both starts of the server, the order and the lines fit
+n-03 live PASS no_crash_continuous silence_ms None resent 0 confirmed 7
+n-03 restart FAIL guest_restarted,wrong_word,original_connection_lost,connection_reset,machine_started_again silence_ms None resent 0 confirmed 3
+n-03 panic PASS crash_survived silence_ms 1721 resent 0 confirmed 589
+   raise-first: all 12 processors of the dead Linux stopped, 844 ms ago; processor 5 had crashed
+   raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+   raise-first: 32 MiB of the kept disk are free for what is written now
+   raise-first: virtax's module found 8 regions and 8 layers of the dead Linux again, with 976076800 bytes
+   raise-next:    942 ms the worker is told of 8 machines
+   raise-next:    942 ms this program's place among those that are ended when memory runs out: -999
+   raise-next:   1423 ms the server's own drives are there
+   raise-next:   1439 ms the storage server is started
+   raise-next:   1571 ms the network is there
+   raise-next:   1593 ms machine mch_3fbe97cdb63152f18b4c runs, and waits for its disks: boot
+   raise-next:   1594 ms machine mch_c184062a2af340bdd44e runs, and waits for its disks: boot
+   raise-next:   1595 ms machine mch_7d774a4323d938ad71ba runs, and waits for its disks: boot
+   raise-next:   1595 ms machine mch_1df3710996dd5e0a0a6f runs, and waits for its disks: boot
+   raise-next:   1596 ms machine mch_b2f25426ef22a2c618fd runs, and waits for its disks: boot
+   raise-next:   1597 ms machine mch_a3ad453284bb12f26d45 runs, and waits for its disks: boot
+   raise-next:   1598 ms machine mch_2c13a3c195fdc11e8514 runs, and waits for its disks: boot
+   raise-next:   1600 ms machine mch_dde8fbedfb550f08a60b runs, and waits for its disks: boot
+   raise-next:   1617 ms machine mch_c184062a2af340bdd44e goes on
+   raise-next:   1618 ms machine mch_7d774a4323d938ad71ba goes on
+   raise-next:   1618 ms machine mch_a3ad453284bb12f26d45 goes on
+   raise-next:   1619 ms machine mch_1df3710996dd5e0a0a6f goes on
+   raise-next:   1619 ms machine mch_b2f25426ef22a2c618fd goes on
+   raise-next:   1619 ms machine mch_3fbe97cdb63152f18b4c goes on
+   raise-next:   1619 ms machine mch_2c13a3c195fdc11e8514 goes on
+   raise-next:   1619 ms machine mch_dde8fbedfb550f08a60b goes on
+   raise-next:   1620 ms of this crash no machine is known to be the cause
+   raise-next:   1620 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+   raise-next:   1621 ms what the dead Linux died of is kept
+   raise-next:   2036 ms card 0000:00:14.0 (1022:790b) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   2036 ms card 0000:05:00.0 (1a03:2000) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   2037 ms card 0000:06:00.0 (1b21:0622) has no driver here: off the bus, reset, still off
+   raise-next:   2037 ms card 0000:07:00.0 (1002:13c0) cannot be reset: Not a tty (os error 25): it only shows a picture, so it stays off the bus and without a driver until the server is restarted
+   raise-next:   2037 ms card 0000:08:00.0 (1022:14de) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   2037 ms NOT PROTECTED: card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset
+   raise-next:   2037 ms NOT PROTECTED: 0000:07:00.0 has page tables of a kind that is not read yet
+   raise-first: it went on in a second Linux with 8 of 8 machines
+   raise-first: the server's own system starts beside the machines
+   longest step of the machine's own clock between two answers: 1678.7 ms, after answer 204 of 589
+   second ruler, uncounted: 10476 pings answered, the longest silence 1686 ms, after number 848 at 1798398872.948
+test: 5 right
+n-03 3-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+n-03 3-panic {"clocks": "fit", "exchanges": 589, "room_ms": 5.1, "before_hole": [3088.3, 3092.9], "after_hole": [3087.7, 3093.1], "hole_ms": 1678.7}
+n-03 3-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+2026-12-27T19:18:03Z n-03 WHOLE
+2026-12-27T19:18:09Z n-03: systemctl reboot in the second Linux
+2026-12-27T19:19:20Z n-03: back in its first Linux after 72 s, [0x00080800]: software wrote 0x6 to reset control register 0xCF9
+2026-12-27T19:19:23Z n-03: back to 200000 (system), action idle, mismatches 0
+2026-12-27T19:19:23Z the order is through for n-03
+2026-12-27T19:19:34Z the plan is in 08e5ab6af1181a91bf76ee89418e4e81f38656f2
+2026-12-27T19:20:04Z n-04: this computer: processors 20 of 100 busy, drive 0 of 100 busy, 4.7 GiB of memory and 17 GB of its drive free
+2026-12-27T19:24:34Z n-04 seed 1616973699 kind ours load disk wait 231 hold 10.098 long 0: the order to crash counts from here
+2026-12-27T19:25:23Z n-04 judge exit 0: 4-panic PASS crash_survived silent for 1708 ms, met a request hits 1;4-live PASS no_crash_continuous  hits 1;4-restart FAIL guest_restarted  hits 1; the caller's error file holds 0 bytes
+2026-12-27T19:26:11Z n-04 beside the judges, a second machine asked by deaf.py: WHOLE: each of the machine's 2 processors was still counting when we last looked, 74 s after the crash, and 256 of 256 new connections were answered, which came in on processors 0, 1; it was back 4 s after the crash at the latest|the same start of the machine before and after
+2026-12-27T19:26:14Z n-04 beside the judges, the load disk: RIGHT 47759 confirmed lines, all on the disk and none wrong, 37580 before the crash and 10179 after it, longest silence 1.70 s, beside 35272 MiB written
+2026-12-27T19:26:27Z n-04: the word is of this round and of 0c6fcfa0f: build, programs, scripts of de53afe1b, times, both starts of the server, the order and the lines fit
+n-04 panic PASS crash_survived silence_ms 1708 resent 6 confirmed 1957
+n-04 live PASS no_crash_continuous silence_ms None resent 0 confirmed 6
+n-04 restart FAIL guest_restarted,wrong_word,original_connection_lost,connection_reset,machine_started_again silence_ms None resent 0 confirmed 2
+   raise-first: all 12 processors of the dead Linux stopped, 848 ms ago; processor 1 had crashed
+   raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+   raise-first: 32 MiB of the kept disk are free for what is written now
+   raise-first: virtax's module found 3 regions and 3 layers of the dead Linux again, with 790749184 bytes
+   raise-next:    940 ms the worker is told of 3 machines
+   raise-next:    940 ms this program's place among those that are ended when memory runs out: -999
+   raise-next:   1431 ms the server's own drives are there
+   raise-next:   1443 ms the storage server is started
+   raise-next:   1526 ms the network is there
+   raise-next:   1555 ms machine mch_c6a8fd9f9836a30d4a95 runs, and waits for its disks: boot
+   raise-next:   1555 ms machine mch_ecc268ad017384a90717 runs, and waits for its disks: boot
+   raise-next:   1555 ms machine mch_0666249de691c76c2a44 runs, and waits for its disks: boot
+   raise-next:   1573 ms machine mch_c6a8fd9f9836a30d4a95 goes on
+   raise-next:   1574 ms machine mch_ecc268ad017384a90717 goes on
+   raise-next:   1574 ms machine mch_0666249de691c76c2a44 goes on
+   raise-next:   1574 ms of this crash no machine is known to be the cause
+   raise-next:   1574 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+   raise-next:   1574 ms what the dead Linux died of is kept
+   raise-next:   1959 ms card 0000:00:14.0 (1022:790b) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   1959 ms card 0000:05:00.0 (1a03:2000) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   1959 ms card 0000:06:00.0 (1b21:0622) has no driver here: off the bus, reset, still off
+   raise-next:   1960 ms card 0000:07:00.0 (1002:13c0) cannot be reset: Not a tty (os error 25): it only shows a picture, so it stays off the bus and without a driver until the server is restarted
+   raise-next:   1960 ms card 0000:08:00.0 (1022:14de) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   1960 ms NOT PROTECTED: card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset
+   raise-next:   1960 ms NOT PROTECTED: 0000:07:00.0 has page tables of a kind that is not read yet
+   raise-first: it went on in a second Linux with 3 of 3 machines
+   raise-first: the server's own system starts beside the machines
+   longest step of the machine's own clock between two answers: 1590.4 ms, after answer 1419 of 1957
+   second ruler, uncounted: 5011 pings answered, the longest silence 1705 ms, after number 941 at 1798399495.773
+test: 5 right
+n-04 4-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+n-04 4-panic {"clocks": "fit", "exchanges": 1957, "room_ms": 4.4, "before_hole": [2813.7, 2817.7], "after_hole": [2811.2, 2823.0], "hole_ms": 1590.4}
+n-04 4-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+2026-12-27T19:26:29Z n-04 WHOLE
+2026-12-27T19:26:36Z n-04: systemctl reboot in the second Linux
+2026-12-27T19:27:47Z n-04: back in its first Linux after 70 s, [0x00080800]: software wrote 0x6 to reset control register 0xCF9
+2026-12-27T19:27:50Z n-04: back to 200000 (system), action idle, mismatches 0
+2026-12-27T19:27:50Z the order is through for n-04
+2026-12-27T19:28:00Z the plan is in 08e5ab6af1181a91bf76ee89418e4e81f38656f2
+2026-12-27T19:28:31Z n-05: this computer: processors 39 of 100 busy, drive 2 of 100 busy, 5.2 GiB of memory and 17 GB of its drive free
+2026-12-27T19:29:39Z n-05 seed 838116420 kind ours load eight wait 29 hold 9.291 long 0: the order to crash counts from here
+2026-12-27T19:30:28Z n-05 judge exit 0: 5-restart FAIL guest_restarted  hits 1;5-live PASS no_crash_continuous  hits 1;5-panic PASS crash_survived silent for 1744 ms, met a request hits 1; the caller's error file holds 0 bytes
+2026-12-27T19:31:19Z n-05 beside the judges, a second machine asked by deaf.py: WHOLE: each of the machine's 2 processors was still counting when we last looked, 70 s after the crash, and 224 of 224 new connections were answered, which came in on processors 0, 1; it was back 10 s after the crash at the latest|the same start of the machine before and after
+2026-12-27T19:33:43Z n-05 beside the judges, the load eight: RIGHT none of 6 machines missed anything
+2026-12-27T19:33:55Z n-05: the word is of this round and of 0c6fcfa0f: build, programs, scripts of de53afe1b, times, both starts of the server, the order and the lines fit
+n-05 restart FAIL guest_restarted,wrong_word,original_connection_lost,connection_reset,machine_started_again silence_ms None resent 0 confirmed 3
+n-05 live PASS no_crash_continuous silence_ms None resent 0 confirmed 7
+n-05 panic PASS crash_survived silence_ms 1744 resent 7 confirmed 915
+   raise-first: all 12 processors of the dead Linux stopped, 826 ms ago; processor 0 had crashed
+   raise-first: 32 MiB of the kept disk are free for what is written now
+   raise-first: virtax's module found 8 regions and 8 layers of the dead Linux again, with 969748480 bytes
+   raise-next:    920 ms the worker is told of 8 machines
+   raise-next:    920 ms this program's place among those that are ended when memory runs out: -999
+   raise-next:   1391 ms the server's own drives are there
+   raise-next:   1410 ms the storage server is started
+   raise-next:   1530 ms the network is there
+   raise-next:   1559 ms machine mch_43b29879e665a81f8a9a runs, and waits for its disks: boot
+   raise-next:   1559 ms machine mch_5b64dd5382af58fb45f5 runs, and waits for its disks: boot
+   raise-next:   1561 ms machine mch_8f154277435a5db24784 runs, and waits for its disks: boot
+   raise-next:   1562 ms machine mch_4763601625b8eaf0442c runs, and waits for its disks: boot
+   raise-next:   1563 ms machine mch_d30735d78e7a3c914fc4 runs, and waits for its disks: boot
+   raise-next:   1564 ms machine mch_f5a3df9499a4c2bbb7bc runs, and waits for its disks: boot
+   raise-next:   1564 ms machine mch_704013f385d90cd3abd8 runs, and waits for its disks: boot
+   raise-next:   1566 ms machine mch_bfa743d6891d51e9ce88 runs, and waits for its disks: boot
+   raise-next:   1577 ms machine mch_bfa743d6891d51e9ce88 goes on
+   raise-next:   1578 ms machine mch_f5a3df9499a4c2bbb7bc goes on
+   raise-next:   1584 ms machine mch_5b64dd5382af58fb45f5 goes on
+   raise-next:   1584 ms machine mch_d30735d78e7a3c914fc4 goes on
+   raise-next:   1584 ms machine mch_8f154277435a5db24784 goes on
+   raise-next:   1584 ms machine mch_43b29879e665a81f8a9a goes on
+   raise-next:   1586 ms machine mch_4763601625b8eaf0442c goes on
+   raise-next:   1586 ms machine mch_704013f385d90cd3abd8 goes on
+   raise-next:   1586 ms of this crash no machine is known to be the cause
+   raise-next:   1586 ms 12 processors run
+   raise-next:   1587 ms what the dead Linux died of is kept
+   raise-next:   1990 ms card 0000:00:14.0 (1022:790b) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   1991 ms card 0000:05:00.0 (1a03:2000) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   1991 ms card 0000:06:00.0 (1b21:0622) has no driver here: off the bus, reset, still off
+   raise-next:   1991 ms card 0000:07:00.0 (1002:13c0) cannot be reset: Not a tty (os error 25): it only shows a picture, so it stays off the bus and without a driver until the server is restarted
+   raise-next:   1991 ms card 0000:08:00.0 (1022:14de) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   1991 ms NOT PROTECTED: card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset
+   raise-next:   1991 ms NOT PROTECTED: 0000:07:00.0 has page tables of a kind that is not read yet
+   raise-first: it went on in a second Linux with 8 of 8 machines
+   raise-first: the server's own system starts beside the machines
+   longest step of the machine's own clock between two answers: 1934.6 ms, after answer 549 of 915
+   second ruler, uncounted: 11839 pings answered, the longest silence 1672 ms, after number 1239 at 1798399807.369
+test: 5 right
+n-05 5-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+n-05 5-panic {"clocks": "fit", "exchanges": 915, "room_ms": 4.4, "before_hole": [6205.8, 6209.9], "after_hole": [6204.7, 6211.7], "hole_ms": 1934.6}
+n-05 5-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+2026-12-27T19:33:58Z n-05 WHOLE
+2026-12-27T19:34:05Z n-05: systemctl reboot in the second Linux
+2026-12-27T19:35:15Z n-05: back in its first Linux after 71 s, [0x00080800]: software wrote 0x6 to reset control register 0xCF9
+2026-12-27T19:35:19Z n-05: back to 200000 (system), action idle, mismatches 0
+2026-12-27T19:35:19Z the order is through for n-05
+2026-12-27T19:35:30Z the plan is in 08e5ab6af1181a91bf76ee89418e4e81f38656f2
+2026-12-27T19:36:01Z n-06: this computer: processors 36 of 100 busy, drive 83 of 100 busy, 3.6 GiB of memory and 16 GB of its drive free
+2026-12-27T19:38:27Z n-06 seed 569690675 kind ours load net wait 70 hold 10.777 long 600: the order to crash counts from here
+2026-12-27T19:39:16Z n-06 judge exit 0: 6-restart FAIL guest_restarted  hits 1;6-live PASS no_crash_continuous  hits 1;6-panic PASS crash_survived silent for 1803 ms, met a request hits 1; the caller's error file holds 0 bytes
+2026-12-27T19:40:04Z n-06 beside the judges, a second machine asked by deaf.py: WHOLE: each of the machine's 2 processors was still counting when we last looked, 66 s after the crash, and 224 of 224 new connections were answered, which came in on processors 0, 1; it was back 6 s after the crash at the latest|the same start of the machine before and after
+2026-12-27T19:40:06Z n-06 beside the judges, the load net: RIGHT one connection between two machines went on: 1650411 blocks of 64 KiB, none missing and none wrong, 1120097 before the crash and 530314 after it, longest silence 1.71 s
+2026-12-27T19:40:19Z n-06: the word is of this round and of 0c6fcfa0f: build, programs, scripts of de53afe1b, times, both starts of the server, the order and the lines fit
+n-06 restart FAIL guest_restarted,wrong_word,original_connection_lost,connection_reset,machine_started_again silence_ms None resent 0 confirmed 2
+n-06 live PASS no_crash_continuous silence_ms None resent 0 confirmed 6
+n-06 panic PASS crash_survived silence_ms 1803 resent 8 confirmed 2108
+   raise-first: all 12 processors of the dead Linux stopped, 802 ms ago; processor 9 had crashed
+   raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+   raise-first: 32 MiB of the kept disk are free for what is written now
+   raise-first: virtax's module found 5 regions and 5 layers of the dead Linux again, with 728391680 bytes
+   raise-next:    924 ms the worker is told of 5 machines
+   raise-next:    924 ms this program's place among those that are ended when memory runs out: -999
+   raise-next:   1372 ms the server's own drives are there
+   raise-next:   1389 ms the storage server is started
+   raise-next:   1527 ms the network is there
+   raise-next:   1551 ms machine mch_79e720cd8322e40bb69b runs, and waits for its disks: boot
+   raise-next:   1551 ms machine mch_e784af7023277fd01a3a runs, and waits for its disks: boot
+   raise-next:   1551 ms machine mch_d7025dd26a5a8bf3229c runs, and waits for its disks: boot
+   raise-next:   1552 ms machine mch_fd92938b5a0652e63483 runs, and waits for its disks: boot
+   raise-next:   1569 ms machine mch_ba36a2f6b618e63b2e38 goes on
+   raise-next:   1569 ms machine mch_79e720cd8322e40bb69b goes on
+   raise-next:   1569 ms machine mch_d7025dd26a5a8bf3229c goes on
+   raise-next:   1569 ms machine mch_e784af7023277fd01a3a goes on
+   raise-next:   1569 ms machine mch_fd92938b5a0652e63483 goes on
+   raise-next:   1569 ms of this crash no machine is known to be the cause
+   raise-next:   1569 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+   raise-next:   1570 ms what the dead Linux died of is kept
+   raise-next:   1957 ms card 0000:00:14.0 (1022:790b) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   1958 ms card 0000:05:00.0 (1a03:2000) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   1958 ms card 0000:06:00.0 (1b21:0622) has no driver here: off the bus, reset, still off
+   raise-next:   1958 ms card 0000:07:00.0 (1002:13c0) cannot be reset: Not a tty (os error 25): it only shows a picture, so it stays off the bus and without a driver until the server is restarted
+   raise-next:   1958 ms card 0000:08:00.0 (1022:14de) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   1958 ms NOT PROTECTED: card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset
+   raise-next:   1958 ms NOT PROTECTED: 0000:07:00.0 has page tables of a kind that is not read yet
+   raise-first: it went on in a second Linux with 5 of 5 machines
+   raise-first: the server's own system starts beside the machines
+   longest step of the machine's own clock between two answers: 1802.5 ms, after answer 1611 of 2108
+   second ruler, uncounted: 4930 pings answered, the longest silence 1755 ms, after number 1301 at 1798400336.977
+test: 5 right
+n-06 6-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+n-06 6-panic {"clocks": "fit", "exchanges": 2108, "room_ms": 4.2, "before_hole": [5947.4, 5951.4], "after_hole": [5944.5, 5958.9], "hole_ms": 1802.5}
+n-06 6-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+2026-12-27T19:49:12Z n-06 beside the judges, a third machine asked over one old connection, 600 s: WENT ON: 7472 answers on one connection, 1354 of them before the order; last answer 613.6 s after the order to crash, silent for 1.81 s until 2.27 s after the order, longest silence after that 0.11 s; all 747 confirmed writes are in its file
+2026-12-27T19:49:15Z n-06 WHOLE
+2026-12-27T19:49:23Z n-06: systemctl reboot in the second Linux
+2026-12-27T19:50:34Z n-06: back in its first Linux after 71 s, [0x00080800]: software wrote 0x6 to reset control register 0xCF9
+2026-12-27T19:50:40Z n-06: back to 200000 (system), action idle, mismatches 0
+2026-12-27T19:50:40Z the order is through for n-06
+2026-12-27T19:50:57Z the plan is in 08e5ab6af1181a91bf76ee89418e4e81f38656f2
+2026-12-27T19:51:27Z n-07: this computer: processors 38 of 100 busy, drive 13 of 100 busy, 2.1 GiB of memory and 15 GB of its drive free
+2026-12-27T19:54:11Z n-07 seed 18045834 kind ours load idle wait 132 hold 9.244 long 0: the order to crash counts from here
+2026-12-27T19:54:59Z n-07 judge exit 0: 7-restart FAIL guest_restarted  hits 1;7-panic PASS crash_survived silent for 1660 ms, met a request hits 1;7-live PASS no_crash_continuous  hits 1; the caller's error file holds 0 bytes
+2026-12-27T19:55:47Z n-07 beside the judges, a second machine asked by deaf.py: WHOLE: each of the machine's 2 processors was still counting when we last looked, 69 s after the crash, and 224 of 224 new connections were answered, which came in on processors 0, 1; it was back 9 s after the crash at the latest|the same start of the machine before and after
+2026-12-27T19:56:00Z n-07: the word is of this round and of 0c6fcfa0f: build, programs, scripts of de53afe1b, times, both starts of the server, the order and the lines fit
+n-07 restart FAIL guest_restarted,wrong_word,original_connection_lost,connection_reset,machine_started_again silence_ms None resent 0 confirmed 3
+n-07 panic PASS crash_survived silence_ms 1660 resent 3 confirmed 929
+n-07 live PASS no_crash_continuous silence_ms None resent 0 confirmed 7
+   raise-first: all 12 processors of the dead Linux stopped, 840 ms ago; processor 2 had crashed
+   raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+   raise-first: 32 MiB of the kept disk are free for what is written now
+   raise-first: virtax's module found 2 regions and 2 layers of the dead Linux again, with 292380672 bytes
+   raise-next:    927 ms the worker is told of 2 machines
+   raise-next:    927 ms this program's place among those that are ended when memory runs out: -999
+   raise-next:   1390 ms the server's own drives are there
+   raise-next:   1409 ms the storage server is started
+   raise-next:   1505 ms the network is there
+   raise-next:   1528 ms machine mch_9e8b9a5c16da0a177541 runs, and waits for its disks: boot
+   raise-next:   1534 ms machine mch_9e8b9a5c16da0a177541 goes on
+   raise-next:   1534 ms machine mch_d512b77dae0c0a8fe091 goes on
+   raise-next:   1535 ms of this crash no machine is known to be the cause
+   raise-next:   1535 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+   raise-next:   1536 ms what the dead Linux died of is kept
+   raise-next:   1908 ms card 0000:00:14.0 (1022:790b) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   1908 ms card 0000:05:00.0 (1a03:2000) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   1908 ms card 0000:06:00.0 (1b21:0622) has no driver here: off the bus, reset, still off
+   raise-next:   1908 ms card 0000:07:00.0 (1002:13c0) cannot be reset: Not a tty (os error 25): it only shows a picture, so it stays off the bus and without a driver until the server is restarted
+   raise-next:   1908 ms card 0000:08:00.0 (1022:14de) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   1908 ms NOT PROTECTED: card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset
+   raise-next:   1908 ms NOT PROTECTED: 0000:07:00.0 has page tables of a kind that is not read yet
+   raise-first: it went on in a second Linux with 2 of 2 machines
+   raise-first: the server's own system starts beside the machines
+   longest step of the machine's own clock between two answers: 1585.3 ms, after answer 550 of 929
+   second ruler, uncounted: 4818 pings answered, the longest silence 1897 ms, after number 1098 at 1798401276.418
+test: 5 right
+n-07 7-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+n-07 7-panic {"clocks": "fit", "exchanges": 929, "room_ms": 4.9, "before_hole": [3169.7, 3174.3], "after_hole": [3168.4, 3174.9], "hole_ms": 1585.3}
+n-07 7-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+2026-12-27T19:56:03Z n-07 WHOLE
+2026-12-27T19:56:08Z n-07: systemctl reboot in the second Linux
+2026-12-27T19:57:18Z n-07: back in its first Linux after 71 s, [0x00080800]: software wrote 0x6 to reset control register 0xCF9
+2026-12-27T19:57:21Z n-07: back to 200000 (system), action idle, mismatches 0
+2026-12-27T19:57:21Z the order is through for n-07
+2026-12-27T19:57:32Z the plan is in 08e5ab6af1181a91bf76ee89418e4e81f38656f2
+2026-12-27T19:58:02Z n-08: this computer: processors 20 of 100 busy, drive 0 of 100 busy, 4.3 GiB of memory and 16 GB of its drive free
+2026-12-27T20:00:01Z n-08 seed 932424897 kind ours load idle wait 87 hold 6.127 long 0: the order to crash counts from here
+2026-12-27T20:00:44Z n-08 judge exit 0: 8-panic PASS crash_survived silent for 3494 ms, met a request hits 1;8-restart FAIL guest_restarted  hits 1;8-live PASS no_crash_continuous  hits 1; the caller's error file holds 0 bytes
+2026-12-27T20:01:35Z n-08 beside the judges, a second machine asked by deaf.py: WHOLE: each of the machine's 2 processors was still counting when we last looked, 72 s after the crash, and 256 of 256 new connections were answered, which came in on processors 0, 1; it was back 2 s after the crash at the latest|the same start of the machine before and after
+2026-12-27T20:01:47Z n-08: the word is of this round and of 0c6fcfa0f: build, programs, scripts of de53afe1b, times, both starts of the server, the order and the lines fit
+n-08 panic PASS crash_survived silence_ms 3494 resent 10 confirmed 1856
+n-08 restart FAIL guest_restarted,wrong_word,original_connection_lost,connection_reset,machine_started_again silence_ms None resent 0 confirmed 2
+n-08 live PASS no_crash_continuous silence_ms None resent 0 confirmed 6
+   raise-first: all 12 processors of the dead Linux stopped, 869 ms ago; processor 2 had crashed
+   raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+   raise-first: 32 MiB of the kept disk are free for what is written now
+   raise-first: virtax's module found 2 regions and 2 layers of the dead Linux again, with 320278528 bytes
+   raise-next:    955 ms the worker is told of 2 machines
+   raise-next:    955 ms this program's place among those that are ended when memory runs out: -999
+   raise-next:   1417 ms the server's own drives are there
+   raise-next:   1435 ms the storage server is started
+   raise-next:   1554 ms the network is there
+   raise-next:   1580 ms machine mch_f2628831e3660d63d56c runs, and waits for its disks: boot
+   raise-next:   1580 ms machine mch_1d8f0e4dc826d172d54a runs, and waits for its disks: boot
+   raise-next:   1587 ms machine mch_f2628831e3660d63d56c goes on
+   raise-next:   1587 ms machine mch_1d8f0e4dc826d172d54a goes on
+   raise-next:   1587 ms of this crash no machine is known to be the cause
+   raise-next:   1587 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+   raise-next:   1588 ms what the dead Linux died of is kept
+   raise-next:   1959 ms card 0000:00:14.0 (1022:790b) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   1959 ms card 0000:05:00.0 (1a03:2000) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   1960 ms card 0000:06:00.0 (1b21:0622) has no driver here: off the bus, reset, still off
+   raise-next:   1960 ms card 0000:07:00.0 (1002:13c0) cannot be reset: Not a tty (os error 25): it only shows a picture, so it stays off the bus and without a driver until the server is restarted
+   raise-next:   1960 ms card 0000:08:00.0 (1022:14de) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   1960 ms NOT PROTECTED: card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset
+   raise-next:   1960 ms NOT PROTECTED: 0000:07:00.0 has page tables of a kind that is not read yet
+   raise-first: it went on in a second Linux with 2 of 2 machines
+   raise-first: the server's own system starts beside the machines
+   longest step of the machine's own clock between two answers: 3493.6 ms, after answer 1311 of 1856
+   second ruler, uncounted: 4705 pings answered, the longest silence 1687 ms, after number 745 at 1798401618.777
+test: 5 right
+n-08 8-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+n-08 8-panic {"clocks": "fit", "exchanges": 1856, "room_ms": 4.1, "before_hole": [2848.5, 2852.3], "after_hole": [2846.1, 2857.6], "hole_ms": 3493.6}
+n-08 8-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+2026-12-27T20:01:50Z n-08 WHOLE
+2026-12-27T20:01:55Z n-08: systemctl reboot in the second Linux
+2026-12-27T20:03:16Z n-08: back in its first Linux after 82 s, [0x00080800]: software wrote 0x6 to reset control register 0xCF9
+2026-12-27T20:03:19Z n-08: back to 200000 (system), action idle, mismatches 0
+2026-12-27T20:03:19Z the order is through for n-08
+2026-12-27T20:03:30Z the plan is in 08e5ab6af1181a91bf76ee89418e4e81f38656f2
+2026-12-27T20:04:01Z n-09: this computer: processors 6 of 100 busy, drive 0 of 100 busy, 4.3 GiB of memory and 16 GB of its drive free
+2026-12-27T20:05:11Z n-09 seed 720057148 kind ours load eight wait 32 hold 10.899 long 0: the order to crash counts from here
+2026-12-27T20:05:54Z n-09 judge exit 0: 9-live PASS no_crash_continuous  hits 1;9-panic PASS crash_survived silent for 3410 ms, met a request hits 1;9-restart FAIL guest_restarted  hits 1; the caller's error file holds 0 bytes
+2026-12-27T20:06:50Z n-09 beside the judges, a second machine asked by deaf.py: WHOLE: each of the machine's 2 processors was still counting when we last looked, 70 s after the crash, and 224 of 224 new connections were answered, which came in on processors 0, 1; it was back 10 s after the crash at the latest|the same start of the machine before and after
+2026-12-27T20:09:10Z n-09 beside the judges, the load eight: RIGHT none of 6 machines missed anything
+2026-12-27T20:09:22Z n-09: the word is of this round and of 0c6fcfa0f: build, programs, scripts of de53afe1b, times, both starts of the server, the order and the lines fit
+n-09 live PASS no_crash_continuous silence_ms None resent 0 confirmed 7
+n-09 panic PASS crash_survived silence_ms 3410 resent 10 confirmed 735
+n-09 restart FAIL guest_restarted,wrong_word,original_connection_lost,connection_reset,machine_started_again silence_ms None resent 0 confirmed 3
+   raise-first: all 12 processors of the dead Linux stopped, 861 ms ago; processor 0 had crashed
+   raise-first: 32 MiB of the kept disk are free for what is written now
+   raise-first: virtax's module found 8 regions and 8 layers of the dead Linux again, with 983891968 bytes
+   raise-next:    952 ms the worker is told of 8 machines
+   raise-next:    952 ms this program's place among those that are ended when memory runs out: -999
+   raise-next:   1422 ms the server's own drives are there
+   raise-next:   1448 ms the storage server is started
+   raise-next:   1583 ms the network is there
+   raise-next:   1604 ms machine mch_179f4975fc5dc60c4d01 runs, and waits for its disks: boot
+   raise-next:   1604 ms machine mch_9cb6232aff36fa30700a runs, and waits for its disks: boot
+   raise-next:   1606 ms machine mch_50ccde0ac0d532360682 runs, and waits for its disks: boot
+   raise-next:   1609 ms machine mch_e829a4fb97568073d71f runs, and waits for its disks: boot
+   raise-next:   1609 ms machine mch_7345008503299bc2e8dc runs, and waits for its disks: boot
+   raise-next:   1609 ms machine mch_80a804f797a099c5afce runs, and waits for its disks: boot
+   raise-next:   1628 ms machine mch_7345008503299bc2e8dc goes on
+   raise-next:   1628 ms machine mch_50ccde0ac0d532360682 goes on
+   raise-next:   1628 ms machine mch_9197d533bcc190f23944 goes on
+   raise-next:   1628 ms machine mch_80a804f797a099c5afce goes on
+   raise-next:   1628 ms machine mch_9efed3e4a8d2f1c5fc1b goes on
+   raise-next:   1628 ms machine mch_179f4975fc5dc60c4d01 goes on
+   raise-next:   1629 ms machine mch_9cb6232aff36fa30700a goes on
+   raise-next:   1629 ms machine mch_e829a4fb97568073d71f goes on
+   raise-next:   1629 ms of this crash no machine is known to be the cause
+   raise-next:   1629 ms 12 processors run
+   raise-next:   1630 ms what the dead Linux died of is kept
+   raise-next:   2038 ms card 0000:00:14.0 (1022:790b) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   2038 ms card 0000:05:00.0 (1a03:2000) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   2038 ms card 0000:06:00.0 (1b21:0622) has no driver here: off the bus, reset, still off
+   raise-next:   2038 ms card 0000:07:00.0 (1002:13c0) cannot be reset: Not a tty (os error 25): it only shows a picture, so it stays off the bus and without a driver until the server is restarted
+   raise-next:   2038 ms card 0000:08:00.0 (1022:14de) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   2038 ms NOT PROTECTED: card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset
+   raise-next:   2038 ms NOT PROTECTED: 0000:07:00.0 has page tables of a kind that is not read yet
+   raise-first: it went on in a second Linux with 8 of 8 machines
+   raise-first: the server's own system starts beside the machines
+   longest step of the machine's own clock between two answers: 3424.2 ms, after answer 617 of 735
+   second ruler, uncounted: 11594 pings answered, the longest silence 1897 ms, after number 1117 at 1798401937.289
+test: 5 right
+n-09 9-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+n-09 9-panic {"clocks": "fit", "exchanges": 735, "room_ms": 4.5, "before_hole": [5998.1, 6002.3], "after_hole": [5996.8, 6004.0], "hole_ms": 3424.2}
+n-09 9-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+2026-12-27T20:09:25Z n-09 WHOLE
+2026-12-27T20:09:31Z n-09: systemctl reboot in the second Linux
+2026-12-27T20:10:42Z n-09: back in its first Linux after 72 s, [0x00080800]: software wrote 0x6 to reset control register 0xCF9
+2026-12-27T20:10:45Z n-09: back to 200000 (system), action idle, mismatches 0
+2026-12-27T20:10:45Z the order is through for n-09
+2026-12-27T20:10:56Z the plan is in 08e5ab6af1181a91bf76ee89418e4e81f38656f2
+2026-12-27T20:11:26Z n-10: this computer: processors 24 of 100 busy, drive 0 of 100 busy, 4.3 GiB of memory and 16 GB of its drive free
+2026-12-27T20:15:56Z n-10 seed 1207953987 kind ours load net wait 235 hold 0.725 long 0: the order to crash counts from here
+2026-12-27T20:16:34Z n-10 judge exit 0: 10-live PASS no_crash_continuous  hits 1;10-panic PASS crash_survived silent for 1643 ms, met a request hits 1;10-restart FAIL guest_restarted  hits 1; the caller's error file holds 0 bytes
+2026-12-27T20:17:22Z n-10 beside the judges, a second machine asked by deaf.py: WHOLE: each of the machine's 2 processors was still counting when we last looked, 67 s after the crash, and 224 of 224 new connections were answered, which came in on processors 0, 1; it was back 7 s after the crash at the latest|the same start of the machine before and after
+2026-12-27T20:17:24Z n-10 beside the judges, the load net: RIGHT one connection between two machines went on: 2685707 blocks of 64 KiB, none missing and none wrong, 2137302 before the crash and 548405 after it, longest silence 1.57 s
+2026-12-27T20:17:36Z n-10: the word is of this round and of 0c6fcfa0f: build, programs, scripts of de53afe1b, times, both starts of the server, the order and the lines fit
+n-10 live PASS no_crash_continuous silence_ms None resent 0 confirmed 6
+n-10 panic PASS crash_survived silence_ms 1643 resent 6 confirmed 1486
+n-10 restart FAIL guest_restarted,wrong_word,original_connection_lost,connection_reset,machine_started_again silence_ms None resent 0 confirmed 2
+   raise-first: all 12 processors of the dead Linux stopped, 850 ms ago; processor 5 had crashed
+   raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+   raise-first: 32 MiB of the kept disk are free for what is written now
+   raise-first: virtax's module found 4 regions and 4 layers of the dead Linux again, with 550199296 bytes
+   raise-next:    946 ms the worker is told of 4 machines
+   raise-next:    946 ms this program's place among those that are ended when memory runs out: -999
+   raise-next:   1416 ms the server's own drives are there
+   raise-next:   1431 ms the storage server is started
+   raise-next:   1530 ms the network is there
+   raise-next:   1560 ms machine mch_6f1e94b5c5b89635bcdc runs, and waits for its disks: boot
+   raise-next:   1560 ms machine mch_85425729b25c22bbc2bc runs, and waits for its disks: boot
+   raise-next:   1560 ms machine mch_17ae6332643f04527a74 runs, and waits for its disks: boot
+   raise-next:   1560 ms machine mch_48dc7c3c03dd105f6599 runs, and waits for its disks: boot
+   raise-next:   1578 ms machine mch_48dc7c3c03dd105f6599 goes on
+   raise-next:   1579 ms machine mch_85425729b25c22bbc2bc goes on
+   raise-next:   1579 ms machine mch_6f1e94b5c5b89635bcdc goes on
+   raise-next:   1579 ms machine mch_17ae6332643f04527a74 goes on
+   raise-next:   1579 ms of this crash no machine is known to be the cause
+   raise-next:   1579 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+   raise-next:   1580 ms what the dead Linux died of is kept
+   raise-next:   1967 ms card 0000:00:14.0 (1022:790b) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   1967 ms card 0000:05:00.0 (1a03:2000) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   1968 ms card 0000:06:00.0 (1b21:0622) has no driver here: off the bus, reset, still off
+   raise-next:   1968 ms card 0000:07:00.0 (1002:13c0) cannot be reset: Not a tty (os error 25): it only shows a picture, so it stays off the bus and without a driver until the server is restarted
+   raise-next:   1968 ms card 0000:08:00.0 (1022:14de) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   1968 ms NOT PROTECTED: card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset
+   raise-next:   1968 ms NOT PROTECTED: 0000:07:00.0 has page tables of a kind that is not read yet
+   raise-first: it went on in a second Linux with 4 of 4 machines
+   raise-first: the server's own system starts beside the machines
+   longest step of the machine's own clock between two answers: 1614.9 ms, after answer 717 of 1486
+   second ruler, uncounted: 4414 pings answered, the longest silence 1651 ms, after number 618 at 1798402571.606
+test: 5 right
+n-10 10-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+n-10 10-panic {"clocks": "fit", "exchanges": 1486, "room_ms": 4.1, "before_hole": [5703.3, 5707.2], "after_hole": [5701.9, 5709.4], "hole_ms": 1614.9}
+n-10 10-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+2026-12-27T20:17:39Z n-10 WHOLE
+2026-12-27T20:17:45Z n-10: systemctl reboot in the second Linux
+2026-12-27T20:18:55Z n-10: back in its first Linux after 70 s, [0x00080800]: software wrote 0x6 to reset control register 0xCF9
+2026-12-27T20:18:59Z n-10: back to 200000 (system), action idle, mismatches 0
+2026-12-27T20:18:59Z the order is through for n-10

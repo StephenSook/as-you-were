@@ -1,0 +1,157 @@
+   940 ms the worker is told of 3 machines
+   940 ms this program's place among those that are ended when memory runs out: -999
+  1431 ms the server's own drives are there
+  1443 ms the storage server is started
+  1526 ms the network is there
+  1555 ms machine mch_c6a8fd9f9836a30d4a95 runs, and waits for its disks: boot
+  1555 ms machine mch_ecc268ad017384a90717 runs, and waits for its disks: boot
+  1555 ms machine mch_0666249de691c76c2a44 runs, and waits for its disks: boot
+  1573 ms machine mch_c6a8fd9f9836a30d4a95 goes on
+  1574 ms machine mch_ecc268ad017384a90717 goes on
+  1574 ms machine mch_0666249de691c76c2a44 goes on
+  1574 ms of this crash no machine is known to be the cause
+  1574 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+  1574 ms what the dead Linux died of is kept
+  1959 ms card 0000:00:14.0 (1022:790b) has no driver here and never had the bus in the dead Linux: nothing to forget
+  1959 ms card 0000:05:00.0 (1a03:2000) has no driver here and never had the bus in the dead Linux: nothing to forget
+  1959 ms card 0000:06:00.0 (1b21:0622) has no driver here: off the bus, reset, still off
+  1960 ms card 0000:07:00.0 (1002:13c0) cannot be reset: Not a tty (os error 25): it only shows a picture, so it stays off the bus and without a driver until the server is restarted
+  1960 ms card 0000:08:00.0 (1022:14de) has no driver here and never had the bus in the dead Linux: nothing to forget
+  1960 ms NOT PROTECTED: card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset
+  1960 ms NOT PROTECTED: 0000:07:00.0 has page tables of a kind that is not read yet
+cat: /var/lib/virtax/raised/last.json: No such file or directory
+1.188s raise-watchdog.service
+1.161s rsyslog.service
+1.153s systemd-networkd.service
+1.141s udisks2.service
+1.129s polkit.service
+1.125s systemd-logind.service
+1.075s virtax-worker.service
+ 320ms systemd-sysctl.service
+ 309ms boot-efi.mount
+ 139ms systemd-modules-load.service
+ 139ms apport.service
+ 102ms dev-md0.device
+  94ms snapd.seeded.service
+  93ms dev-pmem0.device
+  93ms snapd.service
+  89ms ufw.service
+  70ms user@0.service
+  55ms snapd.apparmor.service
+  43ms systemd-resolved.service
+  40ms virtax-single-node.service
+  39ms systemd-udev-trigger.service
+  39ms ModemManager.service
+  33ms systemd-udevd.service
+  29ms systemd-journal-flush.service
+  28ms lvm2-monitor.service
+  27ms raise-remember.service
+  26ms grub-common.service
+  25ms systemd-journald.service
+  24ms smartmontools.service
+  24ms apparmor.service
+== /keep/raise/net.json
+{"boot":"8ecae926-7276-47ec-88ba-cd2159b419b7","number":11,"cards":[{"name":"enp1s0f0np0","hardware":"(hardware address)","mtu":1500,"addresses":["(address)/23 brd +"],"routes":["default via (address) dev enp1s0f0np0 proto static","169.254.0.0/16 via (address) dev enp1s0f0np0 proto static","169.254.1.1 via (address) dev enp1s0f0np0 proto static"]}],"alone":{"up":["--card","enp1s0f0np0","--address","(address)","--worker-at","10.255.255.249","--ingress-at","10.255.255.250","--control-at","10.255.255.251","--prefix","29","--public-ports","30000-32767"],"namespace":"vx-ingress","hardware":"5a:ff:8d:16:f3:c3","ports":{"name":"VIRTAX_SINGLE_NODE_PORTS","id":22,"key":4,"value":1,"most":131072,"entries":["18770600 01","55790600 01"]}},"worker":{"addresses":"10.64.0.0/10","gateway":"10.64.0.1","this":"10.255.255.249","underlay":"10.255.255.249","mtu":1450,"name_servers":["10.64.0.1"],"outside":{"card":"enp1s0f0np0","ports":{"start":32768,"end":65535}},"edges":[],"answered_from":[],"tables":[{"name":"VIRTAX_NETS","id":23,"key":4,"value":24,"most":262144,"entries":["0a400003 3858a29e9087480c563f0100000000000700000001000000"]},{"name":"VIRTAX_EGRESS","id":34,"key":4,"value":516,"most":262144,"entries":["0a400003 010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"]},{"name":"VIRTAX_HOSTS","id":32,"key":4,"value":8,"most":4096,"entries":["0afffff9 0afffff901000000","0afffffa 0afffffa03000000"]},{"name":"VIRTAX_UNDER","id":4,"key":4,"value":8,"most":4096,"entries":["0afffff9 0afffff901000000","0afffffa 0afffffa03000000"]},{"name":"VIRTAX_SERVICES","id":20,"key":4,"value":1,"most":256,"entries":["0a400001 01"]},{"name":"VIRTAX_NODES","id":7,"key":4,"value":1,"most":4096,"entries":["0a400001 02","0afffff9 03","0afffffa 01","0afffffb 03","0affffff 02","7f000001 02","d88097a0 02","d88097ff 02"]}],"flows":[{"name":"VIRTAX_FLOWS","id":9,"key":16,"value":4,"most":262144},{"name":"VIRTAX_ANSWERS","id":11,"key":16,"value":8,"most":262144},{"name":"VIRTAX_OPENED","id":2,"key":16,"value":8,"most":262144},{"name":"VIRTAX_LEFT","id":14,"key":16,"value":16,"most":65536}]},"ingress":{"addresses":"10.64.0.0/10","gateway":"10.64.0.1","this":"10.255.255.250","underlay":"10.255.255.250","mtu":1450,"name_servers":[],"outside":null,"edges":["vx-ing0"],"answered_from":[],"tables":[{"name":"VIRTAX_NETS","id":39,"key":4,"value":24,"most":262144,"entries":["0a400003 3858a29e9087480c563f0100000000000afffff902000000"]},{"name":"VIRTAX_EGRESS","id":51,"key":4,"value":516,"most":262144,"entries":["0a400003 010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"]},{"name":"VIRTAX_HOSTS","id":48,"key":4,"value":8,"most":4096,"entries":["0afffff9 0afffff902000000","0afffffa 0afffffa01000000"]},{"name":"VIRTAX_UNDER","id":65,"key":4,"value":8,"most":4096,"entries":["0afffff9 0afffff902000000","0afffffa 0afffffa01000000"]},{"name":"VIRTAX_SERVICES","id":66,"key":4,"value":1,"most":256,"entries":["0a400001 01"]},{"name":"VIRTAX_NODES","id":42,"key":4,"value":1,"most":4096,"entries":["0a400001 02","0afffff9 01","0afffffa 03","0affffff 02","7f000001 02","d88097a0 02"]},{"name":"VIRTAX_PUBLIC","id":76,"key":8,"value":136,"most":65536,"entries":["d88097a077180600 0a4000021f9000016c3d7764ffffffff000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000","d88097a079550600 0a4000031f9100016c3d7764ffffffff000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"]},{"name":"VIRTAX_FROM_WORKER","id":75,"key":8,"value":1,"most":65536,"entries":[]},{"name":"VIRTAX_SEGMENTS","id":74,"key":8,"value":2,"most":65536,"entries":["d88097a077180600 5005","d88097a079550600 5005"]}],"flows":[{"name":"VIRTAX_ENTERED","id":72,"key":16,"value":8,"most":2621
+== /keep/raise/crashes.jsonl
+{"utc":1798399495,"boot":"0c51c595-2208-4deb-95ed-3d7e28b7af16","machine":null}
+
+== /keep/raise/net.lock
+
+== /keep/raise/wakes.jsonl
+{"boot":"0c51c595-2208-4deb-95ed-3d7e28b7af16","utc":1798399496,"keeps":"machines","after_ms":848,"processors":12,"asleep":0,"cards":["0000:01:00.0 off the bus, until then the dead Linux' IOMMU tables held it","0000:01:00.1 off the bus, until then the dead Linux' IOMMU tables held it","0000:02:00.0 off the bus, until then the dead Linux' IOMMU tables held it","0000:03:00.0 off the bus, until then the dead Linux' IOMMU tables held it","0000:06:00.0 off the bus, until then the dead Linux' IOMMU tables held it","0000:07:00.0 off the bus, until then it could write anywhere","0000:07:00.2 off the bus, until then the dead Linux' IOMMU tables held it","0000:07:00.3 reset by xhci_hcd, a part of this kernel, until then the dead Linux' IOMMU tables held it","0000:07:00.4 reset by xhci_hcd, a part of this kernel, until then the dead Linux' IOMMU tables held it","0000:00:14.0 never had the bus: not when this was loaded, and not after the crash","0000:05:00.0 never had the bus: not when this was loaded, and not after the crash","0000:08:00.0 never had the bus: not when this was loaded, and not after the crash"],"differences":[],"counter_khz":3892673,"found":{"regions":3,"layers":3,"bytes":790749184},"went_on":true,"unclear":null,"looked_us":589,"reasons":[]}
+
+== /keep/raise/went.json
+{"boot":"0c51c595-2208-4deb-95ed-3d7e28b7af16","ended":null,"machines":["mch_c6a8fd9f9836a30d4a95","mch_ecc268ad017384a90717","mch_0666249de691c76c2a44"],"refused":{},"network":true}
+
+== /keep/raise/words.json
+{"boot":"0c51c595-2208-4deb-95ed-3d7e28b7af16","reason":"Kernel panic - not syncing: sysrq triggered crash","lines":["[    8.754620] ixgbe: Copyright (c) 1999-2016 Intel Corporation.","[    8.754890] ast 0000:05:00.0: vgaarb: deactivate vga console","[    8.755022] ast 0000:05:00.0: Using default configuration","[    8.755024] ast 0000:05:00.0: AST 2600 detected","[    8.755046] ast 0000:05:00.0: [drm] Using analog VGA","[    8.755172] ast 0000:05:00.0: [drm] Registered 1 planes with drm panic","[    8.803859] [drm] Initialized ast 0.1.0 for 0000:05:00.0 on minor 0","[    8.807593] fbcon: astdrmfb (fb0) is primary device","[    8.819915] kvm_amd: TSC scaling supported","[    8.819916] kvm_amd: Nested Virtualization enabled","[    8.819917] kvm_amd: Nested Paging enabled","[    8.819918] kvm_amd: LBR virtualization supported","[    8.819920] kvm_amd: Virtual VMLOAD VMSAVE supported","[    8.819920] kvm_amd: Virtual GIF supported","[    8.819920] kvm_amd: Virtual NMI enabled","[    8.833695] Console: switching to colour frame buffer device 128x48","[    8.842170] ast 0000:05:00.0: [drm] fb0: astdrmfb frame buffer device","[    8.932455] MCE: In-kernel MCE decoding enabled.","[    8.938732] EDAC MC0: Giving out device to module amd64_edac controller F1Ah_M44h: DEV 0000:00:18.3 (INTERRUPT)","[    8.938741] EDAC amd64: F1Ah_M44h detected (node 0).","[    8.938743] EDAC MC: UMC0 chip selects:","[    8.938744] EDAC amd64: MC: 0:     0MB 1:     0MB","[    8.938746] EDAC amd64: MC: 2: 16384MB 3:     0MB","[    8.938748] EDAC MC: UMC1 chip selects:","[    8.938749] EDAC amd64: MC: 0:     0MB 1:     0MB","[    8.938751] EDAC amd64: MC: 2: 16384MB 3:     0MB","[    8.977082] virtax_host: loading out-of-tree module taints kernel.","[    8.977091] virtax_host: module verification failed: signature and/or required key missing - tainting kernel","[    8.977553] amd_atl: AMD Address Translation Library initialized","[    8.988854] workqueue: do_free_init hogged CPU for >10000us 11 times, consider switching to WQ_UNBOUND","[    9.013540] intel_rapl_common: Found RAPL domain package","[    9.013551] intel_rapl_common: Found RAPL domain core","[    9.035880] virtax_host: machines' pages come from the kept region, 8192 MiB at 0x100000000, 8018 MiB of them for pages","[    9.036141] virtax_host: a crash switches 9 of 9 registers for performance counters off","[    9.099310] audit: type=1400 audit(1798399149.731:2): apparmor=\"STATUS\" operation=\"profile_load\" profile=\"unconfined\" name=\"ch-run\" pid=1021 comm=\"apparmor_parser\"","[    9.099317] audit: type=1400 audit(1798399149.731:3): apparmor=\"STATUS\" operation=\"profile_load\" profile=\"unconfined\" name=\"cam\" pid=1019 comm=\"apparmor_parser\"","[    9.099319] audit: type=1400 audit(1798399149.731:4): apparmor=\"STATUS\" operation=\"profile_load\" profile=\"unconfined\" name=\"chrome\" pid=1023 comm=\"apparmor_parser\"","[    9.099320] audit: type=1400 audit(1798399149.731:5): apparmor=\"STATUS\" operation=\"profile_load\" profile=\"unconfined\" name=\"ch-checkns\" pid=1020 comm=\"apparmor_parser\"","[    9.099321] audit: type=1400 audit(1798399149.731:6): apparmor=\"STATUS\" operation=\"profile_load\" profile=\"unconfined\" name=\"balena-etcher\" pid=1016 comm=\"apparmor_parser\"","[    9.099341] audit: type=1400 audit(1798399149.731:7): apparmor=\"STATUS\" operation=\"profile_load\" profile=\"unconfined\" name=\"1password\" pid=1012 comm=\"apparmor_parser\"","[    9.099362] audit: type=1400 audit(1798399149.731:8): apparmor=\"STATUS\" operation=\"profile_load\" profile=\"unconfined\" name=\"brave\" pid=1017 comm=\"apparmor_parser\"","[    9.099384] audit: type=1400 audit(1798399149.731:9): apparmor=\"STATUS\" operation=\"profile_load\" profile=\"unconfined\" name=\"vscode\" pid=1024 comm=\"apparmor_parser\"","[    9.099437] audit: type=1400 audit(1798399149.731:10): apparmor=\"STATUS\" operation=\"profile_load\" profile=\"unconfined\" name=\"Discord\" pid=1013 comm=\"apparmor_parser\"","[    9.099465] audit: type=1400 audit(1798399149.731:11): apparmor=\"STATUS\" operation=\"profile_load\" profile=\"unconfined\" name=\"QtWebEngineProcess\" pid=1015 comm=\"apparmor_parser\"","[   10.216824] amdgpu: Virtual CRAT table created for CPU","[   10.216840] amdgpu: Topology: Add CPU node","[   10.216961] amdgpu 0000:07:00.0: enabling device (0006 -> 0007)","[   10.217043] amdgpu 0000:07:00.0: initializing kernel modesetting (IP DISCOVERY 0x1002:0x13C0 0x15D9:0x1D6E 0xC6).","[   10.217052] amdgpu 0000:07:00.0: register mmio base: 0xF6700000","[   10.217053] amdgpu 0000:07:00.0: register mmio size: 524288","[   10.218619] amdgpu 0000:07:00.0: detected ip block number 0 <common_v1_0_0> (nv_common)","[   10.218621] amdgpu 0000:07:00.0: detected ip block number 1 <gmc_v10_0_0> (gmc_v10_0)","[   10.218623] amdgpu 0000:07:00.0: detected ip block number 2 <ih_v5_0_0> (navi10_ih)","[   10.218623] amdgpu 0000:07:00.0: detected ip block number 3 <psp_v13_0_0> (psp)","[   10.218625] amdgpu 0000:07:00.0: detected ip block number 4 <smu_v13_0_0> (smu)","[   10.218626] amdgpu 0000:07:00.0: detected ip block number 5 <dce_v1_0_0> (dm)","[   10.218627] amdgpu 0000:07:00.0: detected ip block number 6 <gfx_v10_0_0> (gfx_v10_0)","[   10.218628] amdgpu 0000:07:00.0: detected ip block number 7 <sdma_v5_2_0> (sdma_v5_2)","[   10.218628] amdgpu 0000:07:00.0: detected ip block number 8 <vcn_v3_0_0> (vcn_v3_0)","[   10.218629] amdgpu 0000:07:00.0: detected ip block number 9 <jpeg_v3_0_0> (jpeg_v3_0)","[   10.218638] amdgpu 0000:07:00.0: Fetched VBIOS from VFCT","[   10.218640] amdgpu 0000:07:00.0: [drm] ATOM BIOS: 102-RAPHAEL-008","[   10.224478] amdgpu 0000:07:00.0: Trusted Memory Zone (TMZ) feature disabled as experimental (default)","[   10.224509] amdgpu 0000:07:00.0: vm size is 262144 GB, 4 levels, block size is 9-bit, fragment size is 9-bit","[   10.224514] amdgpu 0000:07:00.0: VRAM: 512M 0x000000F400000000 - 0x000000F41FFFFFFF (512M used)","[   10.224515] amdgpu 0000:07:00
+== /run/raise/server.json
+{"at_ms":83144,"boot":"8ecae926-7276-47ec-88ba-cd2159b419b7","lacks":["card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset","0000:07:00.0 has page tables of a kind that is not read yet"],"restart":true}
+== /run/raise/followed
+83130
+
+== /run/raise/looked.json
+{"boot":"8ecae926-7276-47ec-88ba-cd2159b419b7","at_ms":10123,"due_ms":82926803,"parts":0,"again_ms":null,"doubt":null,"looks":{"whole":1,"recent":[10123],"because":"it was the first time since the start"},"lacks":["card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset","0000:07:00.0 has page tables of a kind that is not read yet"],"marks":{"what is known of crashes":"14eaddf6f3a9254d4b0d48066d889e67077fd827f5db1d65ac4c5896bc1b21af"},"made":"","held":null}
+== /run/raise/told
+NOT PROTECTED: card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset
+NOT PROTECTED: 0000:07:00.0 has page tables of a kind that is not read yet
+
+== /run/raise/server.lock
+
+== /run/raise/watched
+71461
+
+== /run/raise/remember.lock
+
+== /run/raise/unready/grow
+card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset
+0000:07:00.0 has page tables of a kind that is not read yet
+
+== /run/raise/grow.lock
+
+== /run/raise/grow.txt
+card 0000:00:14.0 (1022:790b) has no driver here and never had the bus in the dead Linux: nothing to forget
+card 0000:05:00.0 (1a03:2000) has no driver here and never had the bus in the dead Linux: nothing to forget
+card 0000:06:00.0 (1b21:0622) has no driver here: off the bus, reset, still off
+card 0000:07:00.0 (1002:13c0) cannot be reset: Not a tty (os error 25): it only shows a picture, so it stays off the bus and without a driver until the server is restarted
+card 0000:08:00.0 (1022:14de) has no driver here and never had the bus in the dead Linux: nothing to forget
+NOT PROTECTED: card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset
+NOT PROTECTED: 0000:07:00.0 has page tables of a kind that is not read yet
+
+== /run/raise/storage.txt
+2026-12-27T19:24:57.189793Z  WARN virtax_storage::keep: this Linux was started by a crash: disks are served from what was kept, until a worker opens the link crashed=0c51c595-2208-4deb-95ed-3d7e28b7af16 now="8ecae926-7276-47ec-88ba-cd2159b419b7" ours=true
+2026-12-27T19:24:57.190262Z  INFO virtax_storage: the local store is the one this server had store="342802cacc1e9d9ce789d970b2eb1960" fresh=false
+2026-12-27T19:24:57.191428Z  INFO virtax_storage::pools: pool volume pool=local size=68719476736 took_ms=0
+2026-12-27T19:24:57.193777Z  INFO virtax_guest_program: listening at=/run/virtax/storage/blocks.sock
+2026-12-27T19:24:57.193891Z  INFO virtax_guest_program: listening at=/run/virtax/storage/link.sock
+2026-12-27T19:24:57.204301Z  INFO virtax_storage::engine::engine: a layer's log was read back from this worker's disk layer=lyr_86b1ee7bb8b41adea3b8 end=67112960 batches=101 from=4096 pushed=1413120
+2026-12-27T19:24:57.204494Z  INFO virtax_storage::engine::engine: a volume is warm volume=dsk_eba53309bda7070b5e88 layers=32 extents=366 took=11.867938ms
+2026-12-27T19:24:57.227426Z  INFO virtax_storage::engine::engine: a layer's log was read back from this worker's disk layer=lyr_bde210a2b9b27c90b64e end=53351550976 batches=212106 from=53264191488 pushed=53288349696
+2026-12-27T19:24:57.227617Z  INFO virtax_storage::engine::engine: a volume is warm volume=dsk_19ae52e766a37891906d layers=32 extents=4726 took=34.991223ms
+2026-12-27T19:24:57.240001Z  INFO virtax_storage::engine::engine: a layer's log was read back from this worker's disk layer=lyr_163600390314d5c53550 end=67112960 batches=4363 from=4096 pushed=58621952
+2026-12-27T19:24:57.240266Z  INFO virtax_storage::engine::engine: a volume is warm volume=dsk_f665d86ea7e16219cf45 layers=32 extents=4598 took=47.639297ms
+2026-12-27T19:24:57.289793Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::blocks: attached volume=dsk_19ae52e766a37891906d pid=318 attachment=1798399497192423540
+2026-12-27T19:24:57.289808Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::link: a vmm attached a volume nothing was told of since this storage server started: it is told warm volume=dsk_19ae52e766a37891906d live=Some(LayerName("lyr_bde210a2b9b27c90b64e"))
+2026-12-27T19:24:57.290564Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::blocks: attached volume=dsk_f665d86ea7e16219cf45 pid=317 attachment=1798399497192423541
+2026-12-27T19:24:57.290578Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::link: a vmm attached a volume nothing was told of since this storage server started: it is told warm volume=dsk_f665d86ea7e16219cf45 live=Some(LayerName("lyr_163600390314d5c53550"))
+2026-12-27T19:24:57.290651Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::blocks: attached volume=dsk_eba53309bda7070b5e88 pid=319 attachment=1798399497192423542
+2026-12-27T19:24:57.290663Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::link: a vmm attached a volume nothing was told of since this storage server started: it is told warm volume=dsk_eba53309bda7070b5e88 live=Some(LayerName("lyr_86b1ee7bb8b41adea3b8"))
+2026-12-27T19:24:57.291039Z  INFO virtax_storage::blocks: the vmm connected volume=dsk_f665d86ea7e1
+== /run/raise/net.txt
+raise-net: 48 keys of virtax' tables are as they were, 0 of the list were gone, and 0 wait for virtax (0 because the list and the crashed Linux do not say the same, 0 because what the crashed Linux had cannot be read)
+{"keys":{"different":0,"gone":0,"same":48,"unread":0,"why":null},"led":[{"away":0,"broken":0,"kept":849,"lost":null,"map":"worker: VIRTAX_FLOWS","no_room":0,"over":0,"unfit":0,"why":null},{"away":0,"broken":0,"kept":0,"lost":null,"map":"worker: VIRTAX_ANSWERS","no_room":0,"over":0,"unfit":0,"why":null},{"away":0,"broken":0,"kept":1,"lost":null,"map":"worker: VIRTAX_OPENED","no_room":0,"over":0,"unfit":0,"why":null},{"away":0,"broken":0,"kept":0,"lost":null,"map":"worker: VIRTAX_LEFT","no_room":0,"over":0,"unfit":0,"why":null},{"away":0,"broken":0,"kept":849,"lost":null,"map":"ingress: VIRTAX_ENTERED","no_room":0,"over":0,"unfit":0,"why":null},{"away":0,"broken":0,"kept":0,"lost":null,"map":"ingress: VIRTAX_FLOWS","no_room":0,"over":0,"unfit":0,"why":null}],"number":15,"opened":{"away":0,"broken":0,"not_a_machines":456,"other_kinds":0,"over":0,"put":1,"refused":0,"unfit":0,"why":null},"put":"/keep/raise/net.json","settings_refused":[],"steps_us":[["a Linux without a network of virtax",6],["the right list",28],["tables of the end",13474],["modules",36169],["module udp_tunnel",1342],["module ip6_udp_tunnel",450],["module geneve",477],["module dummy",275],["module veth",453],["module nfnetlink",477],["module nf_tables",2664],["module nf_defrag_ipv4",405],["module nf_defrag_ipv6",2022],["module nf_conntrack",4379],["module nf_conntrack_netlink",2164],["module nf_nat",663],["module nft_chain_nat",287],["module x_tables",623],["module nft_compat",354],["module nft_limit",306],["module nft_masq",292],["module sch_fq",416],["module libie_fwlog",343],["module libeth",302],["module libie_adminq",244],["module libie",217],["module gnss",383],["module libeth_xdp",485],["module ice",16013],["settings of every device",320],["room for connections",150],["connections of machines to the outside",1324],["connections of callers read",6887],["cards named",294386],["silence",1028],["settings",338],["waited for the machines' programs",0],["host and namespace",57345],["taps, programs and tables",156939],["cards up",2993],["silence ended",7936],["worker: opened",109027],["worker: taps",251321],["worker: waited for the cards",83],["worker: connections",675],["worker: routes, and closed",509],["worker: tables",1190],["ingress: opened",155771],["ingress: taps",0],["ingress: connections",473],["ingress: routes, and closed",580],["ingress: tables",35]],"taps":3,"us":579645}
+
+== /run/raise/steps.txt
+   940 ms the worker is told of 3 machines
+   940 ms this program's place among those that are ended when memory runs out: -999
+  1431 ms the server's own drives are there
+  1443 ms the storage server is started
+  1526 ms the network is there
+  1555 ms machine mch_c6a8fd9f9836a30d4a95 runs, and waits for its disks: boot
+  1555 ms machine mch_ecc268ad017384a90717 runs, and waits for its disks: boot
+  1555 ms machine mch_0666249de691c76c2a44 runs, and waits for its disks: boot
+  1573 ms machine mch_c6a8fd9f9836a30d4a95 goes on
+  1574 ms machine mch_ecc268ad017384a90717 goes on
+  1574 ms machine mch_0666249de691c76c2a44 goes on
+  1574 ms of this crash no machine is known to be the cause
+  1574 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+  1574 ms what the dead Linux died of is kept
+  1959 ms card 0000:00:14.0 (1022:790b) has no driver here and never had the bus in the dead Linux: nothing to forget
+  1959 ms card 0000:05:00.0 (1a03:2000) has no driver here and never had the bus in the dead Linux: nothing to forget
+  1959 ms card 0000:06:00.0 (1b21:0622) has no driver here: off the bus, reset, still off
+  1960 ms card 0000:07:00.0 (1002:13c0) cannot be reset: Not a tty (os error 25): it only shows a picture, so it stays off the bus and without a driver until the server is restarted
+  1960 ms card 0000:08:00.0 (1022:14de) has no driver here and never had the bus in the dead Linux: nothing to forget
+  1960 ms NOT PROTECTED: card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset
+  1960 ms NOT PROTECTED: 0000:07:00.0 has page tables of a kind that is not read yet
+
+== /run/raise/cards
+0000:01:00.0 8086:159b ice held
+0000:01:00.1 8086:159b ice held
+0000:02:00.0 144d:a80a nvme held
+0000:03:00.0 144d:a80a nvme held
+0000:06:00.0 1b21:0622 ahci held
+0000:07:00.0 1002:13c0 amdgpu free
+0000:07:00.2 1022:1649 ccp held
+0000:07:00.3 1022:15b6 xhci_hcd held
+0000:07:00.4 1022:15b7 xhci_hcd held
+

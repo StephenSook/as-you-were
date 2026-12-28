@@ -1,0 +1,4 @@
+test: 5 right
+n-10 10-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+n-10 10-panic {"clocks": "fit", "exchanges": 1486, "room_ms": 4.1, "before_hole": [5703.3, 5707.2], "after_hole": [5701.9, 5709.4], "hole_ms": 1614.9}
+n-10 10-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
