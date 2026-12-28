@@ -1,8 +1,10 @@
 import type { Recovery } from '../data/run.ts'
 import { shown } from './render.ts'
 
-const words: Record<Recovery['step'], string> = {
-  stop: 'The server crashes',
+// The first part is what is left of the crash when the last answer has come: until the server's other processors are told to stop.
+// The panic can have come before it, so this part is not named after the crash.
+export const words: Record<Recovery['step'], string> = {
+  stop: 'All processors stop',
   linux: 'Second Linux starts',
   told: 'virtax is told',
   drives: 'Drives return',
