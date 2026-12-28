@@ -48,9 +48,13 @@ precedence = "override"
 SPDX-FileCopyrightText = ["2026 Stephen Sookra", "2020 The Anybody Project Authors", "2022 The Instrument Sans Project Authors", "2020 The Martian Mono Project Authors"]
 SPDX-License-Identifier = "Apache-2.0 AND OFL-1.1"
 
-# Changes to virtax's core, with lines of it around them.
+# Changes to virtax's core, with lines of it around them. The two patches in results/outbound-reset are not here: they
+# change only tests of this repository.
 [[annotations]]
-path = "docs/hooks/*.patch"
+path = ["docs/hooks/*.patch", "tests/ci/chance-repairs/**", "tests/rounds/disk-broken/*.patch",
+        "results/disk-given-away/*.patch.txt", "results/disk-given-away/*.rs.txt", "results/disk-power/*.patch",
+        "results/disk-server-killed/*.patch", "results/restarted/**/*.patch", "results/signal/*.diff",
+        "results/silent-monitor-*/*.patch"]
 precedence = "override"
 SPDX-FileCopyrightText = ["2026 Azin Tech Operating Company B.V.", "2026 Stephen Sookra"]
 SPDX-License-Identifier = "PolyForm-Noncommercial-1.0.0 AND LicenseRef-Virtax-Small-Company-Exception"
