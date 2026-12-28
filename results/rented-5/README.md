@@ -45,5 +45,5 @@ What the page of the 100 does not show, this one does not show either: one serve
 
 - `python3 results/rented-4/count.py results/rented-5` counts the rounds from the files of this folder. It is the program of the 100 rounds and was public before the first of these. `counted.py` takes its numbers for this page, and `counted.txt` is what it prints.
 - In each round `raise-status-after.txt` is what `raise status` said after the crash, and `word.txt` is the word of the round.
-- In each round `raw.tar.xz` holds the large files, and `raw.txt` lists all of them with length and SHA-256: `python3 results/rented-4/raw.py unpack results/rented-5 <new folder>`.
-- `again.txt` is what both judges say today, from the files alone, and `second-count.txt` is what the third count prints.
+- In each round `raw.tar.xz` holds the large files, and `raw.txt` lists all of them with length and SHA-256: `python3 results/rented-5/raw.py unpack results/rented-5 <new folder>`.
+- `again.txt` is what both judges say today, from the files alone (`python3 results/rented-5/raw.py again`, with Linux and Go), and `second-count.txt` is what the third count prints.
