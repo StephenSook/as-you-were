@@ -2,8 +2,8 @@
 import { type Kernel, kernelLimit } from '../data/kernels.ts'
 import { escape, lineOf, linesOf } from '../data/link.ts'
 import { buildIn, releaseIn } from '../data/release.ts'
-import { isLong, isRun, type Run, type Said, type Session, type Tally, type Watched } from '../data/run.ts'
-import { apart, buildOf, crashOf, fourth, label, near, shown, wentOn } from '../stage/render.ts'
+import { type Control, isLong, isRun, type Run, type Said, type Session, type Tally, type Watched } from '../data/run.ts'
+import { apart, buildOf, crashOf, dayOf, fourth, label, mark, near, plainOf, shown, wentOn } from '../stage/render.ts'
 import { kubernetesHtml } from './kubernetes.ts'
 import { loadsHtml } from './loads.ts'
 import { movingHtml, type Pictures } from './moving.ts'
@@ -156,6 +156,10 @@ ${roundHtml(run.plain, run, repo)}
 </section>`
 }
 
+// Under the count of the headline: the same crash on virtax alone. The build takes no such series in which a machine went on.
+const besideHtml = (plain: Control, repo: string): string =>
+  `<p class="beside">${plainOf(plain)}, on ${dayOf(plain)}: <a href="${linesOf(repo, plain.went_on)}">${shown(plain.went_on.value)} of ${shown(plain.of.value)}</a>. Each time the machine was lost, and started again from its disk.</p>\n`
+
 export function evidenceHtml(e: Evidence): string {
   const sample = [...e.series, e.session].some((one) => one?.sample)
   // The long series of the release opens the page.
@@ -179,16 +183,18 @@ ${e.changed.map((file) => `<li><code>${escape(file)}</code></li>`).join('\n')}
   return `<main class="evidence"${sample ? ' data-sample' : ''}>
 ${sample ? '<p class="sample-flag">Sample data. Not a run.</p>' : ''}
 <header>
-<p class="name"><a href="../">As You Were</a></p>
+<p class="name"><a href="../">${mark}As You Were</a></p>
 <nav aria-label="On this page">
+<a href="../how/">How it works</a>
 <a href="#counts">Counts</a>
 <a href="#limits">Limits</a>
 <a href="#changes">Changes</a>
 <a href="../count/">Count a test on virtual servers</a>
+<a href="${escape(e.repo)}">Code</a>
 </nav>
 </header>
 <h1>${long ? `${wentOn(long).join(' ')}.` : e.session ? 'An open Postgres transaction committed after the panic.' : 'The proof'}</h1>
-<p class="lead">Each number in a table is a link. It leads to the line of the raw file that holds it.</p>
+${long && isRun(long) ? besideHtml(long.plain, e.repo) : ''}<p class="lead">Each number in a table is a link. It leads to the line of the raw file that holds it.</p>
 ${long ? `\n${loadsHtml(long, e.repo, releaseIn(e.limits) ?? 'none')}\n` : ''}${e.session ? `\n${sessionHtml(e.session, e.repo)}\n` : ''}${e.watched ? `\n${kubernetesHtml(e.watched, e.kubernetes, e.repo)}\n` : ''}
 <section>
 <h2 id="counts">What I counted</h2>
@@ -205,7 +211,7 @@ ${e.series.filter(isRun).map((run) => crash(run, e)).join('\n\n')}
 <dl class="needs">
 <div><dt>Kernel</dt><dd>${kernelLimit(e.kernels, ({ release, href }) => `<a href="${escape(href)}">${escape(release)}</a>`)}</dd></div>
 <div><dt>Memory</dt><dd>It is set aside at the start, which takes one restart.</dd></div>
-<div><dt>Secure Boot and AVIC</dt><dd>Both have to be off. virtax's installer switches AVIC on, and ours switches it off.</dd></div>
+<div><dt>Secure Boot and AVIC</dt><dd>Both have to be off. virtax's installer switches AVIC on, and mine switches it off.</dd></div>
 </dl>
 <ul>
 ${firstLimits(e.limits).map((said) => `<li>${words(said, e.file)}</li>`).join('\n')}

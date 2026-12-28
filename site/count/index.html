@@ -16,7 +16,14 @@
   </head>
   <body class="paper">
     <main class="evidence recount">
+      <div class="top">
       <p class="name"><a href="../"><svg viewBox="0 0 39 26" aria-hidden="true"><path fill="currentColor" d="M0 26 9 0h7L7 26zM11.5 26l9-26h7l-9 26zM23 26 32 0h7l-9 26z"/></svg>As You Were</a></p>
+      <nav aria-label="Other pages">
+        <a href="../how/">How it works</a>
+        <a href="../evidence/">The proof</a>
+        <a href="{repository}">Code</a>
+      </nav>
+      </div>
       <header>
         <h1>Did 100 crashes of two virtual servers lose a line?</h1> <!-- fact: hundred-held -->
         <svg class="wires" viewBox="0 0 316 140" aria-hidden="true">
@@ -47,6 +54,8 @@
         <button id="run">Check the recording</button>
         <p id="hint">Your browser loads <!--megabytes--> MB and looks for lines that are missing, repeated or out of order. Nothing is sent back.</p>
       </div>
+      <div id="counted">
+      <div id="outcome"><p id="result" role="status" aria-atomic="true"></p></div>
       <div id="board" hidden>
         <figure>
           <figcaption><span>Silence per crash</span><span id="readout"></span></figcaption> <!-- fact: hundred-held -->
@@ -65,7 +74,6 @@
           <div><dt>Machine starts</dt><dd id="starts"></dd></div>
         </dl>
       </div>
-      <div id="outcome"><p id="result" role="status" aria-atomic="true"></p></div>
       <details id="proof" hidden>
         <summary>SHA-256 of the unpacked originals</summary>
         <div class="hashes">
@@ -94,6 +102,7 @@
           <button id="restore">Restore the copy</button>
         </div>
       </section>
+      </div>
       <footer>
         <p>26 December 2026 &nbsp; <a href="{repository}/results/hundred/orders.txt">Build 56b716047fa7</a></p>
         <p>This count reads the caller's lines on two TCP connections and the panic times.</p>

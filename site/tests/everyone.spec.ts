@@ -60,7 +60,9 @@ for (const [width, height] of screens)
       }
       if (at.name === '#run') await rest(page)
     }
-    expect(stops[0]).toBe('crash')
+    // Only the ways to how it works and to the code stand before the button.
+    expect(stops.slice(0, 2)).toEqual(width >= 1100 ? ['how/', 'https://github.com/StephenSook/as-you-were'] : ['https://github.com/StephenSook/as-you-were', 'crash'])
+    expect(stops.indexOf('crash')).toBeLessThan(3)
     expect(stops.filter((name) => name.includes('/blob/'))).toHaveLength(events)
     expect(stops.filter((name) => name.startsWith('#at-'))).toHaveLength(steps)
     expect(stops).toContain('evidence/')
@@ -99,7 +101,7 @@ for (const [how, options] of [
   test(`${how} no page can be pushed sideways, at any width`, async ({ browser, baseURL }) => {
     const context = await browser.newContext({ baseURL, ...options })
     const page = await context.newPage()
-    for (const path of ['/', '/?run=one', '/?run=real', '/evidence/', '/count/']) {
+    for (const path of ['/', '/?run=one', '/?run=real', '/how/', '/evidence/', '/count/']) {
       await page.goto(path)
       for (const width of [1920, 1280, 768, 390, 360]) {
         await page.setViewportSize({ width, height: 800 })

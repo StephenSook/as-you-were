@@ -18,7 +18,7 @@ ROOT = HERE.parents[1]
 PICTURES = ROOT / "docs/pictures"
 NAMES = ("contrast", "commit", "silences", "answers", "console", "how")
 # Those that are drawn once more for a narrow screen.
-TWICE = ("contrast", "commit", "silences")
+TWICE = ("contrast", "commit", "how", "silences")
 # Made by a program of its own beside draw.py, wide and narrow. Only kubernetes has a PNG, and its own test looks at that.
 ELSEWHERE = ("moving", "two-seconds", "hundred", "hundred-strip", "hundred-real", "kubernetes")
 
@@ -111,9 +111,11 @@ def test_the_front_page_has_them():
     assert draw.put(readme, draw.make(SERIES, ROUND, CONTROLS, pngs=False)[1]) == readme
     for spoiled in (readme.replace(draw.MARKS[0], ""), readme.replace(draw.MARKS[0], "", 1), readme + "".join(draw.MARKS)):
         with pytest.raises(draw.Refused):
-            draw.put(spoiled, ["x", "y", "z"])
+            draw.put(spoiled, ["w", "x", "y", "z"])
     for name in NAMES:
         assert f"docs/pictures/{name}.svg" in readme or f"]({name}.svg)" in (PICTURES / "README.md").read_text(encoding="utf-8"), f"no way to {name}"
+    # The drawing of a comeback stands where the front page tells how it goes, and not behind a link alone.
+    assert 'src="docs/pictures/how.svg"' in readme.split("\n## How it works\n")[1].split("\n## ")[0]
     assert "](docs/pictures/README.md)" in readme, "the front page has no way to the other pictures"
     for name in TWICE:
         assert re.search(rf'<source media="\(max-width: \d+px\)" srcset="docs/pictures/{name}-narrow\.svg">\n<img alt="[^"]+" src="docs/pictures/{name}\.svg">', readme)

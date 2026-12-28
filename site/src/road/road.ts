@@ -99,7 +99,7 @@ ${stepsHtml(run, repo, all)}
 ${answers(run, run)}
 <p class="alone">${alone(run.plain)}</p>
 ${answers(run, run.plain)}
-<p class="mark-of">Each mark is one answer.${has.proof ? '<span class="ways"> <a href="evidence/">See the proof</a>, or <a href="count/">count a test on virtual servers</a>.</span>' : ''}</p>
+<p class="mark-of">Each mark is one answer.${has.proof ? '<span class="ways"> <a href="evidence/">See the proof</a>, or <a href="how/">how it works</a>.</span><span class="ways"> <a href="count/">Count a test on virtual servers</a>.</span>' : ''}</p>
 </div>
 </section>`
 }

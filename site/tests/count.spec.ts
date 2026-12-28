@@ -58,6 +58,56 @@ test('the page says what happened before anything is loaded, and the answer come
   expect(wrong).toEqual([])
 })
 
+for (const [width, height] of [[1440, 900], [768, 1024], [414, 896], [390, 844]] as const)
+  test(`at ${width} x ${height} the answer stands over the bars, in the window in which the button was pressed`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await counted(page)
+    expect(await page.evaluate(() => scrollY)).toBe(0)
+    await expect(verdict(page)).toBeInViewport({ ratio: 1 })
+    const [answer, board] = await Promise.all(['#result', '#board'].map(async (part) => (await page.locator(part).boundingBox())!))
+    expect(answer!.y + answer!.height).toBeLessThanOrEqual(board!.y)
+    // It stays in sight down to the buttons that spoil a line, so that what the page finds can be read where it was asked.
+    await page.locator('#restore').scrollIntoViewIfNeeded()
+    await expect(verdict(page)).toBeInViewport({ ratio: 1 })
+    // Nothing that can be pressed lies under it.
+    for (const button of await page.locator('#spoil :is(button, input, select)').all()) {
+      await button.focus()
+      const free = await button.evaluate((el) => {
+        const { left, right, top, bottom } = el.getBoundingClientRect()
+        return el.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2))
+      })
+      expect.soft(free, (await button.textContent())!).toBe(true)
+    }
+    // And it does not go along over the end of the page.
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+    const foot = (await page.locator('main > footer').boundingBox())!
+    const last = (await verdict(page).boundingBox())!
+    expect(last.y + last.height).toBeLessThanOrEqual(Math.max(foot.y, 0) + 1)
+  })
+
+test('while the crashes are drawn the bars stay at their place, and the answer comes into the room over them', async ({ page }) => {
+  for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+    await page.setViewportSize({ width, height })
+    await page.goto('/count/')
+    await page.evaluate(() => {
+      const tops = new Set<number>()
+      Object.assign(window, { tops })
+      const look = (): void => {
+        const board = document.querySelector<HTMLElement>('#board')!
+        if (!board.hidden) tops.add(Math.round(board.getBoundingClientRect().top))
+        requestAnimationFrame(look)
+      }
+      look()
+    })
+    await page.getByRole('button', { name: 'Check the recording' }).click()
+    await expect(verdict(page)).toHaveText(good, { timeout: 20_000 })
+    await page.waitForTimeout(200)
+    const tops = await page.evaluate(() => [...(window as unknown as { tops: Set<number> }).tops])
+    expect(tops.length, String(width)).toBeGreaterThan(0)
+    expect(Math.max(...tops) - Math.min(...tops), `${width}: ${tops.join(', ')}`).toBeLessThanOrEqual(2)
+  }
+})
+
 test('every number on it is in what the other counter said, in the plan or in the size of the files', async ({ page }) => {
   await counted(page)
   const read = (path: string): string => readFileSync(join(repo, path), 'utf8').replace(/,(?=\d{3})/g, '')
@@ -97,7 +147,8 @@ test('the files are compared with the hashes in the repository, and each link le
   await counted(page)
   await page.locator('#proof summary').click()
   await expect(page.locator('.hashes code')).toHaveText([known.asks, known.asks, known.listens, known.listens, known.panics, known.panics])
-  const links = await page.locator('main a[href^="https"]').evaluateAll((all) => all.map((a) => a.getAttribute('href')!))
+  // The way to the front of the repository is on every page (code.spec.ts).
+  const links = await page.locator('main a[href^="https"]:not(nav a)').evaluateAll((all) => all.map((a) => a.getAttribute('href')!))
   expect(links.length).toBeGreaterThan(8)
   for (const link of links) {
     const [, kind, path] = /^https:\/\/github\.com\/[^/]+\/[^/]+\/(blob|tree)\/[0-9a-f]{40}\/(.+)$/.exec(link)!

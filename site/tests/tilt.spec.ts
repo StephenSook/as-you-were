@@ -75,7 +75,7 @@ for (const [width, height] of [[1280, 720], [768, 1024], [360, 740]] as const)
     await page.locator('.crash').click()
     await expect(async () => {
       await page.clock.runFor(200)
-      await expect(page.locator('.after')).toBeVisible({ timeout: 50 })
+      await expect(page.locator('.stage[data-played]')).toBeAttached({ timeout: 50 })
     }).toPass({ timeout: 25_000, intervals: [0] })
     let lifted = 0
     const over = new Set<string>()

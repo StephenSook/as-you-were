@@ -5,6 +5,7 @@
   "type": "module",
   "license": "Apache-2.0",
   "repository": "https://github.com/StephenSook/as-you-were",
+  "homepage": "https://stephensook.github.io/as-you-were/",
   "engines": {
     "node": ">=22.18"
   },
@@ -16,6 +17,7 @@
     "dev": "vite",
     "build": "node scripts/tokens.ts --check && node scripts/build-run.ts && npm run data:hundred && vite build",
     "build:sample": "node scripts/tokens.ts --check && node scripts/build-run.ts --sample && npm run data:hundred && vite build",
+    "share": "node scripts/share.ts",
     "publish-check": "node scripts/publish-check.ts dist",
     "check": "tsc --noEmit",
     "test": "playwright test"

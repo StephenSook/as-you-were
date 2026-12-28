@@ -90,7 +90,7 @@ test('its link leads to the limits, and there the three things that a server nee
   await expect(needs.locator('dd')).toHaveText([
     kernelLimit(kernels),
     'It is set aside at the start, which takes one restart.',
-    "Both have to be off. virtax's installer switches AVIC on, and ours switches it off.",
+    "Both have to be off. virtax's installer switches AVIC on, and mine switches it off.",
   ])
   for (const need of await needs.all()) await expect(need).toBeInViewport({ ratio: 1 })
   const tops = await needs.evaluateAll((all) => all.map((one) => one.getBoundingClientRect().top))

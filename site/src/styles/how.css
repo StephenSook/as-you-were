@@ -1,0 +1,165 @@
+/* The page that says how it works: the drawing, and one crash as a list of steps on one scale of time. */
+/* The drawing has an edge of the page's own colour around it. It is cut off here, so that its words begin where the others do. */
+.how .drawn {
+  margin: 0;
+  overflow: hidden;
+}
+
+.how .drawn img {
+  width: 108.7%;
+  max-width: none;
+  margin-left: -4.35%;
+}
+
+@media (max-width: 640px) {
+  .how .drawn img {
+    width: 111.1%;
+    margin-left: -5.55%;
+  }
+}
+
+.how #steps > h2 + p {
+  margin-bottom: var(--s-24);
+}
+
+/* What the silence begins with, and what ends it. */
+.how .edge {
+  padding: var(--s-16) var(--s-24);
+  color: var(--ink);
+}
+
+.how .edge p {
+  max-width: none;
+}
+
+.how .edge.crash {
+  background: var(--coral);
+}
+
+.how .edge.back {
+  background: var(--teal);
+  font-weight: 600;
+}
+
+/* One line goes down from the crash through all steps, and one goes down to the answer: every bar lies between the two. */
+.how .steps {
+  --pad: var(--s-24);
+  border-inline: 4px solid var(--coral);
+  border-right-color: var(--teal);
+}
+
+.evidence.how .steps li {
+  display: grid;
+  grid-template: auto auto auto / minmax(0, 1fr) auto;
+  column-gap: var(--s-24);
+  max-width: none;
+  margin: 0;
+  padding: var(--s-16) 0;
+  list-style: none;
+}
+
+.how .steps li + li {
+  border-top: 1px solid var(--fog);
+}
+
+.how .steps li > :not(.bar) {
+  margin-inline: var(--pad);
+}
+
+.how .steps h3 {
+  margin-block: 0;
+  font: 700 20px/28px var(--type-text);
+}
+
+.how .ms {
+  font: 700 20px/28px var(--type-text);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* The whole width is the silence. */
+.how .bar {
+  grid-column: 1 / -1;
+  height: 14px;
+  margin: var(--s-8) 0 var(--s-12) var(--from);
+  width: max(3px, calc(var(--to) - var(--from)));
+  background: var(--ink);
+}
+
+.how [data-step='answer'] .bar {
+  margin-left: auto;
+}
+
+.how .does {
+  grid-column: 1 / -1;
+}
+
+.how .ways {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--s-24);
+  max-width: none;
+  font: var(--type-label) var(--type-text);
+}
+
+.how .ways a {
+  padding-block: 6px;
+}
+
+.how .ways code {
+  font-size: 13px;
+}
+
+.how .raw {
+  margin-left: auto;
+}
+
+.how .clocks {
+  margin-top: var(--s-16);
+  font: 500 16px/25px var(--type-text);
+}
+
+@media (min-width: 1000px) {
+  /* What it does and its code stand beside each other. */
+  .evidence.how .steps li {
+    grid-template: auto auto / 300px minmax(0, 1fr) auto;
+  }
+
+  .how .steps .bar {
+    grid-row: 1;
+  }
+
+  .how .steps h3 {
+    grid-area: 2 / 1;
+  }
+
+  .how .steps .does {
+    grid-area: 2 / 2;
+    margin-inline: 0;
+  }
+
+  .how .steps .ms {
+    grid-area: 2 / 3;
+  }
+
+  .how .steps .ways {
+    grid-column: 2 / -1;
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .how .steps {
+    --pad: var(--s-12);
+  }
+
+  .how .edge {
+    padding-inline: var(--s-16);
+  }
+
+  .how .raw {
+    margin-left: 0;
+  }
+}

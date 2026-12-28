@@ -251,6 +251,13 @@
   white-space: nowrap;
 }
 
+/* Room for a finger around the word. */
+.about a {
+  display: inline-block;
+  margin: -6px -10px -2px 0;
+  padding: 6px 10px 2px;
+}
+
 /* The count of the long series. Only a wide screen has room for it, across from the name. */
 .also {
   position: absolute;
@@ -287,7 +294,8 @@
 }
 
 @media (max-width: 1099px) {
-  .also {
+  .also,
+  .about .how {
     display: none;
   }
 }
@@ -314,6 +322,10 @@
 
   .about > span {
     display: block;
+  }
+
+  .about a {
+    margin: -4px 0 -4px -10px;
   }
 
   /* It leaves the notes beside it a gap that can be seen. */
@@ -512,8 +524,8 @@
 }
 
 /* Without scripts nothing can replay, so the button is not offered. */
-html:not(.js) .crash,
-.stage[data-played] .crash {
+html:not(.js) :is(.crash, .again),
+.stage:is([data-told], [data-played]) .crash {
   display: none;
 }
 
@@ -568,13 +580,42 @@ html:not(.js) .act .kernel,
   display: none;
 }
 
+/* The result, and beside it the button that plays the crash again. */
 .after {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: var(--s-24);
+  align-items: center;
   font-family: var(--type-display);
   font-weight: 900;
   font-stretch: 92%;
-  font-size: min(40px, 3.6vw);
+  font-size: min(34px, 3vw);
   line-height: 1;
   white-space: nowrap;
+}
+
+.js .after {
+  text-align: left;
+}
+
+.after br {
+  display: none;
+}
+
+/* As the one beside a moment that is held by hand (tape.css). */
+.again {
+  min-height: 44px;
+  padding: 0 var(--s-16);
+  border: 2px solid;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: 600 15px / 18px var(--type-text);
+  cursor: pointer;
+}
+
+.again:hover {
+  background: var(--server);
 }
 
 .after .alone {
@@ -592,11 +633,14 @@ html:not(.js) .act .kernel,
   margin-left: 0;
 }
 
-@media (max-width: 1099px) {
+/* The second button needs its room beside the result. */
+@media (max-width: 1279px) {
   .after .spare {
     display: none;
   }
+}
 
+@media (max-width: 1099px) {
   .act .kernel {
     display: none;
   }
@@ -638,19 +682,19 @@ html:not(.js) .act .kernel,
 /* The result leaves room beside it for the second button, and that one keeps clear of the way down. */
 @media (min-width: 1100px) {
   .after {
-    font-size: min(40px, 2.8vw);
+    font-size: min(34px, 2.3vw);
   }
 }
 
-/* The first server still lies there, with the cracks around it. The result then stands on the slab of the button. */
-.stage:has([data-hit]:not([data-full])) .after {
-  padding: 8px var(--s-24) 7px;
+/* It stands on the slab of the button: the first server can still lie there, with the cracks around it. */
+.js .after {
+  padding: 8px var(--s-16) 7px var(--s-24);
   border-radius: var(--shape-button);
   background: var(--ink);
   color: var(--frost);
 }
 
-.js .stage:not([data-played]) .after {
+.js .stage:not([data-told]) .after {
   display: none;
 }
 
@@ -752,6 +796,11 @@ html:not(.js) .act .kernel,
     margin-top: var(--s-16);
   }
 
+  .about a {
+    margin-right: -8px;
+    padding-right: 8px;
+  }
+
   .stage h1 {
     font-size: min(36px, 9.2vw);
     line-height: 1.02;
@@ -780,12 +829,12 @@ html:not(.js) .act .kernel,
 
   .after {
     font-stretch: 72%;
-    font-size: min(30px, 7.4vw);
+    font-size: min(30px, 3.7vw);
   }
 
   .after .alone {
     margin-top: 0;
-    font-size: min(15px, 3.8vw);
+    font-size: 15px;
   }
 
   /* Room for a finger. */
@@ -820,25 +869,48 @@ html:not(.js) .act .kernel,
     font-size: clamp(14px, 4.2vw, 16px);
   }
 
+  /* The result has two rows here, and so have the words of the button. */
   .after {
-    font-stretch: 58%;
-    font-size: min(30px, 6.7vw);
-    word-spacing: 0.06em;
+    column-gap: var(--s-8);
+    font-size: min(24px, 5.4vw);
   }
 
-  /* "The work went on in 100 of 100 crashes." */
-  .after.long {
-    font-size: min(30px, 5.8vw);
+  /* "24 of 24 machines went on," beside "three again". */
+  .stage:not([data-servers='1']) .after {
+    font-size: min(22px, 5vw);
+  }
+
+  .after br {
+    display: inline;
+  }
+
+  .after .version {
+    display: none;
+  }
+
+  .after .alone {
+    font-size: min(14px, 3.7vw);
+    line-height: 24px;
+  }
+
+  .again {
+    padding-inline: var(--s-8);
+    font-size: 14px;
+    line-height: 17px;
+  }
+
+  /* Higher than the button that it follows. */
+  .js .stage[data-told] .act {
+    grid-template-rows: 82px var(--second);
   }
 
   /* Low, for the line under it has one row more than before the press. The link has its own room below. */
-  .stage:has([data-hit]:not([data-full])) .after {
-    margin-top: 2px;
-    padding: 7px var(--s-12) 1px;
+  .js .after {
+    padding: 5px var(--s-8) 0 var(--s-12);
   }
 
   .after a {
-    padding-block: 6px;
+    padding-block: 2px;
   }
 
   /* The line takes the room beside the way down, or it is too high. */
@@ -851,7 +923,7 @@ html:not(.js) .act .kernel,
   }
 
   .about {
-    font-size: 14px;
+    font-size: 13px;
     letter-spacing: -0.01em;
   }
 
@@ -859,15 +931,34 @@ html:not(.js) .act .kernel,
     display: none;
   }
 
+  .about a {
+    padding-left: 6px;
+  }
+
   .other {
     font-size: 14px;
   }
 }
 
+@media (max-width: 640px) and (min-height: 741px) {
+  .js .stage[data-told] .act {
+    bottom: 80px;
+  }
+}
+
 /* A narrow phone: the name gets smaller. */
 @media (max-width: 380px) {
+  .again {
+    padding-inline: 5px;
+    font-size: 13px;
+  }
+
   .name {
     font-size: 16px;
+  }
+
+  .about {
+    font-size: 12px;
   }
 
   .mark {
@@ -937,8 +1028,21 @@ html:not(.js) .act .kernel,
 }
 
 @media (max-width: 340px) {
+  .stage {
+    padding-inline: var(--s-12);
+  }
+
+  .about a {
+    margin-right: -4px;
+    padding-right: 4px;
+  }
+
   .act {
     bottom: 74px;
+  }
+
+  .js .after {
+    padding-inline: 10px 6px;
   }
 
   /* The whole width, or there are five lines and the first one lies on the servers. */
@@ -954,10 +1058,6 @@ html:not(.js) .act .kernel,
   .mark {
     height: 12px;
     margin-right: 6px;
-  }
-
-  .about {
-    font-size: 12px;
   }
 
   .label {

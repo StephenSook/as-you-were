@@ -1,6 +1,6 @@
 # Pictures
 
-Made by `python3 tests/pictures/draw.py results/rented-2 --plain results/rented-controls-2`, and not by hand. Each is there as SVG and, for posts, as PNG. `contrast`, `commit` and `silences` are there a second time for narrow screens: [`contrast-narrow.svg`](contrast-narrow.svg), [`commit-narrow.svg`](commit-narrow.svg) and [`silences-narrow.svg`](silences-narrow.svg). They say the same in shorter small print.
+Made by `python3 tests/pictures/draw.py results/rented-2 --plain results/rented-controls-2`, and not by hand. Each is there as SVG and, for posts, as PNG. `contrast`, `commit`, `how` and `silences` are there a second time for narrow screens: [`contrast-narrow.svg`](contrast-narrow.svg), [`commit-narrow.svg`](commit-narrow.svg), [`how-narrow.svg`](how-narrow.svg) and [`silences-narrow.svg`](silences-narrow.svg). They say the same in shorter small print.
 
 ## contrast
 
@@ -69,7 +69,7 @@ From `results/rented-2/b-1/console.txt`.
 
 ![how, told in words below](how.svg)
 
-A drawing in three columns: before, the panic, after. On top a caller has one connection to the server through all three, with a pause at the panic. In the middle the server's Linux runs virtax while a second Linux waits, then it panics and jumps, then the second Linux runs virtax. Below, one band of memory with the machines in it goes through all three.
+A drawing in three parts: before, the panic, after. A caller has one connection to the server through all three, with a pause at the panic. The server's Linux runs virtax while a second Linux waits, then it panics and jumps, then the second Linux runs virtax. One band of memory with the machines in it goes through all three.
 
 From [`docs/DESIGN.md`](../DESIGN.md). The program looks for the code of each step before it draws.
 

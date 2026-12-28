@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Counted, Session, Tally } from '../src/data/run.ts'
+import { dayOf } from '../src/stage/render.ts'
 import { expect, shown, test } from './serve.ts'
 
 const repo = join(import.meta.dirname, '..', '..')
@@ -169,6 +170,17 @@ test('the page begins with what is proved, and leads to the counts, the limits a
   const { went_on, of } = run('real-hundred')
   await expect(page.locator('h1')).toHaveText(`${shown(went_on.value)} of ${shown(of.value)} crashes of a real server: the machine went on.`)
   // The font would push the colon into the r before it. Each r has the same room, whatever comes after it.
+  // Under it, in the same window, how the same crash went on virtax alone, with the lines that count it.
+  const { plain } = run('real-hundred')
+  const beside = page.locator('h1 + .beside')
+  await expect(beside).toHaveText(`virtax ${plain.version.replace('vx ', 'v')} alone, on ${dayOf(plain)}: ${shown(plain.went_on.value)} of ${shown(plain.of.value)}. Each time the machine was lost, and started again from its disk.`)
+  await expect(beside.locator('a')).toHaveText(`${shown(plain.went_on.value)} of ${shown(plain.of.value)}`)
+  await expect(beside.locator('a')).toHaveAttribute('href', new RegExp(`/blob/${plain.went_on.kept}/${plain.went_on.path}#L${plain.went_on.line}(-L\\d+)?$`))
+  for (const [width, height] of [[1440, 900], [1280, 720], [390, 844], [320, 568]] as const) {
+    await page.setViewportSize({ width, height })
+    await expect(beside, `at ${width}`).toBeInViewport({ ratio: 1 })
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
   const room = await page.locator('h1').evaluate((h1) => {
     const text = h1.firstChild as Text
     return [...text.data.matchAll(/r/g)].map(({ index }) => {
@@ -181,14 +193,18 @@ test('the page begins with what is proved, and leads to the counts, the limits a
   expect(room.length).toBeGreaterThan(2)
   expect(new Set(room).size).toBe(1)
   await expect(page.locator('main section').first()).toHaveAttribute('id', 'real-hundred')
+  // The name has the mark of the first page.
+  const [sign, front] = [page.locator('header .name svg'), await (await page.request.get('/')).text()]
+  await expect(sign).toBeVisible()
+  expect(front).toContain(`d="${await sign.locator('path').getAttribute('d')}"`)
   const ways = page.locator('header nav a')
-  await expect(ways).toHaveText(['Counts', 'Limits', 'Changes', 'Count a test on virtual servers'])
+  await expect(ways).toHaveText(['How it works', 'Counts', 'Limits', 'Changes', 'Count a test on virtual servers', 'Code'])
   for (const name of ['Counts', 'Limits', 'Changes']) {
     const way = ways.filter({ hasText: name })
     await way.click()
     await expect(page.locator((await way.getAttribute('href'))!)).toBeInViewport()
   }
-  await expect(ways.last()).toHaveAttribute('href', '../count/')
+  await expect(ways.nth(4)).toHaveAttribute('href', '../count/')
 
   // The first limits can be read without opening the list, and each is a sentence of the file.
   const first = await page.locator('section:has(> #limits) > ul > li').allTextContents()

@@ -147,8 +147,17 @@ html:not(.js) .tape input,
     linear-gradient(var(--frost), var(--frost)) 50% calc(100% - var(--mid) + var(--over) / 2) / 3px var(--over) no-repeat;
 }
 
+/* Its box begins in the middle of the words beside the bars, so the ring goes around the slab. Where the system has colours of its own,
+   the box has a ring too. */
 .tape input:focus-visible {
-  border-radius: var(--shape-button);
+  outline-color: transparent;
+  box-shadow: none;
+}
+
+.tape:has(input:focus-visible) {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px var(--frost);
 }
 
 /* What holds at the moment at which the hand has stopped the run. It takes the place of the result. */

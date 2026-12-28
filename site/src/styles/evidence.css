@@ -36,8 +36,14 @@
   text-decoration: none;
 }
 
+.evidence .name svg {
+  width: 28px;
+  margin-right: var(--s-8);
+  vertical-align: -2px;
+}
+
 /* The name, and across from it the ways to what stands far down. */
-.evidence > header:has(nav) {
+.evidence > :has(> nav) {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -76,6 +82,23 @@
   font-stretch: 62%;
   line-height: 0.95;
   text-wrap: balance;
+}
+
+/* The other side of the headline, in the letters of a headline too. */
+.evidence .beside {
+  max-width: none;
+  margin-bottom: var(--s-16);
+  font-family: var(--type-display);
+  font-kerning: none; /* As in the headline: the colon comes too near to the r. */
+  font-weight: var(--type-headline-weight);
+  font-stretch: var(--type-headline-width);
+  font-size: clamp(21px, 2.6vw, 34px);
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+.evidence .beside a {
+  white-space: nowrap;
 }
 
 .evidence h2 {
