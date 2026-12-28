@@ -199,6 +199,8 @@ jobs:
       - run: python3 tests/ci/named.py
       - run: python3 tests/ci/jump.py --check
       - run: python3 -B tests/ci/test_jump.py
+      - run: python3 tests/ci/anchors.py
+      - run: python3 -B tests/ci/test_anchors.py
       - run: python3 -B tests/ci/test_one_crash.py
       - run: python3 tests/ci/theirs.py
       - run: python3 -B tests/ci/test_theirs.py

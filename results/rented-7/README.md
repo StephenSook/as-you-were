@@ -23,7 +23,7 @@ Then the same test with this switched off: **the machine and both connections we
 
 After each crash a program took 8 GiB of the second Linux's memory, filled it, and looked at all of it again and again for five minutes. In 276 looks no byte was wrong. <!-- fact: rented-7-row-looks --> The 80 MiB that the machine itself looks at had no wrong page either. At least 5,234 MiB of the 8 GiB had been the dead Linux's memory. <!-- not a result: calculated in before.md -->
 
-**It cannot see the first 10 seconds or so after each panic,** and it does not look at the rest of the memory.
+**It cannot see the first 23 seconds or so after each panic,** and it does not look at the rest of the memory. The program started 9 to 10 seconds after the panic. It needed 13 more to fill the memory and to note what stands there, and what it notes then it takes for right. <!-- not a result: `whole` in row/rounds.jsonl, and the second line of each row/servermem-N.txt --> `before.md` says 10 seconds, and so did this page until 28 December. That left out the filling.
 
 ## The devices, which stopped the series before
 
