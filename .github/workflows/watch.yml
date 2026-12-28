@@ -2,7 +2,10 @@ name: watch
 
 on:
   schedule:
-    - cron: '7,27,47 * * * *'
+    # Once an hour, at an odd minute. This asked for three runs an hour before, and GitHub began 3 in the 20 hours from 27 December 2026,
+    # 23:17 UTC. When it is busy it begins scheduled runs late or drops them, most of all at the start of an hour. Asking less often, at a
+    # minute that few others ask for, may help, and that is not shown yet. So a scheduled run is no promise that somebody looks each hour.
+    - cron: '37 * * * *'
   workflow_dispatch:
     inputs:
       plant:

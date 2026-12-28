@@ -197,8 +197,9 @@ class Public(unittest.TestCase):
         self.assertEqual(watch.API, 'https://api.github.com/repos/StephenSook/as-you-were/actions/workflows')
         self.assertEqual(watch.OEMBED, 'https://www.youtube.com/oembed')
         self.assertEqual(urlsplit(watch.PLANT.split()[1]).hostname, 'alarm.invalid')
-        self.assertEqual(watch.LIST.read_text().splitlines()[0],
-                         'page https://github.com/StephenSook/as-you-were As You Were')
+        self.assertEqual(watch.LIST.read_text().splitlines()[:2],
+                         ['page https://github.com/StephenSook/as-you-were As You Were',
+                          'page https://stephensook.github.io/as-you-were/ As You Were'])
 
 
 if __name__ == '__main__':

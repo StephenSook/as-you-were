@@ -3,7 +3,8 @@
 
 It reads virtax/ at the import commit that docs/VIRTAX-IMPORT.md names and at the commit given (HEAD without one). A test
 is a function with an attribute such as #[test] or #[tokio::test]. It is the same when its text is the same in the same
-crate, apart from spaces. It ends with 1 when a test of virtax is gone. It says nothing of how the tests end."""
+crate, apart from spaces. It ends with 1 when a test of virtax is gone, and with 2 when one of the two commits is not in
+this clone. It says nothing of how the tests end."""
 import re
 import subprocess
 import sys
@@ -17,6 +18,11 @@ TEST = re.compile(r'^([ \t]*)#\[(?:\w+::)*test\b[^\n]*\]\s*\n(?:[ \t]*(?:#\[|//)
 
 def git(root, *words, given=None):
     return subprocess.run(['git', '-C', str(root), *words], input=given, stdout=subprocess.PIPE, check=True).stdout
+
+
+def is_here(root, commit):
+    """A clone made with --depth does not have the commit in which virtax came in."""
+    return subprocess.run(['git', '-C', str(root), 'cat-file', '-e', f'{commit}^{{commit}}'], stderr=subprocess.DEVNULL).returncode == 0
 
 
 def tests(text):
@@ -49,7 +55,13 @@ def every(root, commit):
 def main(argv, root=ROOT):
     commit = argv[0] if argv else 'HEAD'
     page = (root / 'docs/VIRTAX-IMPORT.md').read_text(encoding='utf-8')
-    theirs = every(root, re.search(r'^Import commit: `([0-9a-f]{40})`', page, re.M)[1])
+    first = re.search(r'^Import commit: `([0-9a-f]{40})`', page, re.M)[1]
+    for one in (first, commit):
+        if not is_here(root, one):
+            shallow = git(root, 'rev-parse', '--is-shallow-repository').strip() == b'true'
+            print('theirs: this needs the full history: git fetch --unshallow' if shallow else f'theirs: there is no commit {one} here')
+            return 2
+    theirs = every(root, first)
     ours = every(root, commit)
     count, lines = Counter(), []
     for (where, test), copies in sorted(theirs.items()):

@@ -103,6 +103,17 @@ In the rounds that passed, the latest answer I recorded was 20.8 s after the cra
 
 [Tests on the release before I used it](../results/release-gates/README.md) and [the program that checks the figures](../tests/facts.py).
 
+### Results on branches of their own
+
+These are public and not in `results/` yet. Each page has its plan and its raw files beside it. The first three are with the build `16489dd1d84f`, a lab commit that is not published, and `on-0121` with `036859a4f`.
+
+| What was played | What came out | What to know with it |
+| --- | --- | --- |
+| [Eight crashes in a row](https://github.com/StephenSook/as-you-were/tree/suite/rented-8/results/rented-8) of a second rented server, no restart in between | The machine went on in 8 of 8 <!-- not a result: its own page and raw files are on that branch --> | Some hours before, in another test, one comeback of this same server with this same build had failed. The cause is not known. |
+| [virtax's own tests](https://github.com/StephenSook/as-you-were/tree/suite/virtax-suite/results/virtax-suite) in one machine, while its virtual server panics five times | 4,703 of 4,703 passed <!-- not a result: its own page and raw files are on that branch --> | With no panic 4,702 of 4,703 passed, so by the plan the result is **NOT THE SAME**. One run of each kind. <!-- not a result: its own page and raw files are on that branch --> |
+| [A language model answers](https://github.com/StephenSook/as-you-were/tree/suite/sentence-plan/results/sentence) while its virtual server panics | Round 1 **NOT AS EXPECTED**. Round 2 **WENT ON**, silent for 6.849 s <!-- not a result: its own page and raw files are on that branch --> | In round 1 the answer came to its end, but its silence had a second part of 2.075 s. By the plan every pause but one has to be shorter than 2 s. With virtax v0.1.19 alone the answer stopped in both rounds. <!-- not a result: its own page and raw files are on that branch --> |
+| [My changes on virtax v0.1.21](https://github.com/StephenSook/as-you-were/tree/suite/on-0121/results/on-0121), one virtual server | 3 of 3 passed <!-- not a result: its own page and raw files are on that branch --> | No round of virtax v0.1.21 alone was played beside them. |
+
 ## How long the machines and connections lasted
 
 **Virtual cluster.** When all three nodes panicked within one second, 24 of 24 machines went on with the build `59704e324c85`. With virtax alone, 0 of 24 did. The fourth server, with shared storage, stayed up. [The controls ran on another computer](TESTS.md#a-cluster-of-three). <!-- fact: three-59704e324-all-went-on, cluster-plain-old-went-on -->
