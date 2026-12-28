@@ -6,7 +6,7 @@ When the server's Linux crashes, a second Linux that waits in its memory takes o
 
 Then the same test with that last step switched off: **the machine and both connections were lost with the second crash,** as they have to be. <!-- fact: rented-8-control-lost -->
 
-**This does not mean that it always works.** Some hours before, in another test, one comeback of this same server with this same build failed, and its machines were lost ([below](#the-comeback-that-failed-before-this-series)).
+**This does not mean that it always works.** About 80 minutes before the first crash, in another test, one comeback of this same server with this same build failed, and its machines were lost ([below](#the-comeback-that-failed-before-this-series)).
 
 It is another server than the one of [`results/rented-7`](../rented-7/README.md), of the same kind. The build is the one that I want to hand in, commit `16489dd1d84f`.
 
@@ -43,7 +43,7 @@ After each crash a program took 8 GiB of the second Linux's memory, filled it, a
 
 ### The network card
 
-Its driver, `ice`, had broken one comeback of this same server some hours before (next part). So I looked for its lines in the kernel's log after each crash. <!-- not a result: counted in row/after-1-kernel.txt to after-8-kernel.txt -->
+Its driver, `ice`, had broken one comeback of this same server about 80 minutes before (next part). So I looked for its lines in the kernel's log after each crash. <!-- not a result: counted in row/after-1-kernel.txt to after-8-kernel.txt -->
 
 - Both ports of the card had their link after all eight crashes. In the comeback that failed there was an Oops, a fault inside the kernel, in the driver's functions `ice_flow_rem_entry` and `ice_fdir_release_flows` ([its console](https://github.com/StephenSook/as-you-were/blob/5f34867bd1b89223045cf92370d31498200f16eb/results/rented-cluster/real-1-server-3-console.txt)). In the eight logs here no line names `ice_flow` or `fdir`, and there is no Oops and no call trace.
 - "Failed to add generic LLDP Rx filter ... error: -5, falling back to specialized AQ control" stands there 16 times, once for each port after each crash. LLDP is how the card finds its neighbours. rented-7 has the same line 12 times, also twice after each crash.
