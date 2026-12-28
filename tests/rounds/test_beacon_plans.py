@@ -107,7 +107,7 @@ def test_the_table_of_the_crashes_and_the_one_of_the_loads_are_what_the_files_sa
     text = (PAGE / "README.md").read_text()
     lines = [line for line in made.splitlines() if re.match(r"\| \d+ \| \d\d:", line)]
     assert len(lines) == 10 and "\n".join(lines) in text
-    loads = [[cell.strip() for cell in line.strip("|").split("|")] for line in text.split("## The first crash is quick")[1].split("## The trial")[0].splitlines() if line.startswith("| [")]
+    loads = [[cell.strip() for cell in line.strip("|").split("|")] for line in text.split("## An observation, no result")[1].split("## The trial")[0].splitlines() if line.startswith("| [")]
     assert len(loads) == 8
     for where, build, load, silence, protected in loads:
         folder = PAGE / re.search(r"\]\((.+?)\)", where)[1]

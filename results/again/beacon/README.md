@@ -63,9 +63,9 @@ Each panic came in the second that its number gives. Anybody can ask the service
 
 That a round was named before it was due is our own word, with the time in `draws.jsonl`.
 
-## The first crash is quick when the computer is quiet
+## An observation, no result: the first crash on a quiet computer
 
-In the rows of the evening before, the first silence was 3.1 to 3.7 s, and we did not know why. Here it was 1.9 s. Beside the load of the computer under the server this fits:
+In the rows of the evening before, the first silence was 3.1 to 3.7 s, and we did not know why. In this one row of ten it was 1.9 s, and the computer under the server had little else to do. All rows beside the load of that computer:
 
 | Row | Build | Load at the first crash | First silence, the longer one, ms | Protected again after, s |
 |---|---|---|---|---|
@@ -78,7 +78,7 @@ In the rows of the evening before, the first silence was 3.1 to 3.7 s, and we di
 | [the second ten](../ten-joined/ten) | 0c6fcfa0f8 | 5.5 | 3,414 | 11.0 |
 | [`trial`](trial) | see below | 8.7 | 3,661 | 10.5 |
 
-It is no proof. We did not set the load on purpose, and the builds are not all the same.
+This does not show that the load is the cause. We did not set it on purpose, no plan had asked this question, and the builds are not all the same.
 
 ## The trial before
 
