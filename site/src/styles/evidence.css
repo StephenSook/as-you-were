@@ -84,6 +84,23 @@
   text-wrap: balance;
 }
 
+/* The other side of the headline, in the letters of a headline too. */
+.evidence .beside {
+  max-width: none;
+  margin-bottom: var(--s-16);
+  font-family: var(--type-display);
+  font-kerning: none; /* As in the headline: the colon comes too near to the r. */
+  font-weight: var(--type-headline-weight);
+  font-stretch: var(--type-headline-width);
+  font-size: clamp(21px, 2.6vw, 34px);
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+.evidence .beside a {
+  white-space: nowrap;
+}
+
 .evidence h2 {
   margin-block: var(--s-96) var(--s-16);
   font-size: clamp(30px, 4vw, 48px);

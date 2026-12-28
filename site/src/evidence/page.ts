@@ -2,8 +2,8 @@
 import { type Kernel, kernelLimit } from '../data/kernels.ts'
 import { escape, lineOf, linesOf } from '../data/link.ts'
 import { buildIn, releaseIn } from '../data/release.ts'
-import { isLong, isRun, type Run, type Said, type Session, type Tally, type Watched } from '../data/run.ts'
-import { apart, buildOf, crashOf, fourth, label, mark, near, shown, wentOn } from '../stage/render.ts'
+import { type Control, isLong, isRun, type Run, type Said, type Session, type Tally, type Watched } from '../data/run.ts'
+import { apart, buildOf, crashOf, dayOf, fourth, label, mark, near, plainOf, shown, wentOn } from '../stage/render.ts'
 import { kubernetesHtml } from './kubernetes.ts'
 import { loadsHtml } from './loads.ts'
 import { movingHtml, type Pictures } from './moving.ts'
@@ -156,6 +156,10 @@ ${roundHtml(run.plain, run, repo)}
 </section>`
 }
 
+// Under the count of the headline: the same crash on virtax alone. The build takes no such series in which a machine went on.
+const besideHtml = (plain: Control, repo: string): string =>
+  `<p class="beside">${plainOf(plain)}, on ${dayOf(plain)}: <a href="${linesOf(repo, plain.went_on)}">${shown(plain.went_on.value)} of ${shown(plain.of.value)}</a>. Each time the machine was lost, and started again from its disk.</p>\n`
+
 export function evidenceHtml(e: Evidence): string {
   const sample = [...e.series, e.session].some((one) => one?.sample)
   // The long series of the release opens the page.
@@ -190,7 +194,7 @@ ${sample ? '<p class="sample-flag">Sample data. Not a run.</p>' : ''}
 </nav>
 </header>
 <h1>${long ? `${wentOn(long).join(' ')}.` : e.session ? 'An open Postgres transaction committed after the panic.' : 'The proof'}</h1>
-<p class="lead">Each number in a table is a link. It leads to the line of the raw file that holds it.</p>
+${long && isRun(long) ? besideHtml(long.plain, e.repo) : ''}<p class="lead">Each number in a table is a link. It leads to the line of the raw file that holds it.</p>
 ${long ? `\n${loadsHtml(long, e.repo, releaseIn(e.limits) ?? 'none')}\n` : ''}${e.session ? `\n${sessionHtml(e.session, e.repo)}\n` : ''}${e.watched ? `\n${kubernetesHtml(e.watched, e.kubernetes, e.repo)}\n` : ''}
 <section>
 <h2 id="counts">What I counted</h2>
