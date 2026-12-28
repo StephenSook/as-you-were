@@ -17,7 +17,7 @@ I published the [plan](../results/rented-2/before.md) before I ordered any crash
 | [My build with a part missing](../results/rented-controls-2/README.md) | 0 of 2 <!-- fact: rented-controls-2-went-on-metal-59704e32-59704e32 --> | I left out the kept disk once and the record of the processors once. `raise status` warned me before both crashes. |
 | [Earlier build 35828c8be2ca](../results/rented-1/README.md) | 3 of 3 <!-- fact: rented-1-went-on-metal-35828c8b-35828c8b --> | One machine on the server. |
 
-My script stopped the [initial control](../results/rented-controls-2/README.md) before the order to crash. I ran it again with the same seed. The log shows both starts.
+My script stopped the [initial control](../results/rented-controls-2/README.md) before the order to crash. I ran it again with the same seed. The log shows both starts. My plan says of a control that ends because of my own script that it is not replaced. That page says why I played this one all the same: no order to crash had been written yet.
 
 The [front page](../README.md#on-a-real-server) counts writes confirmed before the kernel reported the panic. The [independent count](../tests/second-count/README.md) compares the final file length with the blocks expected for the whole round. The counts agree on which machines went on.
 
@@ -33,7 +33,7 @@ My [third count](../results/rented-4/README.md#a-third-count-and-seven-rounds-th
 
 ### How I counted the crashes
 
-I published the [plan](../results/rented-2/before.md) before the first panic and show all six runs. Both builds used the same three seeds. With virtax alone I ordered the panic 4 to 7 s after the caller started. The judged machine wrote each number to disk and answered a caller on another server. <!-- fact: rented-controls-2-short-s -->
+I published the [plan](../results/rented-2/before.md) before the first panic and show all eight runs: three with my build, three with virtax alone and the same three seeds, and two with a part of mine left out. With virtax alone I ordered the panic 4 to 7 s after the caller started. The judged machine wrote each number to disk and answered a caller on another server. <!-- fact: rented-controls-2-short-s -->
 
 I left out the kept disk once and the processor record once. `raise status` warned me before both panics. The machine resumed in [0 of 2 controls](../results/rented-controls-2/README.md). <!-- fact: rented-controls-2-went-on-metal-59704e32-59704e32 -->
 
