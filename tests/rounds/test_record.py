@@ -1,6 +1,7 @@
 """Check a real transcript, then damage it and sign the changed bytes again."""
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -24,6 +25,7 @@ from witness import save
 ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "results/witness-checks"
 COUNTER = ROOT / "tests/hundred/count.py"
+THE_DAY, LEFT_OUT = ROOT / "results/again/beacon/day", "nobody here: its raw files are left out"
 
 
 def test_tamper(played, tmp_path, checker):
@@ -221,8 +223,26 @@ def of_a_run(run):
     return judged
 
 
+def of_the_day(run):
+    """The one row whose raw files are too large for the repository, so that nobody can count it again here. It names each file that the
+    counter needs by its hash, but for the machine's own one, which could not be fetched. Its page tells the loss, and says what is missing."""
+    needs = {"asks.txt", "asks.pcap", "listens.txt", "listens.pcap", "console-A.txt"}
+    named = re.findall(r"^[0-9a-f]{64} +\d+  (\S+)$", (run / "LEFT-OUT.txt").read_text(encoding="utf-8"), re.M)
+    own, second, stopped, left, page = ((run / name).read_text(encoding="utf-8") for name in ("own-count.txt", "second-count.txt", "stopped.txt", "left.txt", "README.md"))
+    assert needs <= set(named) and not [name for name in {*named, "numbers.txt", "numbers.txt.gz"} if (run / name).exists() or (run / f"{name}.xz").exists()]
+    assert left.startswith("the machine's file was not read: ") and second == "NOT COUNTED: FileNotFoundError: numbers.txt\n"
+    assert re.findall(r"^(asks|listens): HELD: [\d,]+ lines .* none missing, none twice", own, re.M) == ["asks", "listens"]
+    top = " ".join(page.split("## How it ended")[0].split())
+    assert "**This row was lost.**" in top and "The fault came at crash 1,083." in top and " ".join(stopped.split()) in top
+    assert "the loop's own says HELD, the second says NOT COUNTED: FileNotFoundError: numbers.txt" in top
+    assert "Without them a reader cannot repeat the counts." in page
+    return LEFT_OUT
+
+
 def of_a_loop(run):
     """Crashes one after the other have no case and no judge of a single round. Their counter says the same again."""
+    if run == THE_DAY:
+        return of_the_day(run)
     again = subprocess.run([sys.executable, "-I", str(COUNTER), str(run)], capture_output=True, text=True)
     assert again.stdout and again.stdout == (run / "second-count.txt").read_text(encoding="utf-8"), run
     return COUNTER.name
@@ -251,11 +271,25 @@ def of_all(results, checker):
     return judged
 
 
+def test_no_other_row_may_leave_out_its_raw_files(tmp_path):
+    """A copy of the day in another folder is not the day, and neither is a counted row that lost a raw file."""
+    copy = shutil.copytree(THE_DAY, tmp_path / "day")
+    ten = shutil.copytree(ROOT / "results/again/beacon/ten", tmp_path / "ten")
+    assert of_a_loop(ten) == COUNTER.name
+    (ten / "asks.txt.xz").unlink()
+    shutil.copyfile(THE_DAY / "LEFT-OUT.txt", ten / "LEFT-OUT.txt")
+    for run in (copy, ten):
+        with pytest.raises(AssertionError):
+            of_a_loop(run)
+
+
 def test_every_counted_verdict_is_ours(checker, tmp_path):
     """A folder of results says only what the present judge says too, or it is set aside."""
     results = ROOT / "results"
-    assert set(of_all(results, checker).values()) == {
-        "judge.py", "stock_judge.py", "cluster_judge.py", "both judges", "count.py"}
+    judged = of_all(results, checker)
+    assert set(judged.values()) == {
+        "judge.py", "stock_judge.py", "cluster_judge.py", "both judges", "count.py", LEFT_OUT}
+    assert [run for run, who in judged.items() if who == LEFT_OUT] == [THE_DAY]
     stock = stock_judge.unpacked(results / "stock", tmp_path)
     assert len(stock) > 5 and all(len(of_a_run(run)) == 4 for run in stock.values())
 
