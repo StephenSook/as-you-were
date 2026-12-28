@@ -216,7 +216,8 @@ With my build 35828c8be2ca the open sessions of psql, redis-cli and curl went on
 
 ## How it was tested
 
-I published the [plan](results/rented-2/before.md) before the first panic and show all six runs, with the same three seeds for both builds. The machine in the table wrote each number to disk and answered a caller on another server. Two judges, one in Python and one in Go, agreed on which machines resumed.
+I published the [plan](results/rented-2/before.md) before the first panic and show all six runs, with the same three seeds for both builds. The machine in the table wrote each number to disk and answered a caller on another server. Two judges, one in Python and one in Go, agreed on which machines resumed. Both are programs of mine.
+A [third count](results/rented-4/README.md#a-third-count-and-seven-rounds-that-it-does-not-decide), also mine and written apart from them, says of the 100 crashes that 93 went on, and leaves 7 undecided. <!-- not a result: second-count.txt, a count beside the judges -->
 
 I left out the kept disk once and the processor record once. `raise status` warned me before both panics. The machine resumed in [0 of 2 controls](results/rented-controls-2/README.md). <!-- fact: rented-controls-2-went-on-metal-59704e32-59704e32 -->
 
