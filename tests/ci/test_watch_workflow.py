@@ -51,7 +51,13 @@ class Workflow(unittest.TestCase):
             self.assertIn("if: steps.window.outputs.active == 'yes'", step)
 
     def test_schedule_access_and_plant(self):
-        self.assertIn("cron: '7,27,47 * * * *'", FLOW)
+        # One time an hour, and not at its start, where GitHub drops the most.
+        time, = re.findall(r"cron: '([^']+)'", FLOW)
+        minute, *rest = time.split()
+        self.assertRegex(minute, r'^\d+$')
+        self.assertEqual(rest, ['*'] * 4)
+        self.assertIn(int(minute), range(10, 55))
+        self.assertEqual(int(minute) % 2, 1)
         self.assertIn('workflow_dispatch:\n    inputs:\n      plant:', FLOW)
         self.assertIn('type: boolean\n        default: false', FLOW)
         self.assertIn('group: watch\n  cancel-in-progress: false', FLOW)
