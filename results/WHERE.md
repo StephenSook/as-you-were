@@ -5,7 +5,7 @@ This page says of each folder here whether its server was a real one or a virtua
 | Where | Folders |
 | --- | ---: |
 | [A real server](#a-real-server) | 11 |
-| [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 17 |
+| [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 18 |
 | [Virtual servers on test computers](#virtual-servers-on-test-computers) | 110 |
 | [No server at all](#no-server-at-all) | 12 |
 | [The files do not say](#the-files-do-not-say) | 10 |
@@ -39,6 +39,7 @@ The last column gives exact text to find in each linked file.
 | [`first-answer`](first-answer/) | Each start used a fresh virtual server on GitHub. | [README.md](first-answer/README.md) | `GitHub's public computers` |
 | [`github-ours`](github-ours/) | The GitHub job's crash log identifies QEMU. | [README.md](github-ours/README.md)<br>[console-1.txt](github-ours/job-1/console-1.txt) | `GitHub's public computers`<br>`QEMU` |
 | [`github-plain-0.1.21`](github-plain-0.1.21/) | The GitHub control's console identifies QEMU. | [README.md](github-plain-0.1.21/README.md)<br>[console-1.txt](github-plain-0.1.21/job-2/console-1.txt) | `public computers of GitHub`<br>`QEMU` |
+| [`github-plain-0.1.24`](github-plain-0.1.24/) | The GitHub control's console identifies QEMU. | [README.md](github-plain-0.1.24/README.md)<br>[console-1.txt](github-plain-0.1.24/job-2/console-1.txt) | `public computers of GitHub`<br>`QEMU` |
 | [`nested-answers`](nested-answers/) | A virtual server ran inside a GitHub virtual computer. | [README.md](nested-answers/README.md) | `GitHub's public computers` |
 | [`silent`](silent/) | The packet trace comes from job 10 of the GitHub series. | [README.md](silent/README.md)<br>[docs/NUMBERS.md](../docs/NUMBERS.md) | `ten-github-2.txt`<br>`Ten jobs on computers of GitHub` |
 | [`silent-before`](silent-before/) | The virtual server fell silent inside a GitHub job. | [README.md](silent-before/README.md) | `GitHub's public computers` |
