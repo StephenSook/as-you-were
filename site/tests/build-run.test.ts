@@ -754,7 +754,7 @@ test('the README and the page say the same of how often a machine went on', () =
   expect(differences(readme, facts, series, own)).toEqual([])
   expect(series.length).toBeGreaterThan(5)
   const { least, most } = (series.find(({ id }) => id === 'real') as Run).plain.anew!
-  expect(readme).toContain(`A new one got an answer after ${(least.ms / 1000).toFixed(0)} to ${(most.ms / 1000).toFixed(0)} s`)
+  expect(readme).toContain(`| A new connection: from the order to crash to its first answer | ${least.ms.toLocaleString('en-US')} to ${most.ms.toLocaleString('en-US')} ms `)
 
   // Each of these has to be found.
   const [three, jobs] = [series.find(({ id }) => id === 'three')!, series.find(({ id }) => id === 'public') as Tally]

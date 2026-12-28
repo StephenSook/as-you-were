@@ -135,7 +135,7 @@ test('the long series has a part of its own: each load with its count, and a bar
   await expect(part.locator('h2')).toHaveText(`${rounds.value} crashes of one real server`)
   await expect(part.locator('p').first()).toHaveText(`I crashed its Linux under two loads. The machine went on after ${rounds.value} of ${rounds.value} crashes. This was build ${version.split('+')[1]!}.`)
   await expect(part.locator('figcaption')).toHaveText(`One bar for each crash: how long its caller heard nothing, from ${shown(shortest.value)} to ${shown(loads!.longest.value)} ms. In ${over.value} of them it was more than 3 s. "${same.text}." The caller's own TCP asked again later.`)
-  await expect(part.locator('p').last()).toHaveText(`For crashes like these the true share is at least ${least.value}%, ${sure.text}. That holds for this server, this build and these loads. ${plan.text}. All rounds`)
+  await expect(part.locator('p').last()).toHaveText(`If the rounds are independent and each has the same chance, the true share for crashes like these is at least ${least.value}%, ${sure.text}. My rounds cannot show that they are: it was one server, under two loads. ${plan.text}. All rounds`)
   await expect(part.locator('table tbody tr')).toHaveText(each.map(({ name, words, went_on, of }) => `${name}: ${words.text}${went_on.value} of ${of.value}`))
   await expect(page.locator('tr[data-tally="real-hundred"] th')).toHaveText('One real server crashes under two loads, with my change')
   await expect(page.locator('tr[data-tally="real-hundred"] td').nth(2)).toHaveText(longest!.text)
@@ -182,7 +182,7 @@ test('the page begins with what is proved, and leads to the counts, the limits a
   expect(new Set(room).size).toBe(1)
   await expect(page.locator('main section').first()).toHaveAttribute('id', 'real-hundred')
   const ways = page.locator('header nav a')
-  await expect(ways).toHaveText(['Counts', 'Limits', 'Changes', 'Count it yourself'])
+  await expect(ways).toHaveText(['Counts', 'Limits', 'Changes', 'Count a test on virtual servers'])
   for (const name of ['Counts', 'Limits', 'Changes']) {
     const way = ways.filter({ hasText: name })
     await way.click()

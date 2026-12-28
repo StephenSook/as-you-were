@@ -202,6 +202,7 @@ jobs:
       - run: python3 -B tests/ci/test_one_crash.py
       - run: python3 tests/ci/theirs.py
       - run: python3 -B tests/ci/test_theirs.py
+      - run: python3 -B tests/ci/test_ran.py
       - run: python3 -B tests/ci/test_stranger.py
       - run: python3 -B tests/ci/test_served.py
       - run: python3 -B tests/ci/test_watch.py

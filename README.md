@@ -1,15 +1,17 @@
 # As You Were
 
-I made a rented virtax server's own Linux panic, the one under all its machines. **The virtual machine on it kept its memory, and a caller on another server got its next answer on the same TCP connection.**
+I made a rented virtax server's own Linux panic, the one under all its machines. **The virtual machine on it kept its memory, and a caller on another server got its next answer on the same TCP connection.** A second Linux, which was waiting in that server's own memory, took over and let the machine go on.
 
 [The website](https://stephensook.github.io/as-you-were/) replays one such crash at real speed, from its recording.
 
-**100 of 100.** With the release, commit `de53afe1b208` (not yet published as a package), that server's Linux then panicked [100 more times](results/rented-4/README.md), under four loads: idle, network traffic, disk writes, and six more machines. I ordered each panic. Before each I restarted the server and made new, small machines. The judged machine went on every time, and all 75,860 writes that it had confirmed were still on its disk. <!-- fact: rented-4-went-on-after-100, rented-4-confirmed-before-on-disk-metal-de53afe1-de53afe1 -->
-With 95% confidence <!-- not a result: the level of that interval --> the true share for crashes like these, on this server and with this build, is at least 96.3% ([how it is reckoned](results/rented-4/README.md)). The caller heard nothing for 1,842 to 3,535 ms. [The plan](results/rented-4/before.md) was public before the first of them. <!-- fact: rented-4-least-after-100, rented-4-silent-after-100 -->
+**100 of 100 on the rented server.** With the release, commit `de53afe1b208` (not yet published as a package), its Linux then panicked [100 more times](results/rented-4/README.md), under four loads: idle, network traffic, disk writes, and six more machines. I ordered each panic. Before each I restarted the server and made new, small machines. In each round two programs of mine, the judges, followed one machine, the judged one. It went on every time, as both say, and all 75,860 writes that it had confirmed when the panic showed on the server's console were still on its disk. <!-- fact: rented-4-went-on-after-100, rented-4-confirmed-before-on-disk-metal-de53afe1-de53afe1 --> My [third count](results/rented-4/README.md#a-third-count-and-seven-rounds-that-it-does-not-decide) of the same rounds says so of 93 and leaves 7 undecided. <!-- not a result: second-count.txt, a count beside the judges -->
+The caller heard nothing for 1,842 to 3,535 ms. [The plan](results/rented-4/before.md) was public before the first of these crashes. [What 100 of 100 can show, and what not](results/rented-4/README.md#what-100-of-100-can-show) <!-- fact: rented-4-went-on-after-100, rented-4-silent-after-100 -->
 
 Check the first of these crashes in four clicks: [the panic](https://github.com/StephenSook/as-you-were/blob/f3acbd55de671508f9f10b955ab347f07441e259/results/rented-4/h-001/console.txt#L4), [the machine's last answer before the silence](https://github.com/StephenSook/as-you-were/blob/f3acbd55de671508f9f10b955ab347f07441e259/results/rented-4/open/h-001/guest.jsonl#L318), [its next one 1,900 ms later, with the same `boot`](https://github.com/StephenSook/as-you-were/blob/f3acbd55de671508f9f10b955ab347f07441e259/results/rented-4/open/h-001/guest.jsonl#L319) and [the verdict](https://github.com/StephenSook/as-you-were/blob/f3acbd55de671508f9f10b955ab347f07441e259/results/rented-4/again.txt#L4). <!-- fact: rented-4-silence-h-001 -->
 
-A caller who only listens goes on too. In [100 crashes](results/hundred/README.md) of virtual servers, with an earlier build, `56b716047fa7`, one machine kept one start and the same two connections. On one of them the caller only listened. <!-- fact: hundred-held -->
+**Another test, on virtual servers: 100 crashes in a row.** One machine went through [100 crashes](results/hundred/README.md) of two virtual servers, and virtax moved it to the other server after each. With an earlier build, `56b716047fa7`, it kept one start and the same two connections. On one of them the caller only listened. <!-- fact: hundred-held -->
+
+**Which build.** The 100 crashes of the rented server and the Kubernetes test: the release, `de53afe1b208`. The moving picture, the comparison with virtax alone and the Postgres test on that server: `59704e324c85`, a build from before it. The 100 crashes in a row: `56b716047fa7`, also from before it. [All the others](docs/NUMBERS.md#which-build-each-one-is-from) <!-- fact: rented-4-went-on-after-100, hundred-held -->
 
 <picture>
 <source media="(max-width: 640px)" srcset="docs/pictures/moving-narrow.svg">
@@ -39,15 +41,16 @@ On virtual servers a small [Kubernetes](results/k3s/README.md) saw no change of 
 | --- | --- |
 | a minute | The lines at the top, and [the 100 crashes of the rented server](results/rented-4/README.md) <!-- not a result: a reading time and a link --> |
 | five minutes | [How it works](#how-it-works), with [its diagram](docs/pictures/how.svg) <!-- not a result: a reading time and links --> |
-| a quarter of an hour | [How I tested](#how-it-was-tested) and [what it cannot do](docs/LIMITS.md) <!-- not a result: a reading time and links --> |
-| no server | [Count crashes of the rented server again from their packets](#try-it), on any computer with Python <!-- not a result: a link --> |
+| a quarter of an hour | [How I tested](#how-it-was-tested) and [the limits to know first](docs/LIMITS.md#what-to-know-first) <!-- not a result: a reading time and links --> |
+| no server | [Count the 100 crashes of the rented server again](#try-it) from their saved files, on any computer with Python <!-- fact: rented-4-went-on-after-100 --> |
 
 ## On a real server
 
 | After the panic | [virtax v0.1.19 alone](results/rented-controls-2/README.md) | [As You Were, build 59704e324c85](results/rented-2/README.md) |
 | --- | --- | --- |
 | Machine went on | 0 of 3 crashes. It restarted from disk | 3 of 3 crashes <!-- fact: rented-controls-2-went-on-metal-plain-59704e32, rented-2-went-on-metal-59704e32-59704e32 --> |
-| Caller's connection | Lost. A new one got an answer after 65 to 68 s <!-- not a result: new_connection_ms of the three controls --> | Kept, and silent for [1,931, 2,029 and 2,019 ms](docs/NUMBERS.md#what-is-in-the-two-seconds-of-silence) <!-- not a result: rented-2-silence-b-1 to b-3 --> |
+| The open connection | Reset | Kept, and silent for [1,931, 2,029 and 2,019 ms](docs/NUMBERS.md#what-is-in-the-two-seconds-of-silence) <!-- fact: rented-2-silence-b-1, rented-2-silence-b-2, rented-2-silence-b-3 --> |
+| A new connection: from the order to crash to its first answer | 65,061 to 68,384 ms <!-- not a result: new_connection_ms of the three controls, held to their files by tests/rounds/test_readme.py --> | 2,533 to 2,535 ms <!-- fact: rented-2-new-b-3, rented-2-new-b-2 --> |
 | Confirmed writes found on disk | 0 of 1,044 | 920 of 920 <!-- fact: rented-controls-2-confirmed-before-on-disk-metal-plain-59704e32, rented-2-confirmed-before-on-disk-metal-59704e32-59704e32 --> |
 
 The controls with virtax alone ran beside this build, `59704e324c85`, the one before the release. On this server none ran beside the release.
@@ -129,7 +132,7 @@ I use virtax's guest kernel and first program unchanged. I use `vx` to create, m
 | Worker | [Takes back running machines](virtax/worker/bin/src/work/raised.rs) without starting them again. |
 | [`vx`](virtax/cli/src/machine.rs) | Asks the cluster before [`machine back --silent`](#limits). |
 
-Of virtax's own 5,270 Rust tests, 5,239 stand unchanged in my tree. I changed 31 and removed none. In the [public CI run of the release](https://github.com/StephenSook/as-you-were/actions/runs/51874273681) the `suite` jobs ran most of these tests on my build, and none failed. After you have [cloned the repository](#try-it), count them with `python3 tests/ci/theirs.py`. <!-- not a result: what tests/ci/theirs.py prints -->
+Of virtax's own 5,270 Rust tests, 5,239 stand unchanged in my tree. I changed 31 and removed none. In the [public CI run of the release](https://github.com/StephenSook/as-you-were/actions/runs/51874273681) the `suite` jobs ran 4,975 of the 5,270 on my build, and none failed. [The other 295](tests/ci/ran.txt) did not run there: virtax itself marks 234 as ignored, most because they need its kernel module or a prepared computer, 58 were not in that build, such as those for arm64, and I left out 3 that need a quiet computer. <!-- not a result: what tests/ci/ran.py read in the logs of that run --> After you have [cloned the repository](#try-it), count virtax's tests with `python3 tests/ci/theirs.py`. <!-- not a result: what tests/ci/theirs.py prints -->
 
 [Each call and what breaks without it](docs/VIRTAX-CALLS.md). Of [six proposed hooks](docs/HOOKS.md), I built [two as separate patches](docs/hooks) and [tried them](results/two-hooks/README.md) on one virtual server with virtax v0.1.19.
 
@@ -169,8 +172,8 @@ It was silent for 3.057 s at the longest. Both servers were virtual, on one comp
 <img alt="Two bars for each of 100 crashes, one for the connection that asks and one for the one that only listens: how long no line came. The longest are at crash 2, with 2.937 s and 3.057 s. Both connections stayed open." src="docs/pictures/hundred-strip.svg"> <!-- fact: hundred-held, hundred-asks-silent-s, hundred-listens-silent-s -->
 </picture>
 
-I crashed the **rented server** four times with [eight machines at once](results/rented-traps-1/README.md). Across those runs 32 of 32 machines resumed. Without a planted fault, 24 of 24 missed no hardware breakpoint. <!-- fact: rented-traps-1-went-on, rented-traps-1-whole -->
-With the release, [one more such crash](results/rented-traps-2/README.md): 8 of 8 resumed and missed none. <!-- fact: rented-traps-2-went-on, rented-traps-2-whole -->
+I crashed the **rented server** four times with [eight machines at once](results/rented-traps-1/README.md). Across those runs 32 of 32 machines resumed. In the three without a planted fault, 24 of 24 also caught every hardware breakpoint. <!-- fact: rented-traps-1-went-on, rented-traps-1-whole -->
+With the release, [one more such crash](results/rented-traps-2/README.md): 8 of 8 resumed and caught every one. <!-- fact: rented-traps-2-went-on, rented-traps-2-whole -->
 
 On [GitHub's virtual servers](results/github-ours/README.md), my earlier build `9f075e0ac7ff` kept the machine and connection after 21 of 22 judged crashes. Another 11 ended without a verdict. <!-- fact: ours-public-carried-on --> <!-- fact: ours-public-not-judged -->
 In the lost round the machine went on, but [the connection stopped answering](docs/TESTS.md#how-long-the-machines-and-connections-lasted) 19.7 s after the crash. I don't know why. I could have missed a later loss. <!-- fact: ours-public-lost, ours-public-lost-silent-after -->
@@ -270,9 +273,15 @@ Waiting for the drive may explain the slower writes. I [didn't measure that wait
 git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./try
 ```
 
-On x86-64 Linux with KVM. If something is missing, `./try` shows one line that installs QEMU and adds you to the group `kvm`, and asks before it runs that line: `Shall I run it now? [Y/n]`. Until my build is published, `./try` says so and runs only the half with virtax alone. The count below works now. [What it does and what it needs](docs/NUMBERS.md#try-it) | [On a boxd machine](docs/NUMBERS.md#on-a-boxd-machine) | [Install on your server](docs/INSTALL.md) | [Server console](docs/pictures/README.md#console)
+On x86-64 Linux with KVM. If something is missing, `./try` shows one line that installs QEMU and adds you to the group `kvm`, and asks before it runs that line: `Shall I run it now? [Y/n]`. Until my build is published, `./try` says so and runs only the half with virtax alone. The two counts below work now. [What it does and what it needs](docs/NUMBERS.md#try-it) | [On a boxd machine](docs/NUMBERS.md#on-a-boxd-machine) | [Install on your server](docs/INSTALL.md) | [Server console](docs/pictures/README.md#console)
 
-Without a server, count [crashes of the rented one](tests/second-count/README.md) again from their saved packets, on any computer with Python 3.12:
+Without a server, count crashes again from their saved files, on any computer with Python 3.12. First the 100 crashes of the rented server with the release, out of what both judges and my other checks wrote down: <!-- not a result: what the command counts -->
+
+```sh
+python3 results/rented-4/count.py
+```
+
+Then eight rounds from before the release, with a [third count](tests/second-count/README.md) that reads the saved packets and answers itself. Three are with my build `59704e324c85`, two with that build and a part left out, and three with virtax alone: <!-- not a result: what the command counts -->
 
 ```sh
 python3 tests/second-count/count.py --table

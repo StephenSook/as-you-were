@@ -19,15 +19,15 @@ I published the [plan](../results/rented-2/before.md) before I ordered any crash
 
 My script stopped the [initial control](../results/rented-controls-2/README.md) before the order to crash. I ran it again with the same seed. The log shows both starts. My plan says of a control that ends because of my own script that it is not replaced. That page says why I played this one all the same: no order to crash had been written yet.
 
-The [front page](../README.md#on-a-real-server) counts writes confirmed before the kernel reported the panic. The [independent count](../tests/second-count/README.md) compares the final file length with the blocks expected for the whole round. The counts agree on which machines went on.
+The [front page](../README.md#on-a-real-server) counts the writes that were confirmed when the panic showed on the server's console. The [independent count](../tests/second-count/README.md) compares the final file length with the blocks expected for the whole round. The counts agree on which machines went on.
 
 On a machine beside the judged one, an old connection [kept answering for ten minutes](../results/rented-2/README.md) after the crash in all three runs. It did so again in [the three runs](../results/rented-3/README.md) with the release. I did not count that machine. <!-- not a result: old.txt of the rounds in results/rented-2 and results/rented-3 -->
 
 ### A hundred crashes with the release
 
-The release then went through [100 more panics](../results/rented-4/README.md) of that server, under four loads: idle, network traffic, disk writes, and six more machines. [The plan](../results/rented-4/before.md) was public before the first one. The judged machine went on in 100 of 100. All 75,860 writes that it had confirmed before them were on the disk. The caller heard nothing for 1,842 to 3,535 ms. <!-- fact: rented-4-went-on-after-100, rented-4-confirmed-before-on-disk-metal-de53afe1-de53afe1, rented-4-silent-after-100 -->
+The release then went through [100 more panics](../results/rented-4/README.md) of that server, under four loads: idle, network traffic, disk writes, and six more machines. [The plan](../results/rented-4/before.md) was public before the first one. The judged machine went on in 100 of 100. All 75,860 writes that it had confirmed when the panic showed on the server's console were on the disk. The caller heard nothing for 1,842 to 3,535 ms. <!-- fact: rented-4-went-on-after-100, rented-4-confirmed-before-on-disk-metal-de53afe1-de53afe1, rented-4-silent-after-100 -->
 
-With 95% confidence <!-- not a result: the level of that interval --> the true share for such crashes is at least 96.3% (Clopper-Pearson, two-sided). <!-- fact: rented-4-least-after-100 --> That holds for this server, this build, these loads and panics that are ordered like these. I restarted the server before each panic and made new, small machines, so nothing here was old. No control with virtax alone ran beside the release. The three above ran beside the build before it.
+If the 100 rounds are independent and each has the same chance, the true share for such crashes is at least 96.3%, <!-- fact: rented-4-least-after-100 --> with 95% confidence (Clopper-Pearson, two-sided). <!-- not a result: the level of that interval --> The rounds cannot show that they are: it was one server, crashed again and again, under four loads. The bound is about this server, this build, these loads and panics that are ordered like these. I restarted the server before each panic and made new, small machines, so nothing here was old. No control with virtax alone ran beside the release. The three above ran beside the build before it.
 
 My [third count](../results/rented-4/README.md#a-third-count-and-seven-rounds-that-it-does-not-decide) says `WENT ON` for 93 of these rounds and `NOT KNOWN` for 7. It says of none that the machine began anew. <!-- not a result: second-count.txt, a count beside the judges -->
 
@@ -148,7 +148,7 @@ I also spoilt things on purpose, to see whether my own checks notice it: parts o
 
 ## Tests I kept from virtax
 
-Of virtax's own 5,270 Rust tests, 5,239 stand unchanged in my tree. I changed 31 and removed none. Count them in a clone with `python3 tests/ci/theirs.py`. <!-- not a result: what tests/ci/theirs.py prints -->
+Of virtax's own 5,270 Rust tests, 5,239 stand unchanged in my tree. I changed 31 and removed none. Count them in a clone with `python3 tests/ci/theirs.py`. <!-- not a result: what tests/ci/theirs.py prints --> In the public CI run of the release 4,975 of the 5,270 ran on my build, and none failed. [`ran.txt`](../tests/ci/ran.txt) names the other 295, each with its reason, and [`ran.py`](../tests/ci/ran.py) made it from the logs of the 25 `suite` jobs. <!-- not a result: what tests/ci/ran.py read in the logs of that run -->
 
 ## What N of N shows
 

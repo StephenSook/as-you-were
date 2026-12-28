@@ -1,10 +1,16 @@
 """What README.md shows of the real server is what the raw files say."""
+import json
 import re
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def lines(path):
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
 def rows(name):
@@ -30,3 +36,102 @@ def test_the_hundred_crashes_of_the_real_server_are_counted_again():
     again = subprocess.run([sys.executable, "-B", str(folder / "count.py"), str(folder)], capture_output=True, text=True, encoding="utf-8")
     kept = (folder / "counted.txt").read_text(encoding="utf-8")
     assert again.returncode == 0 and again.stdout == kept[:kept.index("FACT ")]
+
+
+def writes_of_the_hundred(root=ROOT / "results/rented-4"):
+    """How many writes the judged machine had confirmed when the line of the panic was seen, and over the whole rounds."""
+    early = every = 0
+    for number in range(1, 101):
+        judged = root / f"h-{number:03}/judged"
+        seen, = (e["data"]["seen_ms"] for e in lines(judged / f"{number}-panic/events.jsonl") if e["step"] == "panic")
+        said, = (row for row in lines(judged / "rounds.jsonl") if row["case"] == "panic")
+        with tarfile.open(root / f"h-{number:03}/raw.tar.xz", "r|xz") as archive:
+            answers = next(m for m in archive if m.name == f"judged/{number}-panic/guest.jsonl")
+            times = [json.loads(line)["t_ms"] for line in archive.extractfile(answers)]
+        assert len(times) == said["confirmed"] == said["on_disk"], number
+        early, every = early + sum(t <= seen for t in times), every + len(times)
+    return early, every
+
+
+def test_the_writes_of_the_hundred_crashes_are_counted_up_to_the_panic():
+    early, every = writes_of_the_hundred()
+    fact = json.loads((ROOT / "results/facts.json").read_text(encoding="utf-8"))["rented-4-confirmed-before-on-disk-metal-de53afe1-de53afe1"]
+    assert early == fact["value"] == fact["n"] < every
+    # Each text says until when it counts, and the page of the series has the other number too.
+    until = "when the panic showed on the server's console"
+    for page in ("README.md", "CLAIMS.md", "docs/TESTS.md", "results/rented-4/README.md"):
+        text = (ROOT / page).read_text(encoding="utf-8")
+        assert [until in line for line in text.splitlines() if f"{early:,}" in line] == [True], page
+    assert f"Over the whole rounds it confirmed {every:,}" in text
+
+
+def test_the_top_has_the_third_count_beside_the_hundred_and_the_two_hundreds_apart():
+    table = (ROOT / "results/rented-4/second-count.txt").read_text(encoding="utf-8")
+    said = re.findall(r"^\| (\d+)-panic \|.*\| ([A-Z ]+) \|$", table, re.M)
+    assert [int(n) for n, _ in said] == list(range(1, 101)) and {word for _, word in said} == {"WENT ON", "NOT KNOWN"}
+    went = sum(word == "WENT ON" for _, word in said)
+    top = (ROOT / "README.md").read_text(encoding="utf-8").split("<picture>")[0].splitlines()
+    rented, = (line for line in top if "(results/rented-4/README.md)" in line)
+    virtual, = (line for line in top if "(results/hundred/README.md)" in line)
+    assert rented.startswith("**100 of 100 on the rented server.**") and virtual.startswith("**Another test, on virtual servers: 100 crashes in a row.**")
+    assert f"of the same rounds says so of {went} and leaves {100 - went} undecided" in rented
+
+
+def test_the_bound_stands_nowhere_without_what_it_assumes():
+    places = {}
+    for page in ["README.md", "CLAIMS.md", *(f"docs/{path.name}" for path in (ROOT / "docs").glob("*.md")), "results/rented-4/README.md"]:
+        for line in (ROOT / page).read_text(encoding="utf-8").splitlines():
+            for sentence in re.split(r"(?<=[.|]) ", re.sub(r"<!--.*?-->", "", line)):
+                if "96.3%" in sentence:
+                    places.setdefault(page, []).append(sentence)
+    assert set(places) == {"CLAIMS.md", "docs/TESTS.md", "results/rented-4/README.md"}
+    for sentence in sum(places.values(), []):
+        assert sentence.startswith("If the 100 rounds are independent and each has the same chance, "), sentence
+
+
+def test_the_table_of_the_real_server_compares_the_same_two_times():
+    """A new connection from the order to crash to its first answer, on both sides. The silence is that of the old one."""
+    page = (ROOT / "README.md").read_text(encoding="utf-8")
+    table = re.sub(r"<!--.*?-->", "", page.split("## On a real server")[1].split("\n\n")[1])
+    cells = {row[1].strip(): [cell.strip() for cell in row[2:4]] for row in (line.split("|") for line in table.splitlines())}
+    old, new = cells["The open connection"], cells["A new connection: from the order to crash to its first answer"]
+    for side, series in enumerate(("rented-controls-2/d-makers", "rented-2/b")):
+        waits, silences = [], []
+        for i in (1, 2, 3):
+            judged = ROOT / f"results/{series}-{i}/judged"
+            said, = (row for row in lines(judged / "rounds.jsonl") if row["case"] == "panic")
+            steps = {e["step"]: e["data"] for e in lines(judged / f"{i}-panic/events.jsonl")}
+            waits.append(steps["new_connection"]["answered_ms"] - steps["panic"]["asked_ms"])
+            assert waits[-1] == said["new_connection_ms"] and ("connection_reset" in said["reasons"]) == (side == 0)
+            silences.append(said["silence_ms"])
+        assert new[side] == f"{min(waits):,} to {max(waits):,} ms"
+    assert old[0] == "Reset" and re.match(r"Kept, and silent for \[{:,}, {:,} and {:,} ms\]\(".format(*silences), old[1])
+
+
+def test_the_two_commands_that_count_say_which_crashes_they_count():
+    section = (ROOT / "README.md").read_text(encoding="utf-8").split("## Try it")[1].split("\n## ")[0]
+    told = dict((command, words) for words, command in re.findall(r"([^`]*(?:`[^`]+`[^`]*)*)\n```sh\n(python3 [^\n]+)\n```", section))
+    hundred, eight = "python3 results/rented-4/count.py", "python3 tests/second-count/count.py --table"
+    assert list(told) == [hundred, eight]
+    ran = {command: subprocess.run([sys.executable, "-B", *command.split()[1:]], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+           for command in told}
+    assert [run.returncode for run in ran.values()] == [0, 0]
+    assert "\nafter 100: 100 of 100 went on, " in ran[hundred].stdout and "the 100 crashes of the rented server with the release" in told[hundred]
+    rounds = re.findall(r"^\| ([bd]-[\w-]+) \|", ran[eight].stdout, re.M)
+    builds = {}
+    for name in rounds:
+        meta, = (ROOT / "results" / ("rented-2" if name[0] == "b" else "rented-controls-2") / name / "judged").glob("*-panic/meta.json")
+        builds.setdefault(json.loads(meta.read_text(encoding="utf-8"))["virtax"].split(",")[0], []).append(name)
+    assert {build: len(names) for build, names in builds.items()} == {"vx 0.1.19": 3, "vx 0.1.19+ayw.59704e324c85": 5}
+    assert "eight rounds from before the release" in told[eight] and "`59704e324c85`" in told[eight]
+
+
+def test_the_line_of_the_builds_names_the_build_of_each_first_number():
+    facts = json.loads((ROOT / "results/facts.json").read_text(encoding="utf-8"))
+    kubernetes = re.search(r"ayw\.(\w{12})\)$", facts["k3s-went-on-ours"]["unit"])[1]
+    of = {name: facts[name]["commit"][:12] for name in ("rented-4-went-on-after-100", "rented-2-went-on-metal-59704e32-59704e32", "hundred-held", "rented-commit-1-went-on")}
+    release, before, row, commit = of.values()
+    line, = (line for line in (ROOT / "README.md").read_text(encoding="utf-8").splitlines() if line.startswith("**Which build.** "))
+    assert (f"The 100 crashes of the rented server and the Kubernetes test: the release, `{release}`. The moving picture, the comparison with virtax alone "
+            f"and the Postgres test on that server: `{before}`, a build from before it. The 100 crashes in a row: `{row}`, also from before it.") in line
+    assert (kubernetes, commit) == (release, before)
