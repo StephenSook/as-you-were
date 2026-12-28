@@ -27,7 +27,7 @@ use kvm_bindings::*;
 use kvm_ioctls::{Kvm, VcpuFd, VmFd};
 use raise_state::record::Record;
 use raise_state::{device, saved, state};
-use random::Random;
+use random::Draws;
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -62,7 +62,7 @@ fn main() -> anyhow::Result<()> {
     // SAFETY: the handler does nothing; that a signal comes is what ends a KVM_RUN.
     unsafe { libc::signal(libc::SIGUSR1, nothing as *const () as libc::sighandler_t) };
 
-    let mut random = Random(seed);
+    let mut random = Draws::seeded(seed);
     let shortest = std::fs::read_to_string("/sys/module/kvm/parameters/min_timer_period_us")?;
     let mut seen = Seen { shortest: 1000 * shortest.trim().parse::<u64>()?, ..Default::default() };
     for round in 0..rounds {
@@ -145,7 +145,7 @@ struct Machine {
     _memory: GuestMemoryMmap,
 }
 
-fn one(random: &mut Random, seen: &mut Seen, count: u32, spoil: bool) -> anyhow::Result<()> {
+fn one(random: &mut Draws, seen: &mut Seen, count: u32, spoil: bool) -> anyhow::Result<()> {
     let kvm = Kvm::new()?;
     let host = virtax::state::Host::new(&kvm)?;
     let mut machine = Machine::new(&kvm, random, count)?;
@@ -288,7 +288,7 @@ struct Saved {
 }
 
 impl Machine {
-    fn new(kvm: &Kvm, random: &mut Random, count: u32) -> anyhow::Result<Self> {
+    fn new(kvm: &Kvm, random: &mut Draws, count: u32) -> anyhow::Result<Self> {
         let vm = kvm.create_vm()?;
         vm.set_tss_address(0xfffb_d000)?;
         vm.create_irq_chip()?;
@@ -330,7 +330,7 @@ impl Machine {
     fn prepare(
         vcpu: &VcpuFd,
         memory: &GuestMemoryMmap,
-        random: &mut Random,
+        random: &mut Draws,
         cpuid: &CpuId,
         id: u32,
         count: u32,
@@ -352,21 +352,21 @@ impl Machine {
         vcpu.set_xcrs(&xcrs)?;
         let mut regs = vcpu.get_regs()?;
         for register in [&mut regs.rbx, &mut regs.rbp, &mut regs.r8, &mut regs.r9, &mut regs.r10, &mut regs.r11] {
-            *register = random.next();
+            *register = random.draw();
         }
         for register in [&mut regs.r12, &mut regs.r13, &mut regs.r14, &mut regs.r15] {
-            *register = random.next();
+            *register = random.draw();
         }
         (regs.rdi, regs.rsi, regs.rsp) = (own, own + VALUES, own + STACK);
         vcpu.set_regs(&regs)?;
-        let mode = [0u32, 1 << 17, 2 << 17][random.below(3) as usize];
+        let mode = [0u32, 1 << 17, 2 << 17][random.under(3) as usize];
         let orders = Orders {
             timer: mode | 0x51,
-            count: 20_000 + random.below(3_000_000) as u32,
+            count: 20_000 + random.under(3_000_000) as u32,
             has_pkru: has_pkru.into(),
-            pkru: random.next() as u32,
+            pkru: random.draw() as u32,
             other: (id + 1) % count,
-            debug: std::array::from_fn(|_| random.below(1 << 47)),
+            debug: std::array::from_fn(|_| random.under(1 << 47)),
             ..Default::default()
         };
         // SAFETY: Orders is numbers without a gap between them.
@@ -376,21 +376,21 @@ impl Machine {
         // Three of four use what KVM offers a machine beside the hardware: the wall clock, the clock, the time that was
         // taken from it, the end of an interrupt without an exit, and word of a page that is not there yet.
         let mut msrs = Vec::new();
-        if random.below(4) != 0 {
+        if random.under(4) != 0 {
             let shared = |at: u32, bits| (own + SHARED + 64 * u64::from(at)) | bits;
             for (at, value) in [
                 (0, shared(0, 0)),
                 (1, shared(1, 1)),
                 (3, shared(3, 1)),
                 (4, shared(4, 1)),
-                (6, 0x60 + random.below(0x80)),
+                (6, 0x60 + random.under(0x80)),
                 (2, shared(2, 1 | 1 << 3)),
             ] {
                 msrs.push(kvm_msr_entry { index: 0x4b56_4d00 + at, data: value, ..Default::default() });
             }
         }
         // Whether it has the register that restrains guesses of the processor (IBRS).
-        if leaf(0x8000_0008, 0).is_some_and(|leaf| leaf.ebx >> 14 & 1 != 0) && random.below(2) == 0 {
+        if leaf(0x8000_0008, 0).is_some_and(|leaf| leaf.ebx >> 14 & 1 != 0) && random.under(2) == 0 {
             msrs.push(kvm_msr_entry { index: 0x48, data: 1, ..Default::default() });
         }
         let set = vcpu.set_msrs(&Msrs::from_entries(&msrs)?)?;
@@ -399,9 +399,9 @@ impl Machine {
     }
 
     /// Lets the machine run for a moment, and stops each processor wherever it is.
-    fn run(&mut self, random: &mut Random) -> anyhow::Result<()> {
+    fn run(&mut self, random: &mut Draws) -> anyhow::Result<()> {
         let stop = AtomicBool::new(false);
-        let time = Duration::from_micros(300 + random.below(9_000));
+        let time = Duration::from_micros(300 + random.under(9_000));
         let (tell, told) = mpsc::channel();
         std::thread::scope(|scope| {
             let threads: Vec<_> = self
@@ -455,7 +455,7 @@ impl Machine {
     }
 
     /// Gives the machine values that its own program does not make, through virtax's own restore. It does not run again.
-    fn scatter(&mut self, random: &mut Random, host: &virtax::state::Host) -> anyhow::Result<()> {
+    fn scatter(&mut self, random: &mut Draws, host: &virtax::state::Host) -> anyhow::Result<()> {
         let mut saved = self.save(host)?;
         for (vcpu, processor) in self.vcpus.iter().zip(&mut saved.processors) {
             scatter(random, processor)?;
@@ -467,17 +467,17 @@ impl Machine {
                 // Lines that are masked, so that nothing goes from here to a processor.
                 // SAFETY: the controller with this number is an IOAPIC, and every value is one of its entries.
                 for line in unsafe { &mut whole.chip.ioapic.redirtbl } {
-                    line.bits = random.next() & 0xff00_0000_0000_a0ff | 1 << 16;
+                    line.bits = random.draw() & 0xff00_0000_0000_a0ff | 1 << 16;
                 }
             } else {
                 let mut state = kvm_pic_state::default();
-                state.imr = random.next() as u8;
-                state.irr = random.next() as u8 & state.imr;
+                state.imr = random.draw() as u8;
+                state.irr = random.draw() as u8 & state.imr;
                 state.last_irr = state.irr;
-                state.irq_base = random.next() as u8 & 0xf8;
-                state.priority_add = random.below(8) as u8;
-                state.special_mask = random.below(2) as u8;
-                state.elcr = random.next() as u8 & 0xf8;
+                state.irq_base = random.draw() as u8 & 0xf8;
+                state.priority_add = random.under(8) as u8;
+                state.special_mask = random.under(2) as u8;
+                state.elcr = random.draw() as u8 & 0xf8;
                 state.elcr_mask = if whole.chip_id == 0 { 0xf8 } else { 0xde };
                 state.elcr &= state.elcr_mask;
                 state.init4 = 1;
@@ -491,7 +491,7 @@ impl Machine {
 }
 
 /// First values of all registers that XRSTOR loads, in the form it reads.
-fn values(random: &mut Random, parts: u64) -> Vec<u8> {
+fn values(random: &mut Draws, parts: u64) -> Vec<u8> {
     let mut area = vec![0; 4096];
     random.fill(&mut area[..512]);
     area[..32].fill(0);
@@ -504,7 +504,7 @@ fn values(random: &mut Random, parts: u64) -> Vec<u8> {
     area[416..512].fill(0);
     random.fill(&mut area[576..]);
     // Some parts stay as they are at the start of a processor: the area then says that they are not in it.
-    let some = parts & (random.next() | 7);
+    let some = parts & (random.draw() | 7);
     area[512..520].copy_from_slice(&some.to_le_bytes());
     area
 }
@@ -514,88 +514,88 @@ fn events_of(counter: u32) -> (u64, u64) {
     (0x3_0070 + u64::from(counter), 0x1234_5678_9a00 + u64::from(counter))
 }
 
-fn scatter(random: &mut Random, processor: &mut saved::Processor) -> anyhow::Result<()> {
+fn scatter(random: &mut Draws, processor: &mut saved::Processor) -> anyhow::Result<()> {
     let mut regs = kvm_regs::read_from_bytes(&processor.regs[..]).map_err(|_| anyhow::anyhow!("regs"))?;
     for value in [&mut regs.rax, &mut regs.rcx, &mut regs.rdx, &mut regs.rsi, &mut regs.rdi, &mut regs.r15] {
-        *value = random.next();
+        *value = random.draw();
     }
-    regs.rflags = 2 | random.next() & 0x24_0ed5;
+    regs.rflags = 2 | random.draw() & 0x24_0ed5;
     processor.regs = regs.as_bytes().to_vec();
 
     let mut sregs = kvm_sregs::read_from_bytes(&processor.sregs[..]).map_err(|_| anyhow::anyhow!("sregs"))?;
-    sregs.cr2 = random.next();
+    sregs.cr2 = random.draw();
     sregs.fs.base = random.address();
     sregs.gs.base = random.address();
-    sregs.gs.selector = random.next() as u16;
-    if random.below(2) == 0 {
+    sregs.gs.selector = random.draw() as u16;
+    if random.under(2) == 0 {
         sregs.ds.unusable = 1;
         sregs.ds.present = 0;
     }
-    sregs.cr8 = random.below(16);
-    sregs.efer |= random.below(2);
+    sregs.cr8 = random.under(16);
+    sregs.efer |= random.under(2);
     processor.sregs = sregs.as_bytes().to_vec();
 
     let mut debug = kvm_debugregs::read_from_bytes(&processor.debug_regs[..]).map_err(|_| anyhow::anyhow!("debug"))?;
     debug.db = std::array::from_fn(|_| random.address());
-    debug.dr6 = 0xffff_0ff0 | random.next() & 0xe00f;
-    debug.dr7 = 0x400 | random.next() & 0xff | (random.next() & 0xffff) << 16;
+    debug.dr6 = 0xffff_0ff0 | random.draw() & 0xe00f;
+    debug.dr7 = 0x400 | random.draw() & 0xff | (random.draw() & 0xffff) << 16;
     processor.debug_regs = debug.as_bytes().to_vec();
 
     let set = |page: &mut [u8], at: usize, value: u32| page[at..at + 4].copy_from_slice(&value.to_le_bytes());
     let page = &mut processor.lapic;
     // The upper half of the priority is CR8; the lower exists too.
-    set(page, 0x80, (sregs.cr8 as u32) << 4 | random.below(16) as u32);
+    set(page, 0x80, (sregs.cr8 as u32) << 4 | random.under(16) as u32);
     for row in 1..8 {
         // An interrupt that is in service is not one that waits for sure, but may be.
-        set(page, 0x100 + 16 * row, random.next() as u32 & random.next() as u32);
-        set(page, 0x200 + 16 * row, random.next() as u32 & random.next() as u32);
-        set(page, 0x180 + 16 * row, random.next() as u32);
+        set(page, 0x100 + 16 * row, random.draw() as u32 & random.draw() as u32);
+        set(page, 0x200 + 16 * row, random.draw() as u32 & random.draw() as u32);
+        set(page, 0x180 + 16 * row, random.draw() as u32);
     }
-    set(page, 0x350, 0x10700 | random.below(256) as u32);
+    set(page, 0x350, 0x10700 | random.under(256) as u32);
     set(page, 0x360, 0x10400);
 
     for msr in &mut processor.msrs {
         match msr.index {
-            0x174 => msr.data = random.next() & 0xffff,
-            0x175 | 0x176 => msr.data = random.next() & 0xffff_ffff,
-            0xc000_0081 | 0xc000_0084 => msr.data = random.next() & 0xffff_ffff,
+            0x174 => msr.data = random.draw() & 0xffff,
+            0x175 | 0x176 => msr.data = random.draw() & 0xffff_ffff,
+            0xc000_0081 | 0xc000_0084 => msr.data = random.draw() & 0xffff_ffff,
             0xc000_0082 | 0xc000_0083 | 0xc000_0102 => msr.data = random.address(),
-            0xc000_0103 => msr.data = random.next() & 0xffff_ffff,
+            0xc000_0103 => msr.data = random.draw() & 0xffff_ffff,
             0x277 => msr.data = 0x0007_0406_0007_0406,
             // What a Windows machine tells of itself, and of its end.
-            0x4000_0000 | 0x4000_0100..=0x4000_0104 => msr.data = random.next(),
+            0x4000_0000 | 0x4000_0100..=0x4000_0104 => msr.data = random.draw(),
             0xc001_0015 => msr.data = 1 << 18 | 1 << 24,
             // Counters of events that stand still. The first four have two numbers each.
             0xc001_0000..=0xc001_0003 => msr.data = events_of(msr.index & 3).0,
             0xc001_0004..=0xc001_0007 => msr.data = events_of(msr.index & 3).1,
             0xc001_0200..=0xc001_020b if msr.index & 1 == 0 => msr.data = events_of((msr.index & 15) / 2).0,
             0xc001_0200..=0xc001_020b => msr.data = events_of((msr.index & 15) / 2).1,
-            0x3b => msr.data = random.next() & 0xffff,
+            0x3b => msr.data = random.draw() & 0xffff,
             _ => {}
         }
     }
 
     let mut events = kvm_vcpu_events::read_from_bytes(&processor.events[..]).map_err(|_| anyhow::anyhow!("events"))?;
     events.flags |= KVM_VCPUEVENT_VALID_NMI_PENDING | KVM_VCPUEVENT_VALID_SHADOW;
-    events.interrupt.shadow = [0, (KVM_X86_SHADOW_INT_STI | KVM_X86_SHADOW_INT_MOV_SS) as u8][random.below(2) as usize];
-    match random.below(4) {
+    events.interrupt.shadow = [0, (KVM_X86_SHADOW_INT_STI | KVM_X86_SHADOW_INT_MOV_SS) as u8][random.under(2) as usize];
+    match random.under(4) {
         0 => {
             events.interrupt.injected = 1;
-            events.interrupt.nr = 32 + random.below(224) as u8;
+            events.interrupt.nr = 32 + random.under(224) as u8;
         }
         1 => events.nmi.injected = 1,
         2 => {
             // A page fault, a general protection fault or an invalid instruction, on its way.
-            let (vector, has_error) = [(14, 1), (13, 1), (6, 0)][random.below(3) as usize];
+            let (vector, has_error) = [(14, 1), (13, 1), (6, 0)][random.under(3) as usize];
             events.exception.injected = 1;
             events.exception.nr = vector;
             events.exception.has_error_code = has_error;
-            events.exception.error_code = if has_error != 0 { random.below(32) as u32 } else { 0 };
+            events.exception.error_code = if has_error != 0 { random.under(32) as u32 } else { 0 };
         }
         _ => {}
     }
-    events.nmi.pending = random.below(2) as u8;
-    events.nmi.masked = random.below(2) as u8;
+    events.nmi.pending = random.under(2) as u8;
+    events.nmi.masked = random.under(2) as u8;
     processor.events = events.as_bytes().to_vec();
     Ok(())
 }
