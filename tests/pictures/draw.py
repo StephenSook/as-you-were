@@ -636,8 +636,11 @@ def answers_picture(r):
     chart = Chart(190, W - EDGE, top, 806, high, long)
     x, y = chart.x, chart.y
     title = "The server crashed. The connection went on."
+    # The machine can answer until the crashing processor has stopped the others, and that writes the panic's lines first.
+    rises = (f"The server's Linux panics, the count still rises to {n(before['count'])}" if before["t_ms"] > r.panic else
+             f"The count rises to {n(before['count'])}, the server's Linux panics")
     alt = (f"A chart of the answers that one machine gave to a caller on another server, counted over one open connection. "
-           f"The count rises to {n(before['count'])}, the server's Linux panics, no answer comes for {n(r.gap)} ms, "
+           f"{rises}, no answer comes for {n(r.gap)} ms, "
            f"and the count goes on with {n(after['count'])} and rises to {n(last['count'])}.")
     parts = [
         text(EDGE, 126, title, "head"),
@@ -1006,7 +1009,7 @@ From `{PAIR}/plain` and `{PAIR}/ours` (`psql.cast`, `console.cast`, asciicast v2
 
 {alts['silences']} {SUMMED}
 
-These are the crashes in the tables of the front page for which one program, the witness of [`tests/rounds`](../../tests/rounds/README.md), wrote down every question and answer. With As You Were a line goes from the last answer before the crash to the next one on the same connection. With virtax alone it ends when the caller's connection broke, or when a new connection met a machine that had started again. That moment comes from how the caller asks, so it is not the time that a start takes.
+These are the crashes in the tables of the front page for which one program, the witness of [`tests/rounds`](../../tests/rounds/README.md), wrote down every question and answer. With As You Were a line goes from the last answer before the silence to the next one on the same connection. With virtax alone it ends when the caller's connection broke, or when a new connection met a machine that had started again. That moment comes from how the caller asks, so it is not the time that a start takes.
 
 What is not in it: the three rounds of virtax alone in the left column of the table of virtual servers, because another program with files of another form made them; the six with `psql`, `redis-cli` and `curl`, because no judge wrote down a silence there to hold the raw files against; the hung servers of `results/ways-to-die`, because there the old connection was not asked while the server hung; the four crashes of `results/rented-traps-1` and the one of `results/rented-commit-1`, because there no caller asked all the time; and the six other runs in which three servers with virtax alone crashed ([`docs/CLUSTER-TEST.md`](../CLUSTER-TEST.md)), because the table of the front page does not have them. No machine went on in those six. <!-- not a result: which crashes are not in the picture -->
 

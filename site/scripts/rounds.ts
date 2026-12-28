@@ -352,7 +352,7 @@ function alone(at: Folder): Raw {
   return {
     sample: meta.sample === true, commit: null, version: version(meta.virtax), cpu: has('processor', meta.processor), date_utc: has('date', meta.utc),
     real: !at.quote(file, /DMI: .*/).text.includes('QEMU'), servers: 1, machine: { n: 1, of: 1 }, on_server: null, asked, answers: 'caller.jsonl', times: 'ns',
-    events: [{ t_ms: since(meta.crash_ns), server: 1, step: 'panic', count: null, text: panic, file, line: shown.lines[0]!.line, kind: meta.planted ? 'planted crash' : 'recorded' }],
+    events: [{ t_ms: since(meta.crash_ns), server: 1, step: 'panic', count: null, text: panic, file, line: shown.lines[0]!.line, kind: meta.planted ? 'planted crash' : 'recorded', ordered: true }],
     judged: { verdict: lost && anew ? 'FAIL' : 'PASS', line: end.line, confirmed: asked.findLast((one) => one.answer)?.answer?.count ?? 0, on_disk: null, silence_ms: null },
     lost, again: anew, console: shown,
   }

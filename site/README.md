@@ -183,9 +183,9 @@ Scrolling is time. The scene shows the run at the time that lies at the lower ed
 back up the road it goes backwards, but never to before the number at which the first screen stands. Button and scroll use the same `stateAt(run, t)`. The count is always a line of `guest.jsonl`. It is
 never made up between two lines. When the scroll rests, a move that has begun goes on to its end, but no event starts and the count stands.
 
-The road is to the scale of the time, but no stretch of it is without a word for more than a third of a screen. A longer one is made shorter. In the pause, between the crash and the first answer after it, lies the length of the pause.
+The road is to the scale of the time, but no stretch of it is without a word for more than a third of a screen. A longer one is made shorter. Between the step of the crash and that of the comeback lie the words that say how long the pause was.
 
-Two bars stand over the button: the answers of the run with my change, and under them those of virtax alone, with both crashes at one place. A bar ends where the caller waited for an answer. What has not been played yet is pale. The slider over them stops the run at any moment. Then the page says what holds there on both sides, and links to the line of each raw file.
+Two bars stand over the button: the answers of the run with my change, and under them those of virtax alone, with both crashes at one place. That is the time at which the line of the panic was seen, and a few answers can still come after it. The round of virtax alone beside `one` has only the time of the order to crash, which is a moment earlier. A bar ends where the caller waited for an answer. What has not been played yet is pale. The slider over them stops the run at any moment. Then the page says what holds there on both sides, and links to the line of each raw file.
 A link can open the replay at such a moment, with or without `?run=<id>` before it:
 
 | Link | Opens the replay |
