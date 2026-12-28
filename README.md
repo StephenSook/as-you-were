@@ -1,6 +1,6 @@
 # As You Were
 
-I made a rented virtax server's own Linux panic, the one under all its machines. **The virtual machine on it kept its memory, and a caller on another server got its next answer on the same TCP connection.**
+I made a rented virtax server's own Linux panic, the one under all its machines. **The virtual machine on it kept its memory, and a caller on another server got its next answer on the same TCP connection.** A second Linux, which was waiting in that server's own memory, took over and let the machine go on.
 
 [The website](https://stephensook.github.io/as-you-were/) replays one such crash at real speed, from its recording.
 
