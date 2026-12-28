@@ -1,8 +1,8 @@
 # The runs of results/ that were played before their program searched its files for the keys of its servers. The judges take them all the same.
 # Each is known by the SHA-256 of one file of its own, so no other run passes for one of them: cases.json of cluster.py, control.jsonl of
-# died.py, console.txt of resize.py, behind.jsonl of behind.py, and SHA256SUMS of elsewhere.py and those after it. No line is added here any
-# more. The rounds of results/points came with the branch on which points.py was written. That program does not search yet, so no new round
-# of it is taken.
+# died.py, console.txt of resize.py, behind.jsonl of behind.py, and SHA256SUMS of elsewhere.py and those after it. A line comes
+# here only for a run that was played before its program did that. The last 16 are such runs of results/points: they came with the branch
+# on which points.py was written, and were added on 28 December 2026. points.py does not search yet, so no new round of it is taken.
 1dde55611d222d536f5290807808a4cad5101d17b094618fd1a90cd3b1aa40c3  cluster-ours/1
 80af12004334de8a1cb90445729742ff65f0b687d946b4cd10c14cf78df47ec6  cluster-ours/2
 1ab5d3ecc2abe34fe2eb950469e569eb874ea1809671097714b3cada009b13a1  cluster-ours/3
