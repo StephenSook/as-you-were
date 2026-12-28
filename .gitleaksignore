@@ -427,36 +427,6 @@ results/rented-4/practice/p-3/judged/3-restart/meta.json:generic-api-key:1
 results/rented-4/practice/p-4/judged/4-live/meta.json:generic-api-key:1
 results/rented-4/practice/p-4/judged/4-panic/meta.json:generic-api-key:1
 results/rented-4/practice/p-4/judged/4-restart/meta.json:generic-api-key:1
-results/rented-5/n-01/judged/1-live/meta.json:generic-api-key:1
-results/rented-5/n-01/judged/1-panic/meta.json:generic-api-key:1
-results/rented-5/n-01/judged/1-restart/meta.json:generic-api-key:1
-results/rented-5/n-02/judged/2-live/meta.json:generic-api-key:1
-results/rented-5/n-02/judged/2-panic/meta.json:generic-api-key:1
-results/rented-5/n-02/judged/2-restart/meta.json:generic-api-key:1
-results/rented-5/n-03/judged/3-live/meta.json:generic-api-key:1
-results/rented-5/n-03/judged/3-panic/meta.json:generic-api-key:1
-results/rented-5/n-03/judged/3-restart/meta.json:generic-api-key:1
-results/rented-5/n-04/judged/4-live/meta.json:generic-api-key:1
-results/rented-5/n-04/judged/4-panic/meta.json:generic-api-key:1
-results/rented-5/n-04/judged/4-restart/meta.json:generic-api-key:1
-results/rented-5/n-05/judged/5-live/meta.json:generic-api-key:1
-results/rented-5/n-05/judged/5-panic/meta.json:generic-api-key:1
-results/rented-5/n-05/judged/5-restart/meta.json:generic-api-key:1
-results/rented-5/n-06/judged/6-live/meta.json:generic-api-key:1
-results/rented-5/n-06/judged/6-panic/meta.json:generic-api-key:1
-results/rented-5/n-06/judged/6-restart/meta.json:generic-api-key:1
-results/rented-5/n-07/judged/7-live/meta.json:generic-api-key:1
-results/rented-5/n-07/judged/7-panic/meta.json:generic-api-key:1
-results/rented-5/n-07/judged/7-restart/meta.json:generic-api-key:1
-results/rented-5/n-08/judged/8-live/meta.json:generic-api-key:1
-results/rented-5/n-08/judged/8-panic/meta.json:generic-api-key:1
-results/rented-5/n-08/judged/8-restart/meta.json:generic-api-key:1
-results/rented-5/n-09/judged/9-live/meta.json:generic-api-key:1
-results/rented-5/n-09/judged/9-panic/meta.json:generic-api-key:1
-results/rented-5/n-09/judged/9-restart/meta.json:generic-api-key:1
-results/rented-5/n-10/judged/10-live/meta.json:generic-api-key:1
-results/rented-5/n-10/judged/10-panic/meta.json:generic-api-key:1
-results/rented-5/n-10/judged/10-restart/meta.json:generic-api-key:1
 # The SHA-256 of our two scripts named apic.sh, in tests/rounds and in raise/install. A judge writes the sum of each program of a
 # round into meta.json, and "api" in that name makes it look like a key. Each of the sums was compared with the script.
 results/rented-2/b-1/judged/1-live/meta.json:generic-api-key:1
