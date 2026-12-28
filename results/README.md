@@ -9,7 +9,7 @@ Every folder here is one series of rounds with its raw files, and each stands on
 | measured | A time or a cost. Nothing passes or fails. |
 | not counted | A trial, a single look or a fault made on purpose. It says that something can happen, and not how often. |
 
-Which of these ran on a real server and which on virtual ones stands in [`WHERE.md`](WHERE.md). Where to begin: [`rented-3`](rented-3/) is the real server with the release, [`rented-2`](rented-2/) the same server beside virtax alone, [`three-59704e324`](three-59704e324/) the three servers, and [`tests/rounds/README.md`](../tests/rounds/README.md) says how to ask the judges about a folder again. [`docs/NUMBERS.md`](../docs/NUMBERS.md) goes the other way, from each number on the front page to its folder.
+Which of these ran on a real server and which on virtual ones stands in [`WHERE.md`](WHERE.md). Where to begin: [`rented-4`](rented-4/) is the real server with the release, 100 crashes of it, [`rented-2`](rented-2/) the same server beside virtax alone, with the build before the release, [`three-59704e324`](three-59704e324/) the three servers, and [`tests/rounds/README.md`](../tests/rounds/README.md) says how to ask the judges about a folder again. [`docs/NUMBERS.md`](../docs/NUMBERS.md) goes the other way, from each number on the front page to its folder.
 
 ## The release, de53afe1b208
 
