@@ -133,7 +133,7 @@ def journal(*texts):
 
 
 def test_the_word_comes_with_the_line_of_this_machine_alone():
-    said = b"\x1b[32m INFO\x1b[0m the machine moves through the pool, with no rounds, as \x1b[3mid\x1b[0m\x1b[2m=\x1b[0mmch_a"
+    said = b"\x1b[32m INFO\x1b[0m moving the machine: it is held still \x1b[3mid\x1b[0m\x1b[2m=\x1b[0mmch_a"
     text, end = aim.written(journal(b"else", said), 272)
     assert aim.switches("mch_a", text) and not aim.switches("mch_b", text)
     assert aim.written(journal(b"else", said), end)[0] == b""

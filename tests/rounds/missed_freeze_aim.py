@@ -17,7 +17,9 @@ import threading
 import time
 
 DOOR, AIM = 7701, 7702  # The outside and each `hold` listen at the first one, `aim` at the second one.
-SWITCHES = b"the machine moves through the pool, with no rounds"
+# The third line that the worker writes then, all within a tenth of a millisecond. The two before it are longer than 512 bytes, and journald
+# packs those: they do not lie in its file as they were written.
+SWITCHES = b"moving the machine: it is held still"
 
 
 def tell(out, outside, name, **more):
@@ -59,7 +61,7 @@ def written(journal, end):
 
 
 def switches(machine, text):
-    """Whether the worker says there that it switches this machine's move through the pool."""
+    """Whether the worker says there that it holds this machine still for its move."""
     lines = (re.sub(rb"\x1b\[[0-9;]*m", b"", line) for line in re.findall(rb"[^\0\n]*" + SWITCHES + rb"[^\0\n]*", text))
     return any(machine.encode() in line for line in lines)
 
