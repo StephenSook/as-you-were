@@ -184,7 +184,7 @@ ${sample ? '<p class="sample-flag">Sample data. Not a run.</p>' : ''}
 <a href="#counts">Counts</a>
 <a href="#limits">Limits</a>
 <a href="#changes">Changes</a>
-<a href="../count/">Count it yourself</a>
+<a href="../count/">Count a test on virtual servers</a>
 </nav>
 </header>
 <h1>${long ? `${wentOn(long).join(' ')}.` : e.session ? 'An open Postgres transaction committed after the panic.' : 'The proof'}</h1>
