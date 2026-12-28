@@ -1,6 +1,6 @@
 # What is in each folder
 
-Every folder here is one series of rounds with its raw files, and each stands once in the tables below. The release comes first, then the build before it, then the others by what they show. A build of mine is named by its commit, and "virtax alone" is virtax as its makers publish it, with nothing of mine.
+Every folder here is one series of rounds with its raw files, and each stands once in the tables below. The release comes first, then the build before it, then the others by what they show. A build of mine is named by its commit ([some have another id in this repository](../docs/COMMITS.md)), and "virtax alone" is virtax as its makers publish it, with nothing of mine.
 
 | Word | What it says |
 | --- | --- |

@@ -2,7 +2,7 @@
 
 ## Which build each one is from
 
-The build of a release is made once. Rounds were played while I built, so the numbers of `README.md` are from several builds of mine. A build is named by its commit, and each folder has the raw files.
+The build of a release is made once. Rounds were played while I built, so the numbers of `README.md` are from several builds of mine. A build is named by its commit ([some have another id in this repository](COMMITS.md)), and each folder has the raw files.
 
 | What `README.md` shows | My build | virtax beside it | Files |
 | --- | --- | --- | --- |

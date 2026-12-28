@@ -11,7 +11,7 @@ Check the first of these crashes in four clicks: [the panic](https://github.com/
 
 **Another test, on virtual servers: 100 crashes in a row.** One machine went through [100 crashes](results/hundred/README.md) of two virtual servers, and virtax moved it to the other server after each. With an earlier build, `56b716047fa7`, it kept one start and the same two connections. On one of them the caller only listened. <!-- fact: hundred-held -->
 
-**Which build.** The 100 crashes of the rented server and the Kubernetes test: the release, `de53afe1b208`. The moving picture, the comparison with virtax alone and the Postgres test on that server: `59704e324c85`, a build from before it. The 100 crashes in a row: `56b716047fa7`, also from before it. [All the others](docs/NUMBERS.md#which-build-each-one-is-from) <!-- fact: rented-4-went-on-after-100, hundred-held -->
+**Which build.** The 100 crashes of the rented server and the Kubernetes test: the release, `de53afe1b208`. The moving picture, the comparison with virtax alone and the Postgres test on that server: `59704e324c85`, a build from before it. The 100 crashes in a row: `56b716047fa7`, also from before it. [All the others](docs/NUMBERS.md#which-build-each-one-is-from). A commit that is called a lab commit has [another id here](docs/COMMITS.md). <!-- fact: rented-4-went-on-after-100, hundred-held -->
 
 <picture>
 <source media="(max-width: 640px)" srcset="docs/pictures/moving-narrow.svg">

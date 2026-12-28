@@ -1,0 +1,49 @@
+# Commits that the pages call by another id
+
+Some commits got a new id when I published them, because a word in a page or in a message had changed, in them or in a commit before them. The programs, the raw files and many pages were made earlier and name such a commit by its first id. Some pages call it a lab commit. This table gives its id in this repository. <!-- not a result: how the ids came about -->
+
+"Same files" means that git has the same tree id for both, so not one byte of any file differs. Look yourself: `git rev-parse <id>^{tree}`.
+
+| Named in the pages | In this repository | The files |
+|---|---|---|
+| `ba4d4e5d1e77` | `89f584af10aa` | the same but for words in some pages and comments |
+| `32a59765facd` | `b54f11b1a225` | the same but for words in some pages and comments |
+| `f3307a060957` | `c3ed4926f5f1` | the same but for words in some pages and comments |
+| `55d735a523ea` | `c9b1081b491d` | the same but for words in some pages and comments |
+| `6aaf9f04fadd` | `12526360b6c2` | the same but for words in some pages and comments |
+| `2731ed5ab3e1` | `533945db9a8a` | the same but for words in some pages and comments |
+| `70cda7a75d81` | `e2183e970d08` | the same but for words in some pages and comments |
+| `2f44562b5d1c` | `4c5417e56128` | the same but for words in some pages and comments |
+| `2bbce19b68e5` | `ff41ea60af00` | the same but for words in some pages and comments |
+| `6db2bdf1b09a` | `14799fbd9607` | same files, tree `5a54cc596bc0` |
+| `d24c16b48b2f` | `5f59dabdce8c` | same files, tree `c6c182c576b7` |
+| `17d1ba615895` | `8b0d71c96723` | same files, tree `7fd8f401029f` |
+| `fdbff6b6cbe1` | `507f9ef25c19` | same files, tree `01f9eb94c944` |
+| `f70d20c4f924` | `0247a9acd42f` | the same but for words in some pages and comments |
+| `cacfb9306c71` | `5fb1d52fe2ab` | same files, tree `41975c0d7091` |
+| `dd7c0baa9e0d` | `eddd3685cde2` | same files, tree `9fc83b5bbcca` |
+| `376e6b61b1db` | `682171a33465` | same files, tree `2db314272583` |
+| `d1fda1e7d549` | `53c22ecbc117` | same files, tree `6a15b67cbd41` |
+| `dbd35a675adc` | `e9724162be07` | same files, tree `81ea82592930` |
+| `54224aa0e095` | `cf5acfcd6dcd` | same files, tree `03a167607bde` |
+| `8bb375e5552e` | `e77a779ad994` | same files, tree `31c08884c75c` |
+| `3584e3665eef` | `f652e1fd256f` | same files, tree `2006549981fe` |
+| `606abaec996e` | `b94ab6c1e566` | same files, tree `a1750b343836` |
+| `7c24ff97fc51` | `2bb13b8c5a8c` | same files, tree `26f8485c7882` |
+| `ba6bb05131a7` | `192234e84c59` | same files, tree `83e1b4244ce5` |
+| `0c6fcfa0f832` | `799649060c82` | same files, tree `7f3690a517cd` |
+| `2db173eb8ebf` | `166b7474c451` | same files, tree `0342266c7595` |
+| `d5dd41fb05f9` | `f24d86a32138` | same files, tree `28905aff77ba` |
+| `c564ee67bb34` | `82e648bfd008` | same files, tree `cf65ebad1281` |
+| `592c7376d606` | `613e38173d64` | same files, tree `87fb048c9bd6` |
+| `7cbf68130d6b` | `41f0c3e5877f` | same files, tree `020e72f854d2` |
+| `a0309e05387c` | `79e49a65ad80` | same files, tree `d49326a20888` |
+| `9c0ebec58ede` | `7ab9e2c6f09e` | same files, tree `4d5792acde6b` |
+| `7aef95a283cc` | `e0ca05dd3709` | same files, tree `688c1763721b` |
+| `daaf1fff1e64` | `311fc79e4565` | same files, tree `f8ae97991c62` |
+| `a59029d283a6` | `50a865484fc1` | same files, tree `598491095303` |
+| `14c7da293015` | `663ee740f890` | same files, tree `c73e0d6d021d` |
+| `982526c3ecb5` | `eea441091241` | same files, tree `b97bfc9e4cbf` |
+| `16489dd1d84f` | `4f9ad36f5f32` | same files, tree `4db86fce816f` |
+
+These are named too and are not in this repository. They were steps on my own computers, and their pages say what each was used for: `0e7856e9cb80`, `34a659318243`, `36b201882492`, `3ab04ec26798`, `408a4359f532`, `4da4afcd46aa`, `5bbd5e8cdafc`, `715996087c4f`, `7ebfe7feb296`, `83b699b963e2`, `ae8c32e9dd61`, `b43d04cb8220`, `c4fbc6947656`, `d496c7166b8f`, `e3ee651fca6a`.

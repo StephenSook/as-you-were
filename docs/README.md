@@ -4,6 +4,7 @@ Begin with [DESIGN.md](DESIGN.md), which says how it works and where the code of
 
 - **What was shown:** [TESTS.md](TESTS.md) has the tables of all tests with their controls, [NUMBERS.md](NUMBERS.md) has the build and the raw files behind the numbers of the front page, [CLUSTER-TEST.md](CLUSTER-TEST.md) the crash of a whole cluster. [`CLAIMS.md`](../CLAIMS.md) holds my main claims, each with its code, its test and its result file, and [`results/README.md`](../results/README.md) names each folder of raw files.
 - **The code:** [RAISE-PARTS.md](RAISE-PARTS.md) says what each folder in `raise/` is for, in the order in which they work.
+- **Commits:** [COMMITS.md](COMMITS.md) gives the id in this repository of each commit that a page or a program names by an earlier id. [SMALL-REPAIRS.md](SMALL-REPAIRS.md) says which small repairs are in this build.
 - **How it sits in virtax:** [VIRTAX-IMPORT.md](VIRTAX-IMPORT.md) says where `virtax/` comes from, [VIRTAX-CALLS.md](VIRTAX-CALLS.md) what I call and change in it. [HOOKS.md](HOOKS.md) proposes what could leave the tree again, and [`hooks/`](hooks/) holds two of its hooks as patches for virtax v0.1.19.
 - **What it rests on:** [ASSUMPTIONS.md](ASSUMPTIONS.md) has each belief with the test that could show it false, [MODELS.md](MODELS.md) what the models check, and [SECURITY.md](SECURITY.md) who can read or change what As You Were keeps.
 - **What lies on a server:** [KEPT.md](KEPT.md) and [RAISED.md](RAISED.md) describe the files, [NETWORK-OBJECTS.md](NETWORK-OBJECTS.md) the parts of a server's network.
