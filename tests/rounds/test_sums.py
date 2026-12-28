@@ -1,5 +1,6 @@
 """Each SHA256SUMS below results/ fits what lies beside it, as `sha256sum -c` says it. Whoever changes a page of such a folder gives
-the list the new sum of that page. The sum of a raw file never changes: then the file is what is wrong."""
+the list the new sum of that page, and then writes results/facts.json again (tests/facts.py): some facts keep one sum over a whole
+folder. The sum of a raw file never changes: then the file is what is wrong."""
 import os
 from pathlib import Path
 import subprocess
