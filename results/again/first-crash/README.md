@@ -26,7 +26,7 @@ page of it while the second Linux starts. If QEMU takes all of the server's memo
 In all three the machine ran on, and both connections stayed open. All three servers had 8,448 MiB and 4 processors, the kept region had
 2 GiB, and the crash came on processor 3. `server.txt` in each folder has that, and the hashes of the programs that the server had;
 `steps.txt` has the number of processors. Two things are my word, because no file here shows them: that the switch of QEMU was set, and that
-the programs of the two later rounds were made from the commit 376e6b61b, which is not public yet. `release` has no `rounds.txt`: the test
+the programs of the two later rounds were made from the commit 376e6b61b, a lab commit, not public under this id ([its id here](../../../docs/COMMITS.md)). `release` has no `rounds.txt`: the test
 waits until a server calls itself protected again, and the release never does that.
 
 **What came.** The three numbers are on the sides of 0.5 and 0.45 s where I had expected them. The release was slow too, so what I joined
@@ -39,7 +39,7 @@ the round `joined`, and the machine was silent for half as long.
   round with the memory given was played last, and the computer had other work, which was not the same in the three.
 - **These three rounds could not say whether the newer build is slower in this step.** The [rounds of the restart](../restart) had the release, and another joined build:
 
-  | The same step, in ms | the release | a joined build, 6db2bdf1b |
+  | The same step, in ms | the release | a joined build, 6db2bdf1b, a lab commit too |
   |---|---|---|
   | first crash of a new server | 1,241, 1,308, 1,387, 1,770 | 1,622, 1,789, 2,190, 2,383, 2,487, and later in the night 973 |
   | first crash after a later usual start | 549 to 645 in 5 crashes, the middle one 614 | 675 to 761 in 13 crashes, the middle one 732, and later in the night 456 |
@@ -92,7 +92,7 @@ undecided. I expected the build, with about 100 ms. The change at 02:22 was from
 until the first is there. With its own times put together in the older order, the newer build's four counted crashes would have taken 595 to 617 ms in this part of `raise-net`. The release's took 608 to 632, and the newer
 build's really took 750 to 774. So the order explains the difference in the counted crashes ([`net_step.py`](../../../tests/rounds/net_step.py) does the sum). Two things it does not show:
 
-- That one change alone did it. The new order came with commit 522f8a2d0, which is not public yet, but 1,052 commits lie between the two builds, and I played no round with only this one.
+- That one change alone did it. The new order came with commit 522f8a2d0, but 1,052 commits lie between the two builds, and I played no round with only this one.
 - The whole of the first crash. In the older order the newer build's times would still be 200 to 300 ms longer than the release's there, and I do not know why.
 
 **What it does not cover.** A crash that comes right after another one, with no restart between. There is no control for it. In the rounds of the [restart](../restart) that step took 328 to 360 ms in 8

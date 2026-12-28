@@ -27,7 +27,7 @@ the other round. That `vx machine list` and `vx machine get` show the same word 
 
 I had written down what I expected before the rounds, and each point came. That is my word: these notes are not public.
 
-**The build** is 54224aa0e, which is not public yet. It is the build 376e6b61b of the other pages with one repair: the look that `raise-watch` makes each minute now asks
+**The build** is 54224aa0e. It is the build 376e6b61b of the other pages with one repair, and both are lab commits, not public under these ids ([their ids here](../../../docs/COMMITS.md)): the look that `raise-watch` makes each minute now asks
 too whether a crash would write down the machines that run. Before that only its look at everything asked it, beside `raise loaded` and `raise status`. So such a server could count as protected for up to a day although a crash
 would have written down none of its machines. That holds for 376e6b61b, the build of the other pages. These two rounds did not try the repair, because such a server was not made here. The servers had 8,448 MiB, 1 GiB kept for machines, 4 processors and a BIOS.
 

@@ -66,7 +66,7 @@ The next second Linux needs its own place in what the dead Linux leaves. All of 
   not find one, where these did not.
 - The panics were ordered, and the machines were small.
 
-The builds 6db2bdf1b0, cacfb9306c and d1fda1e7d5 were trials of joined trees and were not published in that form. The two files
+The builds 6db2bdf1b0, cacfb9306c and d1fda1e7d5 were trials of joined trees. They and 376e6b61b1 are lab commits, not public under these ids ([their ids here](../../../docs/COMMITS.md)). The two files
 that look for the place of the next second Linux, `raise/first/src/grow.rs` and `raise/arm/src/grow.rs`, are the same in the first
 two. Commit 376e6b61b1 changes the first of them: where whole blocks are short, the low part may take free pieces beside them.
 d1fda1e7d5 has that change. On the server with 8,448 MiB both places were found in the ways that were there before, so that change

@@ -1,6 +1,6 @@
 # Machines that virtax or my module refuses, played on virtual servers
 
-27 December 2026, AMD EPYC 4345P, QEMU 8.2.2, virtual servers with Linux 7.0.0-56-generic of Ubuntu 24.04, installed from the release archive of commit cacfb9306. Two plays in one turn, after a trial of crashes one after the other that is not in this folder. They count for no number.
+27 December 2026, AMD EPYC 4345P, QEMU 8.2.2, virtual servers with Linux 7.0.0-56-generic of Ubuntu 24.04, installed from the release archive of commit cacfb9306, a lab commit, not public under this id ([its id here](../../docs/COMMITS.md)). Two plays in one turn, after a trial of crashes one after the other that is not in this folder. They count for no number.
 
 - `fewer.txt` is what `tests/qemu/fewer.sh` said, as it said it, but for one carriage return that ssh wrote at the end of a line, which is taken out. `ready.txt` is how its server was made ready, and `journal.txt` is what raise-first wrote in that server's journal, with the list of its starts.
 - `refused.txt` is what the second play said, as it said it. It ran on the three servers of the trial, after their crashes, while they had no machine.

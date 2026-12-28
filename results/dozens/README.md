@@ -4,7 +4,7 @@ Until now at most eight machines were on a server that I crashed. Here one has 3
 
 **All 32 machines came back after each of my two crashes.** In the second round all 32 went on and were there a minute later too. <!-- fact: dozens-2-went-on --> Each was silent for 5,648 to 7,412 ms. <!-- fact: dozens-2-shortest-pause-ms, dozens-2-pause-ms --> In the first round 13 of 32 stopped again half a minute after the crash, because the server's storage pool was full. So 19 of 32 went on there. <!-- fact: dozens-1-stopped-later, dozens-1-went-on --> With virtax alone 0 of 32 went on. <!-- fact: dozens-plain-2-went-on -->
 
-This is the release `0c6fcfa0f832`, as it is handed out. The server is a virtual one with 4 processors, Ubuntu's 7.0.0-56-generic, 15,616 MiB of memory and a kept region of 8 GiB. All times here are those of a virtual server that shares its processors with its 32 callers. They say nothing about a real one.
+This is the release `0c6fcfa0f832`, as it is handed out. It is a lab commit, not public under this id ([its id here](../../docs/COMMITS.md)). The server is a virtual one with 4 processors, Ubuntu's 7.0.0-56-generic, 15,616 MiB of memory and a kept region of 8 GiB. All times here are those of a virtual server that shares its processors with its 32 callers. They say nothing about a real one.
 
 ## The rounds
 
@@ -57,7 +57,7 @@ Before these crashes the program was tried without one: with 3 and with 16 machi
 
 ## How the runs ended
 
-`dozens-1` was played with the programs of commit `2db173eb8`, the two others with those of `7cbf68130`. After `dozens-1` and after the control the program ended with an error: the server had not taken all machines away within the 30 s that the program gives it. All files had been written before that, and the search for keys of the server had gone through them. The verdicts here are those of the judge in this repository, asked again about these files. <!-- not a result: how the program ended -->
+`dozens-1` was played with the programs of commit `2db173eb8`, the two others with those of `7cbf68130`, both lab commits too. After `dozens-1` and after the control the program ended with an error: the server had not taken all machines away within the 30 s that the program gives it. All files had been written before that, and the search for keys of the server had gone through them. The verdicts here are those of the judge in this repository, asked again about these files. <!-- not a result: how the program ended -->
 
 ## Count it again
 

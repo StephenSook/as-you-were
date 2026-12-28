@@ -3,7 +3,7 @@
 After a crash the server runs on in its second Linux, and [`raise grow`](../../../docs/DESIGN.md) makes it safe against the next one. That takes some
 seconds and has several steps. What if the server crashes again in between? This test crashes it at each of 15 places.
 
-Played on 27 December 2026 in four rounds, each on a virtual server that was made anew, with the joined build 376e6b61b. That commit is not public yet. **No machine ran on the server.** The rounds are a test
+Played on 27 December 2026 in four rounds, each on a virtual server that was made anew, with the joined build 376e6b61b, a lab commit, not public under this id ([its id here](../../../docs/COMMITS.md)). **No machine ran on the server.** The rounds are a test
 of the steps, and no counted series. No real server is among them.
 
 **How each one goes.** The server starts as usual and crashes. Its second Linux comes up, and there the test runs `raise grow`. At the named place the

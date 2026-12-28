@@ -5,7 +5,7 @@ crashed processor was at work, and the second Linux keeps a list of them. The th
 [How it works](../../../docs/DESIGN.md) stands in the design. **It helps only where a machine is known to be the cause.** If a machine makes the server crash from an interrupt, no cause is
 known, and nothing stops it from doing that again and again. That stands in [LIMITS](../../../docs/LIMITS.md).
 
-Three rounds on 27 December 2026, each on a virtual server that was made anew, with the joined build 376e6b61b. That commit is not public yet. They are trials and no counted series. No real server
+Three rounds on 27 December 2026, each on a virtual server that was made anew, with the joined build 376e6b61b, a lab commit, not public under this id ([its id here](../../../docs/COMMITS.md)). They are trials and no counted series. No real server
 is among them.
 
 **What was played.** The server has three machines. A test module in its kernel makes the server die when one of them, `asks`, asks for it, and that machine

@@ -1,6 +1,6 @@
 # What was played on the release of commit daaf1fff1e64 before it was used
 
-27 December 2026, AMD EPYC 4345P, QEMU 8.2.2, Linux 7.0.0-56-generic of Ubuntu 24.04. `tests/qemu/release.sh` made the release from the commit. All servers are virtual ones, on one computer that did other work as well. The same page for an earlier release is [`release-gates-0c6fcfa0f8`](../release-gates-0c6fcfa0f8/README.md), of 0c6fcfa0f832. <!-- not a result: where and with what it was played -->
+27 December 2026, AMD EPYC 4345P, QEMU 8.2.2, Linux 7.0.0-56-generic of Ubuntu 24.04. `tests/qemu/release.sh` made the release from the commit. It and the others on this page are lab commits, not public under these ids ([their ids here](../../docs/COMMITS.md)). All servers are virtual ones, on one computer that did other work as well. The same page for an earlier release is [`release-gates-0c6fcfa0f8`](../release-gates-0c6fcfa0f8/README.md), of 0c6fcfa0f832. <!-- not a result: where and with what it was played -->
 
 This release has a repair that is meant to keep a graphics unit that offers no reset off the bus through every later crash, also when the second Linux loads the next one again in between. [My limits](../../docs/LIMITS.md) say what was played of it. Its other programs are those of the release of 592c7376d606, made earlier the same evening, but for the commit id in two of them: see [the programs](#the-programs). <!-- not a result: what is new in this release -->
 

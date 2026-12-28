@@ -11,6 +11,8 @@ The test writes both states: an empty copy, and a link whose name is not written
 
 ## The two runs
 
+All commits on this page are lab commits, not public under these ids ([their ids here](../../docs/COMMITS.md)). `7ebfe7feb` is in my private repository alone.
+
 | Run | Installer and programs | Tests | Outcome | File |
 |---|---|---|---|---|
 | Before the repairs | the release of `8bb375e55` | `7ebfe7feb`: the same `raise/` and `virtax/` as `8bb375e55`, and the new part of the test | 354 ok, 5 failed | `red.txt` |

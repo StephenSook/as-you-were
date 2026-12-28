@@ -2,7 +2,7 @@
 
 `vx node get <worker>` of my build has one line more than virtax's: "Protected". It says whether the machines on that server would go on if its Linux crashed. A yes that is wrong is the worst that this line can do. So these rounds look for one.
 
-Three virtual servers with virtax 0.1.19 and my build `d24c16b48`, on 26 and 27 December 2026. Other builds and tests ran on the same computer meanwhile, so no time in here is one to hold a server to.
+Three virtual servers with virtax 0.1.19 and my build `d24c16b48` (a lab commit, not public under this id, [its id here](../../docs/COMMITS.md)), on 26 and 27 December 2026. Other builds and tests ran on the same computer meanwhile, so no time in here is one to hold a server to.
 
 | Round | What | What became of it |
 |---|---|---|

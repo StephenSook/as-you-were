@@ -1,6 +1,6 @@
 # What is in each folder
 
-Most folders here are one series of rounds with its raw files, and each folder stands once in the tables below. The release comes first, then the build before it, then the others by what they show. A build of mine is named by its commit ([some have another id in this repository](../docs/COMMITS.md)), and "virtax alone" is virtax as its makers publish it, with nothing of mine.
+Most folders here are one series of rounds with its raw files, and each folder stands once in the tables below. The release comes first, then the build before it, then the others by what they show. A build of mine is named by its commit (a lab commit is not public under that id: [this list](../docs/COMMITS.md) has the one that it has here), and "virtax alone" is virtax as its makers publish it, with nothing of mine.
 
 | Word | What it says |
 | --- | --- |
@@ -107,7 +107,7 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 | [`cluster-plain-young-written`](cluster-plain-young-written/) | The same, and Linux writes changed files out early: 0 of 24, but what they wrote at their start is there | virtax v0.1.19 alone | control |
 | [`node-line`](node-line/) | What `vx node get` says of a server that may crash: ten cases, and one round with a crash and a restart. No answer was a yes that was wrong. The two rounds before them came to no result, by faults of my scripts | d24c16b48 | not counted |
 
-## The real server, with later builds that are not published
+## The real server, with lab commits made after the release de53afe1b208
 
 | Folder | What it shows | My build | Counts |
 | --- | --- | --- | --- |

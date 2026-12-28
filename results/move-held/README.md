@@ -9,7 +9,7 @@ first of them the cluster did not hear that it was there, and that is mended** (
 
 Rounds of 26 December 2026 with the build f0f2b5ae0, on virtual servers: six in the afternoon, from 17:36 UTC on, and the others in the
 evening, from 22:26 UTC on. The rounds with the three commits are from 23:28 UTC on, the last began at 05:22 UTC on 27 December. No real
-server is in any of it. The release that was played was built from 34a659318. f0f2b5ae0 differs from that in
+server is in any of it. The release that was played was built from 34a659318, a lab commit, not public. f0f2b5ae0 differs from that in
 tests, comments and pages only, in no line of a program. It is not the build of [`../move-crash`](../move-crash), where such a machine did
 not go on.
 
@@ -138,7 +138,7 @@ Three more commits change that:
 - **`3-rounds-2`** is not in the table: INCOMPLETE, in the archive under `no-crash`. It was to crash while the machine is copied for the
   second time. My program did not hear of that copying within 120 s, so it ordered no crash. The files do not show why.
 
-These builds were made before the last words of the commits were written. No line of a program differs, only comments, pages and tests:
+These builds were made before the last words of the commits were written. No line of a program differs, only comments, pages and tests. Those in the first column are lab commits, not public:
 
 | Build that was played | Compared with | Rounds |
 |---|---|---|

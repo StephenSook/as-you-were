@@ -1,6 +1,6 @@
 # A second panic right after the first one, with a machine on the server
 
-**What a second panic costs depends on the moment.** On 27 December 2026 I planted one while the second Linux was still at work after the first crash, on virtual servers with the build 592c7376d606: once before the Linux that waits for
+**What a second panic costs depends on the moment.** On 27 December 2026 I planted one while the second Linux was still at work after the first crash, on virtual servers with the build 592c7376d606 (a lab commit, not public under this id, [its id here](../../../docs/COMMITS.md)): once before the Linux that waits for
 the next crash was loaded, and once right after it. In the first play the machine started anew from its disk. In the second one it went on from the same start. **In both plays both connections were lost.** No line that had come to a caller is missing on
 the machine's disk. The server had not called itself protected at any time between the two panics.
 

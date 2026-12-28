@@ -87,7 +87,7 @@ the word, but more than the word is different: it is the joined build and not th
   neither crash was on processor 0, so both restarts try the word.
 - l shows only that the word does no harm with SeaBIOS. Two crashes without it were not played there.
 - The release is de53afe1b208c09a2c00ff13f55d13dd59431939. It has no `raise grow`.
-- The joined build is 6db2bdf1b09a8c44240aaa62e945622cdd5c8f91, and is no release. "With the word" is the same build with only the
+- The joined build is 6db2bdf1b09a8c44240aaa62e945622cdd5c8f91, a lab commit, not public under this id ([its id here](../../../docs/COMMITS.md)), and is no release. "With the word" is the same build with only the
   program `raise` exchanged. Made once more without the word, that program was byte for byte the one of the joined build ([`made.txt`](one-by-one/made.txt)).
 - Which programs of `raise` a server had was read off it before its first crash, in all rounds but c, e and m. The hashes are in `programs.txt` of
   each folder, and rounds of the same build have the same ones. m was given the program with the word, but its server was not asked: only

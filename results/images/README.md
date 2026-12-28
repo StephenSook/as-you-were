@@ -4,7 +4,7 @@ Postgres and Redis went through [three crashes](../stock/) with their open sessi
 
 **All six went on.** <!-- fact: images-1-went-on --> Each client kept its connection, and what the programs had in memory was still there. The longest wait of a client was 3,939 ms. <!-- fact: images-1-longest-pause-ms --> With virtax alone all six connections were gone. <!-- fact: images-plain-1-went-on -->
 
-This is the release `0c6fcfa0f832`, as it is handed out, on a virtual server with 4 processors. Each image went through one crash, so there is no rate. The images are those of their makers, unchanged and named by their digest in [the plan](PLAN-IMAGES.md) and in `images.json` of each round. Node.js and Java are no services by themselves. They run a few lines of mine, which count in their memory ([`images.py`](../../tests/rounds/images.py)).
+This is the release `0c6fcfa0f832`, as it is handed out, on a virtual server with 4 processors. It is a lab commit, not public under this id ([its id here](../../docs/COMMITS.md)). Each image went through one crash, so there is no rate. The images are those of their makers, unchanged and named by their digest in [the plan](PLAN-IMAGES.md) and in `images.json` of each round. Node.js and Java are no services by themselves. They run a few lines of mine, which count in their memory ([`images.py`](../../tests/rounds/images.py)).
 
 | Image | What was in the program's memory alone | With my release | Longest wait of its client | virtax alone |
 |---|---|---|---:|---|
@@ -40,7 +40,7 @@ The outside witness of my other rounds ran beside the six in a machine of its ow
 - [`images-1`](images-1.tar.xz): my release, one crash under all seven machines.
 - [`images-plain-1`](images-plain-1.tar.xz): the control, the same on virtax v0.1.19 alone.
 
-Both were played with the programs of commit `a0309e053`.
+Both were played with the programs of `a0309e053`, a lab commit too.
 
 [`PLAN-IMAGES.md`](PLAN-IMAGES.md), SHA-256 `573315fc9caacd25ddc2ef3abac266caa00e272615656a2c34792dc55f6a14ae`, was written before the first crash. "The coordinator" in it is the AI agent that coordinated the other agents under my direction ([how I built it](../../README.md#how-i-built-it)). Before it the six were tried without a crash, on virtax alone. <!-- not a result: a trial without a crash -->
 

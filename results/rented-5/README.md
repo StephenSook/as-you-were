@@ -31,7 +31,7 @@ The rounds do not depend on this. After each of them the server is restarted, as
 
 Played on 27 December 2026, from 18:58 to 20:19 UTC, as [`before.md`](before.md) says. The plan, the order and the seeds were public before the first crash, on the branch `wip/ten-plan`. All ten rounds that were ordered are here. None was replaced, none was made again, and there was no practice.
 
-Only the build is new: it is 0c6fcfa0f, a lab commit. The two judges, the caller and the scripts are those of the 100 rounds, byte for byte. [`addendum.md`](addendum.md) has the sums of the build. In `n-06` one more machine was asked over a connection that was opened before the crash and never again. It was still answered 600 s after the comeback. <!-- not a result: old.txt of one round, an uncounted machine -->
+Only the build is new: it is 0c6fcfa0f, a lab commit, not public under this id ([its id here](../../docs/COMMITS.md)). The two judges, the caller and the scripts are those of the 100 rounds, byte for byte. [`addendum.md`](addendum.md) has the sums of the build. In `n-06` one more machine was asked over a connection that was opened before the crash and never again. It was still answered 600 s after the comeback. <!-- not a result: old.txt of one round, an uncounted machine -->
 
 ## A third count, and one round that it does not decide
 

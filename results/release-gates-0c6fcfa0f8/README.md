@@ -1,6 +1,6 @@
 # What was played on the release of commit 0c6fcfa0f832 before it was used
 
-27 December 2026, AMD EPYC 4345P, QEMU 8.2.2, Linux 7.0.0-56-generic of Ubuntu 24.04. `tests/qemu/release.sh` made the release from the commit. All servers are virtual ones, on one computer that did other work as well. The same page for the release before is [`release-gates`](../release-gates/README.md), of de53afe1b. <!-- not a result: where and with what it was played -->
+27 December 2026, AMD EPYC 4345P, QEMU 8.2.2, Linux 7.0.0-56-generic of Ubuntu 24.04. `tests/qemu/release.sh` made the release from the commit, a lab commit, not public under this id ([its id here](../../docs/COMMITS.md)). All servers are virtual ones, on one computer that did other work as well. The same page for the release before is [`release-gates`](../release-gates/README.md), of de53afe1b. <!-- not a result: where and with what it was played -->
 
 | What | Which programs ran | Outcome | Raw file |
 |---|---|---|---|

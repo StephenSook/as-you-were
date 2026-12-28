@@ -1,6 +1,6 @@
 # After an error of the hardware nothing goes on
 
-Thirteen rounds on virtual servers on 26 and 27 December 2026: twelve with a build made after the release, commit 305660564, and one with the release de53afe1b beside them. None of them is counted: they say what happens, and not how often. Two of the twelve have no verdict. I repaired the test and played both again. One more was played twice, because my test and what I had expected were wrong the first time (below). <!-- not a result: uncounted rounds, tests/rounds/died.py -->
+Thirteen rounds on virtual servers on 26 and 27 December 2026: twelve with a build made after the release, 305660564 (a lab commit, not public under this id, [its id here](../../docs/COMMITS.md)), and one with the release de53afe1b beside them. None of them is counted: they say what happens, and not how often. Two of the twelve have no verdict. I repaired the test and played both again. One more was played twice, because my test and what I had expected were wrong the first time (below). <!-- not a result: uncounted rounds, tests/rounds/died.py -->
 
 The release goes on with the machines after a processor reported that its state is damaged ([what I saw](../machine-check/README.md)). The later build looks at what ended Linux before anything goes on. When it sees that it was an error of the hardware, no machine and no connection goes on. The server starts again, and its machines start from their disks. `raise status` says why.
 
@@ -76,7 +76,7 @@ Each of these seven crashes ended as I had expected. A line that each machine ha
 
 One could log in there again 4.8 to 8.4 s after each crash, and virtax's ingress ran. What became of the callers' connections was not looked at. In the first list only the first of the three was played (`ours-alone-1`), because my test had forgotten the restart. The entry `ours/hardware-2` stands in `orders.txt` with the end 1 for this reason alone. <!-- not a result: what was played on server 1 and what was not -->
 
-**The build was installed from its own files first,** on a new server, with `tests/qemu/package.sh` of its own commit (`package.log`). The tests are those of commit 70cda7a75, of 2f44562b5 for the rounds of `orders-2.txt`, and of 2bbce19b6 and fdbff6b6c for the two rounds in which the program ends just as the server crashes. <!-- not a result: names of commits -->
+**The build was installed from its own files first,** on a new server, with `tests/qemu/package.sh` of its own commit (`package.log`). The tests are those of lab commits as well: of 70cda7a75, of 2f44562b5 for the rounds of `orders-2.txt`, and of 2bbce19b6 and fdbff6b6c for the two rounds in which the program ends just as the server crashes. <!-- not a result: names of commits -->
 
 **The look took 0.47 to 0.65 ms** before anything went on. That is `looked_us` in `/keep/raise/wakes.jsonl`, of the ten rounds with a verdict and the four crashes of server 1. <!-- not a result: fourteen crashes on virtual servers that share a computer with builds -->
 
