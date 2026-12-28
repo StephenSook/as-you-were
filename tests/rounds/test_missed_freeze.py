@@ -244,27 +244,36 @@ def test_it_builds_on_the_round_of_a_move():
 
 # ---- The page on the recorded rounds.
 
+def plain(path):
+    return re.sub(r"\x1b\[[0-9;]*m", "", path.read_text(errors="replace"))
+
+
 def test_the_page_says_what_the_files_of_its_rounds_show(tmp_path):
     with tarfile.open(RECORDED / "rounds.tar.xz") as packed:
         packed.extractall(tmp_path, filter="data")
     text = (RECORDED / "README.md").read_text()
+    said = " ".join((RECORDED / "expected-moved.txt").read_text().split())
+    [quoted] = re.findall(r'"(If the control.*?)"', " ".join(text.split()))
+    assert quoted in said
     tables = [[[cell.strip() for cell in line.strip("|").split("|")] for line in block.splitlines()[2:]]
               for block in re.findall(r"(?:^\|.*\n)+", text, re.M)]
-    counted, one, two, moves = tables
-    for folder, table in (("try-3", counted), ("try-1", one), ("try-2", two), ("moves", moves)):
+    counted, one, two, moves, moved = tables
+    for folder, table in (("try-3", counted), ("try-1", one), ("try-2", two), ("moves", moves), ("moved", moved)):
         rounds = sorted(path.name for path in (tmp_path / folder).iterdir() if path.is_dir())
         assert rounds == sorted(row[0].strip("`") for row in table), folder
 
     def metas(folder):
         return [json.loads(path.read_text()) for path in sorted((tmp_path / folder).glob("*/meta.json"))]
     # Between the tries only the round program changed, and the page names the commit that changed it each time.
-    assert [{meta["tree"] for meta in metas(folder)} for folder in ("moves", "try-1", "try-2", "try-3")] == [
+    assert [{meta["tree"] for meta in metas(folder)} for folder in ("moves", "try-1", "try-2", "try-3", "moved")] == [
         {"688c1763721b4f5ef01c3a9e04ff279040dba50c"}, {"688c1763721b4f5ef01c3a9e04ff279040dba50c"},
-        {"598491095303ddd824dc4edac09e943c54e2989b"}, {"b97bfc9e4cbfbf1fea7d20dfb4ce4d945e5efa76"}]
+        {"598491095303ddd824dc4edac09e943c54e2989b"}, {"b97bfc9e4cbfbf1fea7d20dfb4ce4d945e5efa76"},
+        {"b97bfc9e4cbfbf1fea7d20dfb4ce4d945e5efa76"}]
     for path in tmp_path.glob("*/*/programs.txt"):
-        worker = "8bac0f0a7038" if "control" in path.parent.name else "0085afc943e2"
+        control, of_moved = "control" in path.parent.name, path.parts[-3] == "moved"
+        worker = {(True, False): "8bac0f0a7038", (False, True): "e232df0f22c9"}.get((control, of_moved), "0085afc943e2")
         assert {line.split()[3][:12] for line in path.read_text().splitlines() if " virtax-worker " in line} == {worker} and worker in text, path
-    assert len(list(tmp_path.glob("*/*/programs.txt"))) == 21
+    assert len(list(tmp_path.glob("*/*/programs.txt"))) == 24
     for name, repair, _, verdict, after, new, lines in counted:
         assert (repair == "no") == ("control" in name)
         folder = tmp_path / "try-3" / name.strip("`")
@@ -289,10 +298,21 @@ def test_the_page_says_what_the_files_of_its_rounds_show(tmp_path):
         assert (code, faults) == (0, []) and f"{lines} that were confirmed outside" in words, words
         assert silent == (f"{numbers['silent_s']} s" if "silent_s" in numbers else "")
         assert did.startswith("started from its disk") == ("started again from its disk" in words)
+    for name, closure, _, verdict, lines, before, new in moved:
+        folder = tmp_path / "moved" / name.strip("`")
+        code, faults, words, numbers = missed_freeze.look(folder)
+        assert (code, faults, verdict) == (0, [], "PASS") and json.loads((folder / "meta.json").read_text())["moved"], words
+        assert (closure == "no") == ("control" in name) and lines == f"{numbers['confirmed'] - numbers['lost_started']} of {numbers['confirmed']}"
+        # Where the sending server let the part go, and what the storage server read of the new one when it began again.
+        assert re.findall(r"let go for a switch, still live.* seq=(\d+)", plain(folder / "journal-b-after.txt")) == [before]
+        after = plain(folder / "storage-after.txt")
+        assert re.findall(r"a layer's log was read back.* layer=dsk_\S+ end=\d+ batches=(\d+) from=4096 ", after) == [new]
+        assert "another server had it since" not in after and int(before) < int(new)
 
 
 def test_what_was_expected_is_as_it_was_hashed_before_the_rounds():
     hashed = {"expected-moves.txt": "d7619ce2f00f540ebbbc83498fbe6e9f981626b182259f942b7a56de407201f3",
               "expected-1.txt": "cf400fc27bd922f8d6028ed2084f10534e43925c8834fd923411cfac46371bce",
-              "expected-3.txt": "2439eed57387c40d4b4d6d127f56c3b2bfbe79cdbbcad2b46469751a857ac026"}
+              "expected-3.txt": "2439eed57387c40d4b4d6d127f56c3b2bfbe79cdbbcad2b46469751a857ac026",
+              "expected-moved.txt": "ba51c7fc5933872c207b9ab1390586743a09d561aba7183e6f5e0bfbcf387ca0"}
     assert {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in RECORDED.glob("expected-*.txt")} == hashed

@@ -93,6 +93,28 @@ Each came out as written down before in [`expected-moves.txt`](expected-moves.tx
 | `5-resumed-both` | both, 314.3 ms after it ran at the new server | went on at the new server | 3.5 s | 2555 of 2555 |
 | `6-corner` | as `4-agreed-alone`. Then it was stopped at the new server and started on the old one, which had no network | started from its disk, as it should | | 760 of 760 |
 
+## A disk that a live move had brought
+
+Three more rounds were about a refusal that is not true. After this fault the storage server can call a disk another server's that a live move
+had brought here, although it is this server's. [`docs/LIMITS.md`](../../docs/LIMITS.md) tells of it. One more change of ours, commit 0e7856e9c,
+is against that. We call it the closure here. What we expected was written and hashed before the first round:
+[`expected-moved.txt`](expected-moved.txt).
+
+**These rounds do not show that the closure does anything.** The control lacks it, and its storage server should have called the disk another
+server's. It did not. The text from before the rounds says what that means: "If the control's storage server does not call the disk another
+server's, these rounds do not show that the closure does anything, and we say so." They show that it did no harm in two rounds.
+
+| Round | Closure | What ended virtax's programs | Verdict | Confirmed lines on the disk | Writes in the old part when the move handed it over | Writes in the new part |
+|---|---|---|---|---|---|---|
+| `1-control-programs` | no | the storage server and the worker were killed | PASS | 1004 of 1004 | 252 | 1770 |
+| `2-programs` | yes | the same | PASS | 1098 of 1098 | 209 | 1793 |
+| `3-linux` | yes | Linux crashed, and the second one took over | PASS | 1064 of 1064 | 244 | 2016 |
+
+The last two columns say why. By the code the refusal comes only while the new part has fewer writes than the old one had when the move handed it
+over. The machine was moved soon after its start, so that was a small number, and then it wrote into the new part for a minute. So the rounds
+did not make the case. We had not seen this condition when we wrote down what we expected. The writes are counted in batches, as the log of the
+disk has them.
+
 ## The builds
 
 - With the repair: commit 7aef95a28. That is 9c0ebec58 with our round program on it, and nothing else. The SHA-256 of its `virtax-worker` begins
@@ -100,6 +122,8 @@ Each came out as written down before in [`expected-moves.txt`](expected-moves.tx
 - The control: commit 592c7376d, a build of ours without the repair. The SHA-256 of its `virtax-worker` begins with 8bac0f0a7038.
 - Under `virtax/` the two differ in the storage server and its tests alone. The control also has two newer commits on our second Linux and
   what loads it (c564ee67b and d5dd41fb0), which the other build lacks. No server crashed in the control's round, so they had no part in it.
+- In the three rounds of a moved disk the control is the first build, with the repair. The other is commit b43d04cb8: the closure with our round
+  program on it. The SHA-256 of its `virtax-worker` begins with e232df0f22c9.
 
 ## What this does not show
 
@@ -112,6 +136,6 @@ Each came out as written down before in [`expected-moves.txt`](expected-moves.tx
 
 ## How to count again
 
-[`rounds.tar.xz`](rounds.tar.xz) has the raw output of all 21 rounds: `moves`, `try-1`, `try-2` and `try-3`.
-`python3 tests/rounds/missed_freeze.py check <folder>...` reads those of the three tries again, and `python3 tests/rounds/move_crash.py check
+[`rounds.tar.xz`](rounds.tar.xz) has the raw output of all 24 rounds: `moves`, `try-1`, `try-2`, `try-3` and `moved`.
+`python3 tests/rounds/move_crash.py check <folder>...` reads those of `moves` again, and `python3 tests/rounds/missed_freeze.py check
 <folder>...` the others. `tests/rounds/test_missed_freeze.py` holds the tables above against them.
