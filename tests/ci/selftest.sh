@@ -284,7 +284,7 @@ print(lines[:before // 50 * 50] + "x" * (before % 50 - 1) + "\n" + text + "\n" +
   }
   for n in 125000 90000; do
     fresh "across-$n"
-    # A line of 26 bytes stands before each object, so this one begins 20 bytes before the end. It stands alone: behind the word "key" its
+    # This one begins 46 bytes before the end. It stands alone: behind the word "key" its
     # first half would look like a key too.
     across "$((n - 46))" "$value" > "$repo/docs/long.svg"
     kept 'A long picture'
@@ -409,6 +409,12 @@ sys.stdout.buffer.write(data)' "$1" "$2"
   git -C "$repo" add docs/program
   git -C "$repo" commit -qm 'Program'
   want 1 'in an object of the history' 'secrets: a key in UTF-16 inside a program' bash "$repo/tests/ci/secrets.sh" "$repo"
+
+  # A tar has its sign at byte 257 and not at its begin. With the 27 bytes that once stood before each piece, this one had it there.
+  fresh like-a-tar
+  { printf 'x%.0s' {1..230}; printf 'ustar\n%s\n' "$key"; } > "$repo/docs/like-a-tar.txt"
+  kept 'No tar'
+  want 1 'docs/like-a-tar.txt' 'secrets: a key in a text that has the sign of a tar where a tar has it' by_hand
 
   fresh no-diff
   printf 'docs/key.md -diff\n' >> "$repo/.gitattributes"
