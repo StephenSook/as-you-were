@@ -4,7 +4,7 @@ While a server is away, a caller's Linux sends lost words again after pauses tha
 
 **Two turns of crashes did not show that callers wait less with it, so I took it out.** They showed no harm either: in all 23 crashes every connection went on, without a reset or an error.
 
-It worked only when the owner of a server had switched it on. No release has it switched on, and the release de53afe1b does not have it at all.
+It worked only when the owner of a server had switched it on. It is not in the source any more, and the release de53afe1b does not have it at all.
 
 ## What was played
 

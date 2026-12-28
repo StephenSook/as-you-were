@@ -21,7 +21,7 @@ This release has a repair that is meant to keep a graphics unit that offers no r
 
 `still.sh` makes my module and my first program itself, because its rounds need a program in the place of the machines. So its two lines say what the source of this commit does, and not what the bytes of the archive do. Beside them ran virtax as its makers publish it.
 
-**The tests of the programs of the second Linux.** `raise-first` and `raise-next` are programs of an init, so their tests do not run on the computer that builds. Each test program ran as root in a fresh test server without virtax, with the ignored tests too. The test of the list of devices reads the sources of `virtax/worker`, so they were there at the same place. The check is green only when every program ends well and as many tests passed as the source has. <!-- not a result: how init.txt was made -->
+**The tests of the programs of the second Linux.** `raise-first` and `raise-next` are programs of an init, so their tests do not run on the computer that builds. Each test program ran as root in a fresh test server without virtax, with the ignored tests too. The test of the list of devices reads the sources of `virtax/worker`, so they were there at the same place. Every program ended well, and as many tests passed as the source has. <!-- not a result: how init.txt was made -->
 
 ## The first try of the two builds
 

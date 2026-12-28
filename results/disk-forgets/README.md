@@ -1,6 +1,6 @@
 # Power cuts of virtual servers whose drives forget what was not flushed, on 24 December 2026
 
-Each cut is a power cut of a virtual server by its hypervisor: `tests/rounds/disk.sh` ends the server's two drives and its QEMU. No real server and no real drive lost its power. The two drives are a program of ours, `tests/rounds/drive.py`. It keeps what is written in its own memory, and puts it into the drive's file only when the server flushes. What was not flushed at the cut is gone, or a chance part of it stays, in any order.
+Each cut is a power cut of a virtual server by its hypervisor: `tests/rounds/disk.sh` ends the server's two drives and its QEMU. No real server and no real drive lost its power. The two drives are a program of ours, `tests/rounds/drive.py`. It keeps what is written in its own memory, and puts it into the drive's file only when the server flushes, or at once with a write that asks for that. What was not flushed at the cut is gone, or a chance part of it stays, in any order.
 
 The rounds in `results/disk-power` have a drive that keeps what was not flushed. These here ask what those cannot: does the storage server flush before it confirms?
 

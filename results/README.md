@@ -1,6 +1,6 @@
 # What is in each folder
 
-Every folder here is one series of rounds with its raw files, and each stands once in the tables below. The release comes first, then the build before it, then the others by what they show. A build of mine is named by its commit ([some have another id in this repository](../docs/COMMITS.md)), and "virtax alone" is virtax as its makers publish it, with nothing of mine.
+Most folders here are one series of rounds with its raw files, and each folder stands once in the tables below. The release comes first, then the build before it, then the others by what they show. A build of mine is named by its commit ([some have another id in this repository](../docs/COMMITS.md)), and "virtax alone" is virtax as its makers publish it, with nothing of mine.
 
 | Word | What it says |
 | --- | --- |
@@ -163,7 +163,7 @@ In the next folders one thing of mine is broken on purpose, and the test has to 
 | Folder | What it shows | Build | Counts |
 | --- | --- | --- | --- |
 | [`net`](net/) | The network of a crashed server: callers' connections, the objects that make it up, and what is said when a part is missing. Its page names the counted rounds and the controls | several of mine | counted |
-| [`nudge`](nudge/) | A program that tells callers after a comeback that they can send again at once: two turns of crashes did not show that they wait less with it, so I took it out. No release has it switched on | de53afe1b with this program | counted |
+| [`nudge`](nudge/) | A program that tells callers after a comeback that they can send again at once: two turns of crashes did not show that they wait less with it, so I took it out. It is not in the source any more | de53afe1b with this program | counted |
 | [`nested-answers`](nested-answers/) | Answers that take more than a second on public computers, with my build and with virtax v0.1.19 alone | f8ffffaf5 | not counted |
 | [`silence-1`](silence-1/) | Does a caller hear of it when nothing answers for a machine any more? On one server: no | virtax v0.1.18 alone | not counted |
 | [`silence-cluster-1`](silence-cluster-1/) | The same in a cluster: no | virtax v0.1.18 alone | not counted |
@@ -267,7 +267,7 @@ Both speed tests were played on 23 December 2026 with a `bench.py` that was not 
 
 | Folder | What it is | Counts |
 | --- | --- | --- |
-| [`superseded`](superseded/) | Rounds with earlier versions of my witness. No number is taken from them. They stay because they happened | not counted |
+| [`superseded`](superseded/) | Rounds with earlier versions of my witness. No fact is made from them. They stay because they happened | not counted |
 
 ## Files beside the folders
 

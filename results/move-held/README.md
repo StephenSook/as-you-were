@@ -24,7 +24,7 @@ the move off. The cluster takes what comes first, the call-off or the move:
 
 - **The call-off came first.** The machine never left, and it goes on where it is, with its connections.
 - **The move came first.** The machine runs on the new server. The copy on the old one is ended and has not run.
-- **It is not certain that the machine never left.** It is ended there and starts from its disk. What it had in its memory is lost.
+- **It is not certain that the machine never left.** It is ended there, and an ordinary one starts from its disk. What it had in its memory is lost.
 
 ## The rounds
 

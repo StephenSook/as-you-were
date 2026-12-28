@@ -2,7 +2,7 @@
 
 Thirteen rounds on virtual servers on 26 and 27 December 2026: twelve with a build made after the release, commit 305660564, and one with the release de53afe1b beside them. None of them is counted: they say what happens, and not how often. Two of the twelve have no verdict. I repaired the test and played both again. One more was played twice, because my test and what I had expected were wrong the first time (below). <!-- not a result: uncounted rounds, tests/rounds/died.py -->
 
-The release goes on with the machines after a processor reported that its state is damaged ([what I saw](../machine-check/README.md)). The later build looks at what ended Linux before anything goes on. When it was an error of the hardware, no machine and no connection goes on. The server starts again, and its machines start from their disks. `raise status` says why.
+The release goes on with the machines after a processor reported that its state is damaged ([what I saw](../machine-check/README.md)). The later build looks at what ended Linux before anything goes on. When it sees that it was an error of the hardware, no machine and no connection goes on. The server starts again, and its machines start from their disks. `raise status` says why.
 
 In each round server 3 had four machines, and four more ran on another server. Those four went on in every round. I had written down what I expected of each round before the first one began (`orders.txt`, and `orders-2.txt` for the rounds that I played again). The two rounds in which the program ends just as the server crashes had a list of their own each, and these lists are not in this folder.
 

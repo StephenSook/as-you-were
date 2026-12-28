@@ -4,7 +4,7 @@ These crashes are not counted, and no number of a text may come from them. Each 
 we had read is so.
 
 **What we read.** Before a machine goes on, the second Linux compares what the processor and KVM offer to machines with what
-they offered when it was loaded. When something is not the same, it refuses every machine. KVM also names the caches of the
+they offered when it was loaded. When something that it compares is not the same, it refuses every machine. KVM also names the caches of the
 processor on which it is asked, and the two halves of some processors have unlike ones: a Ryzen 9 9950X3D has 96 MiB of the
 third cache in one half and 32 MiB in the other. So the comparison failed when the crash was on the other half than the load.
 

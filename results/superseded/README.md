@@ -1,6 +1,6 @@
 # Set aside
 
-These rounds ran with earlier versions of the witness. Their files lack things that the present judge asks for, so it calls them INCOMPLETE or can only read a failure from them. No fact, count or page uses them. They stay because they happened.
+These rounds ran with earlier versions of the witness. Their files lack things that the present judge asks for, so it calls them INCOMPLETE or can only read a failure from them. No fact or count uses them, and a page that names them says so. They stay because they happened.
 
 - witness-identity: one connection only, nothing measured of processors, timer, disk and console.
 - witness-traffic, witness-seeded, witness-rounds: the same, with a seeded order and planted crashes.

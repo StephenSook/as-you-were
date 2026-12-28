@@ -109,7 +109,7 @@ Before these rounds many of them were only read out of KVM's source and never tr
 
 - The servers are virtual ones on one computer with an AMD EPYC 4345P, with Ubuntu's kernel 7.0.0-56-generic.
 - The machine has one processor and runs only as a kernel does, never in a program of less right. [The rounds with a Linux in the machine](../processors/README.md) have that.
-- A machine that has shadow stacks switched on (`CR4.CET`) is not brought back. After the crash, in the second Linux, my reader refuses it with the words `it uses shadow stacks, and virtax's state has no place for their pointer`. That machine stays down until a person stops it, and then it starts from its disk. If no machine of the server goes on, the server restarts, and its machines start from their disks. I found nothing in my source that says so before a crash. All this is read, and the refusal has a unit test (`raise/state/src/state.rs`): no such machine was crashed.
+- A machine that has shadow stacks switched on (`CR4.CET`) is not brought back. After the crash, in the second Linux, my reader refuses it with the words `it uses shadow stacks, and virtax's state has no place for their pointer`. That machine stays down until a person stops it, and then it starts from its disk. If no machine of the server goes on, the server restarts, and its machines start from their disks. It does not restart for a single machine that stays down after its third crash in ten minutes. I found nothing in my source that says so before a crash. All this is read, and the refusal has a unit test (`raise/state/src/state.rs`): no such machine was crashed.
 
 ## Count again
 

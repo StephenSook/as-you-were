@@ -649,7 +649,8 @@ fingerprints of the programs.
 
 The rounds with `port.sh` on 24 December, all with the build of `ways-1` (00354d0e3), each a crash that was ordered. Not one
 number of a connection is missing in them but in the one of 05:43. "None late" means that no connection was opened in the
-last 5 ms before the crash, and then a round is INCOMPLETE. Their raw files are not kept here.
+last 5 ms before the crash, and then a round is INCOMPLETE, or FAIL when something was wrong too. Their raw files are not
+kept here.
 
 | Time (UTC) | In | Out | Why it does not count |
 |---|---|---|---|
