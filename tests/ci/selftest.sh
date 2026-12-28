@@ -197,7 +197,7 @@ secrets_group() {
   git -C "$repo" commit -qm 'New name'
   git -C "$repo" rm -qf docs/limits-2.md
   git -C "$repo" commit -qm 'File gone'
-  want 0 ', 3 have no text' 'secrets: commits without a line of text' bash "$repo/tests/ci/secrets.sh" "$repo"
+  want 0 'secrets: 1 commits read, 3 have no text' 'secrets: commits without a line of text' bash "$repo/tests/ci/secrets.sh" "$repo"
 
   # Keys where git shows no line of text: each must be found all the same.
   local key
@@ -218,12 +218,89 @@ secrets_group() {
   want 1 'gitleaks met an error' 'secrets: a git that failed under gitleaks, which ends with 0 all the same' \
     played $'ERR [git] fatal: bad object\n2 commits scanned.'
 
+  # What gitleaks does not read in the commits. Each of these is a repository with one planted key.
+  by_hand() { bash "$repo/tests/ci/secrets.sh" "$repo"; }
+  kept() { # kept <file> <message>: commits what is in the folder docs
+    git -C "$repo" add docs
+    git -C "$repo" commit -qm "$1"
+  }
+  fresh picture
+  printf '<svg><!-- %s --></svg>\n' "$key" > "$repo/docs/picture.svg"
+  kept 'A picture'
+  want 1 'docs/picture.svg' 'secrets: a key in a file that gitleaks passes over for its name' by_hand
+  fresh packages
+  mkdir "$repo/docs/node_modules"
+  printf '%s\n' "$key" > "$repo/docs/node_modules/a.js"
+  kept 'Packages'
+  want 1 'docs/node_modules/a.js' 'secrets: a key in a folder that gitleaks passes over for its name' by_hand
+  # Without the NUL bytes this is one long word, and the rule wants a word of its own.
+  fresh between
+  printf 'usage\000%s%s\000next\n' 'AKIA' 'Q7RXZ2LMN5KPT3WV' > "$repo/docs/words.bin"
+  kept 'Words'
+  want 1 'docs/words.bin' 'secrets: a key between two NUL bytes' by_hand
+  fresh two-commits
+  printf -- '-----BEGIN %s-----\nq7Rk2mX9vB4nT6wY1zL8cJ5hF3sD0gA2pE7uq7Rk2mX9vB4n\n' 'PRIVATE KEY' > "$repo/docs/half.txt"
+  kept 'The first half'
+  printf -- 'T6wY1zL8cJ5hF3sD0gA2pE7uq7Rk2mX9vB4nT6wY1zL8cJ5h\n-----END %s-----\n' 'PRIVATE KEY' >> "$repo/docs/half.txt"
+  kept 'The second half'
+  want 1 'docs/half.txt' 'secrets: a key that two commits make together' by_hand
+  fresh message
+  git -C "$repo" commit -q --allow-empty -m 'Words' -m "$key"
+  want 1 'github-pat: commit' 'secrets: a key in the message of a commit' by_hand
+  fresh tag
+  git -C "$repo" tag -a noted -m "$key"
+  want 1 'github-pat: tag' 'secrets: a key in the message of a tag' by_hand
+  fresh name
+  printf 'a\n' > "$repo/docs/ghp_""R7kQ2mX9vB4nT6wY1zL8cJ5hF3sD0gA2pE7u.md"
+  kept 'A name'
+  want 1 'the names' 'secrets: a key in the name of a file' by_hand
+  fresh branch
+  git -C "$repo" branch "ghp_""R7kQ2mX9vB4nT6wY1zL8cJ5hF3sD0gA2pE7u"
+  want 1 'the names' 'secrets: a key in the name of a branch' by_hand
+  # A tag can stand on a file or a folder that no commit has.
+  fresh on-a-file
+  git -C "$repo" tag alone "$(printf '%s\n' "$key" | git -C "$repo" hash-object -w --stdin)"
+  want 1 'github-pat: blob' 'secrets: a key in a file that only a tag holds' by_hand
+  fresh on-a-folder
+  git -C "$repo" tag alone "$(printf '100644 blob %s\tkey.md\n' "$(printf '%s\n' "$key" | git -C "$repo" hash-object -w --stdin)" | git -C "$repo" mktree)"
+  want 1 'key.md' 'secrets: a key in a folder that only a tag holds' by_hand
+  # What a person has looked at stays allowed when the file is read whole.
+  fresh allowed
+  printf 'one\n%s\n' "$key" > "$repo/docs/sample.md"
+  printf 'docs/sample.md:github-pat:2\n' > "$repo/.gitleaksignore"
+  git -C "$repo" add .gitleaksignore
+  kept 'A sample'
+  want 0 'read whole' 'secrets: a line that .gitleaksignore names' by_hand
+  # A link that becomes an empty file is a commit without a new line.
+  fresh link
+  git -C "$repo" update-index --add --cacheinfo "120000,$(printf 'LIMITS.md' | git -C "$repo" hash-object -w --stdin),docs/link"
+  git -C "$repo" commit -qm 'A link'
+  git -C "$repo" update-index --cacheinfo "100644,$(git -C "$repo" hash-object -w --stdin < /dev/null),docs/link"
+  git -C "$repo" commit -qm 'An empty file in its place'
+  want 0 'read whole' 'secrets: a link that becomes an empty file' by_hand
+  # A git that is killed under gitleaks, before the last file of the last commit, and says nothing.
+  fresh killed
+  mkdir "$work/killed-git"
+  # shellcheck disable=SC2016 # the dollar signs belong to the planted program
+  printf '%s\n' '#!/bin/sh' '[ "$1 $3" = "-C log" ] || exec "$REAL" "$@"' '"$REAL" "$@" > "$CUT"' \
+    'head -n "$(($(grep -an "^diff --git" "$CUT" | tail -n 1 | cut -d: -f1) - 1))" "$CUT"' 'exit 137' > "$work/killed-git/git"
+  chmod +x "$work/killed-git/git"
+  want 1 'bytes in the new lines' 'secrets: a file that got lost inside a commit' \
+    env REAL="$(command -v git)" CUT="$work/cut-patch" PATH="$work/killed-git:$PATH" bash "$repo/tests/ci/secrets.sh" "$repo"
+
+  # gitleaks loses this file. That is no key, and it has to be said all the same.
+  fresh odd-name
+  printf 'odd\n' > "$repo/docs/odd\\"
+  printf 'another\n' > "$repo/docs/another.md"
+  kept 'An odd name'
+  want 1 'bytes in the new lines' 'secrets: a file that gitleaks loses for a backslash at the end of its name' by_hand
+
   # What begins like a program, a PDF or an archive is passed over by gitleaks, if nothing stands before it.
   fresh in-program
   { printf '\177ELF\002\001\001\000\n'; printf '%s\n' "$key" | iconv -f ASCII -t UTF-16LE; } > "$repo/docs/program"
   git -C "$repo" add docs/program
   git -C "$repo" commit -qm 'Program'
-  want 1 'in a file with NUL bytes' 'secrets: a key in UTF-16 inside a program' bash "$repo/tests/ci/secrets.sh" "$repo"
+  want 1 'in an object of the history' 'secrets: a key in UTF-16 inside a program' bash "$repo/tests/ci/secrets.sh" "$repo"
 
   fresh no-diff
   printf 'docs/key.md -diff\n' >> "$repo/.gitattributes"
@@ -353,6 +430,12 @@ secrets_group() {
   want 1 'a secret was found' 'secrets: a key on a branch that came while the last job read' with "$work/late" shared
   git -C "$origin" branch -q -D new
 
+  # A tag that comes meanwhile can stand on an old commit, and has words of its own. One with a message is in the list of origin twice.
+  note() { git -C "$origin" tag -a "$1" -m "$2" main; }
+  want 0 'covers the 3 branches and tags that origin had at' 'secrets: a tag that came while the parts ran' shared note clean 'clean'
+  want 1 'a secret was found' 'secrets: a key in the message of a tag that came while the parts ran' shared note second "$key"
+  git -C "$origin" tag -d clean second > /dev/null
+
   # A share of commits is read in several goes when it is long. One of them can have no line of text at all.
   git -C "$origin" checkout -q lane
   git -C "$origin" rm -q docs/later.md
@@ -381,7 +464,7 @@ secrets_group() {
   git -C "$origin" branch -q lane refs/put-away/lane
   git -C "$origin" checkout -q lane
   printf '%s\n' "$key" | iconv -f ASCII -t UTF-16LE > "$origin/docs/key.txt"
-  want 1 'in a file with NUL bytes' 'secrets: a key in a UTF-16 file of a branch that was put away' gone
+  want 1 'in an object of the history' 'secrets: a key in a UTF-16 file of a branch that was put away' gone
   git -C "$origin" branch -q lane refs/put-away/lane~1
 
   want 1 'a secret was found' 'secrets: a key on a branch that came while the parts ran' shared commit_there lane key.md "$key\n"
@@ -398,7 +481,7 @@ secrets_group() {
   git -C "$origin" add docs/key.txt
   git -C "$origin" commit -qm 'A file in UTF-16'
   git -C "$here_too" fetch -q
-  want 1 'a secret was found in a file with NUL bytes' 'secrets: a key in a UTF-16 file, in the last job' shared
+  want 1 'a secret was found in an object of the history' 'secrets: a key in a UTF-16 file, in the last job' shared
 }
 
 base() { # a repository that stands for ours right after virtax came in
@@ -2389,7 +2472,7 @@ case $group in
     history_group
     ;;
   secrets)
-    planned=36
+    planned=52
     secrets_group
     ;;
   *)
