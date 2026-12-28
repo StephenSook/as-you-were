@@ -132,4 +132,5 @@ Since 27 December the test writes the hashes of its programs down (`programs.txt
 which also has the settings of both Linuxes. `tests/rounds/test_iommu_speed.py` holds the tables against these files.
 
 Taken out of the consoles: one word, the name of an application in Ubuntu's own list of AppArmor profiles, because my check of what
-goes into this repository refuses it. `(name)` stands there. `SHA256SUMS` in a folder is from before that.
+goes into this repository refuses it. `(name)` stands there. `SHA256SUMS` in a folder is from before that, so it does not fit these consoles. `SHA256SUMS.published` beside it has
+the files as they lie here: `sha256sum -c SHA256SUMS.published` fits all of them.

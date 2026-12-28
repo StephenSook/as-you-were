@@ -1,6 +1,7 @@
 """Each SHA256SUMS below results/ fits what lies beside it, as `sha256sum -c` says it. Whoever changes a page of such a folder gives
 the list the new sum of that page, and then writes results/facts.json again (tests/facts.py): some facts keep one sum over a whole
 folder. The sum of a raw file never changes: then the file is what is wrong."""
+import hashlib
 import os
 from pathlib import Path
 import subprocess
@@ -12,10 +13,22 @@ NOT_HERE = {("worker-restarts/crash", "./console.txt"), ("worker-restarts/crash-
 
 
 # Consoles in which one word is taken out: the name of an application in Ubuntu's own list of AppArmor profiles. Their lists keep the
-# sum of the file as it was recorded, and the page of the folder says what was taken out.
-CHANGED = {(f"again/iommu/{turn}", f"./{one}/console.txt") for turn, ones in {
-    "26-1120": ("again-1", "again-2", "twice-1", "twice-2"), "26-1310": ("again-1", "twice-1"), "26-1647": ("again-1", "twice-1"),
-    "26-2110": ("again-1", "twice-1"), "27-0453": ("again-1", "twice-1")}.items() for one in ones}
+# sum of the file as it was recorded, and the page of the folder says what was taken out. These are the sums of the files as they lie here,
+# and SHA256SUMS.published in each of these folders has them too.
+CHANGED = {
+    ("again/iommu/26-1120", "./again-1/console.txt"): "cf8fbaa1887521c4092d412cb47480fd2423c17479d3c1197ce2701edddf091d",
+    ("again/iommu/26-1120", "./again-2/console.txt"): "aba8e0928c16b37935aa8ef5832a83ecdd93c8c28ef2926c615b74093cb42b8c",
+    ("again/iommu/26-1120", "./twice-1/console.txt"): "bb5ad333d8fe2b31644ce457547ac202cf36b8a6967df2d4a845cee3f5532bf7",
+    ("again/iommu/26-1120", "./twice-2/console.txt"): "a7f4fe43e7909a7f1dfb4c61f698e018d7c01c74cee25744e0093e5c0f66b337",
+    ("again/iommu/26-1310", "./again-1/console.txt"): "c50319186d82f12341d34e495c8a14f0852e37cf00c5e7036735d9e2f3198860",
+    ("again/iommu/26-1310", "./twice-1/console.txt"): "0eff3b247e45e8a6541f94bfa2c500f5ad9b3c4e531fb5e3e6fd628901e37288",
+    ("again/iommu/26-1647", "./again-1/console.txt"): "546da01bd441276dbda19af821f0f5adbf2d2ed86d70553283ade0ca559e6f74",
+    ("again/iommu/26-1647", "./twice-1/console.txt"): "75f0e580bcaa27999a6e36da5e972148f4ee1b6acddd5ccf66319b88f1d81dff",
+    ("again/iommu/26-2110", "./again-1/console.txt"): "8786163a13e6cc84ef0bb26c96918df9cf5eeb3b3596c712ea56da218becc7e9",
+    ("again/iommu/26-2110", "./twice-1/console.txt"): "f151fe10e4d71c1fdf0fd1624317c852c98ee622d6d28d82ac886c99d48d9a46",
+    ("again/iommu/27-0453", "./again-1/console.txt"): "7804b488752a9e0936479e580d6e02e6988d07642d5dc7bc7f09171a491c758f",
+    ("again/iommu/27-0453", "./twice-1/console.txt"): "fdc6ff37877b765ec2cc2e05bc2456b38cac7e4bcb8764d84a21d00e4d69d276",
+}
 
 
 def faults(results, not_here=frozenset(), changed=frozenset()):
@@ -59,8 +72,22 @@ def test_what_is_not_here_is_said_on_the_page():
 def test_the_page_says_what_was_taken_out_of_these_consoles():
     page = " ".join((RESULTS / "again/iommu/README.md").read_text(encoding="utf-8").split())
     assert "Taken out of the consoles: one word, the name of an application in Ubuntu's own list of AppArmor profiles" in page
-    for folder, name in CHANGED:
-        assert " name=(name) pid=" in (RESULTS / folder / name).read_text(encoding="utf-8", errors="replace"), (folder, name)
+    for (folder, name), pinned in CHANGED.items():
+        raw = (RESULTS / folder / name).read_bytes()
+        assert b" name=(name) pid=" in raw and hashlib.sha256(raw).hexdigest() == pinned, (folder, name)
+
+
+def test_the_published_lists_fit_and_differ_from_the_recorded_ones_in_these_consoles_alone():
+    folders = {folder for folder, _ in CHANGED}
+    assert {path.parent.relative_to(RESULTS).as_posix() for path in RESULTS.rglob("SHA256SUMS.published")} == folders
+    differ = {}
+    for folder in folders:
+        subprocess.run(["sha256sum", "-c", "--strict", "--quiet", "SHA256SUMS.published"], cwd=RESULTS / folder, check=True, capture_output=True)
+        recorded, published = ({line[66:]: line[:64] for line in (RESULTS / folder / name).read_text(encoding="utf-8").splitlines()}
+                               for name in ("SHA256SUMS", "SHA256SUMS.published"))
+        assert recorded.keys() == published.keys()
+        differ |= {(folder, name): published[name] for name in recorded if recorded[name] != published[name]}
+    assert differ == CHANGED
 
 
 def test_a_file_that_is_named_as_changed_has_to_be_so(tmp_path):
