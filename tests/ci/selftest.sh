@@ -244,6 +244,74 @@ secrets_group() {
   printf '#!/bin/sh\necho "0 commits scanned."\n' > "$repo/../blind/gitleaks"
   chmod +x "$repo/../blind/gitleaks"
   want 1 'gitleaks saw 0 of' 'secrets: commits that gitleaks did not look at' env PATH="$repo/../blind:$PATH" bash "$repo/tests/ci/secrets.sh" "$repo"
+
+  # As GitHub does it: where the branches stand, the parts, and the last job. Each of them has the clone "here".
+  fresh shared
+  local origin="$repo" here_too="$work/shared-clone" ref=refs/heads/main n tips=''
+  commit_there() { # commit_there <branch> <file> <text for printf>
+    git -C "$origin" checkout -q "$1"
+    # shellcheck disable=SC2059 # the text has bytes that only a format can say
+    printf "$3" > "$origin/docs/$2"
+    git -C "$origin" add docs
+    git -C "$origin" commit -qm "A change of $2"
+  }
+  for n in $(seq 48); do commit_there main numbers.md "$n\n"; done
+  git -C "$origin" branch lane
+  for n in $(seq 4); do commit_there lane lane.md "$n\n"; done
+  git -C "$origin" checkout -q main
+  git clone -q "$origin" "$here_too"
+  step_of() { env GITHUB_REF="$ref" GITHUB_OUTPUT="$work/shared-said" TIPS="$tips" bash "$here_too/tests/ci/secrets.sh" "$@"; }
+  last() { # last <what the parts ended with> <filter for jq>
+    RESULT=$1 SAID=$(said_in "$work/shared-said" | jq "$2") step_of whole
+  }
+  shared() { # shared [command...]: a whole run. The command is what happens to the branches between the parts and the last job
+    : > "$work/shared-said"
+    step_of tips || return
+    tips=$(sed -n 's/^tips=//p' "$work/shared-said")
+    for n in $(bash "$here_too/tests/ci/secrets.sh" parts); do step_of part "$n" || return; done
+    "$@" || return 3
+    git -C "$here_too" fetch -q
+    last success .
+  }
+  n=$(git -C "$origin" rev-list --all --count)
+  want 0 "$n of $n commits behind 2 tips" 'secrets: the parts read every commit of every branch' shared
+  tips=$(sed -n 's/^tips=//p' "$work/shared-said")
+  want 1 "ended with 'failure'" 'secrets: a part that went red' last failure .
+  want 1 'the part part-3 did not say which commits' 'secrets: a part that is missing' last success 'del(.["part-3"])'
+  want 1 'ran in part-1 and in part-2' 'secrets: a part that read what another one read' last success '.["part-2"] = .["part-1"]'
+  tips=$(git -C "$origin" rev-parse main)
+  want 1 'another list of commits' 'secrets: parts that did not go by the tips' last success .
+  want 1 'gitleaks saw 0 of' 'secrets: a part whose commits gitleaks did not look at' env PATH="$work/blind:$PATH" TIPS="$tips" bash "$here_too/tests/ci/secrets.sh" part part-1
+  want 0 '1 commits came since' 'secrets: a commit that came while the parts ran' shared commit_there lane later.md 'clean\n'
+  gone() { # the branch lane goes, and the clone has never had its last commit
+    commit_there lane gone.md 'clean\n'
+    git -C "$origin" checkout -q main
+    tips=$(git -C "$origin" rev-parse main lane | tr '\n' ' ')
+    git -C "$origin" update-ref refs/put-away/lane lane
+    git -C "$origin" branch -q -D lane
+    : > "$work/shared-said"
+    for n in $(bash "$here_too/tests/ci/secrets.sh" parts); do step_of part "$n" || return; done
+    last success .
+  }
+  want 0 'behind 2 tips' 'secrets: a branch that was put away while the parts ran' gone
+  git -C "$origin" branch -q lane refs/put-away/lane
+
+  want 1 'a secret was found' 'secrets: a key on a branch that came while the parts ran' shared commit_there lane key.md "$key\n"
+  git -C "$origin" rm -q docs/key.md
+  git -C "$origin" commit -qm 'Key gone'
+  git -C "$here_too" fetch -q
+  want 1 'a secret was found' 'secrets: a key that was on one branch, in its part' shared
+  ref=refs/pull/7/merge
+  want 0 'commits behind 1 tips' 'secrets: a pull request reads its own history in parts' shared
+  ref=refs/heads/main
+  git -C "$origin" checkout -q main
+  git -C "$origin" branch -q -D lane
+  git -C "$here_too" fetch -q --prune
+  printf '%s\n' "$key" | iconv -f ASCII -t UTF-16LE > "$origin/docs/key.txt"
+  git -C "$origin" add docs/key.txt
+  git -C "$origin" commit -qm 'A file in UTF-16'
+  git -C "$here_too" fetch -q
+  want 1 'a secret was found in a file with NUL bytes' 'secrets: a key in a UTF-16 file, in the last job' shared
 }
 
 base() { # a repository that stands for ours right after virtax came in
@@ -1948,7 +2016,7 @@ suite_group() {
 
   # Each job has a list of its own, and each is held against the script that the job runs.
   local job
-  for job in suite witness site; do
+  for job in suite witness site secrets; do
     want 0 - "$job: the workflow runs every part" test \
       "$(sed -n "/^  $job\(-part\)\{0,1\}:\$/,/^  [a-z]/s/^ *part: \[\(.*\)\]/\1/p" "$here/../../.github/workflows/ci.yml" | tr -d ' ' | tr ',' ' ')" \
       = "$(bash "$here/$job.sh" parts | tr '\n' ' ' | sed 's/ $//')"
@@ -2158,7 +2226,7 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=93
+    planned=94
     suite_group
     ;;
   left)
@@ -2234,7 +2302,7 @@ case $group in
     history_group
     ;;
   secrets)
-    planned=12
+    planned=24
     secrets_group
     ;;
   *)

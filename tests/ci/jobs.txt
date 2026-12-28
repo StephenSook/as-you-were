@@ -1,5 +1,10 @@
 # Every job that must have run on a commit before it is merged.
 text
+secrets (tips)
+secrets (part-1)
+secrets (part-2)
+secrets (part-3)
+secrets (part-4)
 secrets
 history
 papers
