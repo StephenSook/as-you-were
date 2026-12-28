@@ -1,7 +1,8 @@
 # The runs of results/ that were played before their program searched its files for the keys of its servers. The judges take them all the same.
 # Each is known by the SHA-256 of one file of its own, so no other run passes for one of them: cases.json of cluster.py, control.jsonl of
 # died.py, console.txt of resize.py, behind.jsonl of behind.py, and SHA256SUMS of elsewhere.py and those after it. No line is added here any
-# more.
+# more. The rounds of results/points came with the branch on which points.py was written. That program does not search yet, so no new round
+# of it is taken.
 1dde55611d222d536f5290807808a4cad5101d17b094618fd1a90cd3b1aa40c3  cluster-ours/1
 80af12004334de8a1cb90445729742ff65f0b687d946b4cd10c14cf78df47ec6  cluster-ours/2
 1ab5d3ecc2abe34fe2eb950469e569eb874ea1809671097714b3cada009b13a1  cluster-ours/3
@@ -173,3 +174,19 @@ fe2b70f3902c954da68deb5813196fd7b6b2db5dfae854d2c90f70a6e9f267d1  resized/during
 e98c43971491e337798d6374f6be2a620722287d00659f2614942dd84248a3f8  behind-0.1.18
 dc406aed62a71dcc3ccf23bef6a074dbcea1dc446491a5f500d8e6dd74cf4702  behind-0.1.19-crash
 14320f7e98b9aa60d5e0c845558c65afbb895f2ea88942566bae5e22f36aeaf8  behind-0.1.19-held
+31182dfd05b610634853ea2d41d69838a9d6626d87d563de24d10560c7d308f1  points/again/again-ours-3
+ef85fbcf3116a7c280eeaf008ac815bf6fa259c78d1b47806d936cad04fa7af7  points/again/list-sixty-1
+700599e924ad0145e8abca1a483a4e4d92f5159994345d6ae0e6eedae679f8b6  points/again/list-sixty-2
+86b1d44daa60d21a196997fa07eda541af11984005ae4a16c8926af3ad3b6628  points/again/list-sixty-3
+8d2a1dd85d6904de65ebaec7f7f681c7f0f04869e164477809e38b718f474a10  points/again/list-ten-1
+229156fc14dc930bda5ac9b7599f26e8c4829c158de571d0f2a5e7c13f2b1242  points/again/list-ten-2
+dcf9262b11d63ea7af14f98a988f3c6eab5239166b7af4cc0bfc93cc3c0030ea  points/again/list-ten-3
+b66730a142b41a25f6e1cf75130c61b2d41660d39808af3164ac02ccbe77083a  points/rounds/ours-1
+16818f2f51a95621b16fc603ea813f8f16d33ae26655ee3b960574dd86b3232e  points/rounds/ours-2
+1d6ef28e372eaa1ccabb796f866254f4084c40a6ee15b084d7da2f44ba9e9dd0  points/rounds/ours-3
+600bfee4d945caeddcec8eebe7583fa8827fbf2f707adf67a9226282e5fe7d24  points/rounds/sixty-1
+57312cc0369038e571565916195beff434792c77dae56ece10b548f6cd329eb6  points/rounds/sixty-2
+25979da199b8ebc8c0349928e91a3db99bbd0294a2e700036268ef2bf2812535  points/rounds/sixty-3
+54e623cbe770f605928ba85b62b41ef4a73525fca28306afec250375465d1cb2  points/rounds/ten-1
+70bdb7d130b65f46a76f9b3912cf86462c0acd833268592f0e80904cc97dce6d  points/rounds/ten-2
+f7bf3ce5615410d619cdcfcc527a37a3e9f60d0965f8678039a27c1cd42359b7  points/rounds/ten-3

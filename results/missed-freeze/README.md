@@ -102,7 +102,7 @@ closure here. What I expected was written and hashed before the first round: [`e
 
 **These rounds do not show that the closure does anything.** The control lacks it, and its storage server should have called the disk another
 server's. It did not. The text from before the rounds says what that means: "If the control's storage server does not call the disk another
-server's, these rounds do not show that the closure does anything, and I say so." They show that it did no harm in two rounds.
+server's, these rounds do not show that the closure does anything, and we say so." They show that it did no harm in two rounds.
 
 | Round | Closure | What ended virtax's programs | Verdict | Confirmed lines on the disk | Writes in the old part when the move handed it over | Writes in the new part |
 |---|---|---|---|---|---|---|

@@ -11,9 +11,16 @@ LISTS, FILES = 180, 6600  # so many there were when this was written: with fewer
 NOT_HERE = {("worker-restarts/crash", "./console.txt"), ("worker-restarts/crash-after", "./console.txt")}
 
 
-def faults(results, not_here=frozenset()):
-    """What does not fit, one line each, and how many files were looked at."""
-    said, looked, missing = [], 0, set()
+# Consoles in which one word is taken out: the name of an application in Ubuntu's own list of AppArmor profiles. Their lists keep the
+# sum of the file as it was recorded, and the page of the folder says what was taken out.
+CHANGED = {(f"again/iommu/{turn}", f"./{one}/console.txt") for turn, ones in {
+    "26-1120": ("again-1", "again-2", "twice-1", "twice-2"), "26-1310": ("again-1", "twice-1"), "26-1647": ("again-1", "twice-1"),
+    "26-2110": ("again-1", "twice-1"), "27-0453": ("again-1", "twice-1")}.items() for one in ones}
+
+
+def faults(results, not_here=frozenset(), changed=frozenset()):
+    """What does not fit, one line each, and how many files were looked at. A file of `changed` has to be here and must not fit."""
+    said, looked, missing, other = [], 0, set(), set()
     for path in sorted(results.rglob("SHA256SUMS")):
         folder = path.parent.relative_to(results).as_posix()
         run = subprocess.run(["sha256sum", "-c", "--strict", path.name], cwd=path.parent, capture_output=True, text=True, encoding="utf-8",
@@ -26,17 +33,20 @@ def faults(results, not_here=frozenset()):
             wrong += 1
             if word == "FAILED open or read" and (folder, name) in not_here:
                 missing.add((folder, name))
+            elif word == "FAILED" and (folder, name) in changed:
+                other.add((folder, name))
             else:
                 said.append(f"{folder}: {name}: {word}")
         # An empty list, or a line that is no sum: sha256sum says so only here.
         if run.returncode and not wrong:
             said.append(f"{folder}: {run.stderr.strip()}")
-    return said + [f"{folder}: {name} is here, or its list does not name it" for folder, name in sorted(not_here - missing)], looked
+    return said + [f"{folder}: {name} is here, or its list does not name it" for folder, name in sorted(not_here - missing)] + [
+        f"{folder}: {name} fits, or its list does not name it" for folder, name in sorted(changed - other)], looked
 
 
 def test_every_list_fits_its_folder():
     lists = len(list(RESULTS.rglob("SHA256SUMS")))
-    said, looked = faults(RESULTS, NOT_HERE)
+    said, looked = faults(RESULTS, NOT_HERE, CHANGED)
     assert said == [], "\n".join(said)
     assert lists >= LISTS and looked >= FILES
 
@@ -44,6 +54,26 @@ def test_every_list_fits_its_folder():
 def test_what_is_not_here_is_said_on_the_page():
     page = " ".join((RESULTS / "worker-restarts/README.md").read_text(encoding="utf-8").split())
     assert "`console.txt` of both crashes is not here" in page and len(NOT_HERE) == 2
+
+
+def test_the_page_says_what_was_taken_out_of_these_consoles():
+    page = " ".join((RESULTS / "again/iommu/README.md").read_text(encoding="utf-8").split())
+    assert "Taken out of the consoles: one word, the name of an application in Ubuntu's own list of AppArmor profiles" in page
+    for folder, name in CHANGED:
+        assert " name=(name) pid=" in (RESULTS / folder / name).read_text(encoding="utf-8", errors="replace"), (folder, name)
+
+
+def test_a_file_that_is_named_as_changed_has_to_be_so(tmp_path):
+    folder = tmp_path / "one"
+    folder.mkdir()
+    (folder / "raw.txt").write_text("as it was\n", encoding="utf-8")
+    (folder / "SHA256SUMS").write_text(subprocess.run(["sha256sum", "raw.txt"], cwd=folder, capture_output=True, text=True, check=True).stdout)
+    named = {("one", "raw.txt")}
+    assert faults(tmp_path, changed=named)[0] == ["one: raw.txt fits, or its list does not name it"]
+    (folder / "raw.txt").write_text("another one\n", encoding="utf-8")
+    assert faults(tmp_path, changed=named)[0] == [] and faults(tmp_path)[0] == ["one: raw.txt: FAILED"]
+    (folder / "raw.txt").unlink()
+    assert len(faults(tmp_path, changed=named)[0]) == 2
 
 
 def test_a_list_that_does_not_fit_is_seen(tmp_path):

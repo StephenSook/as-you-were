@@ -171,7 +171,7 @@ def test_the_crashes_right_after_another_one_are_named_and_not_explained():
     said = " ".join(TEXT.split())
     assert (len(later), len(new), len(guilty)) == (8, 4, 6)
     assert f"took {later[0]} to {later[-1]} ms in 8 such crashes" in said and f"it took {new[0]} to {new[-1]} ms, and in the 6 of" in said
-    assert f"with three machines, {guilty[0]} to {guilty[-1]}. We do not know how much of that is the order." in said
+    assert f"with three machines, {guilty[0]} to {guilty[-1]}. I do not know how much of that is the order." in said
 
 
 def test_the_loads_and_the_cards_of_the_real_server():
@@ -184,4 +184,4 @@ def test_the_loads_and_the_cards_of_the_real_server():
         assert net_step.WAITED not in own
         took.append(round(own["modules"] / 1000))
     assert len(took) == 3 and f"the step with the cards' drivers took {min(took)} to {max(took)} ms" in " ".join(TEXT.split())
-    assert "**On a real server this is not measured, and we cannot calculate it from these files.**" in TEXT
+    assert "**On a real server this is not measured, and I cannot calculate it from these files.**" in TEXT

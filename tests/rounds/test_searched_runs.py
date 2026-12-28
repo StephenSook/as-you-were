@@ -598,7 +598,7 @@ def test_the_next_test_can_write_into_a_folder_with_the_same_name(test, two):
 def recorded():
     """Every run of results/ from before the search, by the hash of the file that is its own."""
     crashes = "cluster-*", "one-of-three/*", "three-59704e324/*", "two-builds", "superseded/cluster-files-full/*", "superseded/cluster-plain-0.1.18/*"
-    deaths, moves = ("ways-to-die/*", "planted-faults/*"), ("elsewhere/*", "away/*", "away-crash/*", "node-line")
+    deaths, moves = ("ways-to-die/*", "planted-faults/*"), ("elsewhere/*", "away/*", "away-crash/*", "node-line", "points/*")
     for mark, folders in (cluster_judge.MARK, crashes), (died_sum.MARK, deaths), ("SHA256SUMS", moves):
         for folder in (path for some in folders for path in sorted(RESULTS.glob(some)) if path.is_dir()):
             with cluster_sum.runs(folder, mark) as found:
