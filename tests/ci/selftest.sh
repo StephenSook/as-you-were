@@ -412,9 +412,9 @@ sys.stdout.buffer.write(data)' "$1" "$2"
 
   # A tar has its sign at byte 257 and not at its begin. With the 27 bytes that once stood before each piece, this one had it there.
   fresh like-a-tar
-  { printf 'x%.0s' {1..230}; printf 'ustar\n%s\n' "$key"; } > "$repo/docs/like-a-tar.txt"
+  { printf 'x%.0s' {1..230}; printf 'ustar\n%s\n' "$key"; } > "$repo/docs/like-a-tar.svg"
   kept 'No tar'
-  want 1 'docs/like-a-tar.txt' 'secrets: a key in a text that has the sign of a tar where a tar has it' by_hand
+  want 1 'docs/like-a-tar.svg' 'secrets: a key in a picture that has the sign of a tar where a tar has it' by_hand
 
   fresh no-diff
   printf 'docs/key.md -diff\n' >> "$repo/.gitattributes"
@@ -2804,7 +2804,7 @@ case $group in
     history_group
     ;;
   secrets)
-    planned=84
+    planned=85
     secrets_group
     ;;
   *)
