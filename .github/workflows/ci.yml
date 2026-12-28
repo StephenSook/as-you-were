@@ -71,6 +71,7 @@ jobs:
       - run: bash tests/ci/text.sh
       - run: bash tests/ci/selftest.sh text
       - run: bash tests/ci/selftest.sh tools
+      - run: bash tests/ci/selftest.sh left
       - run: python3 tests/ci/workflow.py
       - run: bash tests/ci/selftest.sh workflow
       - run: python3 tests/ci/green.py

@@ -3,7 +3,46 @@
 # selftest.sh <group> runs one group, and "selftest.sh site <fault>" one fault of that group; without a word those that need only git, python and shellcheck
 # run side by side. The groups rust, zig, module and headers need tools that not every machine has, and
 # are run by their jobs.
+# Everything that a run makes, and everything that its steps make with mktemp, is in one folder below $TMPDIR or /tmp. It goes when the
+# run ends, also when somebody stops the run.
 set -euo pipefail
+if [ "${1:-}" != --in ]; then
+  # This process does nothing but wait and then put away, because a shell that runs a step hears a signal only after the step.
+  work='' run=''
+  # shellcheck disable=SC2329 # the trap calls it
+  put_away() {
+    trap '' INT TERM HUP
+    if [ -n "$run" ]; then
+      kill -TERM -- "-$run" 2> /dev/null || true # ignored: as a rule all of it is over
+      for _ in $(seq 50); do
+        kill -0 -- "-$run" 2> /dev/null || break
+        sleep 0.1
+      done
+      kill -KILL -- "-$run" 2> /dev/null || true # ignored: the same
+    fi
+    [ -n "$work" ] || return 0
+    rm -rf -- "$work" 2> /dev/null && return
+    # Go keeps the modules that it loaded in folders where nothing can be removed.
+    chmod -R u+rwx "$work" || true # ignored: rm says what stays
+    rm -rf -- "$work"
+  }
+  trap put_away EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM HUP
+  work=$(mktemp -d)
+  # In a group of its own, so that it can be ended with all that it started.
+  set -m
+  bash "$0" --in "$work" "$@" < /dev/null &
+  run=$!
+  set +m
+  rc=0
+  wait "$run" || rc=$?
+  exit "$rc"
+fi
+work=$2
+shift 2
+mkdir "$work/tmp"
+export TMPDIR=$work/tmp
 if [ $# = 0 ]; then
   pids=()
   for g in text history secrets papers claims merge; do
@@ -15,7 +54,6 @@ if [ $# = 0 ]; then
 fi
 group=$1
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-work=$(mktemp -d)
 ran=0
 bad=0
 
@@ -1022,6 +1060,40 @@ EOF
   want 124 'planted: NO END after 1 s' 'site: a step that never ends' aloud 1 planted sleep 300
   # Not in how many seconds: a second can end while it runs.
   want 0 ' s, exit 0' 'site: a step that ends' aloud 20 planted true
+}
+
+left_group() { # what a run of selftest.sh leaves behind
+  fresh left
+  # Its first step makes a folder that cannot be emptied, says where, and does not end.
+  # shellcheck disable=SC2016 # the dollar signs belong to the planted step
+  printf 'made=$(mktemp -d)\ntouch "$made/file"\nchmod a-w "$made"\necho "$$ $made" > "$BEGAN"\nexec sleep 60\n' > "$repo/tests/ci/text.sh"
+  left() { # left <signal, or - for none> <run|shell>: who gets it, the run as a whole or the shell in it that does the steps
+    local at="$work/left-$1-$2" began="$work/began-$1-$2" whole to step='' made='' found
+    mkdir "$at"
+    set -m
+    env TMPDIR="$at" BEGAN="$began" bash "$repo/tests/ci/selftest.sh" "$([ "$1" = - ] && echo unknown || echo text)" > "$work/said" 2>&1 &
+    whole=$!
+    set +m
+    if [ "$1" != - ]; then
+      for _ in $(seq 300); do [ ! -s "$began" ] || break; sleep 0.1; done
+      read -r step made < "$began"
+      [[ $made = "$at"/* ]] || { echo "TMPDIR was not honoured: $made"; return 1; }
+      to=$whole
+      [ "$2" = run ] || to=$(pgrep -P "$whole" | head -1)
+      kill -s "$1" "$to"
+    fi
+    for _ in $(seq 150); do kill -0 "$whole" 2> /dev/null || break; sleep 0.1; done
+    found=$(find "$at" -mindepth 1 | head -3)
+    [ -z "$step" ] || ! kill -0 "$step" 2> /dev/null || found+=" and the step, which still runs"
+    kill -KILL -- "-$whole" 2> /dev/null || true # ignored: it is over, as it should be
+    [ -z "$found" ] || { echo "left: $found"; return 1; }
+    echo 'nothing is left'
+  }
+  want 0 'nothing is left' 'left: a run that ends by itself' left - run
+  want 0 'nothing is left' 'left: a run that is told to end in the middle of a step' left TERM run
+  want 0 'nothing is left' 'left: a run that a person stops at the keyboard' left INT run
+  want 0 'nothing is left' 'left: a run whose terminal is gone' left HUP run
+  want 0 'nothing is left' 'left: a run whose steps are killed' left KILL shell
 }
 
 witness_group() { # the parts of the witness, with tests that do nothing
@@ -2088,6 +2160,10 @@ case $group in
   suite)
     planned=93
     suite_group
+    ;;
+  left)
+    planned=5
+    left_group
     ;;
   witness)
     planned=10
