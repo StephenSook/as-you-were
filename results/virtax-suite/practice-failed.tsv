@@ -1,0 +1,363 @@
+# The 362 tests that failed in the first practice, which had five panics: package, kind, program, test, why by what it said, and how it ended in the run of 09:14 without a crash
+virtax	test	lean	the_sdk_builds_nothing_of_a_nodes_machinery	no cargo in the machine	passed
+virtax-bucket	lib	virtax_bucket	zonal::tests::a_failure_says_at_most_the_start_of_a_long_message	its own time limit, before the first panic	passed
+virtax-client	test	lean	the_client_builds_nothing_of_a_nodes_machinery	no cargo in the machine	passed
+virtax-cluster	lib	virtax_cluster	state::tests::a_dev_only_feature_is_found_however_a_manifest_turns_it_on	no cargo in the machine	passed
+virtax-cluster	lib	virtax_cluster	state::tests::a_feature_listed_neither_as_dev_only_nor_as_one_a_build_turns_on_is_found	no cargo in the machine	passed
+virtax-cluster	lib	virtax_cluster	state::tests::a_lock_that_does_not_hold_what_the_manifests_ask_fails_the_gate_in_words_and_is_left_as_it_was	no cargo in the machine	passed
+virtax-cluster	lib	virtax_cluster	state::tests::every_feature_of_this_crate_is_listed_as_dev_only_or_as_one_a_build_turns_on	no cargo in the machine	passed
+virtax-cluster	lib	virtax_cluster	state::tests::no_dev_only_feature_is_turned_on_but_by_dev_dependencies	no cargo in the machine	passed
+virtax-cluster	lib	virtax_cluster	state::tests::the_keeper_rig_feature_is_required_by_the_power_cut_and_kept_state_examples_alone	no cargo in the machine	passed
+virtax-control	test	acme	an_acme_issuer_proves_names_over_dns_and_gets_and_renews_certificates	no pebble in the machine	passed
+virtax-fabric	lib	virtax_fabric	link::space::a_link_that_begins_to_take_from_advertisements_after_begin_is_found_at_the_next_look	the machine's Linux has no such setting	failed
+virtax-init	lib	virtax_init	nets::tests::a_net_0_1_16_gave_to_bond0_moves_to_its_device_in_a_namespace_of_its_own	/dev/net/tun was closed to users	passed
+virtax-init	lib	virtax_init	nets::tests::a_net_s_device_the_machine_made_a_port_is_left_as_it_set_it_in_a_namespace_of_its_own	/dev/net/tun was closed to users	passed
+virtax-init	lib	virtax_init	nets::tests::a_net_whose_device_comes_late_waits_for_it_and_bond0_is_left_in_a_namespace_of_its_own	/dev/net/tun was closed to users	passed
+virtax-init	lib	virtax_init	nets::tests::a_net_whose_device_never_comes_is_refused_for_now_in_a_namespace_of_its_own	/dev/net/tun was closed to users	passed
+virtax-init	lib	virtax_init	nets::tests::a_port_s_net_taken_away_leaves_no_route_of_init_s_through_its_master_in_a_namespace_of_its_own	/dev/net/tun was closed to users	passed
+virtax-init	lib	virtax_init	nets::tests::what_the_machine_makes_over_its_nets_is_left_as_it_is_in_a_namespace_of_its_own	/dev/net/tun was closed to users	passed
+virtax-init	test	exec	a_command_kept_runs_on_when_its_caller_goes_away	virtax's `cargo build` had not run before	passed
+virtax-init	test	exec	a_command_kept_with_a_terminal_reads_on_when_its_caller_goes_away	virtax's `cargo build` had not run before	passed
+virtax-init	test	exec	a_command_that_cannot_start_ends_with_127	virtax's `cargo build` had not run before	passed
+virtax-init	test	exec	a_command_that_outlives_its_timeout_is_killed	virtax's `cargo build` had not run before	passed
+virtax-init	test	exec	a_command_writes_its_output_and_errors_and_says_how_it_ended	virtax's `cargo build` had not run before	passed
+virtax-init	test	exec	a_machine_whose_command_never_ran_has_no_logs	virtax's `cargo build` had not run before	passed
+virtax-init	test	exec	a_quiet_command_whose_caller_goes_away_is_ended	virtax's `cargo build` had not run before	passed
+virtax-init	test	exec	a_signal_reaches_the_command	virtax's `cargo build` had not run before	passed
+virtax-init	test	exec	a_terminal_carries_output_and_errors_together_and_takes_a_size	virtax's `cargo build` had not run before	passed
+virtax-init	test	exec	an_unknown_user_is_no_such_user	virtax's `cargo build` had not run before	passed
+virtax-init	test	exec	the_machines_and_the_execs_variables_reach_the_command	virtax's `cargo build` had not run before	passed
+virtax-init	test	exec	what_is_typed_is_the_commands_input_until_the_end	virtax's `cargo build` had not run before	passed
+virtax-init	test	halves	a_file_that_is_no_library_is_not_a_library	virtax's `cargo build` had not run before	passed
+virtax-init	test	halves	a_missing_library_is_no_such_library_and_the_one_in_use_stays	virtax's `cargo build` had not run before	passed
+virtax-init	test	halves	replace_swaps_the_library_and_the_root_keeps_serving	virtax's `cargo build` had not run before	passed
+virtax-init	test	halves	the_root_loads_the_library_and_both_stop_cleanly	virtax's `cargo build` had not run before	passed
+virtax-init	test	halves	which_names_the_library_the_root_started	virtax's `cargo build` had not run before	passed
+virtax-init	test	join	a_join_takes_the_command_from_the_caller_that_had_it_and_tells_that_caller	virtax's `cargo build` had not run before	passed
+virtax-init	test	join	a_kept_command_nobody_has_writes_on_and_its_last_megabyte_is_kept	virtax's `cargo build` had not run before	passed
+virtax-init	test	join	a_kept_command_that_ended_while_nobody_had_it_says_so_to_the_first_join_only	virtax's `cargo build` had not run before	passed
+virtax-init	test	join	a_kept_named_command_runs_on_when_every_connection_to_init_breaks_and_is_joined_on_a_new_one	virtax's `cargo build` had not run before	passed
+virtax-init	test	join	a_kept_named_command_whose_caller_went_away_is_joined_with_what_it_wrote_meanwhile_and_takes_input	virtax's `cargo build` had not run before	passed
+virtax-init	test	join	a_name_nothing_was_kept_under_is_no_such_exec	virtax's `cargo build` had not run before	passed
+virtax-init	test	join	a_second_kept_command_under_a_name_that_runs_is_exec_name_taken	virtax's `cargo build` had not run before	passed
+virtax-init	test	tunnel	a_listen_on_a_port_says_each_connection_and_accept_carries_it_both_ways	virtax's `cargo build` had not run before	passed
+virtax-init	test	tunnel	a_listen_on_a_socket_takes_connections_and_removes_the_socket_when_it_ends	virtax's `cargo build` had not run before	passed
+virtax-init	test	tunnel	a_listen_where_something_listens_is_in_use	virtax's `cargo build` had not run before	passed
+virtax-init	test	tunnel	a_socket_for_a_user_is_in_a_directory_made_for_it_that_is_theirs_alone_and_goes_with_it	virtax's `cargo build` had not run before	passed
+virtax-init	test	tunnel	a_socket_for_a_user_the_machine_does_not_have_is_no_such_user	virtax's `cargo build` had not run before	passed
+virtax-init	test	tunnel	a_socket_for_a_user_where_anything_is_already_is_refused_and_that_thing_is_left_as_it_is	virtax's `cargo build` had not run before	passed
+virtax-init	test	tunnel	a_socket_listened_on_as_a_user_is_theirs_and_reached_as_them	virtax's `cargo build` had not run before	passed
+virtax-init	test	tunnel	a_socket_that_names_no_user_or_both_is_refused_and_nothing_is_made	virtax's `cargo build` had not run before	passed
+virtax-init	test	tunnel	a_tunnel_to_a_port_carries_bytes_both_ways_and_ends_when_the_peer_closes	virtax's `cargo build` had not run before	passed
+virtax-init	test	tunnel	a_tunnel_to_a_socket_at_a_path_carries_bytes_both_ways	virtax's `cargo build` had not run before	passed
+virtax-init	test	tunnel	a_tunnel_to_where_nothing_listens_is_nothing_listens	virtax's `cargo build` had not run before	passed
+virtax-init	test	tunnel	a_user_other_than_root_takes_no_port_below_1024_whatever_the_kernel_allows	virtax's `cargo build` had not run before	passed
+virtax-init	test	tunnel	an_init_that_makes_forwards_as_a_user_says_it_has_no_user_no_machine_could_have	virtax's `cargo build` had not run before	passed
+virtax-worker	bin	virtax-worker	work::tests::hibernation::a_hibernation_asked_for_the_instant_one_is_called_off_goes_through_every_time	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::hibernation::a_hibernation_whose_storage_server_says_too_late_what_it_writes_holds_nothing_until_it_does	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::hibernation::a_machine_hibernated_and_woken_more_times_than_a_region_may_have_layers_keeps_its_memory_short	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::hibernation::a_machine_of_a_gibibyte_hibernates_and_wakes_through_the_pieces_many_times_over	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::hibernation::a_machine_whose_disk_was_let_go_after_its_point_failed_runs_again	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::hibernation::a_merge_cut_short_by_a_restart_is_finished_and_leaves_nothing_in_the_pool	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::hibernation::a_point_asked_for_while_the_worker_is_two_layers_behind_is_taken_and_every_layer_is_whole	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::hibernation::a_point_captured_while_its_machine_was_hibernated_outlives_a_later_hibernation_and_the_removal	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::hibernation::a_point_captured_while_its_machine_was_hibernated_outlives_the_machine_stopped	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::hibernation::a_point_captured_while_its_machine_was_hibernated_starts_a_machine_with_its_memory_and_state_after_the_wake_and_the_removal	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::hibernation::a_point_failed_by_its_machines_stop_is_never_taken_when_the_machine_runs_again	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::hibernation::a_start_with_its_clock_behind_the_last_one_has_its_first_report_applied_and_the_older_program_stops	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::hibernation::a_worker_restarted_in_the_middle_of_a_hibernation_completes_it	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::hibernation::copies_made_while_the_worker_was_stopped_are_both_ready_and_the_disk_still_starts	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::hibernation::one_machine_hibernates_and_wakes_with_its_memory_and_state	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::hibernation::order::a_hibernation_s_memory_is_named_before_it_is_whole_and_whole_and_kept_before_it_is_hibernated	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::hibernation::order::a_layer_saved_for_a_hibernation_called_off_stays_named_by_the_machine_and_is_never_given_back_under_it	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::hibernation::points_captured_while_hibernated_and_after_the_wake_both_start_machines_as_they_were_taken	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::hibernation::six_machines_hibernated_one_after_another_without_pause_wake_with_their_memory_and_state	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::hibernation::store::a_disk_not_served_removed_alone_is_let_go	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::hibernation::store::a_disk_plugged_while_known_store_is_on_its_way_is_not_refused	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::hibernation::store::a_disk_served_is_kept_as_served_before_its_machine_runs	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::hibernation::store::a_drop_cut_by_a_restart_on_an_emptied_store_leaves_the_disk_held	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::hibernation::store::a_machine_whose_store_is_emptied_under_it_is_stopped_and_its_disk_is_never_served_empty	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::hibernation::store::a_worker_started_again_never_lets_a_disk_not_served_go	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::hibernation::store::the_store_that_comes_back_under_a_running_worker_starts_the_machine_again	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::hibernation::the_worker_s_view_holds_the_disks_being_made_and_the_images_layers_of_the_agreed_state	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::hibernation::three_machines_hibernated_at_once_wake_with_their_memory_and_state	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::init_is_told_the_nets_after_each_start_and_again_only_when_what_it_is_told_changes	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::lacking::a_layer_the_cluster_lists_here_but_the_host_module_let_go_is_brought_again	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::a_called_off_attempt_that_is_no_longer_expected_leaves_the_newer_one	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::a_last_whose_other_part_never_comes_has_its_left_over_record_synced_by_its_answer	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::a_machine_kept_as_arriving_whose_move_was_called_off_is_let_go	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::a_machine_sent_again_after_its_switch_runs_from_what_was_sent	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::a_machine_stopped_before_it_ran_here_leaves_nothing_of_its_coming	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::a_machine_whose_last_came_before_this_worker_started_again_is_never_started_from_its_disks	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::a_machine_whose_last_came_runs_before_this_worker_lets_go_of_its_mapping	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::a_machine_whose_last_came_runs_on_being_told_with_the_memory_and_state_sent	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::a_machine_whose_last_came_runs_when_the_move_is_seen_agreed_without_being_told	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::a_machine_whose_sending_again_cannot_be_held_is_never_started_from_its_disks	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::a_move_called_off_after_a_last_with_no_pages_before_it_ends_its_window	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::a_move_called_off_after_its_last_leaves_nothing_here	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::a_move_expected_again_under_another_attempt_keeps_nothing_of_the_earlier_one	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::a_paused_machine_whose_last_came_stays_paused_when_it_is_told_to_run	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::a_start_that_fails_after_the_last_was_taken_ends_its_window	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::a_worker_that_lost_a_machines_last_runs_it_once_it_is_sent_again	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::a_worker_that_started_again_after_a_machines_last_came_never_says_it_runs	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::prepared::a_disk_let_go_is_read_on_with_the_places_its_writer_named	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::prepared::a_disk_not_read_up_to_where_it_was_let_go_is_refused_and_warmed_whole_at_the_run	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::prepared::a_disk_of_a_machine_kept_as_arriving_is_given_up_whatever_the_storage_server_last_said	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::prepared::a_disk_of_a_machine_stopped_while_arriving_is_given_up_never_dropped	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::prepared::a_disk_of_a_machine_stopped_while_arriving_is_held_back_while_the_link_says_nothing	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::prepared::a_disk_of_a_machine_stopped_while_arriving_waits_for_the_links_word_then_is_given_up	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::prepared::a_disk_of_a_machine_that_never_ran_here_waits_for_the_storage_servers_word_on_a_new_link	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::prepared::a_disk_of_a_machine_that_ran_here_is_dropped_once_the_new_link_said_what_it_holds	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::prepared::a_disk_taken_over_for_a_start_that_failed_is_given_up_and_never_dropped	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::prepared::a_disk_taken_over_for_a_start_that_failed_stays_as_it_was_taken_until_a_late_back	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::prepared::a_machine_expected_here_has_its_disk_followed_at_once	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::prepared::a_machine_expected_without_how_it_is_built_is_not_built_ahead	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::prepared::a_machine_switched_here_makes_no_tap_while_it_is_held_still	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::prepared::a_machine_switched_here_whose_tap_was_made_for_another_address_has_it_made_again	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::prepared::a_machine_switched_here_with_no_point_is_restored_from_its_last_and_its_run_waits_for_it	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::prepared::a_machine_whose_last_came_straight_says_what_taking_its_last_waited_for	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::prepared::a_machine_whose_state_does_not_fit_the_vmm_built_ahead_is_taken_and_started_by_another	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::prepared::a_machine_whose_vmm_cannot_be_built_ahead_is_taken_and_started_from_its_last	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::prepared::a_machine_whose_vmm_was_built_ahead_is_restored_into_it_from_its_last_on_being_told_to_run	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::prepared::a_move_called_off_after_its_vmm_was_built_ahead_ends_that_vmm	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::prepared::a_paused_machine_whose_vmm_was_built_ahead_is_restored_paused	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::prepared::a_switched_machine_s_disk_handed_over_is_taken_over_and_not_warmed	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::prepared::beside_a_storage_server_of_the_build_before_a_disk_is_let_go_by_a_drop	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::prepared::the_disk_taken_over_takes_the_machine_s_writes_before_its_window_is_synced	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::promised::a_held_worker_takes_no_moves_last	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::promised::a_worker_that_said_it_does_not_run_a_coming_machine_takes_nothing_more_and_never_runs_it	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::receiving::a_forgotten_move_keeps_no_attempt	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::receiving::a_region_left_over_is_kept_and_removed_once_nothing_maps_it_with_no_next_attempt	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::receiving::a_sweep_between_a_regions_making_and_its_first_page_leaves_the_current_attempts_region	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::receiving::one_machines_receive_waiting_holds_up_no_other_machines_pages	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::receiving::what_is_left_over_is_read_back_from_its_file	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::redirected::a_coming_machines_packets_come_here_when_it_is_held_still_and_go_back_when_it_is_forgotten	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::restarted::a_destination_started_again_after_the_last_before_the_switch_never_stops_the_machine	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::restarted::a_destination_started_again_after_the_last_with_the_switch_agreed_never_stops_the_machine	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::restarted::a_machine_on_its_way_here_let_go_at_a_start_again_never_has_its_disks_dropped	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::restarted::a_vmm_built_ahead_that_does_not_say_so_let_go_before_the_switch_never_drops_its_disks	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::restarted::a_vmm_built_ahead_that_does_not_say_so_never_stops_the_machine	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::transport::a_call_of_a_called_off_attempt_lays_nothing_into_the_next_attempts_memory	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::transport::a_call_of_an_earlier_attempt_lays_nothing_once_another_is_expected	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::transport::a_last_in_parts_is_ready_only_once_every_part_is_laid	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::transport::a_part_of_an_earlier_attempts_last_does_not_count_for_the_next	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::transport::a_stuck_write_holds_nothing_behind_it_and_nothing_is_laid_after_its_attempt_is_called_off	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::transport::pages_of_an_attempt_not_expected_are_not_laid	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::unfrozen::a_machine_whose_rounds_froze_nothing_runs_on_its_pages_as_last_sent	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::unfrozen::a_round_0_layer_the_regions_name_is_not_waited_for_and_the_machine_is_restored	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::unopened::a_machine_no_longer_arriving_from_where_it_came_is_not_refused_for_a_failed_take_over	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::unopened::a_machine_unsettled_whose_last_comes_and_runs_is_said_to_run	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::unopened::a_second_move_after_one_whose_disks_could_not_be_opened_arrives	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::unopened::a_take_over_that_fails_is_given_up_and_unfollowed_before_this_worker_says_it_cannot_run	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::unopened::a_take_over_that_lands_after_the_wait_is_given_up_before_this_worker_says_it_cannot_run	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::unopened::a_take_over_that_lands_after_this_worker_started_again_is_given_up_before_it_cannot_run	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::unopened::a_worker_started_again_says_nothing_of_a_coming_machine_until_its_storage_server_says_what_it_holds	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::unopened::disks_that_could_not_be_opened_are_let_go_even_when_the_machine_is_not_given_up	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::unsaved::a_destination_whose_view_lags_brings_the_layer_round_0_did_not_send	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::unsaved::a_layer_not_whole_in_the_pool_is_not_brought_nor_waited_for	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::unsaved::a_move_right_after_a_capture_or_a_wake_brings_what_is_whole_and_takes_the_rest_as_sent	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::last::unsaved::an_expect_asked_again_keeps_one_vmm_for_the_machine	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::layers::a_hibernating_machine_is_given_up_only_once_its_point_is_whole	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::layers::a_layer_a_point_has_not_whole_in_the_pool_stays_until_it_is_whole	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::layers::a_layer_another_machines_region_has_stays_until_that_machine_stops	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::layers::a_layer_saved_for_a_point_deleted_meanwhile_is_given_up_once_the_save_ends	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::layers::a_layer_still_in_use_in_the_host_module_is_kept	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::layers::a_layer_whose_save_failed_is_kept_though_nothing_names_it	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::layers::a_machine_that_moves_away_leaves_none_of_its_layers	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::layers::a_merged_layer_is_given_up_when_its_machine_stops	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::layers::a_stop_during_a_save_keeps_the_layers_being_saved	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::layers::merges_count_with_removals_for_refused_forgets	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::layers_of_memory_given_up_unused_are_told_gone_and_ordered_forgotten_in_one_order	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::let_go::a_disk_not_served_gone_from_the_view_waits_for_the_worker_to_follow	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::let_go::a_kept_layer_the_pool_has_whole_outlives_the_periodic_pass	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::let_go::a_layer_forgotten_while_its_holding_is_read_is_not_named	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::let_go::a_left_over_region_found_gone_gives_up_what_it_lay_on	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::let_go::a_left_over_region_removed_gives_up_the_layers_it_lay_on	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::let_go::a_left_over_region_s_entry_holds_its_layers_until_it_is_swept	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::let_go::a_machine_kept_for_that_runs_here_and_stops_leaves_nothing_held	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::let_go::a_name_added_during_a_slow_forget_never_outlives_the_layer	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::let_go::a_pass_while_an_expected_machine_is_let_go_of_leaves_what_was_brought_for_it	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::let_go::a_refused_forget_is_tried_again_after_a_while	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::let_go::a_refused_forget_keeps_its_layer_named_until_it_goes	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::let_go::a_region_let_go_gives_up_the_layers_it_lay_on	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::let_go::a_region_s_own_layer_left_behind_is_kept_and_given_up_with_the_rest	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::let_go::an_expected_machine_forgotten_gives_up_the_layers_brought_for_it	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::let_go::at_a_start_what_was_kept_or_left_over_for_machines_gone_is_given_up	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::let_go::layers_kept_for_a_machine_go_once_it_is_placed_elsewhere_stops_or_is_gone	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::let_go::layers_kept_for_a_machine_placed_here_go_with_its_own_region_when_it_has_run_and_stopped	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::let_go::nothing_is_given_up_while_the_worker_does_not_follow_the_cluster	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::let_go::nothing_waits_for_a_slow_forget	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::let_go::refused_forgets_after_a_removal_or_of_brought_layers_stay_named	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::let_go::regions_being_removed_stay_in_the_file_meanwhile	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::let_go::the_layers_under_a_region_let_go_are_named_while_it_is_removed	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::let_go::the_pass_leaves_out_what_the_file_names	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::let_go::the_reason_is_said_anew_and_a_machine_has_one_kept_entry	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::let_go::what_is_kept_for_one_machine_is_not_given_up_with_anothers	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::machines::a_called_off_hibernation_reports_the_machine_running_so_its_point_goes_and_a_later_hibernation_works	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::machines::a_hibernation_carried_on_keeps_the_state_taken_again_from_the_vmm_never_an_empty_one	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::machines::a_hibernation_whose_first_wait_fails_after_its_state_was_kept_completes_with_that_state	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::machines::a_hibernation_whose_memory_is_slow_to_be_saved_says_how_far_the_save_is	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::machines::a_hibernation_whose_state_cannot_be_taken_again_is_called_off_and_the_machine_runs	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::machines::a_keep_the_storage_server_does_not_answer_is_ordered_again_after_a_silence	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::machines::a_machine_is_not_given_up_before_its_kept_state_reads_back_as_the_bytes_saved	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::machines::a_machine_says_why_it_waits_in_words_without_the_forms_a_program_holds_things_in	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::machines::a_machine_stopped_before_it_ever_ran_lets_go_of_its_worker	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::machines::a_machine_that_starts_paused_is_told_to_begin_only_once_it_is_resumed	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::machines::a_machine_waiting_for_its_point_is_let_go_at_once_when_its_start_is_called_off	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::machines::a_machine_wanted_hibernated_with_no_vmm_and_no_hibernation_says_its_memory_is_lost	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::machines::a_machine_wanted_hibernated_with_no_vmm_here_is_hibernated_when_its_hibernation_is_kept	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::machines::a_machine_whose_memory_was_made_short_moves_with_its_merged_layer	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::machines::a_machine_with_almost_as_many_layers_as_a_region_may_have_moves_with_no_rounds	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::machines::a_move_called_off_before_it_paused_the_machine_does_not_ask_its_vmm_to_resume_it	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::machines::a_move_that_would_hold_the_machine_still_too_long_says_where_the_time_went	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::machines::a_move_whose_state_does_not_reach_the_pool_while_the_machine_may_be_held_still_says_the_pool_is_too_slow	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::machines::a_points_state_is_ordered_kept_only_once_the_cluster_has_agreed_on_the_point	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::machines::a_save_the_storage_server_is_slow_on_is_never_ordered_twice	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::machines::a_start_the_vmm_refuses_is_tried_again_after_a_while_and_left_after_a_few_tries_until_the_wish_changes	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::machines::a_stop_is_acted_on_at_once_while_a_hibernation_waits_for_its_memory	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::machines::a_vmm_that_said_its_machine_stopped_is_given_a_short_while_to_exit	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::machines::a_volume_not_open_here_has_no_freeze_ordered_here_when_it_gets_a_new_live_layer	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::machines::a_wake_waits_for_its_memory_and_state_to_be_in_the_pool_as_this_worker_sees_it	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::machines::work_on_orders_the_storage_server_never_answers_fails_with_the_reason_after_a_few_silences	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::overtaken::a_start_overtaken_by_a_stop_while_it_gets_a_spare_vmm_leaves_no_vmm	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::overtaken::a_start_overtaken_by_a_stop_while_the_vmm_starts_the_machine_leaves_no_vmm	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::overtaken::a_start_overtaken_by_a_stop_while_the_vmm_takes_the_machine_leaves_no_vmm	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::overtaken::a_stop_after_the_start_finds_the_vmm_the_start_handed_on_and_leaves_none	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::pages::a_coming_machines_pages_are_written_into_its_regions_here_and_let_go_if_it_does_not_come	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::pages::the_pages_sent_straight_stand_in_place_of_the_layer_they_were_sent_from_and_it_is_not_brought	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::pool::a_worker_whose_segments_come_and_go_grants_again_where_they_were_given_back	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::pool::answered::a_grant_the_cluster_made_while_its_answer_was_lost_is_given_and_never_taken_back	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::pool::answered::an_ask_while_a_grant_waits_for_the_cluster_never_learns_its_place	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::pool::caught_up::a_started_worker_answers_a_read_at_once_and_a_saves_question_once_a_report_of_its_own_is_agreed	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::pool::caught_up::a_worker_is_caught_up_once_a_report_of_its_own_is_agreed_and_at_once_after	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::pool::deletes_held::a_place_held_for_a_delete_is_not_granted_through_the_makers_hook	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::pool::deletes_held::a_program_started_again_grants_none_of_what_its_storage_server_still_deletes	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::pool::grants_from_many_tasks_while_their_reports_are_agreed_never_give_one_place_twice	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::pool::held_back::grants_while_agreement_is_held_back_never_give_one_place_twice_and_cost_no_more_as_reports_pile_up	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::pool::maker_hooks::each_hook_of_the_maker_answers_from_a_thread_that_is_no_runtimes	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::pool::pile::while_reports_pile_up_a_disk_s_writes_wait_and_a_machine_s_memory_does_not	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::pool::questions::the_questions_a_wait_asks_are_answered_as_the_view_answers_them	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::pool::switch_barrier::a_switch_waits_for_every_report_before_it_and_is_not_proposed_when_they_are_not_decided_in_time	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::pool::two_workers_share_one_pool_through_the_real_control_and_never_hold_the_same_place	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::pool::unnamed::a_held_place_the_storage_server_does_not_name_is_found_and_one_it_names_is_not	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::pool::unnamed::a_place_left_unsure_is_found_and_once_given_back_never_given	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::pool::unnamed::a_place_whose_give_back_is_on_its_way_is_not_found_again	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::pool::unnamed::a_place_whose_grant_is_being_made_is_never_found	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::reaching::a_move_asks_again_a_worker_it_moves_to_that_is_still_coming_up	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::rebooted::a_machine_started_again_after_its_host_restarted_has_its_tap_made_again	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::rebooted::a_machine_started_again_after_its_host_restarted_holds_its_new_region_alone	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::rebooted::a_worker_started_again_on_a_host_that_stayed_up_makes_no_tap	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::redirect::a_machine_moving_through_a_point_has_its_packets_go_to_the_other_worker_when_it_is_held_still	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::redirect::a_move_called_off_after_both_workers_pointed_the_net_takes_it_back_first	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::redirect::a_move_called_off_after_the_other_worker_took_the_packets_but_before_this_one_sent_them	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::redirect::a_move_whose_other_worker_is_slow_to_take_its_packets_is_called_off_within_its_stillness	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::redirect::a_move_whose_packets_the_other_worker_does_not_take_is_called_off_with_its_net_here	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::redirect::a_switch_the_cluster_refuses_takes_the_net_back_before_the_other_worker_forgets	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::redirect::a_switching_machines_packets_go_to_the_other_worker_the_moment_it_is_held_still	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::refused::a_capture_is_taken_although_a_freeze_of_the_same_layer_was_refused_before	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::refused::a_freeze_after_a_pass_that_saw_the_volume_open_nowhere_is_still_ordered	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::refused::a_freeze_refused_for_a_reason_that_passes_is_ordered_again_later	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::refused::a_freeze_the_storage_server_refused_is_not_ordered_again_for_the_same_live_layer	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::refused::a_worker_started_again_beside_a_running_machine_freezes_what_a_copy_froze	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::refused::nothing_is_frozen_for_a_machine_whose_own_work_is_under_way	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::regions::each_regions_pages_stand_in_place_of_its_own_round_0_layer_on_a_machine_of_two_regions	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::restarted::a_hibernation_whose_save_a_storage_restart_cuts_is_tried_again_and_completes	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::restarted::a_point_whose_freeze_a_storage_restart_cuts_is_tried_again_and_is_ready	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::runs::a_guest_paused_on_its_vmms_word_after_a_lost_resume_is_promised_to_an_asker_that_keeps	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::runs::a_guest_whose_pause_answer_is_lost_too_is_still_never_promised	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::runs::a_hibernation_of_a_machine_arriving_here_waits_until_it_is_no_longer_arriving	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::runs::a_machine_said_not_to_run_here_and_brought_back_is_never_started_here	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::runs::a_machine_that_ran_here_runs_and_one_with_no_vmm_does_not	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::runs::a_resume_whose_answer_is_lost_is_never_taken_for_a_guest_that_does_not_run	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::services::a_begin_task_replaced_while_a_wake_is_told_tells_it_once_and_before_the_machine_runs	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::services::a_capture_asked_while_a_wake_is_told_waits_for_it	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::services::a_machine_gets_its_guest_services_files_when_it_starts_and_gains_the_ones_it_is_given_later	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::services::a_machine_whose_init_is_the_build_befores_is_begun_and_replaced_up_to_this_workers_library	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::services::a_machine_whose_services_asked_for_no_wake_runs_without_waiting_for_one	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::services::a_running_machine_whose_init_is_another_version_gains_this_workers_library_and_uses_it	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::services::guest_services_are_told_before_a_capture_and_after_a_start_from_a_point_or_a_wake	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::shown::a_machine_whose_shown_this_worker_cannot_read_moves_and_its_restore_decides	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::shown::a_machine_whose_vmm_does_not_say_its_msrs_moves_as_before	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::shown::a_machine_whose_worker_does_not_say_what_it_is_shown_moves_as_before	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::shown::a_worker_whose_kvm_lacks_an_msr_the_machine_carries_refuses_it_before_it_is_held_still	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::shown::a_worker_whose_kvm_takes_every_msr_the_machine_carries_takes_it	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::shown::a_worker_whose_processors_show_as_much_or_more_takes_the_machine	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::shown::a_worker_whose_processors_show_less_refuses_the_machine_at_once_and_it_is_never_held_still	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::slowed::a_machine_found_again_whose_vmm_does_not_let_it_run_freely_is_marked	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::slowed::a_machine_given_up_while_marked_takes_its_mark_and_reason_with_it	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::slowed::a_slowed_machine_runs_freely_again_on_the_way_out	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::slowed::a_vmm_that_does_not_let_the_machine_run_freely_leaves_it_marked_and_saying_so_until_its_next_look_succeeds	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::slowed::a_worker_counts_on_the_rest_of_its_switches_after_it_starts_again	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::slowed::a_worker_keeps_its_last_healthy_round_rates_into_each_worker	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::slowed::kept_rests_that_cannot_be_read_are_ignored_and_those_out_of_range_dropped	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::slowed::work_that_ends_with_its_machine_slowed_leaves_it_to_the_next_look	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::stocking::a_worker_answers_another_while_its_spare_vmms_are_still_starting	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::stopping::a_late_switch_after_the_undo_is_refused_and_the_machine_stays_here	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::stopping::a_look_that_fails_while_the_vmm_lives_leaves_the_machine_running_and_is_tried_again	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::stopping::a_still_copy_asked_back_is_brought_back_and_reports_nothing_of_the_machine	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::stopping::a_still_copy_ended_by_a_stop_tells_the_worker_it_moved_to_that_it_is_gone	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::stopping::a_still_copy_is_ended_once_the_worker_it_moved_to_says_it_runs	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::stopping::a_still_copy_is_never_resumed_while_the_worker_it_moved_to_does_not_say_it_runs	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::stopping::a_still_copy_lost_every_time_it_is_sent_is_sent_again_twice_then_kept_held	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::stopping::a_still_copy_whose_machine_the_other_worker_lost_is_sent_again_and_then_ended	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::stopping::a_switch_cut_short_after_it_was_agreed_is_the_still_copy_and_nothing_is_taken_back	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::stopping::a_switch_cut_short_after_the_redirect_is_undone_and_the_machine_runs_on_here	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::stopping::a_switch_cut_short_after_the_release_takes_the_disk_back_before_the_machine_runs	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::stopping::a_vmm_that_does_not_answer_the_inventory_keeps_its_socket_and_its_machine	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::stopping::a_worker_started_again_answers_whether_it_runs_a_machine_only_once_its_vmms_have_said	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::stopping::a_worker_stopped_while_a_machines_work_waits_on_its_vmm_ends_no_vmm	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::straight::a_moving_machines_first_round_names_it_the_round_and_the_layer_its_pages_stand_for	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_disk_let_go_after_its_switch_was_called_off_is_taken_back	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_disk_the_other_worker_answered_late_is_asked_again_once_while_the_guest_writes	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_disk_the_other_worker_answered_late_is_asked_again_though_the_guest_writes_nothing	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_kept_copy_wanted_hibernated_meanwhile_is_not_given_up	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_late_copy_of_a_refused_switch_is_refused_and_the_machine_runs_on_here_alone	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_machine_sent_again_and_refused_each_time_stays_held_whole	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_machine_the_cluster_does_not_have_running_yet_is_reported_before_it_moves	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_machine_the_other_worker_does_not_run_after_its_switch_is_kept_held_still_until_it_runs	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_machine_the_other_worker_lost_after_its_switch_is_sent_again_and_runs_there	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_machine_wanted_hibernated_before_its_copy_is_looked_at_keeps_it	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_move_called_off_while_the_stop_waits_leaves_the_machine_running_here	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_move_keeps_no_client_of_the_other_worker_once_it_is_over	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_move_read_region_by_region_reads_its_last_through_its_rounds_reader	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_move_reads_its_last_through_its_rounds_reader_and_lets_go_of_it_after_the_hold	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_move_to_a_worker_with_a_vmm_built_ahead_switches_as_one_change_with_no_point	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_move_to_a_worker_without_a_vmm_built_ahead_switches_through_a_point	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_move_whose_regions_changed_reads_its_last_through_a_reader_of_its_own	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_move_with_a_connection_for_each_call_switches_with_no_point	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_move_with_a_disk_not_open_here_in_the_view_is_called_off_without_the_machine_held_still	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_moves_connections_go_ahead_of_its_hold_and_are_caught_up_after_it_runs	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_moving_machines_disk_is_followed_from_round_0_and_handed_over_where_it_was_let_go	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_page_written_while_the_switch_is_readied_arrives_whole	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_place_of_a_live_layer_switched_away_is_never_given_back_by_the_worker_it_left	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_place_the_storage_server_does_not_name_at_a_release_is_given_back_before_the_switch	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_place_the_storage_server_names_at_a_release_is_never_given_back	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_refused_switch_takes_its_disk_back_and_the_machine_runs_on_here	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_round_that_stalls_once_is_sent_again_and_the_move_switches	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_round_that_stalls_twice_goes_on_fresh_connections_each_time_and_the_move_switches	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_round_whose_ask_for_what_was_written_fails_calls_the_move_off	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_stop_during_a_moves_last_step_waits_for_it_and_the_move_ends_its_vmm_here	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_storage_server_that_does_not_say_it_keeps_logs_is_told_to_keep_none	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_switch_agreed_unheard_and_refused_when_proposed_again_gives_its_disk_up	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_switch_control_does_not_answer_for_a_while_holds_the_machine_as_long_and_ends_as_decided	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_switch_never_proposed_takes_its_disk_back_and_the_machine_runs_on_here	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_switch_s_window_is_synced_after_its_connections_are_caught_up	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_switch_whose_block_is_lost_is_called_off_before_any_disk_is_let_go	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_switch_whose_disk_is_not_let_go_is_called_off_and_the_machine_runs_on_here	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_switch_whose_disk_is_not_read_where_it_was_let_go_is_called_off_and_takes_it_back	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_switch_whose_disk_still_takes_requests_is_called_off_before_the_change	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_switch_whose_storage_server_does_not_know_release_is_called_off_at_once	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_vmm_built_ahead_late_is_waited_for_and_the_move_still_switches_with_no_point	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::a_worker_older_than_runs_is_sent_one_run_a_chunk	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::switch::what_is_written_while_the_switch_is_readied_takes_one_more_round_once	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::taken_up::a_move_after_a_cut_hold_with_a_failing_listing_sends_the_whole_region	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::taken_up::a_move_after_a_cut_hold_with_a_module_that_cannot_list_its_regions_sends_the_whole_region	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::taken_up::a_move_after_a_hold_cut_before_it_was_kept_sends_every_page_written_since	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::the_worker_creates_captures_carries_on_hibernates_wakes_and_removes_machines	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::two_workers::a_disk_moved_while_its_destination_decides_from_before_each_switch_keeps_the_record_whole	/tmp was full	failed
+virtax-worker	bin	virtax-worker	work::tests::two_workers::a_disk_written_all_along_moves_six_times_and_the_record_holds_what_it_writes	/tmp was full	failed
+virtax-worker	bin	virtax-worker	work::tests::two_workers::a_disk_written_all_along_moves_through_a_raise_of_the_rules_and_the_record_holds_what_it_writes	/tmp was full	failed
+virtax-worker	bin	virtax-worker	work::tests::two_workers::a_move_undone_takes_the_machine_back_and_its_writes_go_on_with_their_places_held	/tmp was full	failed
+virtax-worker	bin	virtax-worker	work::tests::waits::a_wait_for_what_the_storage_server_says_makes_no_view_of_the_cluster	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::waits::a_worker_started_again_tells_once_what_holds_a_machine_it_finds_running	/tmp was full	passed
+virtax-worker	bin	virtax-worker	work::tests::way::a_move_under_the_pool_way_skips_the_rounds_and_takes_the_hand_over	/tmp was full	passed
