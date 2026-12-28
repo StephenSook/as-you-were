@@ -185,7 +185,9 @@ never made up between two lines. When the scroll rests, a move that has begun go
 
 The road is to the scale of the time, but no stretch of it is without a word for more than a third of a screen. A longer one is made shorter. Between the step of the crash and that of the comeback lie the words that say how long the pause was.
 
-Two bars stand over the button: the answers of the run with my change, and under them those of virtax alone, with both crashes at one place. That is the time at which the line of the panic was seen, and a few answers can still come after it. The round of virtax alone beside `one` has only the time of the order to crash, which is a moment earlier. A bar ends where the caller waited for an answer. What has not been played yet is pale. The slider over them stops the run at any moment. Then the page says what holds there on both sides, and links to the line of each raw file.
+A moment after the answer (`RESULT_MS` in `render.ts`) the result takes the place of the button, and the replay goes on behind it. With several servers that moment counts from the last machine that runs again. The button of the result plays the crash once more, and every server stands again before it falls.
+
+Two bars stand over the button: the answers of the run with my change, and under them those of virtax alone, with both crashes at one place. That is the time at which the line of the panic was seen, and a few answers can still come after it. The round of virtax alone beside `one` has only the time of the order to crash, which is a moment earlier. A bar ends where the caller waited for an answer. What has not been played yet is pale. The slider over them stops the run at any moment. Then the page says what holds there on both sides, and links to the line of each raw file. Of virtax alone it says whether answers still come, and no count: the two recordings began at different ones, and the larger number would look like the better side.
 A link can open the replay at such a moment, with or without `?run=<id>` before it:
 
 | Link | Opens the replay |

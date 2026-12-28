@@ -164,8 +164,12 @@ export const comeback = (run: Pick<Run, 'samples' | 'silences' | 'pause_ms'>): n
 // How much of the run before the crash plays by itself when the page opens.
 const LEAD_MS = 2000
 
-// The part of the run that the stage plays: by itself from `lead` up to the crash, and after the press from `from` to `to`.
-export function span(run: Run): { lead: number; from: number; to: number; first: number; standing: number; before: number; after: number; last: number } {
+// The result can be read so long after the work went on. The replay goes on behind it.
+const RESULT_MS = 1500
+
+// The part of the run that the stage plays: by itself from `lead` up to the crash, and after the press from `from` to `to`, with the
+// result from `told` on.
+export function span(run: Run): { lead: number; from: number; to: number; told: number; first: number; standing: number; before: number; after: number; last: number } {
   const at = comeback(run)
   const panic = run.events.find((e) => e.step === 'panic')!.t_ms
   // The press comes before all of it. Answers can still come after the panic: the processor that writes its lines stops the others only
@@ -175,7 +179,10 @@ export function span(run: Run): { lead: number; from: number; to: number; first:
   // To the last answer, as the road does, so that both end with the same number.
   const to = Math.max(run.events.at(-1)!.t_ms, run.samples.at(-1)![0])
   const countAt = (time: number) => run.samples.findLast(([t]) => t <= time)![1]
-  return { lead, from, to, first: countAt(lead), standing: countAt(from), before: run.samples[at - 1]![1], after: run.samples[at]![1], last: countAt(to) }
+  // Of several servers the last one counts: the result is not said over one whose machines are still down.
+  const back = Math.max(run.samples[at]![0], ...run.events.filter((e) => e.step === 'machine_runs').map((e) => e.t_ms))
+  const told = Math.min(to, back + RESULT_MS)
+  return { lead, from, to, told, first: countAt(lead), standing: countAt(from), before: run.samples[at - 1]![1], after: run.samples[at]![1], last: countAt(to) }
 }
 
 // The faces of a box, for the style sheet to fold together. A name can carry what stands on that face.
@@ -306,6 +313,14 @@ export const kernelHtml = (kernels: Kernel[]): string =>
 // Under the stage of the others there is room for one line. The limit is behind it.
 export const kernelNote = '<p class="kernel"><a href="evidence/#limits">No custom kernel: the server keeps its Ubuntu kernel.</a></p>'
 
+// The result, and the button that plays the crash once more. A phone has both in more rows, and no room for the version.
+function afterHtml(run: Run, proof: string): string {
+  const result = outcome(run).replace(/ in (?=\d)|, /, '$&<br>')
+  const plain = alone(run.plain).replace(/ v[\d.]+/, '<span class="version">$&</span>')
+  const again = `${press(run.servers)} again`.replace(/^\w+ \w+ /, '$&<br>')
+  return `<div class="after"><p>${result} <span class="alone">${plain}${proof}</span></p> <button class="again" type="button">${again}</button></div>`
+}
+
 export function stageHtml(run: Run, repo: string, has: { proof: boolean; kernel: string; other: string; also: string }): string {
   // A phone has no room for the second way here. The end of the road has it too.
   const proof = has.proof ? ' <a href="evidence/">See the proof</a><span class="spare">, or <a href="count/">count a test on virtual servers</a></span>' : ''
@@ -334,7 +349,7 @@ ${Array.from({ length: run.servers }, (_, i) => server(run, i + 1, digits)).join
 <div class="act">
 ${pressHtml(run)}
 <div class="moment"><p><span class="here"></span> <span class="there"></span></p> <button type="button"><span>Play on</span></button></div>
-<p class="after${outcome(run).length > 36 ? ' long' : ''}">${outcome(run)} <span class="alone">${alone(run.plain)}${proof}</span></p>
+${afterHtml(run, proof)}
 ${has.kernel}
 ${has.other}
 </div>

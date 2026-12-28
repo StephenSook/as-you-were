@@ -27,7 +27,7 @@ test('in a folder of the host the run plays, and its links lead through all page
   await page.goto('./')
   await page.locator('.crash').click({ timeout: 10_000 })
   await expect(page.locator('.after')).toBeVisible({ timeout: 15_000 })
-  await expect(page.locator('.count')).toHaveText(shown(run('real-hundred').samples.at(-1)![1]))
+  await expect(page.locator('.count')).toHaveText(shown(run('real-hundred').samples.at(-1)![1]), { timeout: 15_000 })
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
   await still(page)
 

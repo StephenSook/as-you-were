@@ -26,6 +26,8 @@ export type Scene = {
 
 // The moves of the last event may end after the last answer of the run.
 const TAIL_MS = 600
+// Before the crash is played once more every server stands again for so long.
+const AGAIN_MS = 600
 // When the hand stops the run, the moves that have begun go on to their end. None takes longer than this.
 const MOVES_MS = 1500
 
@@ -40,7 +42,7 @@ export function mount(stage: HTMLElement, run: Run, repo: string): Scene {
   const said = stage.querySelector<HTMLElement>('.said')!
   const recovery = run.recovery && onBeam(stage, run.recovery, run.pause_ms)
   const label = stage.querySelector<HTMLElement>('.label')!
-  const { lead, from, to, after: next } = span(run)
+  const { lead, from, to, told, after: next } = span(run)
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 
   const floor = sheet(world)
@@ -108,6 +110,7 @@ export function mount(stage: HTMLElement, run: Run, repo: string): Scene {
       time = Math.min(now, end)
       after = now - time
       show()
+      if (time >= told) tell()
       const news = run.events.findLast((e) => e.t_ms > before && e.t_ms <= time)
       if (news) said.textContent = `${news.server > 0 ? `Server ${news.server}: ` : ''}${news.step === 'panic' ? wordAt(run, news.step, news.server) : says(run, news)}`
       if (now < end + tail) frame = requestAnimationFrame(tick)
@@ -116,6 +119,12 @@ export function mount(stage: HTMLElement, run: Run, repo: string): Scene {
     frame = requestAnimationFrame(tick)
   }
 
+  // The result takes the place of the button, and the line at the foot says what the button said.
+  const tell = (): void => {
+    if ('told' in stage.dataset) return
+    stage.dataset.told = ''
+    label.innerHTML = labelHtml(run, repo, whose(run))
+  }
   const ended = (): void => {
     cancelAnimationFrame(frame)
     time = to
@@ -123,16 +132,18 @@ export function mount(stage: HTMLElement, run: Run, repo: string): Scene {
     show()
     stage.dataset.played = ''
     delete stage.dataset.moved
-    label.innerHTML = labelHtml(run, repo, whose(run))
+    tell()
   }
   const played = (): void => {
     ended()
     stage.dispatchEvent(new Event('played'))
   }
 
-  // From the crash, or from the moment at which the hand has stopped it.
+  // From the crash, from a little before it, or from the moment at which the hand has stopped it.
   function playOn(start: number): void {
     stage.dataset.pressed = ''
+    for (const over of ['moved', 'played', 'told']) delete stage.dataset[over]
+    label.innerHTML = labelHtml(run, repo)
     button.setAttribute('aria-disabled', 'true')
     answered = undefined
     time = start
@@ -145,6 +156,7 @@ export function mount(stage: HTMLElement, run: Run, repo: string): Scene {
     cancelAnimationFrame(frame)
     stage.dataset.pressed = stage.dataset.played = ''
     if (t >= to) return ended()
+    delete stage.dataset.told
     stage.dataset.moved = ''
     // The hand takes the moves along, forwards and backwards.
     const begun = Math.max(0, Math.min(MOVES_MS, after) - Math.abs(t - time))
@@ -163,16 +175,16 @@ export function mount(stage: HTMLElement, run: Run, repo: string): Scene {
 
   const tape = onTape(stage, run, repo, {
     to: seek,
-    on() {
-      delete stage.dataset.moved
-      delete stage.dataset.played
-      label.innerHTML = labelHtml(run, repo)
-      playOn(time)
-    },
+    on: () => playOn(time),
   })
 
   button.addEventListener('click', () => {
     if (!('pressed' in stage.dataset)) playOn(from)
+  })
+  stage.querySelector('.again')!.addEventListener('click', () => {
+    playOn(Math.max(lead, from - AGAIN_MS))
+    // This button has gone with the result.
+    button.focus({ preventScroll: true })
   })
 
   paint(time, 0)

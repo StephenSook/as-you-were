@@ -366,13 +366,12 @@ function rise(run: Run, scene: Scene, read?: number): { measure(): void; leave()
       look = (0.5 - move.clientX / innerWidth) * 7
       wake()
     }, { passive: true, signal })
-    stage.querySelector('.crash')!.addEventListener('click', () => {
-      look = yaw
-    }, { signal })
+    for (const button of stage.querySelectorAll('.crash, .again')) button.addEventListener('click', () => (look = yaw), { signal })
   }
 
-  // Not under the hand that holds the slider.
+  // Not under the hand that holds the slider, and not while the crash is played again.
   stage.addEventListener('input', () => (hint = 0), { signal })
+  stage.querySelector('.again')!.addEventListener('click', () => (hint = 0), { signal })
   stage.addEventListener('played', () => {
     hint = performance.now() + HINT_AFTER_MS
     wake()

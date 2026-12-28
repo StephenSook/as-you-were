@@ -113,6 +113,8 @@ for (const id of ids)
       expect(line.bottom).toBeLessThanOrEqual(size.height)
       expect(line.right).toBeLessThanOrEqual(down.left)
 
+      // The replay goes on behind the result, to its last answer.
+      await expect(page.locator('.stage')).toHaveAttribute('data-played', '', { timeout: 20_000 })
       // The end of the road holds the same result, below the servers, and the same number.
       await expect(beam).toHaveText(shown(data.samples.at(-1)![1]))
       await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))

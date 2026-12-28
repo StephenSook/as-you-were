@@ -43,7 +43,7 @@ for (const path of ['./', './?run=three'])
       const found = await page.locator(all).evaluateAll((every) => every.map((el) => ({
         what: `${el.tagName} "${(el.textContent!.trim() || el.getAttribute('aria-label'))!.replace(/\s+/g, ' ')}" ${el.getAttribute('href') ?? ''}`,
         href: el.getAttribute('href'),
-        part: el.matches('.crash') ? 'crash' : el.closest('.rail') ? 'rail' : el.closest('.close') ? 'close' : el.closest('.notes') ? 'top' : el.closest('.road') ? 'road' : el.closest('.after') || el.matches('.recovery') ? 'after' : 'stage',
+        part: el.matches('.crash') ? 'crash' : el.matches('.again') ? 'again' : el.closest('.rail') ? 'rail' : el.closest('.close') ? 'close' : el.closest('.notes') ? 'top' : el.closest('.road') ? 'road' : el.closest('.after') || el.matches('.recovery') ? 'after' : 'stage',
         seen: el.getClientRects().length > 0,
       })))
       expect(found.length).toBeGreaterThan(15)
@@ -57,7 +57,7 @@ for (const path of ['./', './?run=three'])
         if (!seen) continue
         at = `${what} at ${width}`
         // A way that led to another page has to be gone back first. What the crash brings needs the crash.
-        if (!fresh) await open(page, path, part === 'after')
+        if (!fresh) await open(page, path, part === 'after' || part === 'again')
         fresh = true
         const one = page.locator(all).nth(i)
         if (part === 'road') {
@@ -82,6 +82,12 @@ for (const path of ['./', './?run=three'])
         const was = part === 'after' && href === null ? await words.textContent() : ''
         await one.click({ timeout: 5_000 })
         pressed.add(what)
+        if (part === 'again') {
+          await expect(page.locator('.after'), at).toBeHidden()
+          await expect(page.locator('.crash'), at).toContainText('Waiting for answer')
+          fresh = false
+          continue
+        }
         if (href === null) {
           await expect.poll(() => words.textContent(), { message: at }).not.toBe(was)
           continue

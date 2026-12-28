@@ -50,7 +50,7 @@ test('three servers stand, and after the press the count goes on at the run\'s o
   await page.locator('.crash').click()
   await expect(page.locator('.after')).toBeVisible({ timeout: 15_000 })
   // The result is what became of the machines, and beside it the same of virtax alone. It is not a time.
-  await expect(page.locator('.after')).toHaveText(`${data.went_on.value} of ${data.of.value} machines went on, in ${data.rounds.value} run${data.rounds.value === 1 ? '' : 's'}. virtax v0.1.19 alone: ${data.plain.went_on.value} of ${data.plain.of.value}. See the proof, or count a test on virtual servers`)
+  await expect(page.locator('.after')).toHaveText(`${data.went_on.value} of ${data.of.value} machines went on, in ${data.rounds.value} run${data.rounds.value === 1 ? '' : 's'}. virtax v0.1.19 alone: ${data.plain.went_on.value} of ${data.plain.of.value}. See the proof, or count a test on virtual servers Crash all three again`)
   expect(await page.locator('.after a').evaluateAll((all) => all.map((a) => a.getAttribute('href')))).toEqual(['evidence/', 'count/'])
 
   const { click, counts } = await seen(page)
