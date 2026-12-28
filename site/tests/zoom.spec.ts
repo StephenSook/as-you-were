@@ -9,9 +9,9 @@ const tall = { width: 1440, height: 900 }
 // The same window at 200 percent.
 const zoomed = { width: 720, height: 450 }
 
-const open = async (page: Page, size: typeof tall): Promise<void> => {
+const open = async (page: Page, size: typeof tall, path = '/'): Promise<void> => {
   await page.setViewportSize(size)
-  await page.goto('/')
+  await page.goto(path)
   await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
 }
 const play = async (page: Page): Promise<void> => {
@@ -65,10 +65,11 @@ for (const [what, before, high, low] of [
   test(`${what}: made low and then tall again the page is each time the one that such a screen gets`, async ({ page, context }) => {
     test.slow()
     const other = await context.newPage()
-    await open(page, high)
+    // The page with the most on it: three servers, and a road with four steps.
+    await open(page, high, '/?run=three')
     await before(page)
     for (const size of [low, high]) {
-      await open(other, size)
+      await open(other, size, '/?run=three')
       if (what === 'played') await play(other)
       await page.bringToFront()
       await page.setViewportSize(size)
@@ -82,7 +83,7 @@ for (const [what, before, high, low] of [
 
 for (const n of [0, 1, 2, 3])
   test(`zoomed in on the road the reader stays at step ${n + 1}, and the focus on its link`, async ({ page }) => {
-    await open(page, tall)
+    await open(page, tall, '/?run=three')
     // Some browsers keep the place by themselves when the page changes its height. Not all of them do.
     await page.evaluate(() => document.documentElement.style.setProperty('overflow-anchor', 'none'))
     // To the step, by its link to another one, and back by hand: the address names a step that the reader has left.

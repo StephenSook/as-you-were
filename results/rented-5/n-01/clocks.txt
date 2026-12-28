@@ -1,0 +1,4 @@
+test: 5 right
+n-01 1-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+n-01 1-panic {"clocks": "fit", "exchanges": 785, "room_ms": 5.7, "before_hole": [2825.8, 2831.1], "after_hole": [2824.8, 2830.9], "hole_ms": 1704.5}
+n-01 1-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

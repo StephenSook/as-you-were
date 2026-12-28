@@ -7,7 +7,8 @@ needs nothing but Python and the address: no login to the server, and nothing of
 
 deaf.py program                    the program for a machine that runs already and has Python. It goes on by itself, at port 8081:
                                      vx machine exec <machine> --no-terminal -- python3 -I -c "$(python3 -I deaf.py program)"
-                                     vx port allocate ports tcp --to <machine>:eth0:8081
+                                     vx port allocate ports tcp --to <machine>:eth0:8081 --from <your address>
+                                   Without --from virtax lets every address reach the port, whatever the server's own firewall says
 deaf.py ask <host> <port> <file> <seconds>...   a look at each of these times from now on, and not before 5 s after the one before it. A
                                    look is 16 new connections for each processor of the machine, all at once and each from another
                                    port, so that every queue of the card gets some. Each is told all counts. SIGTERM ends it before

@@ -41,6 +41,9 @@ need = draw.need
 MS = 1_000_000
 EXAMPLE = "a made-up run, to try the program"
 CONNECTIONS = ("asks", "listens")
+# The strip and the picture of the rented server (hundred_real.py) have one fixed height of their charts, from nothing to 4 seconds,
+# so that the two hundreds on the front page can be compared by eye.
+TOP, STEP = 4000, 1000
 
 
 @dataclass
@@ -383,7 +386,8 @@ def picture(series, narrow, strip=False):
 
     pairs = [(milliseconds(a), milliseconds(b)) for a, b in zip(series.asks.gaps, series.listens.gaps, strict=True)]
     values = [v for pair in pairs for v in pair if v is not None]
-    top = scale(values, clip=not strip)
+    # A silence that does not fit, as in a made-up run, makes the strip higher. It is never cut there.
+    top = max(TOP, scale(values, clip=False)) if strip else scale(values)
     if narrow:
         left = max(left, 12 + 7 * len(draw.n(top)))
     arrows = any(value > top for value in values)
@@ -450,7 +454,7 @@ def picture(series, narrow, strip=False):
 
     step = (right - left - extra_room) / columns
     width = min(step, 60) * 0.30 if strip else step * 0.20
-    intervals = 4 if strip and not narrow else 2
+    intervals = TOP // STEP if strip else 2
     ticks = range(0, top + 1, top // intervals) if top else [0]
     for start in range(0, len(pairs), columns):
         bottom = y + height

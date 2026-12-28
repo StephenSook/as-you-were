@@ -20,10 +20,29 @@
   line-height: 1.1;
 }
 
+/* That this is a recording stays in sight as long as the steps go by. */
+.rail {
+  display: contents;
+}
+
+.road .replay {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  width: 100%;
+  max-width: 1040px;
+  margin-inline: auto;
+  padding-block: var(--s-8);
+  background: var(--deep);
+  font: 600 13px / 17px var(--type-text);
+}
+
 .rail ol {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s-8) var(--s-24);
+  max-width: 1040px;
+  margin-inline: auto;
   margin-bottom: var(--s-32);
 }
 
@@ -57,6 +76,15 @@
 }
 
 /* What the pause was: no event, so it has no rule and no link. */
+/* A link to one of the two comes to rest under the line that stays in sight. */
+.silence noscript a {
+  scroll-margin-top: var(--s-48);
+}
+
+.step noscript a {
+  scroll-margin-top: calc(var(--s-48) + var(--s-24));
+}
+
 .silence p {
   padding-block: var(--s-24) var(--s-48);
   font-family: var(--type-display);
@@ -64,6 +92,16 @@
   font-stretch: 72%;
   font-size: clamp(28px, 3.6vw, 50px);
   line-height: 1;
+}
+
+/* A second and shorter wait, right after the long one. */
+.silence:has(.then) p:first-of-type {
+  padding-bottom: var(--s-8);
+}
+
+.silence .then {
+  padding-top: 0;
+  font-size: clamp(20px, 2.4vw, 32px);
 }
 
 .kind {
@@ -104,25 +142,31 @@
   font: var(--type-lead) var(--type-text);
 }
 
-/* One line on every screen. A wide one has it beside the headline. */
-.watched {
-  margin-block: 0 var(--s-32);
+/* What a wide screen has on the stage: beside its button, and beside its headline. */
+.notes {
+  margin-bottom: var(--s-32);
   font: 600 min(15px, 3.3vw) / 22px var(--type-text);
   white-space: nowrap;
 }
 
+.notes p {
+  margin: 0;
+}
+
 /* Room for a finger. */
-.watched a {
+.notes a {
   display: inline-block;
   padding-block: var(--s-12);
 }
 
-.watched span {
+.notes span {
   display: block;
 }
 
+/* Without scripts nobody presses the button, and the result stands there from the start. Then the words on the kernel are here. */
 @media (min-width: 1100px) {
-  .watched {
+  .js .notes,
+  .notes .hundred {
     display: none;
   }
 }

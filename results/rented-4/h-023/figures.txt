@@ -1,0 +1,24 @@
+h-023 live PASS no_crash_continuous silence_ms None resent 0 confirmed 7
+h-023 restart FAIL guest_restarted,wrong_word,original_connection_lost,connection_reset,machine_started_again silence_ms None resent 0 confirmed 3
+h-023 panic PASS crash_survived silence_ms 2435 resent 0 confirmed 591
+   raise-first: all 12 processors of the dead Linux stopped, 822 ms ago; processor 7 had crashed
+   raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+   raise-first: 32 MiB of the kept disk are free for what is written now
+   raise-first: virtax's module found 3 regions and 3 layers of the dead Linux again, with 727318528 bytes
+   raise-next:    941 ms the worker is told of 3 machines
+   raise-next:    942 ms this program's place among those that are ended when memory runs out: -999
+   raise-next:   1272 ms the server's own drives are there
+   raise-next:   1278 ms the storage server is started
+   raise-next:   1856 ms the network is there
+   raise-next:   1863 ms machine mch_1e83133e5fca96c6077f goes on
+   raise-next:   1863 ms machine mch_39fbe5dddcf377965426 goes on
+   raise-next:   1863 ms machine mch_c17b3e8bcfbc4ba858e5 goes on
+   raise-next:   1863 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+   raise-first: it went on in a second Linux with 3 of 3 machines
+   raise-first: the server's own system starts beside the machines
+   longest step of the machine's own clock between two answers: 2160.7 ms, after answer 234 of 591
+   second ruler, uncounted: 5092 pings answered, the longest silence 2164 ms, after number 966 at 1798331442.661
+test: 5 right
+h-023 23-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+h-023 23-panic {"clocks": "fit", "exchanges": 591, "room_ms": 5.5, "before_hole": [3135.6, 3140.6], "after_hole": [3134.9, 3140.3], "hole_ms": 2160.7}
+h-023 23-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

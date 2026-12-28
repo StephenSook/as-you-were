@@ -14,6 +14,8 @@
 #                                            on one server and was moved to another. Then the first one crashes (away_crash.py)
 #   three.sh move-crash <new folder> <our release> --step <step> [--alone] --from <server> --to <server> --seed <n>
 #                                            both servers, or only the first one, crash in a step of a live move (move_crash.py)
+#   three.sh points <new folder> [our release] --from <server> --to <server> --every <s> --part <0 to 1>   one server crashes.
+#                                            With virtax alone its machine starts again from its last saved point (points.py)
 #   three.sh missed-freeze <new folder> <our release> --then <what> [--moved] --from <server> --to <server> --seed <n>
 #                                            a storage server closes the newest part of a disk, the cluster never hears of it, and
 #                                            then that storage server ends in one of four ways (missed_freeze.py)
@@ -182,7 +184,7 @@ round() { # round <folder> <program> <its words...>: in a network without anythi
 }
 
 case ${1:-} in
-  plain | ours | behind | ways | page | elsewhere | away | away-crash | move-crash | missed-freeze | mixed | protected)
+  plain | ours | behind | ways | page | elsewhere | away | away-crash | move-crash | missed-freeze | mixed | points | protected)
     kind=$1 folder=${2:-}
     [ -n "$folder" ] && [ ! -e "$folder" ] || usage
     shift 2
@@ -214,7 +216,7 @@ case ${1:-} in
         [ $# = 1 ] || [ "$#,$2" = 2,--cases ] || usage
         our_release "$1"
         set -- --from 61 --to 62 ;;
-      away | away-crash)
+      away | away-crash | points)
         program=("${kind/-/_}.py" run)
         if [ $# -gt 0 ] && [ "${1#--}" = "$1" ]; then
           our_release "$1"

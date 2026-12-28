@@ -1,0 +1,5 @@
+15-live PASS no_crash_continuous  hits 1
+planted crash on server 2, metal
+15-panic PASS crash_survived silent for 1984 ms, met a request hits 1
+15-restart FAIL guest_restarted  hits 1
+judge: exit 0

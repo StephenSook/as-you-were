@@ -1,0 +1,6 @@
+the recorder's login on the console is 12 minutes old and ended 0 times in the last ten minutes
+in the last 30 s the recorder on server-b wrote 150 times, and its longest standstill was 0.20 s
+a mark was there after 0.01 s
+a mark was there after 0.01 s
+a mark was there after 0.01 s
+size 6359116

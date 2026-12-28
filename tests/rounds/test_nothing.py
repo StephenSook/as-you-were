@@ -17,6 +17,7 @@ DISKS = "rounds/disks_judge.py"
 CLUSTER = "rounds/cluster_judge.py"
 STOCK = "rounds/stock_judge.py"
 K3S = "rounds/k3s_judge.py"
+COMMIT = "commit/commit_judge.py"
 GO = "rounds/recheck.go"
 STILL = "rounds/still/count.py"
 SECOND = "second-count/count.py"
@@ -38,6 +39,7 @@ FILES = {
     CLUSTER: "cases.json",
     STOCK: "orders.jsonl",
     K3S: "orders.jsonl",
+    COMMIT: "series.json",
     "rounds/cpu/count.py": "round.json console.txt far.txt tap.txt apart.txt arm.txt wake.jsonl vectors.txt",
     STILL: (
         "round.json console.txt wake.jsonl segfaults.txt mounts.txt watchdogs.txt counters.txt "

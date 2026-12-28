@@ -1,0 +1,5 @@
+73-live PASS no_crash_continuous  hits 1
+73-restart FAIL guest_restarted  hits 1
+planted crash on server 2, metal
+73-panic PASS crash_survived silent for 2140 ms, met a guest_line hits 1
+judge: exit 0

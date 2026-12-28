@@ -693,6 +693,34 @@ Before anything was counted, the judge was tried on three practice rounds of an 
 put into the form of today for that. The number of monitors was put in by hand there: the earlier form had counted all
 processes of that name on a server, also those that virtax has ready without a machine, and not only the machine's own.
 
+## A crash, with saved points or with our build
+
+`three.sh points` asks what a person with virtax alone has who takes a point of a machine every few seconds, when the server
+of that machine crashes (`points.py`, with `points_guest.py` in the machine and `points_keeper.py` where `vx` is). The program
+at the desk takes the points, notices the crash and starts the machine again from the last point on the other worker. It goes
+by virtax's own pages, and it is quicker than any hand. A point is made for copies of a machine and for going back to an earlier
+state, not for a crash. So these rounds find no fault: they say what each way gives. With our release it is the same machine
+with the same callers and the same crash, and no points are taken. `points.py check <folder>` counts both from the files alone,
+and `points_sum.py` counts the rounds of a folder.
+
+| File | Meaning |
+|---|---|
+| `meta.json` | Both servers with the sums of their programs, the release of virtax, how often a point was taken, and when between two of them the crash came. |
+| `keeper.jsonl` | Only with points. Each step of the program at the desk: a point asked for, captured, ready, with a copy of its disk and pinned to the other worker, and after the crash when it noticed, when the new machine ran and when the port led to it. |
+| `old.jsonl` | The one connection from outside, asked all the time. It is never opened again. |
+| `new.jsonl` | The same machine asked on a new connection each time. A try begins every 0.1 s, also while others still wait. |
+| `pulse.txt` | A connection on which the machine sends a number every 5 ms, and when each came. The longest pause shows how long a point held the machine still, with what the network did in it. |
+| `looks.jsonl` | Before the crash and after it: the sum of the memory that never changes, and which questions of each caller the machine remembers. |
+| `lines-old.txt` `lines-new.txt` | The machine's file, each line synced to the disk before anybody heard of it: as the first machine has it, which virtax starts again when its server is back, and as the one from the point has it. With our build there is one machine, and only the second file. |
+| `begin.json` `end.json` | What virtax says of the machine and of its public port before the crash, and of the machine that went on and of the port at the end. |
+| `crash.json` `steps.jsonl` `journal-*.txt` | As above. |
+| `programs.txt` | Only with our release: laid there by `three.sh` after the round, so its sum is not in `SHA256SUMS`. It has to say the same of both servers as `meta.json`. |
+
+A Linux that panics says so first and stops its processors after that. So a machine can still answer for some milliseconds, and
+the judge says for how many at most. The silence is the pause in which the moment 1 s after the panic was seen lies. Where there
+is none, or two that it could be, the round has no silence and says so. The pauses that a point makes are compared with those from
+the step "it counts from here" on, when the machine has long started.
+
 ## A crash of the server that a machine left
 
 A machine opens a connection to the outside on one worker and is moved to the other one. virtax goes on sending that
@@ -900,7 +928,6 @@ These have their own form and no judge of the list above. Only `port.sh`, `opene
 | `next.sh left` | A crash with three machines that have connections to the outside: one with one network card, one with nine and a connection over each, and one of which a byte of what is kept is written over right before. | Whether the first two go on with the same connections, and whether the other end of the third one's is told by a reset that the machine is gone. The other ends say something all the time. Two rounds are in `results/left`. |
 | `switch.sh` | The round of `port.sh` with a switch before the server that passes nothing for the first 300 ms after the server's card came up (`SWITCH`), as a real one does for a while. The caller is the server's router here and keeps its hardware address through the crash. | The first packet comes at most 200 ms after the switch opened, and the connections go on as `port.sh` asks for. How long a real switch stays closed it does not show. |
 | `late.sh` | The last list of the network and the dead Linux' memory do not agree when the server crashes: a public port came after the list (`LATE=port`) or was led to another machine (`moved`), a machine came after it (`machine`), a machine's entry was changed in the moment of the crash (`damaged`), or the tables of virtax cannot be found in that memory (`unread`). With `gone` both agree, and one of two machines cannot go on. With `unfinished` both agree too, and `raise-net put` is ended with all that it has started, as soon as the server's card has its name (`ENDED_AT=card`), the way to the ingress node is there (`host`), a machine's tap is (`tap`), or all is but the cards are not up (`all`); then it is asked for once more. With `left` the server has lost another machine before: that could not go on after a crash of its own, and virtax still has it when the server is started again in the ordinary way. | Every machine goes on, as the same start of itself. Each one that is in doubt is named and has no network, no machine gets a packet of another, and callers hear nothing, and are neither refused nor led to another machine, until virtax itself leads them again. How long that takes is measured. An unfinished `put` is not begun again: the second one is refused and leaves devices, addresses, routes, rules and pins as they were. What stands in the tables of virtax is not compared. With `left` virtax has the machine that went on, and it goes on through the stop of the lost one too. With a `raise-net` that believes the list alone `moved` fails: the callers of that port reach the other machine. |
-| `names.sh` | A server with virtax as its makers publish it and three machines is started again, in the ordinary way or by a reset. Virtax counts the names of the machines' memory from 1 again then. | It has no verdict. It says whether two machines have one name in the worker's record when all run again, how a stop of each ends, and whether the others run on. |
 | `follow.sh` | Changes the network of a running server, and tries to disturb the program that keeps the list. | The list is kept, and `raise-net status` says so when it is not. No crash. |
 | `anew.sh` | Puts the network of a running server back over itself, and then virtax starts anew. A caller and a real machine send all the time. | Whether that new start loses a packet or a connection. No crash, and what `put` itself costs is only shown, not judged: it finds no dead Linux to read. Only a `raise-net` from before `b77af1822` can be used: a later one puts back nothing that a dead Linux does not confirm, and the script then ends with 2. |
 
@@ -939,10 +966,11 @@ own machine anew soon after the crash, as its last case, and there that would be
 that second machine, and not of the one that the judges of the round look at:
 
     vx machine exec <machine> --no-terminal -- python3 -I -c "$(python3 -I tests/rounds/deaf.py program)"
-    vx port allocate ports tcp --to <machine>:eth0:8081
+    vx port allocate ports tcp --to <machine>:eth0:8081 --from <your address>
     python3 -I tests/rounds/deaf.py ask <address> <port> deaf.jsonl each 10
     python3 -I tests/rounds/deaf.py check deaf.jsonl <when the server crashed, in ns of CLOCK_MONOTONIC_RAW>
 
+Without `--from` virtax lets every address reach the port, whatever the server's own firewall says.
 The program goes on by itself in the machine. The third command runs from before the crash until some looks after it, and
 SIGTERM ends it. When the order to crash was given is `asked_ns` in the `events.jsonl` of the crash round, on the clock of
 the computer that ran `run.py`, so `deaf.py` has to ask from that one. Each line of `deaf.jsonl` is one look: `said` is the

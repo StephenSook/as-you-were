@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Run } from '../src/data/run.ts'
-import { span, wordOf } from '../src/stage/render.ts'
+import { span, wordAt } from '../src/stage/render.ts'
 import { stateAt, type State } from '../src/stage/state.ts'
 
 const site = join(import.meta.dirname, '..')
@@ -102,7 +102,8 @@ test('a run that rests ends the moves that have begun, and starts none', () => {
 test('at the end of a run each server says what runs on it again, also the one without a machine', () => {
   const end = stateAt(run, run.samples.at(-1)![0], Infinity)
   expect(end.servers.map((server) => server.said)).toEqual(['virtax_runs', 'machine_runs', 'machine_runs'])
-  expect(end.servers.map((server) => wordOf(run, server.said))).toEqual(['virtax runs again', 'Machines run again', 'Machines run again'])
+  expect(end.servers.map((server, i) => wordAt(run, server.said, i + 1))).toEqual(['virtax runs again', 'Machines run again', 'Machines run again'])
+  expect([1, 2, 3].map((n) => wordAt(run, 'panic', n))).toEqual(['Crashed. No machine here.', 'Crashed. Memory still on.', 'Crashed. Memory still on.'])
   // It is not said before it was seen, and it does not bring the light back.
   const t = at(run, 'virtax_runs', 1)
   expect(stateAt(run, t - 1).servers[0]!.said).toBe('second_linux')
@@ -121,8 +122,8 @@ test('a run with one server and a run with the caller as a source work the same'
   expect(stateAt(outside, t).servers[0]!.said).toBe('machine_runs')
 })
 
-// A recorded panic has the time at which it was asked for. The last answers come after that.
-test('before the press nothing has fallen, also when answers came after the crash was asked for', () => {
+// A recorded panic has the time at which its line was seen, or that of the order to crash. The last answers can come after both.
+test('before the press nothing has fallen, also when answers came after the panic', () => {
   const pause_ms = 1200
   for (const earlier of [0, 300, 900]) {
     const events = run.events.map((e) => (e.step === 'panic' ? { ...e, t_ms: e.t_ms - earlier } : e))

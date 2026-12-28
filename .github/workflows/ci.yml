@@ -1,5 +1,6 @@
 name: ci
 
+# On a push to any other branch or of a tag only the search for keys runs, by secrets.yml.
 on:
   push:
     branches: [main, 'suite/**']
@@ -8,8 +9,9 @@ on:
 permissions:
   contents: read
 
+# main has a group of its own: a run of suite/** at the same commit would end the one that reads every branch for keys.
 concurrency:
-  group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}
+  group: ci-${{ github.ref == 'refs/heads/main' && 'main-' || '' }}${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -19,25 +21,51 @@ env:
 
 jobs:
   # The judges and what they judge with, in parts side by side.
-  witness:
+  witness-part:
     name: witness (${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        part: [crash, plain, rest, root]
+        part: [crash, plain, a-to-d, rest, root]
+    outputs:
+      crash: ${{ steps.part.outputs.crash }}
+      plain: ${{ steps.part.outputs.plain }}
+      a-to-d: ${{ steps.part.outputs.a-to-d }}
+      rest: ${{ steps.part.outputs.rest }}
+      root: ${{ steps.part.outputs.root }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
       - run: python3 -m pip install --require-hashes -r requirements.txt
-      - run: bash tests/ci/witness.sh part "$PART"
+      - id: part
+        run: bash tests/ci/witness.sh part "$PART"
         env:
           PART: ${{ matrix.part }}
-      - run: python3 tests/facts.py check
-      - run: git cat-file -e "$(python3 -c 'import json; print(json.load(open("results/facts.json"))["control-plain"]["commit"])')^{commit}"
+
+  # Green only when each of these tests passed in exactly one part.
+  witness:
+    needs: [witness-part]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Once GitHub took more than five minutes to send a whole commit, for the few files that this job reads.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/results/
+      - run: python3 -m pip install --require-hashes -r requirements.txt
+      - run: bash tests/ci/selftest.sh witness
+      - run: bash tests/ci/witness.sh whole
+        env:
+          RESULT: ${{ needs.witness-part.result }}
+          SAID: ${{ toJSON(needs.witness-part.outputs) }}
 
   text:
     runs-on: ubuntu-24.04
@@ -50,6 +78,7 @@ jobs:
       - run: bash tests/ci/text.sh
       - run: bash tests/ci/selftest.sh text
       - run: bash tests/ci/selftest.sh tools
+      - run: bash tests/ci/selftest.sh left
       - run: python3 tests/ci/workflow.py
       - run: bash tests/ci/selftest.sh workflow
       - run: python3 tests/ci/green.py
@@ -84,7 +113,55 @@ jobs:
       - run: env -u COMMIT bash tests/ci/selftest.sh history
       - run: bash tests/ci/selftest.sh merge
 
+  # The search for keys, in parts side by side. First where the branches stand, so that all parts go by one list.
+  secrets-tips:
+    name: secrets (tips)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tips: ${{ steps.tips.outputs.tips }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ env.COMMIT }}
+          sparse-checkout: tests/ci
+      - id: tips
+        run: bash tests/ci/secrets.sh tips
+        env:
+          AFTER: ${{ github.event.after }}
+
+  secrets-part:
+    name: secrets (${{ matrix.part }})
+    needs: [secrets-tips]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [part-1, part-2, part-3, part-4]
+    outputs:
+      part-1: ${{ steps.part.outputs.part-1 }}
+      part-2: ${{ steps.part.outputs.part-2 }}
+      part-3: ${{ steps.part.outputs.part-3 }}
+      part-4: ${{ steps.part.outputs.part-4 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ env.COMMIT }}
+      - run: bash tests/ci/tools.sh gitleaks
+      - id: part
+        run: bash tests/ci/secrets.sh part "$PART"
+        env:
+          PART: ${{ matrix.part }}
+          TIPS: ${{ needs.secrets-tips.outputs.tips }}
+
+  # Green only when each commit was read in exactly one part. What came to a branch since is read here.
   secrets:
+    needs: [secrets-tips, secrets-part]
+    if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -94,9 +171,15 @@ jobs:
           fetch-depth: 0
           ref: ${{ env.COMMIT }}
       - run: bash tests/ci/tools.sh gitleaks
-      - run: bash tests/ci/secrets.sh
       - run: bash tests/ci/selftest.sh secrets
       - run: bash tests/ci/hooks.sh
+      # At the end: it looks again where the branches stand after all that it read.
+      - run: bash tests/ci/secrets.sh whole
+        env:
+          AFTER: ${{ github.event.after }}
+          TIPS: ${{ needs.secrets-tips.outputs.tips }}
+          RESULT: ${{ needs.secrets-part.result }}
+          SAID: ${{ toJSON(needs.secrets-part.outputs) }}
 
   papers:
     runs-on: ubuntu-24.04
@@ -116,8 +199,10 @@ jobs:
       - run: python3 tests/ci/named.py
       - run: python3 tests/ci/jump.py --check
       - run: python3 -B tests/ci/test_jump.py
+      - run: python3 -B tests/ci/test_one_crash.py
       - run: python3 tests/ci/theirs.py
       - run: python3 -B tests/ci/test_theirs.py
+      - run: python3 -B tests/ci/test_ran.py
       - run: python3 -B tests/ci/test_stranger.py
       - run: python3 -B tests/ci/test_served.py
       - run: python3 -B tests/ci/test_watch.py
@@ -159,7 +244,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [cluster-lib-1, cluster-lib-2, cluster-rest-1, cluster-rest-2, cluster-rest-3, cluster-rest-4, cluster-order, storage-1, storage-2, storage-engine-1, storage-engine-2, storage-rest, vm, net, node, worker-1, worker-2, worker-3, worker-4, worker-alone-1, worker-alone-2, worker-root, rest-1, rest-2, rest-3]
+        part: [cluster-lib-1, cluster-lib-2, cluster-rest-1, cluster-rest-2, cluster-rest-3, cluster-rest-4, storage-1, storage-2, storage-engine-1, storage-engine-2, storage-rest, vm, net, node, worker-1, worker-2, worker-3, worker-4, worker-alone-1, worker-alone-2, worker-root, rest-1, rest-2, rest-3]
     env:
       AYW_PREPARE: 1
       AYW_ROOT_TESTS: 1
@@ -173,15 +258,137 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+          # Seven of eight bytes of a commit are results of rounds. No test of a crate reads one.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/results/
       - run: bash tests/ci/suite.sh part ${{ matrix.part }}
 
+  # The slowest program of the cluster, built once and shared out: order.sh. The last of these jobs has the name that the part had before.
+  suite-order-build:
+    name: suite (cluster-order, build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # to ask whether the same part is green on main
+      checks: read
+    outputs:
+      run: ${{ steps.build.outputs.run }}
+    env:
+      AYW_PREPARE: 1
+      AYW_ROOT_TESTS: 1
+      AYW_SUITE_ALL: ${{ startsWith(github.ref, 'refs/heads/suite/') && 1 || 0 }}
+      # A pull request into main runs only what it can have changed; what it skips has to be green on the
+      # commit of main that it is merged into. merge-ok.sh still asks for a whole run on suite/**.
+      AYW_BASE: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && 'HEAD^1' || '' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          # Seven of eight bytes of a commit are results of rounds. No test of a crate reads one.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/results/
+      - id: build
+        run: bash tests/ci/order.sh build "$RUNNER_TEMP/order"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.build.outputs.run == '1'
+        with:
+          name: order-program
+          path: |
+            ${{ runner.temp }}/order/program
+            ${{ runner.temp }}/order/every
+            ${{ runner.temp }}/order/shared
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  suite-order-part:
+    name: suite (cluster-order, ${{ matrix.part }})
+    needs: [suite-order-build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [short, seeds-1, seeds-2]
+    outputs:
+      short: ${{ steps.part.outputs.short }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Seven of eight bytes of a commit are results of rounds. No test of a crate reads one.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/results/
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.suite-order-build.outputs.run == '1'
+        with:
+          name: order-program
+          path: ${{ runner.temp }}/order
+      - id: part
+        if: needs.suite-order-build.outputs.run == '1'
+        run: bash tests/ci/order.sh part "$PART" "$RUNNER_TEMP/order"
+        env:
+          PART: ${{ matrix.part }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.suite-order-build.outputs.run == '1' && matrix.part != 'short'
+        with:
+          name: order-${{ matrix.part }}
+          path: ${{ runner.temp }}/order/found/seed-*.txt
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  # Green only when every test of the program passed in exactly one place, the longest one over what all seeds found.
+  suite-order:
+    name: suite (cluster-order)
+    needs: [suite-order-build, suite-order-part]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Seven of eight bytes of a commit are results of rounds. No test of a crate reads one.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/results/
+      - run: bash tests/ci/selftest.sh order
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.suite-order-build.outputs.run == '1'
+        with:
+          name: order-program
+          path: ${{ runner.temp }}/order
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.suite-order-build.outputs.run == '1'
+        with:
+          pattern: order-seeds-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/order/found
+      - run: bash tests/ci/order.sh whole "$RUNNER_TEMP/order"
+        env:
+          BUILT: ${{ needs.suite-order-build.result }}
+          RESULT: ${{ needs.suite-order-part.result }}
+          RUN: ${{ needs.suite-order-build.outputs.run }}
+          SAID: ${{ toJSON(needs.suite-order-part.outputs) }}
+
   virtax-suite:
-    needs: [suite]
+    needs: [suite, suite-order]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - run: test '${{ needs.suite.result }}' = success
+      - run: test '${{ needs.suite.result }} ${{ needs.suite-order.result }}' = 'success success'
 
   claims:
     runs-on: ubuntu-24.04
@@ -190,6 +397,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+      # The commit of the plain control has to be in the history. The facts are those of what would be merged, as in the next step.
+      - run: git cat-file -e "$(python3 -c 'import json; print(json.load(open("results/facts.json"))["control-plain"]["commit"])')^{commit}"
+      # Here alone: it takes two to three minutes, and it needs nothing of the other jobs.
       - run: python3 tests/facts.py check
       - run: python3 tests/claims.py
       - run: bash tests/ci/selftest.sh claims
@@ -202,14 +413,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [tests-1, tests-2, tests-3, tests-4, number, types, skipped, none]
-    env:
-      AYW_PREPARE: 1
+        part: [tests-1, tests-2, tests-3, tests-4, tests-5, tests-6, number, types, skipped, none]
     outputs:
       tests-1: ${{ steps.part.outputs.tests-1 }}
       tests-2: ${{ steps.part.outputs.tests-2 }}
       tests-3: ${{ steps.part.outputs.tests-3 }}
       tests-4: ${{ steps.part.outputs.tests-4 }}
+      tests-5: ${{ steps.part.outputs.tests-5 }}
+      tests-6: ${{ steps.part.outputs.tests-6 }}
       number: ${{ steps.part.outputs.number }}
       types: ${{ steps.part.outputs.types }}
       skipped: ${{ steps.part.outputs.skipped }}
@@ -217,7 +428,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          # The page links to the commit of each file, so its build reads the whole history. These two faults end before that.
+          fetch-depth: ${{ (matrix.part == 'types' || matrix.part == 'none') && '1' || '0' }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -238,6 +450,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Once GitHub took more than five minutes to send a whole commit, for the few files that this job reads.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/results/
       - run: bash tests/ci/selftest.sh site count
       - run: bash tests/ci/site.sh whole
         env:
@@ -251,6 +468,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/results/
       - run: bash tests/ci/tools.sh zig
       - run: bash tests/ci/zig.sh
       - run: bash tests/ci/selftest.sh zig
@@ -262,7 +483,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/results/
       - run: bash tests/ci/tools.sh zig
       - run: cd virtax && rustup toolchain install && rustup show active-toolchain
       - run: echo "AYW_HEADERS=$(bash tests/ci/headers.sh)" >> "$GITHUB_ENV"

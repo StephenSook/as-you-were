@@ -12,6 +12,9 @@ type Row = Record<string, unknown>
 type Answer = { t: number; count: number; line: number }
 type Quote = { text: string; file: string; line: number }
 
+// What a real server wrote down of its comeback: in ms after the order to stop its other processors, when each step was done.
+export type Comeback = { steps: Record<'linux' | 'told' | 'drives' | 'storage' | 'network' | 'goes', number> }
+
 // A round before it is a run or a control. All times are on its own clock, in ms.
 export type Raw = {
   sample: boolean
@@ -254,6 +257,34 @@ function cluster(at: Folder): Raw {
   }
 }
 
+// kept.txt has the steps of the second Linux and, in a line for each server start, when its first program ran. tests/rounds/two_seconds.py
+// reads the same lines for its table.
+export function readComeback(dir: string): Comeback {
+  const at = new Folder(dir)
+  const meta = at.json(`${at.one('judged', /^\d+-panic$/)}/meta.json`)
+  const kept = at.lines('kept.txt')
+  const one = (some: string[], words: RegExp): number => {
+    const found = some.flatMap((text) => words.exec(text)?.[1] ?? [])
+    if (found.length !== 1) throw new Refused(`kept.txt has ${found.length} lines like ${String(words)}, not one`)
+    return Number(found[0])
+  }
+  const from = kept.indexOf('== /run/raise/steps.txt')
+  const to = kept.findIndex((text, i) => i > from && !/^ *\d+ ms /.test(text))
+  const own = from < 0 ? [] : kept.slice(from + 1, to < 0 ? undefined : to)
+  const machine = has('machine', (meta.after as Row | undefined)?.id)
+  const steps = {
+    linux: one(kept.filter((text) => text.startsWith(`{"boot":"${has('server start', meta.server_boot_before)}"`)), /"after_ms":(\d+)/),
+    told: one(own, /^ *(\d+) ms the worker is told of \d+ machines?$/),
+    drives: one(own, /^ *(\d+) ms the server's own drives are there$/),
+    storage: one(own, /^ *(\d+) ms the storage server is started$/),
+    network: one(own, /^ *(\d+) ms the network is there$/),
+    goes: one(own.filter((text) => text.endsWith(` machine ${machine} goes on`)), /^ *(\d+) ms /),
+  }
+  const all = Object.values(steps)
+  if (all.some((ms, i) => i > 0 && ms < all[i - 1]!)) throw new Refused(`the steps in kept.txt are not in their order: ${all.join(', ')} ms`)
+  return { steps }
+}
+
 const seen: readonly Step[] = ['second_linux', 'full_server', 'protected']
 
 // One server that crashes, as tests/rounds/run.py records it. It is the same form with my change and with virtax alone.
@@ -321,7 +352,7 @@ function alone(at: Folder): Raw {
   return {
     sample: meta.sample === true, commit: null, version: version(meta.virtax), cpu: has('processor', meta.processor), date_utc: has('date', meta.utc),
     real: !at.quote(file, /DMI: .*/).text.includes('QEMU'), servers: 1, machine: { n: 1, of: 1 }, on_server: null, asked, answers: 'caller.jsonl', times: 'ns',
-    events: [{ t_ms: since(meta.crash_ns), server: 1, step: 'panic', count: null, text: panic, file, line: shown.lines[0]!.line, kind: meta.planted ? 'planted crash' : 'recorded' }],
+    events: [{ t_ms: since(meta.crash_ns), server: 1, step: 'panic', count: null, text: panic, file, line: shown.lines[0]!.line, kind: meta.planted ? 'planted crash' : 'recorded', ordered: true }],
     judged: { verdict: lost && anew ? 'FAIL' : 'PASS', line: end.line, confirmed: asked.findLast((one) => one.answer)?.answer?.count ?? 0, on_disk: null, silence_ms: null },
     lost, again: anew, console: shown,
   }

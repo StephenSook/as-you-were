@@ -32,9 +32,9 @@ test('the page says what happened before anything is loaded, and the answer come
   page.on('pageerror', (error) => wrong.push(error.message))
   context.on('request', (request) => asked.push(request.url().replace(baseURL!, '')))
   await page.goto('/count/', { waitUntil: 'networkidle' })
-  await expect(page).toHaveTitle('Did 100 crashes lose a line? As You Were')
-  await expect(page.locator('h1')).toHaveText('Did 100 crashes lose a line?')
-  await expect(page.locator('.lead')).toHaveText('A caller held two connections to one virtual machine while the servers under it crashed 100 times.')
+  await expect(page).toHaveTitle('Did 100 crashes of two virtual servers lose a line? As You Were')
+  await expect(page.locator('h1')).toHaveText('Did 100 crashes of two virtual servers lose a line?')
+  await expect(page.locator('.lead')).toHaveText('A caller held two connections to one virtual machine while the two virtual servers under it crashed 100 times.')
   const bytes = files.reduce((sum, name) => sum + statSync(join(dist, 'hundred', name)).size, 0)
   await expect(page.locator('#hint')).toHaveText(`Your browser loads ${(bytes / 1e6).toFixed(2)} MB and looks for lines that are missing, repeated or out of order. Nothing is sent back.`)
   for (const id of ['board', 'proof', 'spoil']) await expect(page.locator(`#${id}`)).toBeHidden()
@@ -191,16 +191,18 @@ test('without the script of the page, or without its counter, the page says what
 })
 
 test('the first page and the proof lead to it, and it leads back', async ({ page }) => {
-  // The number that both of them say in words.
+  // The first page plays a crash of a real server, and the page behind this link counts other ones. So each link says of which servers.
+  // The number that both pages say in words.
   const facts = JSON.parse(readFileSync(join(repo, 'results', 'facts.json'), 'utf8')) as Record<string, { value: number; n: number }>
   expect(facts['hundred-held']).toMatchObject({ value: 100, n: 100 })
-  for (const [path, part, words] of [['/', '.after', 'count a hundred crashes'], ['/', '.close', 'count a hundred crashes'], ['/evidence/', 'section', 'Count the lines in your own browser']] as const) {
+  for (const [path, part, words] of [['/', '.after', 'count a test on virtual servers'], ['/', '.close', 'count a test on virtual servers'],
+    ['/evidence/', 'nav', 'Count a test on virtual servers'], ['/evidence/', 'section', 'Count the lines in your own browser']] as const) {
     await page.goto(path)
     // Both of the first page are out of sight here: one comes with the result, and one is at the end of the road. road.spec.ts goes there.
     const link = page.locator(part).getByRole('link', { name: words, includeHidden: true })
     await expect(link).toHaveCount(1)
     await page.goto(new URL((await link.getAttribute('href'))!, page.url()).href)
-    await expect(page.locator('h1')).toHaveText('Did 100 crashes lose a line?')
+    await expect(page.locator('h1')).toHaveText('Did 100 crashes of two virtual servers lose a line?')
   }
   await page.getByRole('link', { name: 'As You Were' }).click()
   await expect(page.locator('.stage')).toBeVisible()

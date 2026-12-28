@@ -1,0 +1,43 @@
+machine 1, mch_b78635b0749f72bda3af
+processor 0 stood still for 1.911 s in turn 5840 of 18000
+processor 1 stood still for 1.910 s in turn 5868 of 18000
+missed before the crash: 0 turns
+RIGHT no trap was missed from the crash on
+│ Stopping machine mch_b78635b0749f72bda3af
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it; this Linux is the second one, awake since a crash, and none waits behind it: restart the server when it suits
+machine 2, mch_4ebd36cf7c1f18161ef6
+processor 0 stood still for 1.915 s in turn 5790 of 18000
+processor 1 stood still for 1.910 s in turn 5793 of 18000
+missed before the crash: 0 turns
+RIGHT no trap was missed from the crash on
+│ Stopping machine mch_4ebd36cf7c1f18161ef6
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it; this Linux is the second one, awake since a crash, and none waits behind it: restart the server when it suits
+machine 3, mch_9dfb83c4c10c1155a9b1
+processor 0 stood still for 1.910 s in turn 5751 of 18000
+processor 1 stood still for 1.912 s in turn 5748 of 18000
+missed before the crash: 0 turns
+RIGHT no trap was missed from the crash on
+│ Stopping machine mch_9dfb83c4c10c1155a9b1
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it; this Linux is the second one, awake since a crash, and none waits behind it: restart the server when it suits
+machine 4, mch_165334663d91c4b85210
+processor 0 stood still for 1.911 s in turn 5691 of 18000
+processor 1 stood still for 1.923 s in turn 5695 of 18000
+missed before the crash: 0 turns
+RIGHT no trap was missed from the crash on
+│ Stopping machine mch_165334663d91c4b85210
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it; this Linux is the second one, awake since a crash, and none waits behind it: restart the server when it suits
+machine 5, mch_5aeb640bbc53c5ff9605
+processor 0 stood still for 1.906 s in turn 5633 of 18000
+processor 1 stood still for 1.914 s in turn 5632 of 18000
+missed before the crash: 0 turns
+RIGHT no trap was missed from the crash on
+│ Stopping machine mch_5aeb640bbc53c5ff9605
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it; this Linux is the second one, awake since a crash, and none waits behind it: restart the server when it suits
+machine 6, mch_69114fa298c853527218
+processor 0 stood still for 1.908 s in turn 5553 of 18000
+processor 1 stood still for 1.915 s in turn 5566 of 18000
+missed before the crash: 0 turns
+RIGHT no trap was missed from the crash on
+│ Stopping machine mch_69114fa298c853527218
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it; this Linux is the second one, awake since a crash, and none waits behind it: restart the server when it suits
+RIGHT none of 6 machines missed anything

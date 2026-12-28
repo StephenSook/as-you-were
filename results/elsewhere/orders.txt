@@ -120,3 +120,11 @@ The list was written at 09:10:23.134. Tests of commit ed057e056.
   09:16:27 plain-crash-3 ended with 0
 
 What is expected is as written above for plain-crash-1.
+
+Added on 26 December 2026. The files of the five rounds with virtax alone are not in this tree. All that is written above stays.
+
+  plain-crash-1 is not here: the files of the rounds with virtax alone are not in this tree
+  plain-alive-1 is not here: the files of the rounds with virtax alone are not in this tree
+  plain-crash-2 is not here: the files of the rounds with virtax alone are not in this tree
+  plain-alive-2 is not here: the files of the rounds with virtax alone are not in this tree
+  plain-crash-3 is not here: the files of the rounds with virtax alone are not in this tree

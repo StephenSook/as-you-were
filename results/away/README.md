@@ -2,7 +2,7 @@
 
 After a comeback the machine runs on the second Linux of its server, and nothing waits behind that one. The way out is another server: the machine is moved there with virtax's own live move, the crashed server is restarted, and the machine is moved home. These are the six counted rounds of that way, played on 25 December 2026.
 
-- **With our build: 3 of 3 went on.** A server's Linux crashed, and its machine went on there, on the other server, and at home again, with one connection from outside open all the time.
+- **With my build: 3 of 3 went on.** A server's Linux crashed, and its machine went on there, on the other server, and at home again, with one connection from outside open all the time.
 - **With virtax v0.1.19 alone: 3 of 3 went on.** Here nothing crashed: the same move away, restart and move home, to show which part belongs to virtax's own moves.
 
 The two are never added together, and neither are the practice rounds before them.
@@ -20,7 +20,7 @@ The silences are those of the one connection from outside, which asks fifty time
 
 ## The connection that the machine opened itself
 
-None of the six was reset or closed before the test itself stopped the machine at the end. **That does not make it safe.** Of the seven practice rounds that went on all the way, which count for nothing here, it was reset in two, both with our build, when the first server was restarted. It is not our build that does it: with virtax v0.1.21 as its makers publish it, such a connection was reset in 3 of 3 restarts when the outside was the one that sends ([four trials](../outbound-reset/README.md), and [our report](https://github.com/boxd-sh/virtax/issues/2172)). In the rounds here the machine sends. So a machine that needs such a connection has to be able to open it again. In the six rounds here it was silent for 13.1 to 13.6 s around that restart, and then went on with nothing missing. virtax carries what a machine opened over the card of the server on which it was opened, also after a move.
+None of the six was reset or closed before the test itself stopped the machine at the end. **That does not make it safe.** Of the seven practice rounds that went on all the way, which count for nothing here, it was reset in two, both with my build, when the first server was restarted. It is not my build that does it: with virtax v0.1.21 as its makers publish it, such a connection was reset in 3 of 3 restarts when the outside was the one that sends ([four trials](../outbound-reset/README.md), and [my report](https://github.com/boxd-sh/virtax/issues/2172)). In the rounds here the machine sends. So a machine that needs such a connection has to be able to open it again. In the six rounds here it was silent for 13.1 to 13.6 s around that restart, and then went on with nothing missing. virtax carries what a machine opened over the card of the server on which it was opened, also after a move.
 
 ## What was expected, and what came
 
@@ -28,9 +28,9 @@ None of the six was reset or closed before the test itself stopped the machine a
 
 1. "Each of the six rounds goes on." So it was.
 2. "The connection that the machine opened itself is not safe when A is restarted." It went on in all six: see above.
-3. "The longest silence on the connection from outside comes from the crash: from one second to four." It was 1.8 to 3.5 s. At each move it stayed under one second, and under 300 ms while the first server restarted. At the move away it was longer after a crash (422 to 542 ms) than with virtax alone and no crash (144 to 183 ms). We have not looked for the reason.
-4. "No new connection fails from the order to move away until the machine is home." None did: 566 of 566 with our build, 506 of 506 with virtax alone. At the crash itself, before that order, it is different: in each of the three rounds the one new connection that was opened 0.3 s after the order to crash had no answer within its 2 s.
-5. "`vx machine get` goes on saying "Waiting for: a planned restart of this server" after the move and also at home." It did, in all three rounds with our build. That is a fault of our text. `raise status` was right each time.
+3. "The longest silence on the connection from outside comes from the crash: from one second to four." It was 1.8 to 3.5 s. At each move it stayed under one second, and under 300 ms while the first server restarted. At the move away it was longer after a crash (422 to 542 ms) than with virtax alone and no crash (144 to 183 ms). I have not looked for the reason.
+4. "No new connection fails from the order to move away until the machine is home." None did: 566 of 566 with my build, 506 of 506 with virtax alone. At the crash itself, before that order, it is different: in each of the three rounds the one new connection that was opened 0.3 s after the order to crash had no answer within its 2 s.
+5. "`vx machine get` goes on saying "Waiting for: a planned restart of this server" after the move and also at home." It did, in all three rounds with my build. That is a fault of my text. `raise status` was right each time.
 
 In `ours-2`, where the move is ordered as soon as the cluster calls the server alive, the first order was answered with "the change may or may not have been made: ask again before trying again". The test ordered it again 1.2 s later, as `PLAN.md` says, and that order was carried out in 3.6 s. From the first order it took 4.8 s.
 

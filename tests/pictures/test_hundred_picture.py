@@ -327,6 +327,10 @@ def test_strip_shows_every_wait_from_zero(samples, played, name, reason):
         assert len(zeroes) == (2 if narrow else 1)
         high = max(int(t.text.replace(",", "")) for t in ticks)
         assert high >= peak
+        # The scale is fixed. Only a silence that does not fit makes it higher.
+        assert (high == 4000) == (peak <= 4000)
+        if high == 4000:
+            assert [t.text for t in ticks] == ["0", "1,000", "2,000", "3,000", "4,000"] * len(zeroes)
         assert all(t.text == f'{int(t.text.replace(",", "")):,}' for t in ticks)
         height = float(ticks[0].get("y")) - float(next(t for t in ticks if t.text == f"{high:,}").get("y"))
         assert height > 0
@@ -344,6 +348,19 @@ def test_strip_shows_every_wait_from_zero(samples, played, name, reason):
                 h = float(bar.get("height"))
                 assert h == pytest.approx(height * wait / high, abs=0.001)
                 assert float(bar.get("y")) + h == pytest.approx(zeroes[i * len(zeroes) // len(pairs)], abs=0.01)
+
+
+def test_the_published_strip_has_the_scale_of_the_real_server():
+    """Both hundreds on the front page: the same numbers on the axis, and the same height for them."""
+    for end in ("", "-narrow"):
+        found = []
+        for name in ("hundred-strip", "hundred-real"):
+            ticks = svg((ROOT / f"docs/pictures/{name}{end}.svg").read_bytes()).findall('text[@class="axis"]')
+            zero = float(ticks[0].get("y"))
+            found.append([(t.text, zero - float(t.get("y"))) for t in ticks[:5]])
+        strip, real = found
+        assert [text for text, _ in strip] == [text for text, _ in real] == ["0", "1,000", "2,000", "3,000", "4,000"]
+        assert [y for _, y in strip] == pytest.approx([y for _, y in real], abs=0.01) and strip[4][1] > 100
 
 
 def test_change_one_silence(played, tmp_path):

@@ -88,6 +88,18 @@ test('who asked for less movement gets the still one, and no button', async ({ p
   expect(asked.filter((url) => url.includes('/moving'))).toEqual([])
 })
 
+test('it has the light look of its page where the system is dark too', { tag: '@picture' }, async ({ page }) => {
+  const looks: Buffer[] = []
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await open(page)
+    looks.push(await picture(page).screenshot())
+  }
+  expect(looks[0]!.equals(looks[1]!)).toBe(true)
+  // The same file by itself does have both.
+  expect(inRepo('moving.svg')).toContain('@media (prefers-color-scheme:dark)')
+})
+
 test('without scripts nothing could stop it, so only the charts are there', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, javaScriptEnabled: false })
   const page = await context.newPage()
@@ -99,13 +111,14 @@ test('without scripts nothing could stop it, so only the charts are there', asyn
 
 test('the round over it names its build, and the way leads to how the release did', async ({ page, run }) => {
   await page.goto('/evidence/')
-  const later = run('real-later')
+  // The release did it in two series. The long one stands first in the table, and the way leads to that.
+  const later = run('real-hundred')
   const [own, next] = [run('real'), later].map(({ version }) => version.split('+ayw.')[1]!)
   const said = page.locator('#real > p', { hasText: 'did it again' })
   await expect(said).toHaveText(`This was my build ${own}. The release, build ${next}, did it again in ${shown(later.went_on.value)} of ${shown(later.of.value)} crashes.`)
   await said.locator('a').click()
   const row = page.locator('tr:target')
-  await expect(row).toHaveAttribute('data-tally', 'real-later')
+  await expect(row).toHaveAttribute('data-tally', 'real-hundred')
   await expect(row).toBeInViewport({ ratio: 1 })
   await expect(page.locator('table.counts .build', { hasText: next })).toHaveText(`My build ${next}, the release`)
   await expect(page.locator('table.counts .build', { hasText: next })).toBeInViewport({ ratio: 1 })

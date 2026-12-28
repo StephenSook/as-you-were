@@ -1,0 +1,14 @@
+# <part> <seed>, then each crash of it: how long after the one before it (the first: after the machine answers), and on which processor. The number is of 12 and is taken from as many as the server has then
+first-look 562413257
+  1  pause 60 s, processor 8 of 12
+  2  pause 433 s, processor 7 of 12
+control 1296431794
+  1  pause 60 s, processor 3 of 12
+  2  pause 439 s, processor 7 of 12
+row 142781905
+  1  pause 60 s, processor 1 of 12
+  2  pause 445 s, processor 7 of 12
+  3  pause 440 s, processor 6 of 12
+  4  pause 443 s, processor 0 of 12
+  5  pause 454 s, processor 8 of 12
+  6  pause 438 s, processor 6 of 12

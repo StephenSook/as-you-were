@@ -1,0 +1,34 @@
+One round of ./try
+
+What ran
+  at             2026-12-27T23:53:08Z
+  as-you-were    commit f65b884c61397b57495eda07dd6d9a6d8b8d2722, tree 1dd1257ac32f83574da7774967e8da6eeeeca90c
+  virtax         vx 0.1.24, built from f7e1cdbd367136525934cd8ce0f84f4637a5a61b.
+  server         Linux 7.0.0-56-generic, processor AMD EPYC 9V45 96-Core Processor
+
+What it was made from (SHA-256)
+  ef8d0727b9ec73303dd96f45e69a45b280f715d391683472885854ac20a53290  base-eb10fe4b529f.qcow2: Ubuntu 24.04 with Linux 7.0
+  8d5656ae2cd37a436a24489f6905622d074a1a2f1223794c9302e414dd80ffc2  manifest.json
+  d972217704cb627d0f0c0d205da4306bb2e5fa1723cf585cd755222871680f58  virtax-guest-x86_64.tar.gz
+  a9e479786e5a53ede9e2e9137ca2cf190d7075a10eb3d670bc06a244f38d9811  virtax-host-dkms_0.1.24_all.deb
+  e792cdbfb2a5cbf0a87d555f7ec4acbb6aad9674833d31645139b2cf255b6869  virtax-install-linux-x86_64
+  63c866da0b1839e0a2a924684946e8fcd806a34277499aac24d5a322604a0066  virtax-server-linux-x86_64.tar.gz
+  05fdf7aad30fafabc3bdc99225cc499ef70ccabeae3902bc1d45b9889ad51610  vx-linux-x86_64.tar.gz
+
+What came out
+  CONTROL plain virtax v0.1.24: connection reset, boot id different, value gone
+    try-20261227T234738Z: over the open connection the machine answered 123 questions before the crash was ordered and 8 after it until the server's Linux had stopped; the server has started anew; a new connection was answered 36.4 s after the order, and there the machine counts from 1 (it had been at 132)
+    each of the machine's 2 processors was still counting when we last looked, 103 s after the crash, and 96 of 96 new connections were answered, which came in on processors 0, 1
+  1 rounds with virtax v0.1.24: 1 lost everything, 0 did not
+
+What was counted (SHA-256)
+  7cdd3cdcbd4703f784962a0cd5b1862e303e8bc7691563c04dab539e82be329e  after.jsonl
+  0381326d1f6bc04f1ee5e7606e307717ab19e7e06b0a895b7ca2f3cfaa7b8374  caller.jsonl
+  bd1ee525c6b8eb183c8e189a591afeee836b419a91540437d72e9d3e18651677  deaf.jsonl
+  d6f21622c76c651328a17a7c35ef253cb18f7bea6489409d66ab37aa19325be7  start.jsonl
+  24f9f0405f6e897277d7af44efbf5cc18b10170909759148d17a9a3da28c3249  console-1.txt
+  e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  faults.txt
+  6dfc3a236935d85322d81f52078e2803129251426ab83c6f9c5c8eae142f655f  meta.json
+
+How to count it again, on any computer with Python
+  ./try check /home/runner/work/_temp/new/state/try-20261227T234738Z

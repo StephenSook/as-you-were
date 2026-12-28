@@ -1,0 +1,24 @@
+h-080 live PASS no_crash_continuous silence_ms None resent 0 confirmed 6
+h-080 restart FAIL guest_restarted,wrong_word,original_connection_lost,connection_reset,machine_started_again silence_ms None resent 0 confirmed 2
+h-080 panic PASS crash_survived silence_ms 1879 resent 8 confirmed 1432
+   raise-first: all 12 processors of the dead Linux stopped, 785 ms ago; processor 9 had crashed
+   raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+   raise-first: 32 MiB of the kept disk are free for what is written now
+   raise-first: virtax's module found 3 regions and 3 layers of the dead Linux again, with 770740224 bytes
+   raise-next:    909 ms the worker is told of 3 machines
+   raise-next:    909 ms this program's place among those that are ended when memory runs out: -999
+   raise-next:   1258 ms the server's own drives are there
+   raise-next:   1270 ms the storage server is started
+   raise-next:   1814 ms the network is there
+   raise-next:   1822 ms machine mch_be2890a6fd9b0e397e51 goes on
+   raise-next:   1823 ms machine mch_df05a35798af6147dcfb goes on
+   raise-next:   1823 ms machine mch_9c52d68704a21c69233d goes on
+   raise-next:   1823 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+   raise-first: it went on in a second Linux with 3 of 3 machines
+   raise-first: the server's own system starts beside the machines
+   longest step of the machine's own clock between two answers: 1866.1 ms, after answer 703 of 1432
+   second ruler, uncounted: 4933 pings answered, the longest silence 1879 ms, after number 907 at 1798360330.460
+test: 5 right
+h-080 80-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+h-080 80-panic {"clocks": "fit", "exchanges": 1432, "room_ms": 4.4, "before_hole": [3094.5, 3098.6], "after_hole": [3093.1, 3100.4], "hole_ms": 1866.1}
+h-080 80-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

@@ -14,7 +14,7 @@ Node 22.18 or newer, and Python 3 as `python3`.
 | `npm run build` | reads the rounds that `rounds.json` names, writes `public/data/` and `public/hundred/`, builds `dist/`. Stops when one of them is missing or cannot be trusted |
 | `npm run publish-check` | stops when `dist/` holds sample data, the address of a computer, or another recording than the one that `count/` counts. Run it before every publish, after `npm run build`: the tests leave the sample in `dist/` |
 | `npm run build:sample` | the same build from the made-up rounds in `tests/rounds/sample/`. The page then says "Sample data. Not a run." in large letters |
-| `npm test` | all tests, the pages in Chromium. The page tests build three pages first: `dist/` from the sample, on which most tests run, `dist-recorded/` from the recorded rounds, which `recorded.spec.ts`, `moving.spec.ts` and `kubernetes.spec.ts` look at, and `dist-folder/`, the same for a folder of the host, which `folder.spec.ts` and `ways.spec.ts` look at. `npm test -- tokens` runs one group |
+| `npm test` | all tests, the pages in Chromium. The page tests build three pages first: `dist/` from the sample, on which most tests run, `dist-recorded/` from the recorded rounds, which `recorded.spec.ts`, `corner.spec.ts`, `moving.spec.ts` and `kubernetes.spec.ts` look at, and `dist-folder/`, the same for a folder of the host, which `folder.spec.ts` and `ways.spec.ts` look at. `npm test -- tokens` runs one group |
 | `BROWSERS=all npm test` | the pages in Firefox and WebKit too. Install them with `npx playwright install firefox webkit`. On Windows WebKit has to run on a Linux, `playwright.config.ts` says how |
 | `npm run tokens` | writes `src/styles/tokens.css` again after a change in `tokens/tokens.json` |
 
@@ -30,13 +30,15 @@ Then `tests/ci/served.py` asks the public address for each file that was built a
 
 | Id | Address | What crashed |
 |---|---|---|
-| `three` | the first page | three virtual servers together |
-| `real` | `?run=real` | one real server |
+| `real-hundred` | the first page, and `/evidence/` begins with it | one real server a hundred times, under four loads. The film is its first round |
+| `three` | `?run=three` | three virtual servers together |
+| `real` | `?run=real` | one real server, with an earlier build |
 | `one` | `?run=one` | one virtual server |
 | `one-of-three` | none, it is only in the table on `/evidence/` | one of three servers |
 | `public` | none, it is only in the table on `/evidence/` | one virtual server in each job on GitHub's public computers |
-| `real-later`, `three-later`, `one-of-three-later` | none, they are only in the table on `/evidence/` | one real server, three virtual ones, and one of three, each with a later build |
-| `session` | none, it is the first thing on `/evidence/` | one virtual server, under an open transaction of `psql` |
+| `real-later`, `one-of-three-later` | none, they are only in the table on `/evidence/` | one real server, and one of three, each with a later build |
+| `three-earlier` | none, it is only in the table on `/evidence/` | three virtual servers, with the build before that of `three` |
+| `session` | none, it is on `/evidence/`, after the hundred | one virtual server, under an open transaction of `psql` |
 | `kubernetes` | none, it is on `/evidence/` with the picture of `docs/pictures/` | one virtual server, under a small Kubernetes |
 
 Each entry has the folder of a round with my change (`ours`) and the folder of one with virtax alone (`plain`), as paths in `results/`.
@@ -44,14 +46,21 @@ The rule is fixed: the first round of a series, and in it the first machine. The
 An entry with `"table": true` has no film. One with `"text": true` is the text of an open session.
 One with `"jobs": true` was played on public computers. Its `plain` may be missing: then the page says that nothing stands beside it.
 One with `"like": "<id>"` is the crash of that entry once more, with another build. It has only `ours`, and only a row in the table.
+One with `"loads": true` was played under several loads. It has a part of its own on `/evidence/`, with a bar for each crash.
+The first page plays the topmost entry that has a film.
 One with `"watched": true` was watched by a Kubernetes. The page has only its count and its picture, which has to name both rounds.
 
 The rounds need not be of one build. The table on `/evidence/` has the name of the build over its rows, and each chart names its own. The name comes from the version that the server gave (`vx 0.1.19+ayw.<commit>`).
 For another series, change the path here and nothing else. Its numbers must be in `results/facts.json` first.
 The sample has a list of its own, `tests/rounds/rounds.json`, with the same ids. So a change here does not touch the tests on the sample.
 
-The first screen has a link to the first run of a real server, and there the same place leads back. Its count and its waits are of the latest series of that crash. Which run is one of a real server is in its files (`"rig": "metal"`).
-Without scripts the link leads to that run on `/evidence/`.
+The second button of the first screen leads from a real server to the first run of virtual ones, and from those to the first run of a real one. It has no count: that one comes at the end of the run. Which run is one of a real server is in its files (`"rig": "metal"`).
+Without scripts the button leads to that run on `/evidence/`.
+The list of the sample begins with three virtual servers, so that both ways are tested.
+
+Across from the name stands the count of the entry with `"loads": true`, and it leads to its part of `/evidence/`, which begins with it. A screen without that room has it in two lines under the stage.
+
+The page also says that no custom kernel is needed: beside the first button on a wide screen, and in one line under the stage on the others. On which builds of the kernel machines are protected is no text of the page. The build reads them in `raise/state/src/kernels.rs`, and `/evidence/#limits` leads to the line of each one, beside the memory that is set aside, Secure Boot and AVIC.
 
 There the moving picture of `docs/pictures/` stands over the charts of the real server. The build takes its two files as they are and makes a still one of each, for the button that stops it and for who asked for reduced motion.
 It stops when the picture does not show the round that `rounds.json` names as `real`. Then draw it again first (`docs/pictures/README.md`).
@@ -68,6 +77,8 @@ It stops when the picture does not show the round that `rounds.json` names as `r
 
 For the recorded crash of a real server, `scripts/recovery.ts` reads `two-seconds.txt` from the series folder.
 The round folder names the column. Each row must agree with its `FACT` line from the same build.
+A series with `"loads": true` has no such table. There the build reads the steps that the server wrote into `kept.txt` of the round. It does not know then how the rest of the silence is shared between the time before the stop and the time after the machine went on, so it gives each of the two as a range from 0 on.
+When the answers of the round are packed, `open/<round>/` of the series has to have them as they are in the archive, because each of them is a link to its line. The build compares the two.
 The caller timed the silence between answers. The server timed the steps from the order to stop the other processors.
 The caller cannot see that order. An earlier stop leaves more time for the answer, a later stop less.
 Both pairs of limits must give the caller's exact wait. The replay places the stop halfway between its limits.
@@ -83,6 +94,10 @@ With `plain` it also reads `counted.txt` of a series of jobs with virtax alone.
 For the same crash with another build (`"like"`) it reads only `summary.txt`: the name of the build, a line for each machine, and how many servers crashed in each run.
 
 `tests/build-run.test.ts` compares the page with the `README.md` of the repository and with `docs/TESTS.md`. A count of machines that went on in one of these has to be on the page, with the same number, or in the list of the test with the reason why not.
+
+For a long series under several loads it reads each of its rounds. Their large files are packed, so its own program [`raw.py`](../results/rented-4/raw.py) unpacks the series into a new folder first, and holds each file against `raw.txt`. The folder goes when the build ends.
+From `counted.txt` the build takes the load and the wait of each round. The wait has to be the one that the judges wrote into `judged/rounds.jsonl`, the load the one of the plan (`order.txt`), and the word of the round itself `WHOLE` (`word.txt`). The words for each load, and how sure the count is, are those of the `README.md` of the series.
+The drawing has a bar for each crash on a scale from 0 to 4 s. The scale is a rule from before the data. A longer wait stops the build.
 
 For the open transaction it reads `1-panic-clients/psql.txt`, `1-panic/meta.json` and `rounds.jsonl` of each side. It takes these lines from `psql.txt`, word for word: the first two, the last question and
 answer before the panic, the panic, the next question and what came of it, and the last lines. The page has dots where the file has other lines between them, and each time is a link to its line.
@@ -102,6 +117,7 @@ It refuses a session in which another process, transaction or start of Postgres 
 |---|---|
 | `<series>-runs`, `<series>-went-on`, `<series>-silent-s`, `<series>-confirmed-before-on-disk` | three servers, and one of three. The name of the series is its folder, with `-` for `/` |
 | `<series>-went-on-*` with the version and the commit of the round, `<series>-silence-<round>`, and `<series>-confirmed-before-on-disk*` with its commit when there is one, else the page says "not counted" | one server |
+| `<series>-went-on-after-<n>`, `<series>-<load>-after-<n>`, `<series>-silent-after-<n>`, `<series>-least-after-<n>` and `<series>-over-three` | a long series under several loads, with `<n>` rounds. The first one is held against the count of the judges, too |
 | `counted-<series>` | one server, virtax alone: how many rounds lost the machine |
 | the one count whose line stands in `<series>/summary.txt` | the jobs. They are counted once more from the lines and the files of the jobs |
 | `<series>-went-on-ours` and `<series>-went-on-plain` | the open transaction. They are counted once more from `<series>/again.txt` |
@@ -154,8 +170,10 @@ Boxes in space, folded from flat HTML elements by the style sheets. No pictures.
 | `src/stage/state.ts` | what the scene shows at one moment of the run: `stateAt(run, t)`. The same time always gives the same picture |
 | `src/stage/stage.ts` | shows a state, and plays the run by itself when the button is pressed |
 | `src/stage/recovery.ts` | names each step of the silence on the beam and lets the reader go back through the steps |
+| `src/stage/tape.ts` | the slider that moves the run, the links to a moment, and the line of the raw file for each moment |
 | `src/stage/light.ts` | the light on the floor: one circle around the foot of each memory, painted on one flat sheet as the camera sees it |
 | `src/styles/stage.css` | the sizes, the camera, and all that is flat |
+| `src/styles/tape.css` | the bars with their slider, and the box that says what holds at a moment |
 | `src/styles/room.css` | the beam with the count, the memory, and the two systems of a server |
 | `src/entrance.ts` | the entrance, for someone who comes to the site. Any key, press or wheel ends it at once |
 | `src/space/tilt.ts` | tips the page back with the scroll until it is the ground of the servers, then drives along it. The scene stays in the upper part of the screen |
@@ -165,8 +183,20 @@ Scrolling is time. The scene shows the run at the time that lies at the lower ed
 back up the road it goes backwards, but never to before the number at which the first screen stands. Button and scroll use the same `stateAt(run, t)`. The count is always a line of `guest.jsonl`. It is
 never made up between two lines. When the scroll rests, a move that has begun goes on to its end, but no event starts and the count stands.
 
-The road is to the scale of the time, but no stretch of it is without a word for more than a third of a screen. A longer one is made shorter. In the pause, between the crash and the first answer after it, lies the length of the pause.
+The road is to the scale of the time, but no stretch of it is without a word for more than a third of a screen. A longer one is made shorter. Between the step of the crash and that of the comeback lie the words that say how long the pause was.
 
+Two bars stand over the button: the answers of the run with my change, and under them those of virtax alone, with both crashes at one place. That is the time at which the line of the panic was seen, and a few answers can still come after it. The round of virtax alone beside `one` has only the time of the order to crash, which is a moment earlier. A bar ends where the caller waited for an answer. What has not been played yet is pale. The slider over them stops the run at any moment. Then the page says what holds there on both sides, and links to the line of each raw file.
+A link can open the replay at such a moment, with or without `?run=<id>` before it:
+
+| Link | Opens the replay |
+|---|---|
+| `#silence` | in the middle of the longest silence |
+| `#answer` | at the first answer after it |
+| `#at=4500` | at that time of the recording, in ms, as the road shows it |
+
+Without scripts the bars are a picture, and `#silence` and `#answer` lead to the same two places of the list under the first screen. Only the first run is there then, because `?run=<id>` needs scripts.
+
+On a screen a little shorter than the stage, the first scroll shows the lower edge of the stage, and only then the page tips. When the page scrolls by itself, any scroll of the reader stops it. If the page then rests half tipped, it moves on after a short rest, until it is fully tipped or flat again.
 Without scripts, with reduced motion, or on a screen lower than 560 px nothing tips. The run is then a plain list under the first screen.
 
 ## Fonts and tools

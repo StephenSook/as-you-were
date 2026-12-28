@@ -86,10 +86,12 @@ def test_a_round_that_shows_nothing_makes_no_table(tmp_path):
     assert run.returncode == 1 and "changed since the round" in run.stderr and not run.stdout
 
 
-def test_our_arm_is_empty_until_there_is_a_round_of_it(tmp_path):
+def test_before_our_build_is_published_the_table_has_one_half_and_one_line_says_why(tmp_path):
     root = copy(tmp_path)
+    assert not (root / "tests/qemu/release.txt").exists()
     said = arms(root, "show", root / "results/plain-1").stdout.splitlines()
-    assert len(said) == 8 and all(line.endswith("| not in this release yet |") for line in said[2:])
+    assert len(said) == 10 and all(line.count("|") == 3 for line in said[:8]) and "with virtax v0.1.18 alone |" in said[0], said
+    assert said[8:] == ["", "As You Were is not in this table: our build is not published yet."], said
 
 
 OURS = ROOT / "tests/rounds/recorded/ours-365fe78ab"
@@ -113,7 +115,7 @@ def test_what_was_not_run_is_not_said_to_be_missing_in_the_release(tmp_path):
     root = copy(tmp_path)
     (root / "tests/qemu/release.txt").touch()
     said = arms(root, "show", root / "results/plain-1").stdout
-    assert said.count("| not run here ") == 6 and "release yet" not in said
+    assert "| with As You Were " in said and said.count("| not run here ") == 6 and "published" not in said
 
 
 def test_a_round_of_ours_without_any_answer_is_in_the_table_too(tmp_path):
@@ -177,7 +179,7 @@ def test_the_table_is_of_the_build_that_crashed_last_and_no_crash_before_is_left
     assert run.returncode == 0, run.stderr
     said = made(root / "README.md")
     assert cells(said.splitlines(), 3) == ["with As You Were, build aaaaaaaaaaaa", "kept", "goes on", "kept", "1,040 of 1,040 <!-- fact: control-plain-confirmed-before-on-disk, vx-confirmed-before-on-disk-qemu-aaaaaaaa-aaaaaaaa -->", "2.2 to 2.5", "2.1 to 2.2", "2"]
-    assert ("With our build 00354d0e3820, which came before and is not counted above: the machine went on after 3 of 3 crashes of a virtual "
+    assert ("With my build 00354d0e3820, which came before and is not counted above: the machine went on after 3 of 3 crashes of a virtual "
             "server; longest silence on the open connection, in seconds: 1.9 to 2.6.\n") in said
 
 
@@ -185,7 +187,7 @@ def test_what_is_said_about_the_right_column_is_so_in_its_rounds():
     """The list of what the table leaves out is written by hand. These are its sentences that another series of rounds makes untrue."""
     said = (ROOT / "docs/NUMBERS.md").read_text(encoding="utf-8")
     newest = program.judged(ROOT / "results/vx", "0.1.19")["qemu"][0]
-    assert ("Our test loaded the second Linux" in said) != newest["installed"]
+    assert ("My test loaded the second Linux" in said) != newest["installed"]
     assert ("- The dash means" in said) != bool(newest["new"])
 
 
@@ -237,7 +239,7 @@ def test_the_sessions_with_another_build_are_a_line_below(tmp_path):
     assert arms(root, "readme").returncode == 0
     text = made(root / "README.md")
     line, = [line for line in text.splitlines() if "psql" in line]
-    assert line.startswith("With our build aaaaaaaaaaaa the open sessions of psql, redis-cli and curl went on after 3 of 3 crashes")
+    assert line.startswith("With my build aaaaaaaaaaaa the open sessions of psql, redis-cli and curl went on after 3 of 3 crashes")
     assert "after 0 of 3. <!-- fact: stock-went-on-plain, stock-went-on-ours -->" in line
 
 

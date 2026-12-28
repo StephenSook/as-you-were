@@ -32,14 +32,14 @@ From `results/psql-pair/plain` and `results/psql-pair/ours` (`psql.cast`, `conso
 
 How long nothing came over each open connection when its server's Linux panicked. With virtax alone 35 lines, 31 of 6,667 to 14,816 ms and 4 of 65,461 to 68,867 ms, each lost. With As You Were 83 lines of 1,253 to 5,554 ms, and each went on. <!-- not a result: counted from the raw files -->
 
-These are the crashes in the tables of the front page for which one program, the witness of [`tests/rounds`](../../tests/rounds/README.md), wrote down every question and answer. With As You Were a line goes from the last answer before the crash to the next one on the same connection. With virtax alone it ends when the caller's connection broke, or when a new connection met a machine that had started again. That moment comes from how the caller asks, so it is not the time that a start takes.
+These are the crashes in the tables of the front page for which one program, the witness of [`tests/rounds`](../../tests/rounds/README.md), wrote down every question and answer. With As You Were a line goes from the last answer before the silence to the next one on the same connection. With virtax alone it ends when the caller's connection broke, or when a new connection met a machine that had started again. That moment comes from how the caller asks, so it is not the time that a start takes.
 
 What is not in it: the three rounds of virtax alone in the left column of the table of virtual servers, because another program with files of another form made them; the six with `psql`, `redis-cli` and `curl`, because no judge wrote down a silence there to hold the raw files against; the hung servers of `results/ways-to-die`, because there the old connection was not asked while the server hung; the four crashes of `results/rented-traps-1` and the one of `results/rented-commit-1`, because there no caller asked all the time; and the six other runs in which three servers with virtax alone crashed ([`docs/CLUSTER-TEST.md`](../CLUSTER-TEST.md)), because the table of the front page does not have them. No machine went on in those six. <!-- not a result: which crashes are not in the picture -->
 
 Also not in it, with As You Were:
 
-- 22 judged crashes of `./try` on public computers of GitHub, with our build 9f075e0ac7ff. `./try` writes files of another form, and most of these are only in the public runs. In 21 of 22 the machine and its caller's connection carried on, and 1 of 22 is lost: [`results/github-ours`](../../results/github-ours/README.md) lists them, and has the files of the lost one. In 20 of 21 that carried on we asked that connection only until 8.9 to 18.8 s after the crash, so a loss as late as this one would not have shown there. <!-- fact: ours-public-carried-on, ours-public-lost, ours-public-asked-shorter, ours-public-last-answer-shortest, ours-public-asked-shorter-longest -->
-- Rounds in which we planted a fault, took a card away or left a part of ours out, and the machine did not go on: `results/rented-controls-1`, `results/rented-controls-2`, `results/late-monitor`, server 3 of `results/cluster-ours-one-normal`, `results/card-taken-away`.
+- 22 judged crashes of `./try` on public computers of GitHub, with my build 9f075e0ac7ff. `./try` writes files of another form, and most of these are only in the public runs. In 21 of 22 the machine and its caller's connection carried on, and 1 of 22 is lost: [`results/github-ours`](../../results/github-ours/README.md) lists them, and has the files of the lost one. In 20 of 21 that carried on I asked that connection only until 8.9 to 18.8 s after the crash, so a loss as late as this one would not have shown there. <!-- fact: ours-public-carried-on, ours-public-lost, ours-public-asked-shorter, ours-public-last-answer-shortest, ours-public-asked-shorter-longest -->
+- Rounds in which I planted a fault, took a card away or left a part of mine out, and the machine did not go on: `results/rented-controls-1`, `results/rented-controls-2`, `results/late-monitor`, server 3 of `results/cluster-ours-one-normal`, `results/card-taken-away`.
 - Trials with programs that were still being changed. [`results/vx/orders.txt`](../../results/vx/orders.txt) lists them, with those in which a machine did not go on.
 
 The picture does not show how long a silence a connection can stand.
@@ -50,7 +50,7 @@ From `results/vx/h-*`, `results/witness-checks`, `results/cluster-ours/*.tar.xz`
 
 ![answers, told in words below](answers.svg)
 
-A chart of the answers that one machine gave to a caller on another server, counted over one open connection. The count rises to 636, the server's Linux panics, no answer comes for 1,931 ms, and the count goes on with 637 and rises to 1,494. <!-- fact: rented-2-silence-b-1 -->
+A chart of the answers that one machine gave to a caller on another server, counted over one open connection. The server's Linux panics, the count still rises to 636, no answer comes for 1,931 ms, and the count goes on with 637 and rises to 1,494. <!-- fact: rented-2-silence-b-1 -->
 
 The line of the panic stands where the server's console showed it, and the machine still answered for a moment after it. The line of the answers gets flatter along the round, before the crash too. One reason is known: the machine reads back its whole file of numbers before each answer ([`tests/rounds/README.md`](../../tests/rounds/README.md)). This round does not show whether the comeback adds to that.
 
@@ -107,6 +107,20 @@ These are the topmost round of each kind in the list of orders. How often it wen
 
 From `results/k3s/1-plain` and `results/k3s/1-ours` (`events.jsonl`, `kube.jsonl`, `clients.jsonl`, `old.json`), with `orders.jsonl`. A program of its own makes it, wide, [narrow](kubernetes-narrow.svg) and as PNG: `python3 tests/pictures/kubernetes.py results/k3s`.
 
+## hundred-real
+
+![hundred-real, told in words below](hundred-real.svg)
+
+One bar for each of the 100 crashes of the rented server, in four groups by load, and in each group in the order played. A bar is the time in which the caller heard nothing. The machine went on after each crash, in 25 of 25 with each load. The silences are 1,842 to 3,535 ms long, half of them 2,121.5 ms or less. <!-- fact: rented-4-went-on-after-100, rented-4-idle-after-100, rented-4-net-after-100, rented-4-disk-after-100, rented-4-eight-after-100, rented-4-silent-after-100, rented-4-silent-half-after-100 -->
+
+In 10 of 100 rounds the caller heard nothing for more than three seconds. <!-- fact: rented-4-over-three -->
+The machine was not away for longer in them: it was sending again after 2.43 s at the latest. <!-- fact: rented-4-again -->
+[The report](../../results/rented-4/README.md#why-ten-rounds-were-silent-for-longer) says how the caller's TCP makes the rest of the wait.
+
+The scale is fixed, from 0 to 4,000 ms. The bars say nothing about other servers, and give no limit for the next crash. <!-- not a result: the height of the charts -->
+
+From `results/rented-4` (`order.txt`, and the files that [`count.py`](../../results/rented-4/count.py) reads), held against `results/facts.json`. A program of its own makes it, wide and [narrow](hundred-real-narrow.svg): `python3 tests/pictures/hundred_real.py`, and `--check` compares both byte for byte.
+
 ## hundred
 
 ![hundred, told in words below](hundred.svg)
@@ -115,7 +129,7 @@ The virtual machine started once. Both TCP connections stayed open through 100 c
 
 A pair of bars shows the time between two lines at one crash, in milliseconds. On the left the caller asks for each line. On the right it only listens. Both waits were longest at crash 2. The caller waited 2.937 s on the left and 3.057 s on the right. <!-- fact: hundred-asks-silent-s, hundred-listens-silent-s -->
 
-The [strip](hundred-strip.svg) shows the same pairs without the table of times. On a narrow screen see the [full picture](hundred-narrow.svg) or the [strip](hundred-strip-narrow.svg).
+The [strip](hundred-strip.svg) shows the same pairs without the table of times, on the fixed scale of [hundred-real](#hundred-real), so that the two hundreds can be compared by eye. On a narrow screen see the [full picture](hundred-narrow.svg) or the [strip](hundred-strip-narrow.svg).
 
 The bars leave out the controls, the trial and the waits during moves and restarts. The times say how long the caller went without a line. They give no limit for the next crash.
 

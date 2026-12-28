@@ -1,0 +1,29 @@
+h-063 restart FAIL guest_restarted,wrong_word,original_connection_lost,connection_reset,machine_started_again silence_ms None resent 0 confirmed 3
+h-063 panic PASS crash_survived silence_ms 2120 resent 0 confirmed 627
+h-063 live PASS no_crash_continuous silence_ms None resent 0 confirmed 7
+   raise-first: all 12 processors of the dead Linux stopped, 827 ms ago; processor 5 had crashed
+   raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+   raise-first: 32 MiB of the kept disk are free for what is written now
+   raise-first: virtax's module found 8 regions and 8 layers of the dead Linux again, with 978817024 bytes
+   raise-next:    918 ms the worker is told of 8 machines
+   raise-next:    918 ms this program's place among those that are ended when memory runs out: -999
+   raise-next:   1250 ms the server's own drives are there
+   raise-next:   1259 ms the storage server is started
+   raise-next:   1881 ms the network is there
+   raise-next:   1896 ms machine mch_c17911eba78a7d600c42 goes on
+   raise-next:   1896 ms machine mch_88bf2b6b7f63a190c5e1 goes on
+   raise-next:   1897 ms machine mch_20a55f568991eb9a205a goes on
+   raise-next:   1897 ms machine mch_fb89f4019f8c920de905 goes on
+   raise-next:   1897 ms machine mch_80e69a4a06165b61bb3b goes on
+   raise-next:   1898 ms machine mch_5984c3a586b0358bbeff goes on
+   raise-next:   1899 ms machine mch_b47bea1addad89a3213a goes on
+   raise-next:   1901 ms machine mch_bc9c199e0af5056e9b11 goes on
+   raise-next:   1901 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+   raise-first: it went on in a second Linux with 8 of 8 machines
+   raise-first: the server's own system starts beside the machines
+   longest step of the machine's own clock between two answers: 1958.8 ms, after answer 466 of 627
+   second ruler, uncounted: 10711 pings answered, the longest silence 2114 ms, after number 988 at 1798351221.899
+test: 5 right
+h-063 63-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+h-063 63-panic {"clocks": "fit", "exchanges": 627, "room_ms": 4.7, "before_hole": [3102.9, 3107.3], "after_hole": [3101.9, 3108.6], "hole_ms": 1958.8}
+h-063 63-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

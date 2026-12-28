@@ -56,7 +56,7 @@ uncounted. The same 18 lines differ in both (`different.txt`):
 - Four settings on each of two cards, once with the value of before and once with the new one: `retrans_time_ms` 50 and not
   1000, `mcast_solicit` 100 and not 3, `unres_qlen_bytes` 1048576 and not 212992. The fourth, `unres_qlen`, is the kernel's
   other way to say the third.
-- Two empty folders `doors` in /sys/fs/bpf. The network code of our worker makes them. That server had virtax's own worker,
+- Two empty folders `doors` in /sys/fs/bpf. The network code of my worker makes them. That server had virtax's own worker,
   which has none.
 
 By the rule of this table that is a FAIL, and `network-small-built` was judged so. `network-small-release` was judged by a newer
@@ -89,7 +89,7 @@ Between the first two, a check of the code found that any user could make `raise
 reading on the file beside it was enough, and everybody could open that file. `follow-2` has three more checks for this, and
 the same is in the tests of `raise/net/src/follow.rs`, which failed with the program of `follow-1`.
 
-`follow-4` and `follow-5` are of 25 December, with our build of virtax v0.1.19, one machine and `raise-net` of commit a53f1cf6c. Since then the program pauses
+`follow-4` and `follow-5` are of 25 December, with my build of virtax v0.1.19, one machine and `raise-net` of commit a53f1cf6c. Since then the program pauses
 after each look and each list for fifty times the processor time that it cost, and leaves a sign when the list is right. The test has
 one more check for a server on which no machine runs, and five for that sign. In these rounds other programs were built on the
 computer under the test server, because a list costs more there, and the pause is longer:
@@ -141,7 +141,7 @@ dying Linux wrote it, 64 bytes for each entry. `second.txt` is what the second L
 
 ## The same, read out of the dead kernel's memory
 
-The rig is the one from above, but no module and no code of ours runs in the kernel that dies. `raise-net` finds the table in
+The rig is the one from above, but no module and no code of mine runs in the kernel that dies. `raise-net` finds the table in
 the memory of the dead kernel (`raise/dead/src/lib.rs`) and puts the connections back. In each of these rounds a caller of a
 public port sends all the time.
 
@@ -454,9 +454,9 @@ is who speaks first. The numbers are those of connections opened before the cras
 | | | out | 25 of 25 | 25 of 25 | 24 of 24 | |
 
 - What is lost depends on how far `put` came. When nothing was put back, the connections were lost in which the end that did
-  not open them speaks first. We take it that nothing on the server knows such a connection then, so that the packet of that
-  end leads nowhere; we have not looked at the packets. Of those that callers had opened and in which the caller speaks
-  first, 8 of 33 did not go on either, and we do not know why.
+  not open them speaks first. I take it that nothing on the server knows such a connection then, so that the packet of that
+  end leads nowhere; I have not looked at the packets. Of those that callers had opened and in which the caller speaks
+  first, 8 of 33 did not go on either, and I do not know why.
 - In the two with `by-next` the planted program was so slow with some thousand connections that `raise-next` ended `put`
   before the place was reached. So these two show what `raise-next` does with a `put` that takes too long, and not where `put` stood.
   After them `unfinished.c` was made faster, and `ended-ways-all` was played with that one.
@@ -592,7 +592,7 @@ All four rounds together:
 
 `device-address`, 24 December between 20:24 and 20:50 UTC. A machine's packets to the outside are handed to the device
 `virtax-net0`, addressed to the gateway. Linux drops them there when the device has another address. virtax v0.1.19 makes the
-device and sets its address right after, and udev gives a new device without a set address one of its own. We reported that with
+device and sets its address right after, and udev gives a new device without a set address one of its own. I reported that with
 other rounds, on v0.1.21, in [2199](https://github.com/boxd-sh/virtax/issues/2199). `loop.rs.txt` calls
 the worker's own `Network::open` again and again on a virtual server with udev running and virtax stopped, waits until udev is
 done, and writes down the address that the device has in the end. `before` is the commit before the repair, `after` has the
@@ -678,7 +678,7 @@ After the counted rounds, trials all of them. The ones that are kept are in the 
 | 06:32:02 | the same, after the repair | PASS | the same |
 | 06:34:00 | the same over UDP, before the repair | PASS | the same |
 | 06:35:24 | the same, after the repair | PASS | the same |
-| 06:37:22 | the same, before the repair | no verdict | A unit of our own that was to watch the device was taken for one that saves crash dumps, so `raise arm` refused the new image. The old image had a `raise-net` that did not know the list, and the network did not come back. |
+| 06:37:22 | the same, before the repair | no verdict | A unit of my own that was to watch the device was taken for one that saves crash dumps, so `raise arm` refused the new image. The old image had a `raise-net` that did not know the list, and the network did not come back. |
 | 06:41:10 | the same, before the repair | PASS | Green for nothing. The record of the device showed why. |
 | 06:43:33, 06:45:20, 06:47:07 | alone with the caller, before the repair | FAIL, 6.671, 6.951 and 6.360 s | The programs were not from a commit yet. |
 | 06:44:29, 06:46:13, 06:47:55, 06:56:03 | the same, after the repair | PASS, 0.001 s each | the same |

@@ -1,6 +1,6 @@
 # A hundred crashes under one machine: one start and two connections
 
-One virtax machine ran on two virtual servers. The Linux of the server under it panicked, our second Linux ran it on, virtax moved
+One virtax machine ran on two virtual servers. The Linux of the server under it panicked, my second Linux ran it on, virtax moved
 it to the other server, and then that one panicked. That was played 100 times, one after the other. A caller outside held two
 connections to the machine from before the first crash until after the last.
 
@@ -40,7 +40,7 @@ In the same start of the four servers, and as the plan says:
 
 | | the machine | asks | listens |
 |---|---|---|---|
-| [without our second Linux](hundred-1-control-second), one crash | started anew | lost | lost |
+| [without my second Linux](hundred-1-control-second), one crash | started anew | lost | lost |
 | [with it, but without the list of the network's state](hundred-1-control-network), one crash | went on | held, after 6,666 ms | lost |
 | [a trial of two rounds without a crash](hundred-1-trial) | went on | held | held |
 
@@ -115,7 +115,7 @@ of both connections and the times of the panics, counts them there, and lets its
 | `asks.txt.xz`, `listens.txt.xz` | each line that came, with the caller's clock before and after |
 | `asks.pcap.xz`, `listens.pcap.xz` | the heads of the packets of each connection |
 | `numbers.txt.xz` | the machine's own file: each line, written there before it was sent |
-| `console-A.txt`, `console-B.txt` | what the two servers said, with their 100 panics. One word was taken out, the name of an application in Ubuntu's own list of AppArmor profiles, because our check of what goes into this repository refuses it |
+| `console-A.txt`, `console-B.txt` | what the two servers said, with their 100 panics. One word was taken out, the name of an application in Ubuntu's own list of AppArmor profiles, because my check of what goes into this repository refuses it |
 | `panics.txt` | when each panic was, between two readings of the caller's clock |
 | `rounds.jsonl`, `rounds.txt` | each round and the time of each of its steps |
 | `second-linux.txt.xz` | what the second Linux held of its memory in each round |

@@ -2,7 +2,7 @@
 
 Two rounds on three virtual servers on 26 December 2026, with the release, commit de53afe1b208. They are not counted: they say that something happens, and not how often. <!-- not a result: two uncounted rounds, tests/rounds/died.py -->
 
-When a processor finds an error that cannot be repaired, it tells Linux in a machine check. If Linux cannot go on, it panics. We had QEMU report such an error to server 3, on its processor 1, with four machines on that server and four on another one. <!-- not a result: how the two rounds were set up -->
+When a processor finds an error that cannot be repaired, it tells Linux in a machine check. If Linux cannot go on, it panics. I had QEMU report such an error to server 3, on its processor 1, with four machines on that server and four on another one. <!-- not a result: how the two rounds were set up -->
 
 | | Round 1 | Round 2 |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ When a processor finds an error that cannot be repaired, it tells Linux in a mac
 
 <!-- not a result: two uncounted rounds. Two builds ran on the same computer beside them, so these times are no measurement -->
 
-**This is a fault of the release and not a success.** "Processor Context Corrupt" says that the state of the processor is damaged. A machine that it worked for can be damaged with it. Our second Linux does not look at why the first one ended, so it goes on with the machines as after any other panic. They should start again from their disks. We had expected that they go on when we ordered the rounds, and only the status in the log showed us that they should not.
+**This is a fault of the release and not a success.** "Processor Context Corrupt" says that the state of the processor is damaged. A machine that it worked for can be damaged with it. My second Linux does not look at why the first one ended, so it goes on with the machines as after any other panic. They should start again from their disks. I had expected that they go on when I ordered the rounds, and only the status in the log showed me that they should not.
 
 **A later build looks at it.** After the same error it lets nothing go on, and `raise status` says why ([its rounds](../hardware-refusal/README.md)).
 
@@ -25,7 +25,7 @@ When a processor finds an error that cannot be repaired, it tells Linux in a mac
 
 - That nothing in the machines was damaged. The test looks at a small part of a machine's memory.
 - What a real error does. QEMU only reported one, and the processor below was whole.
-- An error that the server's firmware reports, or one on the bus. The release does not look at these either. That is from reading, we did not play one.
+- An error that the server's firmware reports, or one on the bus. The release does not look at these either. That is from reading, I did not play one.
 
 Two builds ran on the same computer during both rounds. The times above are no measurement for that reason. <!-- not a result: what ran beside the rounds -->
 

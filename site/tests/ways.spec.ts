@@ -19,7 +19,7 @@ async function open(page: Page, path: string, played: boolean): Promise<void> {
   await expect(page.locator('.stage[data-played] .after')).toBeVisible({ timeout: 15_000 })
 }
 
-for (const path of ['./', './?run=real'])
+for (const path of ['./', './?run=three'])
   test(`${path}: each link and each button of it does what it says, on a wide screen and on a phone`, async ({ page, baseURL }) => {
     test.setTimeout(240_000)
     const own = baseURL!
@@ -43,7 +43,7 @@ for (const path of ['./', './?run=real'])
       const found = await page.locator(all).evaluateAll((every) => every.map((el) => ({
         what: `${el.tagName} "${(el.textContent!.trim() || el.getAttribute('aria-label'))!.replace(/\s+/g, ' ')}" ${el.getAttribute('href') ?? ''}`,
         href: el.getAttribute('href'),
-        part: el.matches('.crash') ? 'crash' : el.closest('.rail') ? 'rail' : el.closest('.close') ? 'close' : el.closest('.watched') ? 'top' : el.closest('.road') ? 'road' : el.closest('.after') || el.matches('.recovery') ? 'after' : 'stage',
+        part: el.matches('.crash') ? 'crash' : el.closest('.rail') ? 'rail' : el.closest('.close') ? 'close' : el.closest('.notes') ? 'top' : el.closest('.road') ? 'road' : el.closest('.after') || el.matches('.recovery') ? 'after' : 'stage',
         seen: el.getClientRects().length > 0,
       })))
       expect(found.length).toBeGreaterThan(15)
@@ -91,31 +91,59 @@ for (const path of ['./', './?run=real'])
           // A place on this page.
           await expect.poll(() => page.evaluate(() => scrollY), { message: at }).toBeGreaterThan(100)
           expect(await page.locator(`[id="${to.hash.slice(1)}"]`).count(), at).toBe(1)
-          // The page drives there by itself. Until it has arrived it takes back every scroll that comes from no hand.
+          // The page drives there by itself. The next press waits until it has arrived.
           await still(page)
           continue
         }
         fresh = false
-        // The link of the real server has the name of its run only when the scripts are there, so the address is the one that came.
+        // The link of the other servers has the name of their run only when the scripts are there, so the address is the one that came.
         await page.waitForLoadState()
         await expect(page.locator('h1'), at).toBeVisible()
         const came = new URL(page.url())
         expect(came.href.startsWith(own), `${at} leads to ${came.href}`).toBe(true)
         if (came.hash) await expect(page.locator(came.hash), at).toHaveCount(1)
         if (came.pathname === new URL(own).pathname) {
-          await expect(page.locator(`.stage[data-run="${came.searchParams.get('run') ?? 'three'}"] .crash`), at).toBeEnabled({ timeout: 10_000 })
+          await expect(page.locator(`.stage[data-run="${came.searchParams.get('run') ?? 'real-hundred'}"] .crash`), at).toBeEnabled({ timeout: 10_000 })
           await expect(page.locator('.notice'), at).toHaveCount(0)
         }
         expect(await page.locator('body').innerText(), at).not.toMatch(/could not be loaded|does not exist/)
       }
+      // What makes room for the result is there only before the crash.
+      for (const [i, { what, href, seen }] of found.entries()) {
+        if (seen || !href || pressed.has(what) || !there.has(what)) continue
+        await open(page, path, false)
+        const one = page.locator(all).nth(i)
+        if (!(await one.isVisible())) continue
+        await one.click({ timeout: 5_000 })
+        await expect(page, `${what} at ${width}`).toHaveURL(new URL(href, new URL(path, own)).href)
+        pressed.add(what)
+      }
+      // The run held at a moment: the line of the raw file for each side, and the button that lets it go on.
+      await page.goto('about:blank')
+      await page.goto(`${path}#silence`)
+      const held = page.locator('html[data-loader="done"] .stage[data-moved]')
+      await expect(held).toBeVisible({ timeout: 10_000 })
+      const lines = await held.locator('.label a').all()
+      expect(lines).toHaveLength(2)
+      for (const line of lines) {
+        const href = (await line.getAttribute('href'))!
+        at = `${href} at ${width}`
+        outside.delete(href.split('#')[0]!)
+        await line.click()
+        await expect.poll(() => outside.has(href.split('#')[0]!), { message: at }).toBe(true)
+      }
+      await held.locator('.moment button').click()
+      pressed.add('BUTTON "Play on" ')
+      await expect(held).toHaveCount(0)
+      await expect(page.locator('.stage[data-played] .after')).toBeVisible({ timeout: 20_000 })
     }
     expect([...there].filter((what) => !pressed.has(what)), 'never pressed at any of the two sizes').toEqual([])
     expect(wrong).toEqual([])
 
-    // The files outside are those of this repository, at a commit that has them.
+    // The files and the folders outside are those of this repository, at a commit that has them.
     expect(outside.size).toBeGreaterThan(1)
     for (const url of outside) {
-      const [, commit, file] = /^https:\/\/github\.com\/[^/]+\/[^/]+\/blob\/([0-9a-f]{40})\/([^#]+)$/.exec(url) ?? []
+      const [, commit, file] = /^https:\/\/github\.com\/[^/]+\/[^/]+\/(?:blob|tree)\/([0-9a-f]{40})\/([^#]+)$/.exec(url) ?? []
       expect(file, url).toBeTruthy()
       expect(spawnSync('git', ['cat-file', '-e', `${commit}:${decodeURIComponent(file!)}`], { cwd: root }).status, url).toBe(0)
     }

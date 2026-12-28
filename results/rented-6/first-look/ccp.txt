@@ -1,0 +1,26 @@
+---- after crash 1, 6.3 s after the panic
+5.71 s after this Linux woke
+[    1.316449] ccp 0000:07:00.2: tee: ring init command failed with busy status, retrying
+[    1.318585] ccp 0000:07:00.2: tee enabled
+[    1.318906] ccp 0000:07:00.2: psp enabled
+[    2.908870] raise-first: 3286 ms card 0000:07:00.2 (1022:1649) offers no reset: it has its driver now, ccp
+---- after crash 1, 10.2 s after the panic
+9.59 s after this Linux woke
+[    1.316449] ccp 0000:07:00.2: tee: ring init command failed with busy status, retrying
+[    1.318585] ccp 0000:07:00.2: tee enabled
+[    1.318906] ccp 0000:07:00.2: psp enabled
+[    2.908870] raise-first: 3286 ms card 0000:07:00.2 (1022:1649) offers no reset: it has its driver now, ccp
+---- after crash 2, 6.4 s after the panic
+5.80 s after this Linux woke
+[    1.347971] ccp 0000:07:00.2: tee: ring init command failed with busy status, retrying
+[    1.350195] ccp 0000:07:00.2: tee enabled
+[    1.350503] ccp 0000:07:00.2: psp enabled
+[    2.872735] raise-first: 3297 ms card 0000:07:00.2 (1022:1649) offers no reset: it has its driver now, ccp
+[    4.919703]  vhost_net vhost vhost_iotlb tap kvm_amd ccp kvm irqbypass nd_pmem nd_btt sp5100_tco
+---- after crash 2, 9.1 s after the panic
+8.48 s after this Linux woke
+[    1.347971] ccp 0000:07:00.2: tee: ring init command failed with busy status, retrying
+[    1.350195] ccp 0000:07:00.2: tee enabled
+[    1.350503] ccp 0000:07:00.2: psp enabled
+[    2.872735] raise-first: 3297 ms card 0000:07:00.2 (1022:1649) offers no reset: it has its driver now, ccp
+[    4.919703]  vhost_net vhost vhost_iotlb tap kvm_amd ccp kvm irqbypass nd_pmem nd_btt sp5100_tco

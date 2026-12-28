@@ -1,3 +1,5 @@
+import { panicOf } from '../src/data/window.ts'
+import { words } from '../src/stage/recovery.ts'
 import { span } from '../src/stage/render.ts'
 import { expect, openAt, recorded, shown, test } from './serve.ts'
 
@@ -65,6 +67,17 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const)
     await expect(log.locator('[data-part]')).toHaveCount(steps.length)
   })
 
+// The machine still answered for a moment after the panic: the processor that writes its lines stops the others only afterwards.
+// So the crash is over or under way when the silence begins, and its first part cannot say how long the crash took.
+test('no step of the silence is called the crash, which had come before it', ({ run }) => {
+  for (const id of ['real', 'real-hundred']) {
+    const data = run(id)
+    const [start] = data.silences.find(([a, b]) => b - a === data.pause_ms)!
+    expect(panicOf(data), id).toBeLessThan(start)
+    for (const { step } of data.recovery!) expect(words[step], `${id}, ${step}`).not.toMatch(/crash|panic/i)
+  }
+})
+
 for (const [width, height] of [[360, 740], [390, 844], [768, 1024], [1024, 768], [1440, 900]] as const)
   test(`the words on the beam have room at ${width} x ${height}`, async ({ page, run }) => {
     const data = run('real')
@@ -97,7 +110,7 @@ for (const [width, height] of [[360, 740], [390, 844], [768, 1024], [1024, 768],
   })
 
 test('virtual servers have no breakdown of the silence', async ({ page }) => {
-  for (const path of ['/', '/?run=one']) {
+  for (const path of ['/?run=three', '/?run=one']) {
     await page.goto(path)
     await expect(page.locator('.crash')).toBeEnabled()
     await expect(page.locator('.recovery')).toHaveCount(0)

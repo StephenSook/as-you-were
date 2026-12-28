@@ -1,5 +1,6 @@
 """Runs in the server for follow.sh. Each line is one check, and the last one counts them."""
 import fcntl
+import ipaddress
 import json
 import os
 import random
@@ -125,7 +126,11 @@ many, COMMIT = int(sys.argv[1]), sys.argv[2]
 machine = next(m for m in vx("machine", "list")["machines"] if m["phase"] == "running")
 net = next(d for d in machine["shape"]["devices"] if d["kind"] == "net")
 machine, network, net = machine["id"], net["network"], net["name"]
-RANGE = vx("range", "list")["ranges"][0]["name"]
+its = vx("range", "list")["ranges"][0]
+RANGE = its["name"]
+# The ports below are made without --from, so whoever can reach their address reaches the machine.
+if any(ipaddress.ip_network(block).is_global for block in its["blocks"]):
+    raise SystemExit(f"the range {RANGE} has an address of the open internet: this is for a virtual server of tests/qemu/server.sh")
 
 # Files as an earlier build left them: everybody could read them.
 run("systemctl", "stop", "raise-net")

@@ -1,0 +1,2 @@
+sample, not a run: made by make-sample.ts
+   970 ms the worker is told of 1 machines

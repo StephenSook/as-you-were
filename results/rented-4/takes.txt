@@ -1,0 +1,17 @@
+The crashes for the film, played by takes.md on 27 December 2026 after the hundred. Times in UTC. All four that were allowed were played, and there is
+no fifth. None of them counts in any number of the hundred.
+
+take  raise status asked  ordered   what came out  rows before the order, 15 s after it, at the end  recording  single pictures lost: in the 6.5 s, in all
+p-1   11:52:12, yes       11:52:20  WHOLE          70, 178, 293                                      fit        0, 0   practice, never used
+t-1   11:55:56, yes       11:56:04  WHOLE          69, 180, 296                                      fit        0, 1   the film uses this one
+t-2   12:03:55, yes       12:04:04  WHOLE          99, 212, 326                                      fit        0, 1
+t-3   12:07:40, yes       12:07:48  WHOLE          84, 195, 309                                      fit        1, 5
+
+WHOLE means, for each of the four: all rows came over one connection of psql, their numbers have no gap and none is there twice, the same process of
+Postgres answered before and after, and server-a said on its console "it went on in a second Linux with 1 of 1 machines".
+The film uses t-1 because it is the first of the three whose recording is fit.
+The recorder took 60 pictures a second. A gap between two of them counts as one lost picture when it is nearer to two steps than to one. "In the 6.5 s"
+is the part around the panic that a take shows. The longest way between two pictures was 25, 27, 30 and 26 ms in the four recordings.
+
+Before p-1 all steps were tried twice without a crash. The first try stopped before the place of the order: our script looked for a machine with two
+processors, and this one has one. The script was put right, and the second try went through.

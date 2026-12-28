@@ -156,17 +156,17 @@ for (const id of ['three', 'one'])
       await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
       await still(page)
       await expect(page.locator('.close p')).toHaveText([
-        id === 'one' ? `It went on ${data.went_on.value} of ${data.of.value} times.` : `${data.went_on.value} of ${data.of.value} machines went on, in ${data.rounds.value} run${data.rounds.value === 1 ? '' : 's'}.`,
-        `Plain virtax v0.1.19: ${data.plain.went_on.value} of ${data.plain.of.value}.`,
-        'Each mark is one answer. See the proof, or count a hundred crashes.',
+        id === 'one' ? `The work went on in ${data.went_on.value} of ${data.of.value} crashes.` : `${data.went_on.value} of ${data.of.value} machines went on, in ${data.rounds.value} run${data.rounds.value === 1 ? '' : 's'}.`,
+        `virtax v0.1.19 alone: ${data.plain.went_on.value} of ${data.plain.of.value}.`,
+        'Each mark is one answer. See the proof, or count a test on virtual servers.',
       ])
       // One dash for each answer. The ones of virtax alone end at the crash.
       const dashes = page.locator('.close .dashes')
       await expect(dashes).toHaveCount(2)
       const last = shown(data.plain.samples.at(-1)![1])
-      await expect(dashes.nth(1)).toHaveAttribute('aria-label', `Answers of the machine around the crash. ${last} is the last one before it, and no other one comes.`)
+      await expect(dashes.nth(1)).toHaveAttribute('aria-label', `Answers of the machine around the crash. ${last} is the last one before the silence, and no other one comes.`)
       const { before, after } = aroundPause(data)
-      await expect(dashes.nth(0)).toHaveAttribute('aria-label', `Answers of the machine around the crash. ${shown(before)} is the last one before it, and ${shown(after)} the next one after it.`)
+      await expect(dashes.nth(0)).toHaveAttribute('aria-label', `Answers of the machine around the crash. ${shown(before)} is the last one before the silence, and ${shown(after)} the next one after it.`)
       // All of it is on the screen at once, below the servers. Measured by its box: the share that WebKit gives for something in space is wrong.
       const feet = await page.locator('.server > .bar').first().evaluate((el) => el.getBoundingClientRect().bottom)
       const rail = size.width < 900 ? (await page.locator('.rail').boundingBox())!.y : size.height

@@ -1,0 +1,43 @@
+machine 1, mch_50ccde0ac0d532360682
+processor 0 stood still for 1.621 s in turn 6430 of 18000
+processor 1 stood still for 1.612 s in turn 6416 of 18000
+missed before the crash: 0 turns
+RIGHT no trap was missed from the crash on
+│ Stopping machine mch_50ccde0ac0d532360682
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset; 0000:07:00.0 has page tables of a kind that is not read yet
+machine 2, mch_e829a4fb97568073d71f
+processor 0 stood still for 1.620 s in turn 6357 of 18000
+processor 1 stood still for 1.627 s in turn 6349 of 18000
+missed before the crash: 0 turns
+RIGHT no trap was missed from the crash on
+│ Stopping machine mch_e829a4fb97568073d71f
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset; 0000:07:00.0 has page tables of a kind that is not read yet
+machine 3, mch_9cb6232aff36fa30700a
+processor 0 stood still for 1.614 s in turn 6273 of 18000
+processor 1 stood still for 1.622 s in turn 6268 of 18000
+missed before the crash: 0 turns
+RIGHT no trap was missed from the crash on
+│ Stopping machine mch_9cb6232aff36fa30700a
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset; 0000:07:00.0 has page tables of a kind that is not read yet
+machine 4, mch_7345008503299bc2e8dc
+processor 0 stood still for 1.616 s in turn 6214 of 18000
+processor 1 stood still for 1.618 s in turn 6215 of 18000
+missed before the crash: 0 turns
+RIGHT no trap was missed from the crash on
+│ Stopping machine mch_7345008503299bc2e8dc
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset; 0000:07:00.0 has page tables of a kind that is not read yet
+machine 5, mch_9efed3e4a8d2f1c5fc1b
+processor 0 stood still for 1.613 s in turn 6167 of 18000
+processor 1 stood still for 1.617 s in turn 6178 of 18000
+missed before the crash: 0 turns
+RIGHT no trap was missed from the crash on
+│ Stopping machine mch_9efed3e4a8d2f1c5fc1b
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset; 0000:07:00.0 has page tables of a kind that is not read yet
+machine 6, mch_80a804f797a099c5afce
+processor 0 stood still for 1.626 s in turn 6086 of 18000
+processor 1 stood still for 1.619 s in turn 6086 of 18000
+missed before the crash: 0 turns
+RIGHT no trap was missed from the crash on
+│ Stopping machine mch_80a804f797a099c5afce
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset; 0000:07:00.0 has page tables of a kind that is not read yet
+RIGHT none of 6 machines missed anything

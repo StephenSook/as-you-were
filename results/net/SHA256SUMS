@@ -1,4 +1,4 @@
-e32ce97f3dfca977aa7408b00872ce8e68ff7e213bf201b30a888cff88706c5a  ./README.md
+10a3d447a2c391ee68866d0b2b92ccd7de760b2cb0b4ddd187400a2143df6560  ./README.md
 0212113c812194a2aac59eb0b32636d056c978620f5842ccc03a02a7f88ce0d4  ./anew-1/load.txt
 77ecb9d6aaae1fb8c9bb001b9ffcf5cb5eee50011ef44341fc99a8fa2fca7eb3  ./anew-1/machine.txt
 f553b80daf80caae735bafcd3105b009dae51a7bcf599cee48b6aaefa516da82  ./anew-1/phases.txt
@@ -930,7 +930,6 @@ d500e9053f6b7e6e705ca9ad92f1cc7aba1b9df4e15e7e8b9c6db2cdbd514050  ./lost-before-
 6a38175fba4deee2426d2382280d0666536159d3156b5b9994f3bbfe9c6d4439  ./lost-before-2/stop.txt
 3d0c0cc199dc325fc8604ee0c979d2b04fdda5ab07abf321f602a51678a488ef  ./lost-before-2/verdict.txt
 cfcbfc2344bc007622965ee97d813acd036bac75ea6caaeab10454f047de8422  ./lost-before-2/worker.txt
-aa95fcb0fc9c0164643a04a035b658352f58d38768d39743646bb74da14c7bca  ./names/expected.txt
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ./neighbours/busy-switch-1/caller-errors.txt
 fbf6564a9d2ed12e6be0518b29d614cbb0261d61dd578a7b2be730af42f552bc  ./neighbours/busy-switch-1/held.txt
 cf42b36094cc29eb11e62c24d751659538fc1f0df481b8a6a76420276319a05d  ./neighbours/busy-switch-1/judge.txt

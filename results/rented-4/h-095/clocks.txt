@@ -1,0 +1,4 @@
+test: 5 right
+h-095 95-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+h-095 95-panic {"clocks": "fit", "exchanges": 747, "room_ms": 4.5, "before_hole": [5785.2, 5789.4], "after_hole": [5784.3, 5791.2], "hole_ms": 1895.7}
+h-095 95-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

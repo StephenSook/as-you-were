@@ -1,0 +1,4 @@
+test: 5 right
+h-064 64-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+h-064 64-panic {"clocks": "fit", "exchanges": 1780, "room_ms": 4.3, "before_hole": [2972.9, 2976.8], "after_hole": [2970.8, 2980.6], "hole_ms": 1999.9}
+h-064 64-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

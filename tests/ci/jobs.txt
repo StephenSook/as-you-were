@@ -1,5 +1,10 @@
 # Every job that must have run on a commit before it is merged.
 text
+secrets (tips)
+secrets (part-1)
+secrets (part-2)
+secrets (part-3)
+secrets (part-4)
 secrets
 history
 papers
@@ -8,6 +13,8 @@ site (tests-1)
 site (tests-2)
 site (tests-3)
 site (tests-4)
+site (tests-5)
+site (tests-6)
 site (number)
 site (types)
 site (skipped)
@@ -18,14 +25,20 @@ zig
 module
 witness (crash)
 witness (plain)
+witness (a-to-d)
 witness (rest)
 witness (root)
+witness
 suite (cluster-lib-1)
 suite (cluster-lib-2)
 suite (cluster-rest-1)
 suite (cluster-rest-2)
 suite (cluster-rest-3)
 suite (cluster-rest-4)
+suite (cluster-order, build)
+suite (cluster-order, short)
+suite (cluster-order, seeds-1)
+suite (cluster-order, seeds-2)
 suite (cluster-order)
 suite (storage-1)
 suite (storage-2)

@@ -37,7 +37,7 @@ test('each number in a table is a link to a line of a raw file, and that line ho
 test('the table of all rounds has one row for my change and one for virtax alone, and hides no loss', async ({ page, run }) => {
   await page.goto('/evidence/')
   const table = page.locator('table.counts')
-  await expect(table.locator('tr[data-tally]')).toHaveCount(2 * counted.length + 3)
+  await expect(table.locator('tr[data-tally]')).toHaveCount(2 * counted.length + 4)
   for (const id of counted) {
     const mine: Tally = run(id)
     const share = (some: Counted, all: Counted) => `${shown(some.value)} of ${shown(all.value)}`
@@ -50,7 +50,7 @@ test('the table of all rounds has one row for my change and one for virtax alone
         round.writes ? share(round.writes.kept, round.writes.of) : 'not counted',
       ])
       await expect(row).toHaveClass(round === mine ? '' : 'control')
-      if (id === 'one-of-three') await expect(row.locator('th')).toHaveText(round === mine ? 'One of three virtual servers crashes, with my change' : 'The same on plain virtax v0.1.19')
+      if (id === 'one-of-three') await expect(row.locator('th')).toHaveText(round === mine ? 'One of three virtual servers crashes, with my change' : 'The same on virtax v0.1.19 alone')
     }
     // What the judges said of the lost machine. The caller's own file was written before anybody judged.
     const { again } = mine.plain!
@@ -65,10 +65,10 @@ test('the table of all rounds has one row for my change and one for virtax alone
   expect(await page.content()).not.toContain('verdict.json')
   // The reader has to know which machines are counted when some servers stayed up. No film and no chart is there to tell it.
   await expect(page.locator('p', { hasText: 'only its own machines are counted' })).toHaveText('Where one of three virtual servers crashes, only its own machines are counted.')
-  await expect(page.locator('main section[id]:not(#session, #kubernetes)')).toHaveCount(ids.length)
+  await expect(page.locator('main section[id]:not(#session, #real-hundred, #real-hundred-round, #kubernetes)')).toHaveCount(ids.length)
   // Virtax is built so that such a write can be lost, and its makers say it. The page lets them.
   const said = page.locator('p', { hasText: 'no fault of virtax' })
-  const [theirs, where] = [said.locator('a'), 'https://docs.virtax.dev/concepts/disks']
+  const [theirs, where] = [said.locator('a').first(), 'https://docs.virtax.dev/concepts/disks']
   await expect(theirs).toHaveText("A worker that fails without warning loses what it hadn't pushed, at most 2 GiB per disk.")
   await expect(theirs).toHaveAttribute('href', where)
   // The report on the cluster says the same with the same sentence.
@@ -78,7 +78,7 @@ test('the table of all rounds has one row for my change and one for virtax alone
 test('each row of the table stands under the build that it is about, and a row of another build cannot be missed', async ({ page, run }) => {
   await page.goto('/evidence/')
   const builds = new Map<string, string[]>()
-  for (const id of ['three-next', ...counted, 'public']) {
+  for (const id of ['three-next', 'three', 'real', 'real-hundred', 'one', 'one-of-three', 'public']) {
     const build = run(id).version.split('+')[1]!.replace('ayw.', '')
     builds.set(build, [...(builds.get(build) ?? []), id])
   }
@@ -106,7 +106,7 @@ test('the jobs on public computers have a pair of rows, and the page says what w
   const mine: Tally = run('public')
   const { lost: [lost], cause, unjudged } = mine.jobs!
   const rows = page.locator('tr[data-tally="public"]')
-  await expect(rows.locator('th')).toHaveText(['One virtual server crashes on a public computer of GitHub, with my change', 'The same on plain virtax v0.1.20'])
+  await expect(rows.locator('th')).toHaveText(['One virtual server crashes on a public computer of GitHub, with my change', 'The same on virtax v0.1.20 alone'])
   await expect(rows.first().locator('td')).toHaveText([shown(mine.rounds.value), `${shown(mine.went_on.value)} of ${shown(mine.of.value)}`, 'not measured', 'not counted'])
   await expect(rows.last().locator('td')).toHaveText([shown(mine.plain!.rounds.value), `0 of ${shown(mine.plain!.of.value)}`, 'started again', 'not counted'])
   expect(mine.went_on.value).toBeLessThan(mine.of.value)
@@ -127,11 +127,62 @@ test('the same crash with another build has a row of its own under that build', 
   await expect(page.locator('tbody', { has: row }).locator('.build')).toHaveText(`My build ${next.version.split('+')[1]!}`)
 })
 
-test('the page begins with what is proved, and leads to the counts, the limits and the changes', async ({ page }) => {
+test('the long series has a part of its own: each load with its count, and a bar for each crash on a scale that never moves', async ({ page, run }) => {
+  const { loads, rounds, version, longest } = run('real-hundred') as unknown as Tally
+  const { each, shortest, over, least, sure, same, plan } = loads!
   await page.goto('/evidence/')
-  await expect(page.locator('h1')).toHaveText('An open Postgres transaction committed after the panic.')
+  const part = page.locator('#real-hundred')
+  await expect(part.locator('h2')).toHaveText(`${rounds.value} crashes of one real server`)
+  await expect(part.locator('p').first()).toHaveText(`I crashed its Linux under two loads. The machine went on after ${rounds.value} of ${rounds.value} crashes. This was build ${version.split('+')[1]!}.`)
+  await expect(part.locator('figcaption')).toHaveText(`One bar for each crash: how long its caller heard nothing, from ${shown(shortest.value)} to ${shown(loads!.longest.value)} ms. In ${over.value} of them it was more than 3 s. "${same.text}." The caller's own TCP asked again later.`)
+  await expect(part.locator('p').last()).toHaveText(`If the rounds are independent and each has the same chance, the true share for crashes like these is at least ${least.value}%, ${sure.text}. My rounds cannot show that they are: it was one server, under two loads. ${plan.text}. All rounds`)
+  await expect(part.locator('table tbody tr')).toHaveText(each.map(({ name, words, went_on, of }) => `${name}: ${words.text}${went_on.value} of ${of.value}`))
+  await expect(page.locator('tr[data-tally="real-hundred"] th')).toHaveText('One real server crashes under two loads, with my change')
+  await expect(page.locator('tr[data-tally="real-hundred"] td').nth(2)).toHaveText(longest!.text)
+  // virtax alone was not crashed under these loads. It has its row at the short series, and here it stands only beside the round with a film.
+  await expect(page.locator('tr[data-tally="real-hundred"]')).toHaveCount(1)
+  const first = page.locator('#real-hundred-round')
+  await expect(first.locator('h2')).toHaveText(`The first of the ${rounds.value} crashes`)
+  await expect(first.locator('a', { hasText: 'Play it' })).toHaveAttribute('href', '../?run=real-hundred')
+  await expect(first.locator('svg.chart[data-run="real-hundred"]')).toHaveCount(1)
+  await expect(first.locator('svg.chart[data-control="real-hundred"]')).toHaveCount(1)
+
+  // The scale is a rule from before the data: from 0 to 4 s, so that no choice of the range makes a wait look short.
+  const drawing = part.locator('svg.waits')
+  await expect(drawing).toHaveAttribute('data-y0', '0')
+  await expect(drawing).toHaveAttribute('data-y1', '4000')
+  await expect(drawing.locator('.tick')).toHaveText(['0', '2 s', '4 s'])
+  const { bars, zero, top } = await drawing.evaluate((svg) => {
+    const lines = [...svg.querySelectorAll('.grid')].map((line) => Number(line.getAttribute('y1')))
+    return { zero: lines[0]!, top: lines[2]!, bars: [...svg.querySelectorAll('g')].map((group) => [...group.querySelectorAll('rect')].map((bar) => ({ said: bar.textContent, y: Number(bar.getAttribute('y')), high: Number(bar.getAttribute('height')) }))) }
+  })
+  expect(bars.map((group) => group.map(({ said }) => said))).toEqual(each.map(({ name, waits }) => waits.map(([round, ms]) => `${round}, ${name}: ${shown(ms)} ms`)))
+  for (const [i, group] of bars.entries())
+    for (const [j, { y, high }] of group.entries()) {
+      expect(y + high).toBeCloseTo(zero, 0)
+      expect(high / (zero - top)).toBeCloseTo(each[i]!.waits[j]![1] / 4000, 2)
+    }
+})
+
+test('the page begins with what is proved, and leads to the counts, the limits and the changes', async ({ page, run }) => {
+  await page.goto('/evidence/')
+  const { went_on, of } = run('real-hundred')
+  await expect(page.locator('h1')).toHaveText(`${shown(went_on.value)} of ${shown(of.value)} crashes of a real server: the machine went on.`)
+  // The font would push the colon into the r before it. Each r has the same room, whatever comes after it.
+  const room = await page.locator('h1').evaluate((h1) => {
+    const text = h1.firstChild as Text
+    return [...text.data.matchAll(/r/g)].map(({ index }) => {
+      const letter = document.createRange()
+      letter.setStart(text, index)
+      letter.setEnd(text, index + 1)
+      return Math.round(letter.getBoundingClientRect().width)
+    })
+  })
+  expect(room.length).toBeGreaterThan(2)
+  expect(new Set(room).size).toBe(1)
+  await expect(page.locator('main section').first()).toHaveAttribute('id', 'real-hundred')
   const ways = page.locator('header nav a')
-  await expect(ways).toHaveText(['Counts', 'Limits', 'Changes', 'A hundred crashes'])
+  await expect(ways).toHaveText(['Counts', 'Limits', 'Changes', 'Count a test on virtual servers'])
   for (const name of ['Counts', 'Limits', 'Changes']) {
     const way = ways.filter({ hasText: name })
     await way.click()
@@ -148,13 +199,13 @@ test('the page begins with what is proved, and leads to the counts, the limits a
   for (const said of first) expect(own).toContain(`- **${said}**`)
 })
 
-test('the open transaction is the first thing on the page: line for line as in its file, and the same moment on the same height', async ({ page, run }) => {
+test('the open transaction is the next thing on the page: line for line as in its file, and the same moment on the same height', async ({ page, run }) => {
   const talk = run('session') as unknown as Session
   await page.goto('/evidence/')
-  await expect(page.locator('main section').first()).toHaveAttribute('id', 'session')
+  await expect(page.locator('main section').nth(1)).toHaveAttribute('id', 'session')
   const sides = page.locator('#session .talk')
   await expect(sides).toHaveCount(2)
-  await expect(sides.locator('figcaption')).toHaveText([/^With my change/, /^Plain virtax v0\.1\.19/])
+  await expect(sides.locator('figcaption')).toHaveText([/^With my change/, /^virtax v0\.1\.19 alone/])
   for (const [i, side] of [talk, talk.plain].entries()) {
     const raw = lines(`${side.folder}/${side.file}`)
     const said = await sides.nth(i).locator('li').evaluateAll((all) => all.map((li) => ({ text: li.querySelector('code')?.textContent ?? li.textContent!, href: li.querySelector('a')?.getAttribute('href') })))
@@ -226,14 +277,16 @@ for (const id of ids)
     expect(((await chart.locator('path.count').getAttribute('d')) ?? '').match(/M/g)?.length).toBe(2)
   })
 
-test('virtax alone has its own chart on the same scale, its line ends at the crash, and it says how it ended', async ({ page, run }) => {
+test('virtax alone has its own chart on the same scale, its line ends with the last answer, and it says how it ended', async ({ page, run }) => {
   await page.goto('/evidence/')
-  await expect(page.locator('svg.chart[data-run]')).toHaveCount(ids.length)
-  await expect(page.locator('svg.chart[data-control]')).toHaveCount(ids.length)
-  for (const id of ids) {
+  // The long series has its first round here.
+  const all = [...ids, 'real-hundred']
+  await expect(page.locator('svg.chart[data-run]')).toHaveCount(all.length)
+  await expect(page.locator('svg.chart[data-control]')).toHaveCount(all.length)
+  for (const id of all) {
     const { plain } = run(id)
     const figure = page.locator(`figure:has([data-control="${id}"])`)
-    await expect(figure.locator('figcaption')).toHaveText('Plain virtax v0.1.19')
+    await expect(figure.locator('figcaption')).toHaveText('virtax v0.1.19 alone')
     await expect(figure.locator('.silence')).toHaveCount(1)
     await expect(figure.locator('.note', { hasText: 'no answer any more' })).toHaveCount(1)
     expect(((await figure.locator('path.count').getAttribute('d')) ?? '').match(/M/g)?.length).toBe(1)
@@ -241,7 +294,11 @@ test('virtax alone has its own chart on the same scale, its line ends at the cra
     const [time, { text, broke }] = [shown(plain.lost.t_ms), plain.lost]
     await expect(figure.locator('.console')).toContainText(broke
       ? `The connection broke at ${time} ms: ${text}. The machine started again: ${plain.again.text}.`
-      : `The connection stayed open, and no answer came on it any more. At ${time} ms the caller stopped waiting, because a new start of the machine had answered on another one: ${text}. The programs that judge the round say: ${plain.again.text}.`)
+      : `No answer came on the connection any more. At ${time} ms the caller stopped waiting, because a new start of the machine had answered on another one: ${text}. The programs that judge the round say: ${plain.again.text}.`)
+
+    const order = 'The files of this round have the time of the order to crash, and not that of the panic. The chart shows the order.'
+    await expect(figure.getByText(order)).toHaveCount(plain.times === 'ns' ? 1 : 0)
+    await expect(figure.locator('.note.word')).toHaveText(plain.times === 'ns' ? 'order' : 'panic')
 
     // Both charts have the same scale, in time and in count, so that they can be compared.
     const span = async (of: string, axis: 't' | 'y') => {
@@ -256,7 +313,7 @@ test('when the judges looked at one machine of several, the page says how many t
   await page.goto('/evidence/')
   const { on_server, folder, kept } = run('one')
   const said = page.locator('#one > p', { hasText: 'programs that judge' })
-  await expect(said).toHaveText(`This server ran ${on_server!.value} machines. The programs that judge a round looked at one of them, and the chart shows that one. Virtax alone had one machine, and another program measured it.`)
+  await expect(said).toHaveText(`This server ran ${on_server!.value} machines. The programs that judge a round looked at one of them, and the chart shows that one. virtax alone had one machine, and another program measured it.`)
   await expect(said.locator('a')).toHaveAttribute('href', new RegExp(`/blob/${kept}/${folder}/${on_server!.file}#L${on_server!.line}$`))
   // The real server had one machine, and the page says where the one was that called it.
   const real = run('real')

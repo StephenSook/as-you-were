@@ -6,7 +6,7 @@ import { expect, recorded, still, test } from './serve.ts'
 test.use({ built: recorded })
 test.skip(!!process.env.BASE, 'BASE names one built page, and it is the other one')
 
-const paths = ['/', '/?run=real', '/?run=one', '/evidence/', '/count/', '/no-such-page']
+const paths = ['/', '/?run=three', '/?run=real', '/?run=one', '/evidence/', '/count/', '/no-such-page']
 
 // Every address that the page asks, and every cookie that an answer wants to set.
 function hear(page: Page): { asked: string[]; cookies: string[] } {
@@ -37,7 +37,11 @@ test('no page asks another address, sets a cookie, keeps anything in the browser
       await page.locator('#run').click()
       await expect(page.locator('#result')).toHaveText(/^No\. /, { timeout: 20_000 })
       await expect(page.locator('input:not(#probe, #line)')).toHaveCount(0)
-    } else await expect(page.locator('input')).toHaveCount(0)
+    } else {
+      // The one field of a run is its slider: nothing can be typed there, and it is in no form.
+      await expect(page.locator('input[type="range"]')).toHaveCount(path.startsWith('/?') || path === '/' ? 1 : 0)
+      await expect(page.locator('input:not([type="range"])')).toHaveCount(0)
+    }
     await expect(page.locator('form, textarea, iframe, object, embed')).toHaveCount(0)
     const kept = await page.evaluate(() => ({ cookie: document.cookie, local: Object.keys(localStorage), session: Object.keys(sessionStorage) }))
     expect(kept.cookie, path).toBe('')
@@ -72,6 +76,6 @@ test('when the script of the page cannot be loaded, the page says so, and all th
 test('when only the run that the link names is missing, the page names it and shows its own', async ({ page }) => {
   await page.route('**/data/real.json', (route) => route.fulfill({ status: 404, body: 'not found' }))
   await page.goto('/?run=real')
-  await expect(page.locator('[role="alert"]')).toHaveText('The run "real" could not be loaded. This is the run "three".')
-  await expect(page.locator('.stage[data-run="three"] .crash')).toBeEnabled()
+  await expect(page.locator('[role="alert"]')).toHaveText('The run "real" could not be loaded. This is the run "real-hundred".')
+  await expect(page.locator('.stage[data-run="real-hundred"] .crash')).toBeEnabled()
 })

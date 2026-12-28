@@ -773,10 +773,10 @@ def test_only_the_caller_reaches_the_port_of_a_real_server(rig, words, stands, m
 
 
 def test_a_port_that_virtax_opened_to_all_is_not_used(monkeypatch, tmp_path):
-    one, _ = made_with("metal", ["--caller", "192.0.2.7"], [], monkeypatch, tmp_path)
+    one, port = made_with("metal", ["--caller", "192.0.2.7"], [], monkeypatch, tmp_path)
     with pytest.raises(ValueError, match="open to others"):
         one.make("worker-2")
-    assert ("port", "release", "port-1") in one.made and one.caller is None
+    assert port[-3:] == ["port", "release", "port-1"] and one.caller is None
 
 
 def made_with(rig, words, stands, monkeypatch, tmp_path):

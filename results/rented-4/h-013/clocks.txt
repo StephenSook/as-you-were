@@ -1,0 +1,4 @@
+test: 5 right
+h-013 13-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+h-013 13-panic {"clocks": "fit", "exchanges": 639, "room_ms": 5.6, "before_hole": [6274.6, 6279.8], "after_hole": [6274.0, 6279.4], "hole_ms": 1952.3}
+h-013 13-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

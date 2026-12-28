@@ -9,5 +9,6 @@ and there:
 
   git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./try
 
-On boxd machines only the half with virtax alone was tried so far: ./try plain runs it by itself.
+Both halves ran on a boxd machine on 25 December 2026, the second one with our build f8ffffaf5d80. That build is not published.
+Until one is, ./try runs only the half with virtax alone. ./try plain always runs that half by itself.
 The machine deletes itself after five hours. What it costs: boxd machine usage as-you-were

@@ -153,6 +153,27 @@ export function rented(ours: boolean, first = 900, back = 5100): Files {
 }
 const rentedReadme = `# Made-up crashes of a rented server\n\n${note}\n\nA machine counted and answered a caller on another server.\n\n**What it does not show.** One server. The caller was in the same data centre.\n`
 
+// The real server once more, four times under two loads, in the form of the long series: a program of the series counted it, and its README
+// says what each load was. [load, when the machine was back]
+const played: [string, number][] = [['idle', 5000], ['net', 5400], ['net', 6200], ['idle', 4900]]
+const loadsReadme = `# Made-up crashes under two loads
+
+${note}
+
+| Load | Machines at once | The judged machine went on |
+|---|---|---|
+| \`idle\`: nothing beside it | 1 | 2 of 2 |
+| \`net\`: one connection between two more machines | 3 | 2 of 2 |
+
+The true share for crashes like these is at least 39.8%, with 95% confidence.
+
+The plan, the order and the seeds were public before the first crash.
+
+In 1 round the caller heard nothing for more than 3 s. The machine was not away for longer in them.
+
+The machine answered a caller on another server. The caller was in the same data centre.
+`
+
 // One server with virtax as its makers publish it, in the form of tests/rounds/plain.sh.
 export function alone(): Files {
   const ns = 7_000_000_000_000
@@ -258,6 +279,21 @@ function told(): Files {
         fact('rented-went-on-metal-sample', 2, 2, 'crashes of a real server after which the machine went on (vx 0.1.19+sample)'), fact('rented-confirmed-before-on-disk-metal-sample', 2180, 2180, 'writes'),
       ],
     },
+    'loads/again.txt': {
+      rows: played.map((_, i) => `q-${i + 1}    PASS        PASS        yes`),
+      facts: [
+        ...played.map(([, back], i) => fact(`loads-silence-q-${i + 1}`, back - 3000, 1, 'ms without an answer')),
+        fact('loads-went-on-metal-sample', 4, 4, 'crashes of a real server after which the machine went on (vx 0.1.19+sample)'), fact('loads-confirmed-before-on-disk-metal-sample', 4360, 4360, 'writes'),
+      ],
+    },
+    'loads/counted.txt': {
+      rows: played.map(([load, back], i) => `q-${i + 1} ${load}: whole, silent for ${back - 3000} ms`),
+      facts: [
+        fact('loads-went-on-after-4', 4, 4, 'crashes after which the machine went on, after round 4'), fact('loads-idle-after-4', 2, 2, 'crashes with the load idle after which the machine went on'),
+        fact('loads-net-after-4', 2, 2, 'crashes with the load net after which the machine went on'), fact('loads-silent-after-4', 3200, 4, 'ms, the longest, worst: the shortest', 1900),
+        fact('loads-least-after-4', 39.8, 4, '% of such crashes, the lower end of the 95% interval'), fact('loads-over-three', 1, 4, 'rounds in which the caller heard nothing for more than 3 s'),
+      ],
+    },
     // Beside virtax alone two setups of ours were crashed, each with a part missing. They have their own counts, at the same commit.
     'rented-controls/again.txt': {
       rows: ['c-makers    FAIL        FAIL        no'],
@@ -354,6 +390,8 @@ export function makeSample(root: string): void {
   put(join(root, 'rented', 'r-2'), rented(true, 1000, 5300))
   put(join(root, 'rented'), { 'README.md': rentedReadme })
   put(join(root, 'rented-controls', 'c-makers'), rented(false, 1100))
+  for (const [i, [, back]] of played.entries()) put(join(root, 'loads', `q-${i + 1}`), { ...rented(true, 1000 + 50 * i, back), 'word.txt': `WHOLE\n${note}\n` })
+  put(join(root, 'loads'), { 'README.md': loadsReadme, 'order.txt': played.map(([load], i) => `q-${i + 1} ${i + 1} ${load} 1 1.0 0 sample\n`).join('') })
   put(join(root, 'jobs'), jobs())
   put(join(root, 'stock', '1-ours'), session(true))
   put(join(root, 'stock', '1-plain'), session(false))

@@ -264,8 +264,11 @@ def main(check):
                            check=True, timeout=30)
         # The lines of kept crashes say what the judges say, so both judges are asked again.
         for made in sorted(ROOT.glob('*/again.txt')):
-            subprocess.run([sys.executable, ROUNDS / COUNTS.get(made.parent.name, 'again.py'), made.parent, '--check'],
-                           check=True, timeout=180, stdout=subprocess.DEVNULL)
+            # A folder whose large files are packed has its own raw.py: it unpacks them elsewhere and asks the same again.py.
+            packed = made.parent / 'raw.py'
+            ask = [packed, 'again', made.parent] if packed.is_file() else [
+                ROUNDS / COUNTS.get(made.parent.name, 'again.py'), made.parent, '--check']
+            subprocess.run([sys.executable, *ask], check=True, timeout=1200 if packed.is_file() else 180, stdout=subprocess.DEVNULL)
         with tempfile.TemporaryDirectory() as d:
             try:
                 record.facts(ROOT, record.build(Path(d) / 'recheck'), lines, check)

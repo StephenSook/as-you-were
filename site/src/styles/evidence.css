@@ -71,6 +71,7 @@
 .evidence h1 {
   margin-block: var(--s-48) var(--s-16);
   font-size: clamp(44px, 7vw, 96px);
+  font-kerning: none; /* The font has a colon so near to an r that the two become one sign. */
   font-weight: 900;
   font-stretch: 62%;
   line-height: 0.95;
@@ -81,6 +82,11 @@
   margin-block: var(--s-96) var(--s-16);
   font-size: clamp(30px, 4vw, 48px);
   font-weight: var(--type-headline-weight);
+}
+
+/* A link that leads to a part shows its heading whole. */
+.evidence :is(section, h2)[id] {
+  scroll-margin-top: var(--s-24);
 }
 
 .evidence h3 {
@@ -107,6 +113,26 @@
 .evidence ul {
   padding-left: var(--s-24);
   list-style: disc;
+}
+
+/* What a server has to have, side by side. */
+.evidence .needs {
+  display: grid;
+  gap: var(--s-12) var(--s-32);
+}
+
+.evidence .needs dt {
+  font-weight: 700;
+}
+
+.evidence .needs dd {
+  margin: 0;
+}
+
+@media (min-width: 641px) {
+  .evidence .needs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .evidence li + li {
@@ -336,6 +362,8 @@
   max-width: none;
   height: auto;
   margin-left: -4.3%;
+  /* The picture has a dark look too. This page has none, so it asks for the light one. Safari does not listen, and takes that of the system. */
+  color-scheme: light;
 }
 
 /* This one is dark up to its edge. */
@@ -347,6 +375,50 @@
   display: block;
   width: 100%;
   height: auto;
+}
+
+/* A long series: one bar for each crash, and what each load was. */
+.waited {
+  max-width: 880px;
+  margin: var(--s-32) 0 var(--s-16);
+}
+
+.waited figcaption {
+  max-width: 64ch;
+  margin-top: var(--s-12);
+}
+
+.waits {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.waits rect {
+  fill: var(--ink);
+}
+
+.waits .grid {
+  stroke: var(--fog);
+  stroke-width: 1;
+}
+
+.waits :is(.tick, .load) {
+  fill: var(--server);
+  font: 600 17px var(--type-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.evidence .loads {
+  max-width: 880px;
+}
+
+.evidence .loads tbody tr :is(th, td) {
+  border-bottom: 1px solid var(--fog);
+}
+
+.evidence .loads thead th:last-child {
+  text-align: right;
 }
 
 .moving button {
@@ -456,6 +528,11 @@
   opacity: 0.55;
 }
 
+/* A later one is told from it by its lighter ground. */
+.chart .silence ~ .silence {
+  opacity: 0.3;
+}
+
 .chart .panic {
   stroke: var(--server);
   stroke-width: 1.5;
@@ -547,7 +624,13 @@
     font-size: 30px;
   }
 
-  .chart .value {
+  /* There is no room for both lengths. The rows under the chart have the second one. */
+  .chart .silence ~ .silence + .note {
+    display: none;
+  }
+
+  .chart .value,
+  .waits :is(.tick, .load) {
     font-size: 38px;
   }
 
@@ -566,6 +649,13 @@
 
   .chart .edge {
     display: none;
+  }
+}
+
+/* The drawing is smaller there, and its letters are not. */
+@media (min-width: 481px) and (max-width: 700px) {
+  .waits :is(.tick, .load) {
+    font-size: 26px;
   }
 }
 

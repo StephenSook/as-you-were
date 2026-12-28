@@ -1,4 +1,4 @@
-// The entrance. The memory of each server is lit from the start and never moves. The servers come down around it, one blow
+// The entrance. The memory of the machines is lit from the start and never moves. The servers come down around it, one blow
 // for each word of the name. Then the count lands on the memory, and that blow lets the light out over the ground.
 // It ends in exactly the stage that the style sheets draw: every value it set is taken away again.
 import gsap from 'gsap'
@@ -143,6 +143,6 @@ function build(stage: HTMLElement, scene: Scene): gsap.core.Timeline {
   line.to(all('.word'), { opacity: 1, duration: 0.12, ease: 'none' }, LAND + 0.02)
   line.fromTo('.stage h1', { y: -46, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, ease: 'power3.out' }, LAND + 0.24)
   line.fromTo('.stage .act', { y: 120, opacity: 0 }, { y: 0, opacity: 1, duration: 0.34, ease: 'back.out(1.5)' }, LAND + 0.18)
-  line.to('.mark, .stage .label, .also, .down', { opacity: 1, duration: 0.16, ease: 'none' }, LAND + 0.38)
+  line.to('.mark, .stage .label, .about, .also, .down, .tape', { opacity: 1, duration: 0.16, ease: 'none' }, LAND + 0.38)
   return line
 }

@@ -52,7 +52,11 @@ export const test = base.extend<{ run: (id: string) => Run }, { built: string; b
       })
       await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
       await use(`http://127.0.0.1:${(server.address() as AddressInfo).port}${base.slice(0, -1)}`)
-      await new Promise((done) => server.close(done))
+      // A browser can hold a connection on which it never asked anything. Node does not count that one as idle, and would wait for it for ever.
+      await new Promise((done) => {
+        server.close(done)
+        server.closeAllConnections()
+      })
     },
     { scope: 'worker' },
   ],
@@ -75,21 +79,34 @@ export const shown = (count: number): string => count.toLocaleString('en-US')
 // Waits until the page has come to rest: the ground has not moved for a while, and a slow browser has drawn some frames in it.
 export const still = (page: Page) =>
   page.evaluate(async () => {
-    const sheet = document.querySelector<HTMLElement>('[data-tilt]')!
+    const [sheet, world] = [document.querySelector<HTMLElement>('[data-tilt]')!, document.querySelector<HTMLElement>('.world')!]
     let [was, since, frames] = ['none yet', 0, 0]
     while (performance.now() - since < 250 || frames < 10) {
-      if (sheet.style.transform !== was) [was, since, frames] = [sheet.style.transform, performance.now(), 0]
+      const now = `${sheet.style.transform} ${world.style.translate}`
+      if (now !== was) [was, since, frames] = [now, performance.now(), 0]
       await new Promise(requestAnimationFrame)
       frames++
     }
   })
+
+// To the road by the arrow. On a screen that is lower than the stage the first scroll brings the arrow into view.
+export async function down(page: Page): Promise<void> {
+  const hidden = await page.locator('.stage').evaluate((stage) => Math.max(0, (stage as HTMLElement).offsetHeight - innerHeight))
+  if (hidden > 0) {
+    // After a taller window the mouse can stand outside of this one, and then Firefox does not scroll.
+    await page.mouse.move(8, 8)
+    await page.mouse.wheel(0, hidden)
+    await still(page)
+  }
+  await page.locator('.down').click()
+}
 
 // The same for a page that was opened with openAt. It does not wait for real time, so it is much faster.
 // The browser tells of a scroll in real time, so it counts only when the page has heard of the last one.
 export async function rest(page: Page): Promise<void> {
   const place = () => page.locator('[data-tilt]').evaluate((sheet) => {
     const heard = (window as { heard?: number }).heard === scrollY
-    return heard ? `${(sheet as HTMLElement).style.transform} ${scrollY}` : ''
+    return heard ? `${(sheet as HTMLElement).style.transform} ${sheet.closest<HTMLElement>('.world')!.style.translate} ${scrollY}` : ''
   })
   let was = ''
   for (let same = 0; same < 2; ) {
@@ -102,7 +119,8 @@ export async function rest(page: Page): Promise<void> {
 }
 
 // Opens a page on a clock that only the test turns, with the entrance behind it.
-export async function openAt(page: Page, path: string): Promise<void> {
+// A link to a moment has pressed the button already, and there the slider says that the page is ready.
+export async function openAt(page: Page, path: string, ready = '.crash'): Promise<void> {
   await page.addInitScript(() => {
     Object.assign(window, { heard: 0 })
     addEventListener('scroll', () => Object.assign(window, { heard: scrollY }))
@@ -111,7 +129,7 @@ export async function openAt(page: Page, path: string): Promise<void> {
   await page.goto(path)
   await expect(async () => {
     await page.clock.runFor(500)
-    await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 100 })
+    await expect(page.locator(`html[data-loader="done"] ${ready}`)).toBeEnabled({ timeout: 100 })
   }).toPass({ timeout: 15_000 })
   // Until now it also went on with the real time.
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 2000)
@@ -124,8 +142,8 @@ export function sources(built: string, runs: string[]) {
   const data = join(built, 'data')
   const names = runs.length > 0 ? runs.map((id) => `${id}.json`) : readdirSync(data)
   const texts = names.map((n) => readFileSync(join(data, n), 'utf8'))
-  // The evidence page quotes the page of limits as it is in the repository.
-  texts.push(readFileSync(join(site, '..', 'docs', 'LIMITS.md'), 'utf8'))
+  // The evidence page quotes the page of limits as it is in the repository, and names the builds of the kernel on which machines are protected.
+  for (const file of ['docs/LIMITS.md', 'raise/state/src/kernels.rs']) texts.push(readFileSync(join(site, '..', file), 'utf8'))
   expect(texts.length).toBeGreaterThan(0)
   return known(texts, JSON.parse(readFileSync(join(site, 'tests', 'number-allow.json'), 'utf8')))
 }

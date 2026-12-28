@@ -28,8 +28,9 @@ import plain  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 MARKS = "<!-- made by tests/rounds/arms.py readme -->", "<!-- end of what arms.py made -->"
-# The second column without a round: our build is there to be loaded, or it is not.
-NOT_YET = "not run here" if (ROOT / "tests/qemu/release.txt").exists() else "not in this release yet"
+# What the second column says without a round. Before our build is published there is no such column, and one line below the table says why.
+NOT_YET = "not run here" if (ROOT / "tests/qemu/release.txt").exists() else None
+UNPUBLISHED = "As You Were is not in this table: our build is not published yet."
 ROWS = [
     ("The open connection is", lambda x: x["connection"]),
     ("The machine", lambda x: {"different": "starts anew", "same": "goes on", "none": "does not answer"}[x["boot"]]),
@@ -61,7 +62,7 @@ def span(seconds, never):
     return ", ".join(said + ([never] if None in seconds else []))
 
 
-def column(rounds, without=NOT_YET):
+def column(rounds, without):
     if not rounds:
         return [without] * (len(ROWS) + 3)
     return [", ".join(sorted({of(x) for x in rounds})) for _, of in ROWS] + [
@@ -134,7 +135,7 @@ def of_judged(x):
 def before(rig, x):
     """A build whose crashes came before those in the table. Its crashes are not left out, whatever came of them."""
     new = f"; seconds until it answers a new connection: {span(x['new'], '')}" if x["new"] else ""
-    return (f"With our build {x['build']}, which came before and is not counted above: the machine went on after {x['went_on']} of {x['crashes']} "
+    return (f"With my build {x['build']}, which came before and is not counted above: the machine went on after {x['went_on']} of {x['crashes']} "
             f"crashes of {KINDS[rig]}; longest silence on the open connection, in seconds: {span(x['silent'], '') or 'no end counted'}{new}.")
 
 
@@ -150,7 +151,7 @@ def sessions(root, release):
 
 
 def of_sessions(x):
-    return (f"With our build {x['build']} the open sessions of psql, redis-cli and curl went on after {written(x['ours'])} crashes, and with virtax alone "
+    return (f"With my build {x['build']} the open sessions of psql, redis-cli and curl went on after {written(x['ours'])} crashes, and with virtax alone "
             f"after {written(x['alone'])}. <!-- fact: {x['alone']['id']}, {x['ours']['id']} -->")
 
 
@@ -163,7 +164,7 @@ def releases(rounds):
 
 
 def earlier(release, rounds):
-    is_, machine, value, _, seconds, count = column(rounds)
+    is_, machine, value, _, seconds, count = column(rounds, None)
     return (f"With virtax v{release}, which came before and is not counted in that table: connection {is_}, machine {machine}, value {value}; "
             f"seconds until it answers a new connection: {seconds}; rounds counted: {count}.")
 
@@ -173,10 +174,11 @@ def recorded(kind):
 
 
 def table(alone, ours, release, of="", judges=None, writes=None, stock=None, none=NOT_YET):
-    """Markdown that a terminal shows well, too. `none`: why there is nothing of our build. `writes`: what virtax alone kept of the writes on a disk, in crashes that were judged.
+    """Markdown that a terminal shows well, too. `none`: why there is nothing of our build, or None before it is published. `writes`: what virtax alone kept of the writes on a disk, in crashes that were judged.
     `stock`: the sessions of psql, redis-cli and curl, for the column with the same build on virtual servers."""
     names = [name for name, _ in ROWS] + ["Longest silence on the open connection, in seconds", "Seconds until it answers a new connection", "Rounds counted"]
-    right = [("with As You Were", column(ours, none))] if ours or not judges else []
+    beside = bool(ours or not judges and none)
+    right = [("with As You Were", column(ours, none))] if beside else []
     for rig, (x, *_) in (judges or {}).items():
         right.append((f"with As You Were, build {x['build']}{', on a real server' if rig == 'metal' else ''}", of_judged(x)))
     lines = [["When the server's Linux crashes", f"with virtax v{release} alone{of}", *(title for title, _ in right)],
@@ -192,14 +194,15 @@ def table(alone, ours, release, of="", judges=None, writes=None, stock=None, non
                                       *["-"] * (len(right) - len(judges)), *(written(stock["ours"]) if rig == "qemu" else "-" for rig in judges)])
         named[len(lines) - 4] = [stock["alone"]["id"], stock["ours"]["id"]]
     if any("whole" in x for x in alone + ours):
-        lines.insert(len(lines) - 1, ["Each processor and card queue of the machine afterwards", whole(alone), *([whole(ours) if ours else none] if ours or not judges else []),
+        lines.insert(len(lines) - 1, ["Each processor and card queue of the machine afterwards", whole(alone), *([whole(ours) if ours else none] if beside else []),
                                       *["-"] * len(judges or {})])
     wide = [max(len(line[i]) for line in lines) for i in range(len(lines[0]))]
     text = ["| " + " | ".join(cell.ljust(w) for cell, w in zip(line, wide)) + " |" for line in lines]
     for row, facts in named.items():
         if facts:
             text[row] = f"{text[row][:-1]}<!-- fact: {', '.join(facts)} --> |"
-    return "\n".join([text[0], "|" + "|".join("-" * (w + 2) for w in wide) + "|", *text[1:]])
+    below = [] if right else ["", UNPUBLISHED]
+    return "\n".join([text[0], "|" + "|".join("-" * (w + 2) for w in wide) + "|", *text[1:], *below])
 
 
 def put(check, path, said):

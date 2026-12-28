@@ -1,0 +1,4 @@
+[  309.342899] as-you-were round 8b95657e4e6ee637825529a276b0760b
+[  318.923161] Kernel panic - not syncing: sysrq triggered crash
+[    0.000000] Linux version 7.0.0-56-generic
+[    0.007418] Kernel command line: elfcorehdr=0x789000000

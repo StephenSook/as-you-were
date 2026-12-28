@@ -1,0 +1,14 @@
+What the third count says: python3 tests/second-count/count.py --table results/rented-5/n-*/judged/*-panic, on the unpacked folder
+
+| Round | Boot | A | B | Data ms | Reply ms | Matched | Blocks | Clock ms | Verdict |
+|---|---|---|---|---:|---:|---:|---:|---:|---|
+| 1-panic | same | on/FIN | on/FIN | 1986.567 | 1987 | 785/785 | 785/785 | +3.534 | WENT ON |
+| 2-panic | same | on/FIN | on/FIN | 1697.085 | 1701 | 1384/1384 | 1384/1384 | -0.228 | WENT ON |
+| 3-panic | same | on/FIN | on/FIN | 1721.491 | 1721 | 589/589 | 589/589 | +0.665 | WENT ON |
+| 4-panic | same | on/FIN | on/FIN | 1707.867 | 1708 | 1957/1957 | 1957/1957 | +0.633 | WENT ON |
+| 5-panic | same | on/FIN | on/FIN | 1685.826 | 1744 | 915/915 | 915/915 | off | NOT KNOWN |
+| 6-panic | same | on/FIN | on/FIN | 1799.823 | 1803 | 2108/2108 | 2108/2108 | -0.792 | WENT ON |
+| 7-panic | same | on/FIN | on/FIN | 1649.555 | 1660 | 929/929 | 929/929 | +10.946 | WENT ON |
+| 8-panic | same | on/FIN | on/FIN | 1869.149 | 3494 | 1856/1856 | 1856/1856 | +0.112 | WENT ON |
+| 9-panic | same | on/FIN | on/FIN | 1894.662 | 3410 | 735/735 | 735/735 | +14.127 | WENT ON |
+| 10-panic | same | on/FIN | on/FIN | 1643.208 | 1643 | 1486/1486 | 1486/1486 | -0.695 | WENT ON |

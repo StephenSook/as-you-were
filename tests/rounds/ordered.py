@@ -8,7 +8,7 @@ read here:
   written at 04:58:36.518, or a line in which such a time stands: when the list below it was written
   tests of commit 0123abc           in that line or below it: with which tests the list was played
     <name> ours NEW ...               a run of the list, as tests/rounds/three.sh takes it (ours, plain, ways, page,
-                                      elsewhere, away or away-crash)
+                                      elsewhere, away, away-crash or points)
     04:58:36 <name> begins, ...       what the program that works through the list wrote down
     05:03:20 <name> ended with 0
     <name> is not here: <why>         a run of the list that the folder does not show
@@ -45,7 +45,7 @@ def read(path):
             if (later := the_day(found[1])) <= day:
                 raise ValueError(f"{path}: {later} does not come after {day}")
             day = later
-        elif found := re.match(r"  (\S+) +(?:ours|plain|ways|page|elsewhere|away|away-crash) NEW\b", line):
+        elif found := re.match(r"  (\S+) +(?:ours|plain|ways|page|elsewhere|away|away-crash|points) NEW\b", line):
             if found[1] in runs or written is None:
                 raise ValueError(f"{path}: {found[1]} was ordered twice, or nobody knows when")
             runs[found[1]] = dict(written=written, tests=tests)

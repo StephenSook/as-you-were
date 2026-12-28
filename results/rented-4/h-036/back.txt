@@ -1,0 +1,10 @@
+SP5100 TCO timer
+60
+inactive
+RuntimeWatchdogUSec=0
+RebootWatchdogUSec=2min
+2026-12-27T02:25:54.524Z
+boot 433c9659-720f-450d-ae13-ff691c8cc72d
+2026-12-27T02:27:03Z
+ 02:27:03 up 0 min,  1 user,  load average: 0.89, 0.22, 0.07
+[    2.872739] x86/amd: Previous system reset reason [0x00080800]: software wrote 0x6 to reset control register 0xCF9

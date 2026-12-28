@@ -95,6 +95,12 @@ def test_the_servers_own_system_ran_beside_the_machines():
         assert re.search(r"^worker-0 +worker .* alive ", listed, re.M) and re.search(r"^mch_\S+ .* running ", listed, re.M)
 
 
+def test_the_open_transaction_was_committed_after_the_crash():
+    folder = RESULTS / "rented-commit-1"
+    words = said(folder / "term.py", "words", folder / "psql").splitlines()
+    assert words[-1] == "THE TRANSACTION WENT ON" and words == lines(folder / "words.txt")[:len(words)]
+
+
 def test_the_power_cuts_are_counted_again():
     kept = RESULTS / "disk-forgets-2/count.txt"
     build = re.search('"commit": "([0-9a-f]{40})"', kept.read_text(encoding="utf-8"))[1]

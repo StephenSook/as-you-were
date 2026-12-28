@@ -27,7 +27,7 @@ test('in a folder of the host the run plays, and its links lead through all page
   await page.goto('./')
   await page.locator('.crash').click({ timeout: 10_000 })
   await expect(page.locator('.after')).toBeVisible({ timeout: 15_000 })
-  await expect(page.locator('.count')).toHaveText(shown(run('three').samples.at(-1)![1]))
+  await expect(page.locator('.count')).toHaveText(shown(run('real-hundred').samples.at(-1)![1]))
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
   await still(page)
 
@@ -45,8 +45,8 @@ test('in a folder of the host the run plays, and its links lead through all page
   await expect(page.locator('html')).toHaveAttribute('data-entrance', 'short')
 
   // The other runs are the same page with another file.
-  await page.goto('./?run=real')
-  await expect(page.locator('.stage[data-run="real"] .crash')).toBeEnabled({ timeout: 10_000 })
+  await page.goto('./?run=three')
+  await expect(page.locator('.stage[data-run="three"] .crash')).toBeEnabled({ timeout: 10_000 })
   expect(heard.asked).toBeGreaterThan(20)
   expect(heard.wrong).toEqual([])
 
@@ -58,7 +58,7 @@ test('in a folder of the host the run plays, and its links lead through all page
 test('every link of every page to this host leads into the folder, to a page that is there', async ({ page, baseURL }) => {
   const own = baseURL!
   const ways = new Set<string>()
-  for (const path of ['./', './?run=real', './?run=one', 'evidence/', 'count/', 'no-such-page']) {
+  for (const path of ['./', './?run=three', './?run=real', './?run=one', 'evidence/', 'count/', 'no-such-page']) {
     await page.goto(path)
     const all = await page.locator('[href], [src]').evaluateAll((every) => every.flatMap((el) => ['href', 'src'].flatMap((name) => el.hasAttribute(name) ? new URL(el.getAttribute(name)!, el.baseURI).href : [])))
     const here = all.filter((to) => new URL(to).origin === new URL(own).origin)
@@ -67,6 +67,20 @@ test('every link of every page to this host leads into the folder, to a page tha
     for (const to of here) ways.add(to.split('#')[0]!)
   }
   for (const to of ways) expect((await page.request.get(to)).status(), to).toBe(200)
+})
+
+// A browser that finds no sign in the page asks the host for /favicon.ico. That is outside the folder, and nothing of ours is there.
+test('every page names its own sign for the tab, and it is there', async ({ page, baseURL }) => {
+  for (const path of ['./', 'evidence/', 'count/', 'evidence/no/such/page']) {
+    await page.goto(path)
+    const sign = page.locator('head > link[rel="icon"]')
+    await expect(sign, path).toHaveCount(1)
+    const to = await sign.evaluate((link: HTMLLinkElement) => link.href)
+    expect(to, path).toBe(new URL('favicon.svg', baseURL!).href)
+    const answer = await page.request.get(to)
+    expect([answer.status(), answer.headers()['content-type']]).toEqual([200, 'image/svg+xml'])
+    expect(await page.evaluate(async (src) => { const img = new Image(); img.src = src; await img.decode(); return img.naturalWidth > 0 }, to), path).toBe(true)
+  }
 })
 
 for (const path of ['no-such-page', 'evidence/no/such/page', 'count/no-such-page'])

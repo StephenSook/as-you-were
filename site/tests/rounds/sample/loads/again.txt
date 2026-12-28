@@ -1,0 +1,14 @@
+loads/again.txt
+sample, not a run: made by make-sample.ts
+
+q-1    PASS        PASS        yes
+q-2    PASS        PASS        yes
+q-3    PASS        PASS        yes
+q-4    PASS        PASS        yes
+
+FACT {"id":"loads-silence-q-1","value":2000,"n":1,"unit":"ms without an answer","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
+FACT {"id":"loads-silence-q-2","value":2400,"n":1,"unit":"ms without an answer","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
+FACT {"id":"loads-silence-q-3","value":3200,"n":1,"unit":"ms without an answer","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
+FACT {"id":"loads-silence-q-4","value":1900,"n":1,"unit":"ms without an answer","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
+FACT {"id":"loads-went-on-metal-sample","value":4,"n":4,"unit":"crashes of a real server after which the machine went on (vx 0.1.19+sample)","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
+FACT {"id":"loads-confirmed-before-on-disk-metal-sample","value":4360,"n":4360,"unit":"writes","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}

@@ -4,9 +4,9 @@ This page says of each folder here whether its server was a real one or a virtua
 
 | Where | Folders |
 | --- | ---: |
-| [A real server](#a-real-server) | 10 |
-| [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 17 |
-| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 126 |
+| [A real server](#a-real-server) | 15 |
+| [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 18 |
+| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 127 |
 | [No server at all](#no-server-at-all) | 12 |
 | [The files do not say](#the-files-do-not-say) | 10 |
 
@@ -24,10 +24,15 @@ The last column gives exact text to find in each linked file.
 | [`rented-1`](rented-1/) | The rented server itself crashed three times. | [README.md](rented-1/README.md)<br>[meta.json](rented-1/r-1/judged/1-live/meta.json) | `crashes of a rented server`<br>`"rig":"metal"` |
 | [`rented-2`](rented-2/) | The rented server crashed with two more machines on it. | [README.md](rented-2/README.md)<br>[meta.json](rented-2/b-1/judged/1-live/meta.json) | `crashes of the rented server`<br>`"rig":"metal"` |
 | [`rented-3`](rented-3/) | The release ran through crashes of the rented server. | [README.md](rented-3/README.md)<br>[meta.json](rented-3/e-1/judged/1-live/meta.json) | `crashes of the rented server`<br>`"rig":"metal"` |
+| [`rented-4`](rented-4/) | The release ran through 100 crashes of the rented server. | [README.md](rented-4/README.md)<br>[meta.json](rented-4/h-001/judged/1-live/meta.json) | `crashes of the rented server`<br>`"rig":"metal"` |
+| [`rented-5`](rented-5/) | A later build ran through ten crashes of the rented server. | [README.md](rented-5/README.md)<br>[meta.json](rented-5/n-01/judged/1-live/meta.json) | `crashes of the same rented server`<br>`"rig":"metal"` |
+| [`rented-6`](rented-6/) | The rented server crashed twice with no restart in between. | [README.md](rented-6/README.md) | `Two crashes of a rented server in a row` |
+| [`rented-7`](rented-7/) | The rented server crashed six times in a row, and twice more in the control. | [README.md](rented-7/README.md) | `Six crashes of a rented server in a row` |
 | [`rented-commit-1`](rented-commit-1/) | The rented server's Linux panicked during a database session. | [README.md](rented-commit-1/README.md) | `on the rented server` |
 | [`rented-controls-1`](rented-controls-1/) | The controls crashed the same rented server. | [README.md](rented-controls-1/README.md)<br>[meta.json](rented-controls-1/c-makers/judged/1-live/meta.json) | `same rented server`<br>`"rig":"metal"` |
 | [`rented-controls-2`](rented-controls-2/) | The controls crashed the same rented server. | [README.md](rented-controls-2/README.md)<br>[meta.json](rented-controls-2/d-makers-1/judged/1-live/meta.json) | `same rented server`<br>`"rig":"metal"` |
 | [`rented-cost-1`](rented-cost-1/) | The measurements used the same server as the rented crash tests. | [before.md](rented-cost-1/before.md)<br>[README.md](rented-cost-1/README.md) | `server-a`<br>`Nothing crashes here` |
+| [`rented-cost-2`](rented-cost-2/) | The measurements used the same server as the 100 crashes. | [before.md](rented-cost-2/before.md)<br>[README.md](rented-cost-2/README.md) | `the server of `<br>`Nothing crashes here` |
 | [`rented-traps-1`](rented-traps-1/) | Eight machines shared the rented server through four crashes. | [README.md](rented-traps-1/README.md) | `crashes of the rented server` |
 | [`rented-traps-2`](rented-traps-2/) | The rented server crashed with eight machines on the release. | [README.md](rented-traps-2/README.md) | `crash of the rented server` |
 
@@ -38,6 +43,7 @@ The last column gives exact text to find in each linked file.
 | [`first-answer`](first-answer/) | Each start used a fresh virtual server on GitHub. | [README.md](first-answer/README.md) | `GitHub's public computers` |
 | [`github-ours`](github-ours/) | The GitHub job's crash log identifies QEMU. | [README.md](github-ours/README.md)<br>[console-1.txt](github-ours/job-1/console-1.txt) | `GitHub's public computers`<br>`QEMU` |
 | [`github-plain-0.1.21`](github-plain-0.1.21/) | The GitHub control's console identifies QEMU. | [README.md](github-plain-0.1.21/README.md)<br>[console-1.txt](github-plain-0.1.21/job-2/console-1.txt) | `public computers of GitHub`<br>`QEMU` |
+| [`github-plain-0.1.24`](github-plain-0.1.24/) | The GitHub control's console identifies QEMU. | [README.md](github-plain-0.1.24/README.md)<br>[console-1.txt](github-plain-0.1.24/job-2/console-1.txt) | `public computers of GitHub`<br>`QEMU` |
 | [`nested-answers`](nested-answers/) | A virtual server ran inside a GitHub virtual computer. | [README.md](nested-answers/README.md) | `GitHub's public computers` |
 | [`silent`](silent/) | The packet trace comes from job 10 of the GitHub series. | [README.md](silent/README.md)<br>[docs/NUMBERS.md](../docs/NUMBERS.md) | `ten-github-2.txt`<br>`Ten jobs on computers of GitHub` |
 | [`silent-before`](silent-before/) | The virtual server fell silent inside a GitHub job. | [README.md](silent-before/README.md) | `GitHub's public computers` |
@@ -140,6 +146,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`plain-3`](plain-3/) | The console identifies a QEMU PC on an EPYC 4345P. | [console-1.txt](plain-3/console-1.txt) | `Hardware name: QEMU` |
 | [`plain-calm`](plain-calm/) | The index places this EPYC control on one virtual server. | [meta.json](plain-calm/meta.json)<br>[results/README.md](README.md) | `EPYC 4345P`<br>`on one virtual server` |
 | [`planted-faults`](planted-faults/) | The faults were planted in one server of a virtual cluster. | [README.md](planted-faults/README.md) | `Three virtual servers` |
+| [`points`](points/) | One computer hosted the three servers of every round. | [README.md](points/README.md) | `virtual servers on one computer` |
 | [`processors`](processors/) | The processor tests used virtual servers on an EPYC 4345P. | [README.md](processors/README.md) | `virtual test servers` |
 | [`psql-pair`](psql-pair/) | Postgres ran on a virtual server and its client ran outside. | [README.md](psql-pair/README.md) | `Each server was a virtual one` |
 | [`region-in-use`](region-in-use/) | QEMU ran four turns on an EPYC 4345P: four plays, a cluster with a plain server, the installer, and a crash with two machines. | [README.md](region-in-use/README.md) | `QEMU 8.2.2` |

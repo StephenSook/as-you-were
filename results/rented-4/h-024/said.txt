@@ -1,0 +1,5 @@
+24-restart FAIL guest_restarted  hits 1
+planted crash on server 2, metal
+24-panic PASS crash_survived silent for 2075 ms, met a request hits 1
+24-live PASS no_crash_continuous  hits 1
+judge: exit 0
