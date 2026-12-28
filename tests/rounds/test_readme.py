@@ -106,3 +106,21 @@ def test_the_table_of_the_real_server_compares_the_same_two_times():
             silences.append(said["silence_ms"])
         assert new[side] == f"{min(waits):,} to {max(waits):,} ms"
     assert old[0] == "Reset" and re.match(r"Kept, and silent for \[{:,}, {:,} and {:,} ms\]\(".format(*silences), old[1])
+
+
+def test_the_two_commands_that_count_say_which_crashes_they_count():
+    section = (ROOT / "README.md").read_text(encoding="utf-8").split("## Try it")[1].split("\n## ")[0]
+    told = dict((command, words) for words, command in re.findall(r"([^`]*(?:`[^`]+`[^`]*)*)\n```sh\n(python3 [^\n]+)\n```", section))
+    hundred, eight = "python3 results/rented-4/count.py", "python3 tests/second-count/count.py --table"
+    assert list(told) == [hundred, eight]
+    ran = {command: subprocess.run([sys.executable, "-B", *command.split()[1:]], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+           for command in told}
+    assert [run.returncode for run in ran.values()] == [0, 0]
+    assert "\nafter 100: 100 of 100 went on, " in ran[hundred].stdout and "the 100 crashes of the rented server with the release" in told[hundred]
+    rounds = re.findall(r"^\| ([bd]-[\w-]+) \|", ran[eight].stdout, re.M)
+    builds = {}
+    for name in rounds:
+        meta, = (ROOT / "results" / ("rented-2" if name[0] == "b" else "rented-controls-2") / name / "judged").glob("*-panic/meta.json")
+        builds.setdefault(json.loads(meta.read_text(encoding="utf-8"))["virtax"].split(",")[0], []).append(name)
+    assert {build: len(names) for build, names in builds.items()} == {"vx 0.1.19": 3, "vx 0.1.19+ayw.59704e324c85": 5}
+    assert "eight rounds from before the release" in told[eight] and "`59704e324c85`" in told[eight]

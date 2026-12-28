@@ -40,7 +40,7 @@ On virtual servers a small [Kubernetes](results/k3s/README.md) saw no change of 
 | a minute | The lines at the top, and [the 100 crashes of the rented server](results/rented-4/README.md) <!-- not a result: a reading time and a link --> |
 | five minutes | [How it works](#how-it-works), with [its diagram](docs/pictures/how.svg) <!-- not a result: a reading time and links --> |
 | a quarter of an hour | [How I tested](#how-it-was-tested) and [what it cannot do](docs/LIMITS.md) <!-- not a result: a reading time and links --> |
-| no server | [Count crashes of the rented server again from their packets](#try-it), on any computer with Python <!-- not a result: a link --> |
+| no server | [Count the 100 crashes of the rented server again](#try-it) from their saved files, on any computer with Python <!-- fact: rented-4-went-on-after-100 --> |
 
 ## On a real server
 
@@ -271,9 +271,15 @@ Waiting for the drive may explain the slower writes. I [didn't measure that wait
 git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./try
 ```
 
-On x86-64 Linux with KVM. If something is missing, `./try` shows one line that installs QEMU and adds you to the group `kvm`, and asks before it runs that line: `Shall I run it now? [Y/n]`. Until my build is published, `./try` says so and runs only the half with virtax alone. The count below works now. [What it does and what it needs](docs/NUMBERS.md#try-it) | [On a boxd machine](docs/NUMBERS.md#on-a-boxd-machine) | [Install on your server](docs/INSTALL.md) | [Server console](docs/pictures/README.md#console)
+On x86-64 Linux with KVM. If something is missing, `./try` shows one line that installs QEMU and adds you to the group `kvm`, and asks before it runs that line: `Shall I run it now? [Y/n]`. Until my build is published, `./try` says so and runs only the half with virtax alone. The two counts below work now. [What it does and what it needs](docs/NUMBERS.md#try-it) | [On a boxd machine](docs/NUMBERS.md#on-a-boxd-machine) | [Install on your server](docs/INSTALL.md) | [Server console](docs/pictures/README.md#console)
 
-Without a server, count [crashes of the rented one](tests/second-count/README.md) again from their saved packets, on any computer with Python 3.12:
+Without a server, count crashes again from their saved files, on any computer with Python 3.12. First the 100 crashes of the rented server with the release, out of what both judges and my other checks wrote down: <!-- not a result: what the command counts -->
+
+```sh
+python3 results/rented-4/count.py
+```
+
+Then eight rounds from before the release, with a [third count](tests/second-count/README.md) that reads the saved packets and answers itself. Three are with my build `59704e324c85`, two with that build and a part left out, and three with virtax alone: <!-- not a result: what the command counts -->
 
 ```sh
 python3 tests/second-count/count.py --table
