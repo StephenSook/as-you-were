@@ -1,0 +1,22 @@
+# The release as tests/qemu/release.sh made it from the commit 16489dd1d84fb7ed09f0051b56c1d65605829d38. SHA-256 of release.txt, and of the program raise that is installed from it
+sha256 c7f6070554bd8cdb889ce01cb47e181d21005122afca3c7043fd218cc74d132b release.txt
+sha256 dabbebe7996839c18e3fd0597824e36204a4e11da4ed6934cf0a95982f071bee raise
+# The three programs of before.md that are not in the repository. The last two are those of results/rented-7. The first has two numbers changed since then
+sha256 bb3bfec285a1da8128a6a54d16e8d7593ac8107cb0d25e744686880601e723a4 real.py
+sha256 368307d026c2681572bb8a44988a59a625c19fe82424bce5f8488c3277a6ecc8 real.sh
+sha256 222190a5460537cb9dafbda21d0b87ec8f35706979ed4487f337e79b454c14c2 servermem.py
+# What they stand on, unchanged from the commit daaf1fff1e644e2eff229c471a316bc268c02798, as in results/rented-7
+sha256 dcc43f38e0041e666a14e6c45cfb43aa90cb24fda6a942f54808e06a50750ce9 tests/chain/chain.py
+sha256 4f9f909b4bbf46c299f1f3fb911013dd9f2f30b8d0098a2b278786e96d99f158 tests/hundred/loop.py
+sha256 d717dd706566a1f2293821a371df01ba18c67a2f88666c520fbdeb2d0e63fc3c tests/hundred/machine.py
+sha256 4e00ac78d53ccd25d54061179f8ca669109c4de47650076d83e7bac8217f3c19 tests/hundred/panics.py
+sha256 8d51e74209e9d5173b3c6758d42aff6a307ccd7e8cac584207dcec005f4fafc9 tests/hundred/count.py
+sha256 2796eb076de3ec72bf297607e0b608d1453d096e205608f1e084190c1de9bd32 tests/rounds/elsewhere.py
+sha256 1e71ca41063dfbe86b85b93a9b092923c0bc58b7c717c37047a61fc73d9a09d3 tests/rounds/packets.py
+sha256 6da93971fb56fcc7783c50a62c6f6a8b9aad6c13c920b5066f7b90175e1bc7c6 tests/rounds/next/whole.py
+sha256 4ec52a01608a5a0d12f2c13a3c8e5ebf67b7dea960dec373a4b23e9b1906cdd0 tests/metal/server.sh
+sha256 6c8adf7e05438de7c2d18431393754be909e2b3dec81030f2223be7c644cfec8 tests/metal/watchdog.py
+# What makes order.txt, in this folder
+sha256 13fa9996c81f3eaa1065f6734f1cdd27645ff014898d1466fbbab3f7a51f56f4 order.py
+# The third counter: tests/hundred-count/count.py on the branch wip/hundred-third-count
+sha256 d75b104be66be58419581383e87a80e4a01f5f0f6537e083c756aba420b23854 count.py of that branch
