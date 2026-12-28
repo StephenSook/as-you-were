@@ -19,6 +19,9 @@ The server is a virtual one, the panics were ordered, and it is one run of each 
 goes wrong. The run with panics took longer. After the first panic this server had three of its four processors, as it has until it is
 restarted.
 
+A second pair of runs has a plan of its own, [`plan-2.txt`](plan-2.txt), written after this result. It is not played yet, and this pair stays
+where it is whatever comes of it.
+
 [The plan](plan.txt) was public at 11:57:24 UTC on 28 December 2026 and has not been changed since. It names what counts, and all that it
 names was played once, none of it again: the run with panics from 13:30:42, the one without from 14:16:46, and the control from 14:55:07. The
 build under the machine is 16489dd1d84f, the one that I may hand in.
@@ -117,6 +120,7 @@ in Ubuntu's own list of AppArmor profiles, `(name)`, because my checks of what g
 | File | What it is |
 | --- | --- |
 | [`plan.txt`](plan.txt), [`seed.txt`](seed.txt) | What was fixed before the first run, and the round of the beacon |
+| [`plan-2.txt`](plan-2.txt) | What is fixed for the second pair, before its first run |
 | [`tests.tsv`](tests.tsv), [`left-out.tsv`](left-out.tsv) | The tests, and those that are not among them |
 | [`crashes`](crashes), [`plain`](plain), [`control`](control) | The raw files of the three runs |
 | `viewed.txt.xz` | In each: every line that the tests said, as it came over one connection, with the clock outside and the machine's own |
