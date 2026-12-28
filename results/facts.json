@@ -2055,7 +2055,7 @@
     "n": 10,
     "run": "the commands in results/processors/README.md",
     "source_line": "results/processors/README.md:1",
-    "source_sha256": "40b14b365d3f0af5aa27c88bdc4a841ca6b97d1cbacba2f0cdbef417f9593c52",
+    "source_sha256": "1c89d8158433711ec67c18b4b5b824debd8897585e07051ae03037921490f670",
     "unit": "of the rounds: a machine with one processor went on after a panic in an interrupt",
     "value": 10,
     "worst": 10
@@ -2065,7 +2065,7 @@
     "n": 10,
     "run": "the commands in results/processors/README.md",
     "source_line": "results/processors/README.md:1",
-    "source_sha256": "40b14b365d3f0af5aa27c88bdc4a841ca6b97d1cbacba2f0cdbef417f9593c52",
+    "source_sha256": "1c89d8158433711ec67c18b4b5b824debd8897585e07051ae03037921490f670",
     "unit": "%",
     "value": 26,
     "worst": 26
@@ -2115,7 +2115,7 @@
     "n": 30,
     "run": "the commands in results/processors/README.md",
     "source_line": "results/processors/README.md:1",
-    "source_sha256": "40b14b365d3f0af5aa27c88bdc4a841ca6b97d1cbacba2f0cdbef417f9593c52",
+    "source_sha256": "1c89d8158433711ec67c18b4b5b824debd8897585e07051ae03037921490f670",
     "unit": "of the rounds: a machine with one processor went on, crashed at one of 15 places in KVM",
     "value": 30,
     "worst": 30
@@ -2125,7 +2125,7 @@
     "n": 30,
     "run": "the commands in results/processors/README.md",
     "source_line": "results/processors/README.md:1",
-    "source_sha256": "40b14b365d3f0af5aa27c88bdc4a841ca6b97d1cbacba2f0cdbef417f9593c52",
+    "source_sha256": "1c89d8158433711ec67c18b4b5b824debd8897585e07051ae03037921490f670",
     "unit": "%",
     "value": 9.5,
     "worst": 78
@@ -2135,7 +2135,7 @@
     "n": 30,
     "run": "the commands in results/processors/README.md",
     "source_line": "results/processors/README.md:1",
-    "source_sha256": "40b14b365d3f0af5aa27c88bdc4a841ca6b97d1cbacba2f0cdbef417f9593c52",
+    "source_sha256": "1c89d8158433711ec67c18b4b5b824debd8897585e07051ae03037921490f670",
     "unit": "of the rounds: a machine with two processors went on, crashed at one of 15 places in KVM",
     "value": 29,
     "worst": 29
@@ -2225,7 +2225,7 @@
     "n": 10,
     "run": "the commands in results/processors/README.md",
     "source_line": "results/processors/README.md:1",
-    "source_sha256": "b6c594bac62fa003efbb0c61697cf2e4a1fae1391ceda256614197845314d2ad",
+    "source_sha256": "83dc4d03da447139e20e557b3c92b6a932eb86b3b7e504a2f14c1d08fbd04349",
     "unit": "of the rounds: a machine with two processors went on, crashed while KVM took the timer's interrupt",
     "value": 10,
     "worst": 10
@@ -2235,7 +2235,7 @@
     "n": 10,
     "run": "the commands in results/processors/README.md",
     "source_line": "results/processors/README.md:1",
-    "source_sha256": "b6c594bac62fa003efbb0c61697cf2e4a1fae1391ceda256614197845314d2ad",
+    "source_sha256": "83dc4d03da447139e20e557b3c92b6a932eb86b3b7e504a2f14c1d08fbd04349",
     "unit": "%",
     "value": 26,
     "worst": 26
@@ -5186,6 +5186,46 @@
     "run": "./try plain --yes, in run 51802523340",
     "source_line": "results/github-plain-0.1.21/counted.txt:21",
     "source_sha256": "cfe10daf17219c6ccd96b33ac8873ca9617e9ef83129122d87aeb771cc4e3d18",
+    "unit": "of these crashes, after which the machine that was started anew gave no answer at the last look",
+    "value": 1,
+    "worst": 1
+  },
+  "plain-0.1.24-lost": {
+    "commit": "f65b884c61397b57495eda07dd6d9a6d8b8d2722",
+    "n": 4,
+    "run": "./try plain --yes, in run 52190265073",
+    "source_line": "results/github-plain-0.1.24/counted.txt:18",
+    "source_sha256": "0c6b009cf20d91169f272b0a596a523a1b553b0e21c6072eb18d4fe60828be17",
+    "unit": "crashes planted with virtax v0.1.24 alone on public computers of GitHub and judged, in which the connection was reset or fell silent, the machine started anew and the value in its memory was gone",
+    "value": 4,
+    "worst": 4
+  },
+  "plain-0.1.24-not-judged": {
+    "commit": "f65b884c61397b57495eda07dd6d9a6d8b8d2722",
+    "n": 4,
+    "run": "./try plain --yes, in run 52190265073",
+    "source_line": "results/github-plain-0.1.24/counted.txt:20",
+    "source_sha256": "0c6b009cf20d91169f272b0a596a523a1b553b0e21c6072eb18d4fe60828be17",
+    "unit": "rounds with virtax v0.1.24 alone on public computers of GitHub that ended without a verdict",
+    "value": 0,
+    "worst": 0
+  },
+  "plain-0.1.24-not-played": {
+    "commit": "f65b884c61397b57495eda07dd6d9a6d8b8d2722",
+    "n": 8,
+    "run": "./try plain --yes, in run 52190265073",
+    "source_line": "results/github-plain-0.1.24/counted.txt:21",
+    "source_sha256": "0c6b009cf20d91169f272b0a596a523a1b553b0e21c6072eb18d4fe60828be17",
+    "unit": "public computers of GitHub with a processor by Intel, on which no round was played",
+    "value": 4,
+    "worst": 4
+  },
+  "plain-0.1.24-silent-later": {
+    "commit": "f65b884c61397b57495eda07dd6d9a6d8b8d2722",
+    "n": 4,
+    "run": "./try plain --yes, in run 52190265073",
+    "source_line": "results/github-plain-0.1.24/counted.txt:19",
+    "source_sha256": "0c6b009cf20d91169f272b0a596a523a1b553b0e21c6072eb18d4fe60828be17",
     "unit": "of these crashes, after which the machine that was started anew gave no answer at the last look",
     "value": 1,
     "worst": 1

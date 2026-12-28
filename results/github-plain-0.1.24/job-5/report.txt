@@ -1,0 +1,34 @@
+One round of ./try
+
+What ran
+  at             2026-12-27T23:58:16Z
+  as-you-were    commit f65b884c61397b57495eda07dd6d9a6d8b8d2722, tree 1dd1257ac32f83574da7774967e8da6eeeeca90c
+  virtax         vx 0.1.24, built from f7e1cdbd367136525934cd8ce0f84f4637a5a61b.
+  server         Linux 7.0.0-56-generic, processor AMD EPYC 7763 64-Core Processor
+
+What it was made from (SHA-256)
+  29dda03f48198d71525cc4a9a585e73969b53d06bcf81647e969c32c4aaee023  base-eb10fe4b529f.qcow2: Ubuntu 24.04 with Linux 7.0
+  8d5656ae2cd37a436a24489f6905622d074a1a2f1223794c9302e414dd80ffc2  manifest.json
+  d972217704cb627d0f0c0d205da4306bb2e5fa1723cf585cd755222871680f58  virtax-guest-x86_64.tar.gz
+  a9e479786e5a53ede9e2e9137ca2cf190d7075a10eb3d670bc06a244f38d9811  virtax-host-dkms_0.1.24_all.deb
+  e792cdbfb2a5cbf0a87d555f7ec4acbb6aad9674833d31645139b2cf255b6869  virtax-install-linux-x86_64
+  63c866da0b1839e0a2a924684946e8fcd806a34277499aac24d5a322604a0066  virtax-server-linux-x86_64.tar.gz
+  05fdf7aad30fafabc3bdc99225cc499ef70ccabeae3902bc1d45b9889ad51610  vx-linux-x86_64.tar.gz
+
+What came out
+  SILENT: none of 48 new connections to the machine was answered any more from 233 s to 265 s after the crash
+    plain virtax v0.1.24: connection silent, boot id different, value gone
+    try-20261227T234741Z: over the open connection the machine answered 250 questions before the crash was ordered and 4 after it until the server's Linux had stopped; the server has started anew; a new connection was answered 162.3 s after the order, and there the machine counts from 1 (it had been at 255); the old connection got no answer for 125 s after the new Linux had answered a new connection. Its last question had arrived before the crash, so it is not sent again, and the caller learns nothing
+  1 rounds with virtax v0.1.24: 0 lost everything, 0 did not, 1 silent later
+
+What was counted (SHA-256)
+  ce95d079df1776a43ded0fb21b4b722c6667aecd0f7631c4816a250dbc9f63c4  after.jsonl
+  e53daec76a291ea9c67f372bc05570c481342ce4f84c2ece7e82300c819c0540  caller.jsonl
+  191af797f629e1be91adf280dd394cdbe36636e48647b0fe13d7e9c91e03c82c  deaf.jsonl
+  38414ed9d3369defbb3179599fab3ddba760f0f0d53660632823f0cc8abecd83  start.jsonl
+  65c7cdcdcdbea19fb4ce1727e042002c798a2adf54b84eb0be810f640e308a4d  console-1.txt
+  e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  faults.txt
+  1e12522a613e8b268872f23962fdebf7e817d9bd49ac23d91caa22bf56c42824  meta.json
+
+How to count it again, on any computer with Python
+  ./try check /home/runner/work/_temp/new/state/try-20261227T234741Z

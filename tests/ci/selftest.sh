@@ -3,7 +3,46 @@
 # selftest.sh <group> runs one group, and "selftest.sh site <fault>" one fault of that group; without a word those that need only git, python and shellcheck
 # run side by side. The groups rust, zig, module and headers need tools that not every machine has, and
 # are run by their jobs.
+# Everything that a run makes, and everything that its steps make with mktemp, is in one folder below $TMPDIR or /tmp. It goes when the
+# run ends, also when somebody stops the run.
 set -euo pipefail
+if [ "${1:-}" != --in ]; then
+  # This process does nothing but wait and then put away, because a shell that runs a step hears a signal only after the step.
+  work='' run=''
+  # shellcheck disable=SC2329 # the trap calls it
+  put_away() {
+    trap '' INT TERM HUP
+    if [ -n "$run" ]; then
+      kill -TERM -- "-$run" 2> /dev/null || true # ignored: as a rule all of it is over
+      for _ in $(seq 50); do
+        kill -0 -- "-$run" 2> /dev/null || break
+        sleep 0.1
+      done
+      kill -KILL -- "-$run" 2> /dev/null || true # ignored: the same
+    fi
+    [ -n "$work" ] || return 0
+    rm -rf -- "$work" 2> /dev/null && return
+    # Go keeps the modules that it loaded in folders where nothing can be removed.
+    chmod -R u+rwx "$work" || true # ignored: rm says what stays
+    rm -rf -- "$work"
+  }
+  trap put_away EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM HUP
+  work=$(mktemp -d)
+  # In a group of its own, so that it can be ended with all that it started.
+  set -m
+  bash "$0" --in "$work" "$@" < /dev/null &
+  run=$!
+  set +m
+  rc=0
+  wait "$run" || rc=$?
+  exit "$rc"
+fi
+work=$2
+shift 2
+mkdir "$work/tmp"
+export TMPDIR=$work/tmp
 if [ $# = 0 ]; then
   pids=()
   for g in text history secrets papers claims merge; do
@@ -15,7 +54,6 @@ if [ $# = 0 ]; then
 fi
 group=$1
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-work=$(mktemp -d)
 ran=0
 bad=0
 
@@ -34,14 +72,14 @@ fresh() { # a small clean repository with this project's checks in it
   git -C "$repo" commit -qm 'Start'
 }
 
-want() { # want <0|1> <text that must be in the output, or -> <name> <command...>
+want() { # want <exit code> <text that must be in the output, or -> <name> <command...>
   local code=$1 text=$2 name=$3 rc=0 out
   shift 3
   out=$("$@" 2>&1) || rc=$?
   ran=$((ran + 1))
   if [ "$code" = 0 ] && [ "$rc" = 0 ] && { [ "$text" = - ] || grep -qF -- "$text" <<< "$out"; }; then
     echo "ok   $name (control)"
-  elif [ "$code" = 1 ] && [ "$rc" = 1 ] && grep -qF -- "$text" <<< "$out"; then
+  elif [ "$code" != 0 ] && [ "$rc" = "$code" ] && grep -qF -- "$text" <<< "$out"; then
     echo "ok   $name"
   else
     bad=$((bad + 1))
@@ -929,16 +967,173 @@ site_none() {
   want 1 'there is no test' 'site: an empty list of tests' bash "$run" "$at"
 }
 
+# What parts wrote for GitHub, as it hands it on to the last job.
+said_in() { jq -Rn '[inputs | capture("^(?<key>[^=]+)=(?<value>.*)")] | from_entries' "$1"; }
+
 site_count() { # what the job says that waits for all parts. It needs no page and no browser
-  local said='{"tests-1": "3 of 10", "tests-2": "3 of 10", "tests-3": "3 of 10", "tests-4": "1 of 10", "number": "found", "types": "found", "skipped": "found", "none": "found"}'
-  whole() { env RESULT="$1" SAID="$(jq "$2" <<< "$said")" bash "$run" whole; }
-  want 0 '8 parts, 10 of 10 tests' 'site: every part said what it did' whole success .
+  local at="$work/site-count" list other said='' part n
+  list=$(printf planted | sha256sum | cut -c1-64) other=$(printf other | sha256sum | cut -c1-64)
+  for part in 'tests-1 1-2' 'tests-2 3-4' 'tests-3 5-6' 'tests-4 7,8' 'tests-5 9' 'tests-6 10'; do
+    said+="${part% *}=$list 10 ${part#* }"$'\n'
+  done
+  said=$(said_in <(printf '%snumber=found\ntypes=found\nskipped=found\nnone=found\n' "$said"))
+  whole() { env RESULT="$1" SAID="$(jq --arg list "$list" --arg other "$other" "$2" <<< "$said")" bash "$run" whole; }
+  want 0 '10 parts, 10 of 10 tests' 'site: every part said what it did' whole success .
   want 1 "ended with 'failure'" 'site: a part that went red' whole failure .
   want 1 'the part tests-3 did not say' 'site: a part with tests that is missing' whole success 'del(.["tests-3"])'
   want 1 'the part skipped did not say' 'site: a planted fault that is missing' whole success 'del(.skipped)'
-  want 1 'the parts ran 9 tests of 10' 'site: a test that is in no part' whole success '.["tests-1"] = "2 of 10"'
-  want 1 'do not agree' 'site: parts of two lists of tests' whole success '.["tests-2"] = "3 of 11"'
-  want 1 'no part called tests-5' 'site: a part that is not in the list' bash "$run" part tests-5
+  # shellcheck disable=SC2016 # jq reads them
+  {
+    want 1 '9 of 10 tests ran' 'site: a test that is in no part' whole success '.["tests-1"] = $list + " 10 1"'
+    want 1 'ran in tests-5 and in tests-6' 'site: as many tests as there are, but one of them twice' whole success '.["tests-6"] = $list + " 10 9"'
+    want 1 'the part tests-6 did not say' 'site: a part that ran no test' whole success '.["tests-6"] = $list + " 10 "'
+    want 1 'do not agree' 'site: parts of two lists of tests' whole success '.["tests-2"] = $other + " 10 3-4"'
+  }
+  want 1 'no part called tests-7' 'site: a part that is not in the list' bash "$run" part tests-7
+
+  # Which part has which test files. Only their names count here.
+  mkdir -p "$at/site/tests"
+  cp "$here"/../../site/tests/*.ts "$at/site/tests/"
+  same() { diff <(bash "$run" shares "$at" | cut -d' ' -f2 | sort) <(cd "$at/site" && printf '%s\n' tests/*.spec.ts tests/*.test.ts | sort); }
+  want 0 - 'site: each test file is in one part' same
+  touch "$at/site/tests/planted.spec.ts"
+  want 0 'tests-6 tests/planted.spec.ts' 'site: a new test file has a part without a word about it' bash "$run" shares "$at"
+
+  # The whole way with a Playwright that is played: each file is one test. It takes its words as Playwright does.
+  mkdir -p "$at/tests/ci" "$at/bin"
+  cp "$run" "$at/tests/ci/site.sh"
+  cp "$here/which.py" "$at/tests/ci/"
+  touch "$at/site/package-lock.json" "$at/site/tests/folder+.spec.ts" "$at/site/tests/Folder.spec.ts"
+  printf '#!/bin/sh\necho v22.0.0\n' > "$at/bin/node"
+  cat > "$at/bin/npx" << 'EOF'
+#!/usr/bin/env python3
+import json, os, pathlib, re, sys, time
+words, played = sys.argv[1:], os.environ.get("PLAYED", "")
+if "test" not in words:
+    sys.exit()
+listing, words = "--list" in words, [w for w in words[words.index("test") + 1:] if not w.startswith("-")]
+def takes(word, file):
+    exact = re.fullmatch("/(.*)/", word)
+    return re.search(exact[1] if exact else word, os.path.abspath(file), 0 if exact else re.I)
+files = [str(p) for p in sorted(pathlib.Path("tests").glob("*.ts")) if re.search(r"\.(spec|test)\.ts$", p.name)]
+files = [f for f in files if not words or any(takes(w, f) for w in words)]
+def spec(file, project):
+    how = "skipped" if played == "skipped" and project == "chromium" else "passed"
+    test = dict(projectName=project, status="skipped" if listing or how == "skipped" else "expected", results=[] if listing else [dict(status=how)])
+    return dict(title="planted", file=file, line=1, column=1, tests=[test])
+if played == "endless" and not listing:
+    print("what is wanted", flush=True)
+    time.sleep(300)
+specs = [spec(f[6:], "chromium") for f in files if listing or played != "none"]
+told = json.dumps(dict(errors=[], suites=[dict(title="", specs=[spec("build.setup.ts", "build"), *specs])]))
+if listing:
+    print(told)
+elif played != "silent":
+    pathlib.Path(os.environ["PLAYWRIGHT_JSON_OUTPUT_FILE"]).write_text(told)
+EOF
+  cp "$at/bin/npx" "$at/bin/npm"
+  chmod +x "$at/bin/node" "$at/bin/npx" "$at/bin/npm"
+  play() { env -u AYW_ALOUD PATH="$at/bin:$PATH" PLAYED="$1" "${@:2}"; } # play <what goes wrong> <command>...
+  each() { # each part of the tests, and then the last job
+    : > "$at/said"
+    for n in $(seq 6); do play '' env GITHUB_OUTPUT="$at/said" bash "$at/tests/ci/site.sh" part "tests-$n" || return; done
+    printf 'number=found\ntypes=found\nskipped=found\nnone=found\n' >> "$at/said"
+    env RESULT=success SAID="$(said_in "$at/said")" bash "$at/tests/ci/site.sh" whole
+  }
+  n=$(find "$at/site/tests" -name '*.spec.ts' -o -name '*.test.ts' | wc -l)
+  want 0 "10 parts, $n of $n tests" 'site: names that mean more than one file to Playwright' each
+  want 1 'a test was skipped' 'site: a part whose tests were all skipped' play skipped bash "$at/tests/ci/site.sh" part tests-1
+  want 1 'a test did not run' 'site: a part that ran none of its tests' play none bash "$at/tests/ci/site.sh" part tests-1
+  want 1 'without a word' 'site: tests that end well and do not say what ran' play silent bash "$at/tests/ci/site.sh" part tests-1
+  # 124 and not 1: a planted fault that is found ends with 1, and this one is not found.
+  want 124 'what is wanted' 'site: tests that say what is wanted, and then never end' play endless env AYW_MOST=5 bash "$at/tests/ci/site.sh" only corner
+
+  rm "$at/site/tests/corner.spec.ts"
+  want 1 'names tests/corner.spec.ts, and there is no such file' 'site: a part that names a file that is gone' bash "$run" shares "$at"
+  touch "$at/site/tests/corner.spec.ts"
+  while read -r part n; do [ "$part" != tests-6 ] || rm "$at/site/$n"; done <<< "$(bash "$run" shares "$at")"
+  want 1 'the part tests-6 has no test file' 'site: a part without a file' bash "$run" shares "$at"
+
+  # A step that never ends says so by itself, on the way that is not kept back.
+  # shellcheck disable=SC2016 # the inner shell reads them
+  aloud() { bash -c 'AYW_ALOUD=8 bash "$0" step "$@" 8>&1 > /dev/null 2>&1' "$run" "$@"; }
+  want 124 'planted: NO END after 1 s' 'site: a step that never ends' aloud 1 planted sleep 300
+  # Not in how many seconds: a second can end while it runs.
+  want 0 ' s, exit 0' 'site: a step that ends' aloud 20 planted true
+}
+
+left_group() { # what a run of selftest.sh leaves behind
+  fresh left
+  # Its first step makes a folder that cannot be emptied, says where, and does not end.
+  # shellcheck disable=SC2016 # the dollar signs belong to the planted step
+  printf 'made=$(mktemp -d)\ntouch "$made/file"\nchmod a-w "$made"\necho "$$ $made" > "$BEGAN"\nexec sleep 60\n' > "$repo/tests/ci/text.sh"
+  left() { # left <signal, or - for none> <run|shell>: who gets it, the run as a whole or the shell in it that does the steps
+    local at="$work/left-$1-$2" began="$work/began-$1-$2" whole to step='' made='' found
+    mkdir "$at"
+    set -m
+    env TMPDIR="$at" BEGAN="$began" bash "$repo/tests/ci/selftest.sh" "$([ "$1" = - ] && echo unknown || echo text)" > "$work/said" 2>&1 &
+    whole=$!
+    set +m
+    if [ "$1" != - ]; then
+      for _ in $(seq 300); do [ ! -s "$began" ] || break; sleep 0.1; done
+      read -r step made < "$began"
+      [[ $made = "$at"/* ]] || { echo "TMPDIR was not honoured: $made"; return 1; }
+      to=$whole
+      [ "$2" = run ] || to=$(pgrep -P "$whole" | head -1)
+      kill -s "$1" "$to"
+    fi
+    for _ in $(seq 150); do kill -0 "$whole" 2> /dev/null || break; sleep 0.1; done
+    found=$(find "$at" -mindepth 1 | head -3)
+    [ -z "$step" ] || ! kill -0 "$step" 2> /dev/null || found+=" and the step, which still runs"
+    kill -KILL -- "-$whole" 2> /dev/null || true # ignored: it is over, as it should be
+    [ -z "$found" ] || { echo "left: $found"; return 1; }
+    echo 'nothing is left'
+  }
+  want 0 'nothing is left' 'left: a run that ends by itself' left - run
+  want 0 'nothing is left' 'left: a run that is told to end in the middle of a step' left TERM run
+  want 0 'nothing is left' 'left: a run that a person stops at the keyboard' left INT run
+  want 0 'nothing is left' 'left: a run whose terminal is gone' left HUP run
+  want 0 'nothing is left' 'left: a run whose steps are killed' left KILL shell
+}
+
+witness_group() { # the parts of the witness, with tests that do nothing
+  local at="$work/witness" file n
+  mkdir -p "$at/tests/ci" "$at/bin" "$at/tests/rounds/test_archive"
+  cp "$here/witness.sh" "$here/which.py" "$here/pytest_told.py" "$at/tests/ci/"
+  for file in "$here"/../rounds/test_*.py; do printf 'def test_it():\n    pass\n' > "$at/tests/rounds/${file##*/}"; done
+  # The pattern test_[a-d]*.py means this file too when pytest reads it, but not when bash does.
+  printf 'def test_it():\n    pass\n' > "$at/tests/rounds/test_archive/test_extra.py"
+  for file in pictures second-count k3s-count hundred commit qemu; do
+    mkdir "$at/tests/$file"
+    printf 'def test_it():\n    pass\n' > "$at/tests/$file/test_in_$file.py"
+  done
+  # shellcheck disable=SC2016 # the dollar signs belong to the planted program
+  printf '#!/bin/sh\n[ "$1" = apt-get ] || exec "$@"\n' > "$at/bin/sudo"
+  chmod +x "$at/bin/sudo"
+  part() { env PATH="$at/bin:$PATH" GITHUB_OUTPUT="$at/said" bash "$at/tests/ci/witness.sh" part "$1"; }
+  whole() { env RESULT="$1" SAID="$(said_in "$at/said" | jq "$2")" bash "$at/tests/ci/witness.sh" whole; }
+  each() {
+    : > "$at/said"
+    for file in $(bash "$at/tests/ci/witness.sh" parts); do part "$file" || return; done
+    whole success .
+  }
+  n=$(find "$at/tests" -name 'test_*.py' | wc -l)
+  want 0 "5 parts, $n of $n tests" 'witness: each test is in one part, also one in a folder below' each
+  want 1 "ended with 'failure'" 'witness: a part that went red' whole failure .
+  want 1 'the part rest did not say' 'witness: a part that is missing' whole success 'del(.rest)'
+  want 1 'ran in crash and in plain' 'witness: a part that ran the tests of another one' whole success '.plain = .crash'
+  want 1 'no part called some' 'witness: a part that is not in the list' part some
+
+  printf 'import pytest\npytestmark = pytest.mark.skip\ndef test_it():\n    pass\n' > "$at/tests/commit/test_in_commit.py"
+  want 1 'a test was skipped: tests/commit/test_in_commit.py::test_it' 'witness: a folder whose tests were all skipped' part rest
+  printf 'import pytest\ndef test_it():\n    pass\ndef test_other():\n    pytest.skip()\n' > "$at/tests/rounds/test_row.py"
+  want 1 'a test was skipped: tests/rounds/test_row.py::test_other' 'witness: one skipped test among others that passed' part crash
+  printf 'def test_it():\n    assert not "planted"\n' > "$at/tests/rounds/test_row.py"
+  want 1 'pytest ended with 1' 'witness: a test that fails' part crash
+  : > "$at/tests/hundred/test_in_hundred.py"
+  want 1 'the tests of rest cannot be listed' 'witness: a folder without a test' part rest
+  rm "$at/tests/rounds/test_row.py"
+  want 1 'there is no tests/rounds/test_row.py' 'witness: a part that names a file that is gone' part plain
 }
 
 suite_crate() { # suite_crate <folder> <package> <text of lib.rs>
@@ -999,6 +1194,9 @@ workflow_group() {
   # shellcheck disable=SC2016 # the dollar sign belongs to the planted workflow
   sed -i '/^  rust:/,/^  suite:/ s/persist-credentials: false/&\n          ref: ${{ env.COMMIT }}/' "$repo/.github/workflows/ci.yml"
   want 1 'job rust takes the tip' 'workflow: a build job that leaves main out' check
+  wf facts
+  sed -i 's|^      - run: bash tests/ci/history.sh$|&\n      - run: jq -r .planted.commit results/facts.json|' "$repo/.github/workflows/ci.yml"
+  want 1 'job history reads facts.json of the tip' 'workflow: a check of the facts that leaves main out' check
   wf other
   printf 'on:\n  pull_request:\n' > "$repo/.github/workflows/more.yml"
   want 1 'runs on every pull request' 'workflow: a second workflow that the list cannot cover' check
@@ -1750,9 +1948,9 @@ suite_group() {
 
   # Each job has a list of its own, and each is held against the script that the job runs.
   local job
-  for job in suite witness; do
+  for job in suite witness site; do
     want 0 - "$job: the workflow runs every part" test \
-      "$(sed -n "/^  $job:\$/,/^  [a-z]/s/^ *part: \[\(.*\)\]/\1/p" "$here/../../.github/workflows/ci.yml" | tr -d ' ' | tr ',' ' ')" \
+      "$(sed -n "/^  $job\(-part\)\{0,1\}:\$/,/^  [a-z]/s/^ *part: \[\(.*\)\]/\1/p" "$here/../../.github/workflows/ci.yml" | tr -d ' ' | tr ',' ' ')" \
       = "$(bash "$here/$job.sh" parts | tr '\n' ' ' | sed 's/ $//')"
   done
 
@@ -1940,11 +2138,14 @@ case $group in
       echo 'site: no site/ folder here yet, so there is nothing to plant'
       exit 0
     fi
+    # What is under test is kept back until its end. A step of it that begins or never ends is told at once, by this way.
+    exec 9>&2
+    export AYW_ALOUD=9
     at='' run="$here/site.sh"
     case ${2:-} in
-      '') planned=11; for fault in number types skipped none count; do "site_$fault"; done ;;
+      '') planned=24; for fault in number types skipped none count; do "site_$fault"; done ;;
       number | types | skipped | none) planned=1; "site_$2" ;;
-      count) planned=7; site_count ;;
+      count) planned=20; site_count ;;
       *) echo "the group site has no fault called $2"; exit 1 ;;
     esac
     ;;
@@ -1957,11 +2158,19 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=92
+    planned=93
     suite_group
     ;;
+  left)
+    planned=5
+    left_group
+    ;;
+  witness)
+    planned=10
+    witness_group
+    ;;
   workflow)
-    planned=8
+    planned=9
     workflow_group
     ;;
   chance)

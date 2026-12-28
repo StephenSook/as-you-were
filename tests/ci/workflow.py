@@ -4,6 +4,7 @@
 #            a matrix on its own, and nothing else.
 #   commit   a job that builds or tests takes what GitHub would merge (no "ref:" for its checkout). Only
 #            the jobs that read the commits of the branch take the branch's own tip.
+#   facts    results/facts.json is read where main is in it: a branch can hold other facts than what GitHub would merge.
 #   others   another workflow is left alone when no merge waits for all of it: it runs on no pull request and
 #            no push to main, or only for its own paths (merge-ok.sh refuses its red checks when it ran).
 # It reads the few shapes that ci.yml uses and refuses any other, so that nothing is passed over.
@@ -70,6 +71,8 @@ for key, body in jobs.items():
         names.append(name)
     if key not in HISTORY and re.search(r'^\s+ref:', text, re.M):
         bad.append(f'workflow: job {key} takes the tip of the branch, not what would be merged')
+    if key in HISTORY and 'facts.json' in text:
+        bad.append(f'workflow: job {key} reads facts.json of the tip of the branch, not of what would be merged')
 
 listed = [l.strip() for l in Path('tests/ci/jobs.txt').read_text(encoding='utf-8').splitlines()]
 listed = [l for l in listed if l and not l.startswith('#')]
