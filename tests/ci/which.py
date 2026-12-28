@@ -7,15 +7,19 @@ which.py share <every> <listed> <ran>     Such lines of three kinds: every test 
                                           them passed here, by their places in the sorted list
 which.py whole <said> <part>...           <said> is the JSON object with what the parts told. Is each test in exactly one of them?
 
+$AYW_WHAT is what the messages call one of them, when it is no test: secrets.sh compares the commits that it read.
+
 A test that does not pass ends this with 1, also when it was only skipped. tests/ci/pytest_told.py writes the same lines for pytest."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import sys
 
 # What the page has to be built with first. Each part runs these, so they are in no list, but they have to pass.
 FIRST = re.compile(r"\S+ \S+\.setup\.ts:")
+WHAT = os.environ.get("AYW_WHAT") or "test"
 ENDED = dict(failed="failed", skipped="was skipped", flaky="was flaky", listed="did not run", xfailed="failed as expected", xpassed="passed against expectation")
 
 
@@ -74,11 +78,11 @@ def places(numbers):
 def share(every, listed, ran):
     every, listed, ran = sorted(rows(every)), rows(listed), rows(ran, ran=True)
     if not listed:
-        sys.exit("there is no test")
+        sys.exit(f"there is no {WHAT}")
     for name, how in ran.items():
         if how != "passed":
-            sys.exit(f"a test {ENDED.get(how, how)}: {name}")
-    for one, other, why in ((listed, ran, "a test did not run"), (ran, listed, "a test ran that was not listed"), (ran, every, "a test is not in the whole list")):
+            sys.exit(f"a {WHAT} {ENDED.get(how, how)}: {name}")
+    for one, other, why in ((listed, ran, f"a {WHAT} did not run"), (ran, listed, f"a {WHAT} ran that was not listed"), (ran, every, f"a {WHAT} is not in the whole list")):
         if gone := sorted(set(one) - set(other)):
             sys.exit(f"{why}: {gone[0]}")
     digest = hashlib.sha256("\n".join(every).encode()).hexdigest()
@@ -90,22 +94,22 @@ def whole(said, parts):
     for part in parts:
         told = re.fullmatch(r"([0-9a-f]{64}) (\d+) (\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*)", str(said.get(part, "")))
         if not told:
-            sys.exit(f"the part {part} did not say which tests it ran: '{said.get(part, '')}'")
+            sys.exit(f"the part {part} did not say which {WHAT}s it ran: '{said.get(part, '')}'")
         lists.add(told.groups()[:2])
         for run in told[3].split(","):
             first, _, last = run.partition("-")
             if int(last or first) < int(first):
-                sys.exit(f"the part {part} did not say which tests it ran: '{run}'")
+                sys.exit(f"the part {part} did not say which {WHAT}s it ran: '{run}'")
             for n in range(int(first), int(last or first) + 1):
                 where.setdefault(n, []).append(part)
     if len(lists) != 1:
-        sys.exit("the parts do not agree which tests there are")
+        sys.exit(f"the parts do not agree which {WHAT}s there are")
     count = int(lists.pop()[1])
     if twice := [n for n in sorted(where) if len(where[n]) > 1]:
-        sys.exit(f"the test at place {twice[0]} of the sorted list ran in {' and in '.join(where[twice[0]])}")
+        sys.exit(f"the {WHAT} at place {twice[0]} of the sorted list ran in {' and in '.join(where[twice[0]])}")
     if other := sorted(set(range(1, count + 1)) ^ set(where)):
-        sys.exit(f"{len(set(range(1, count + 1)) & set(where))} of {count} tests ran. At place {other[0]} of the sorted list is one that is in no part")
-    print(f"{len(where)} of {count} tests")
+        sys.exit(f"{len(set(range(1, count + 1)) & set(where))} of {count} {WHAT}s ran. At place {other[0]} of the sorted list is one that is in no part")
+    print(f"{len(where)} of {count} {WHAT}s")
 
 
 if __name__ == "__main__":
