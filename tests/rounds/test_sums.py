@@ -59,7 +59,7 @@ def faults(results, not_here=frozenset(), changed=frozenset()):
 
 def test_every_list_fits_its_folder():
     lists = len(list(RESULTS.rglob("SHA256SUMS")))
-    said, looked = faults(RESULTS, NOT_HERE, CHANGED)
+    said, looked = faults(RESULTS, NOT_HERE, CHANGED.keys())
     assert said == [], "\n".join(said)
     assert lists >= LISTS and looked >= FILES
 
