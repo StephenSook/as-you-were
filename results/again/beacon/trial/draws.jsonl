@@ -1,0 +1,2 @@
+{"crash": 1, "named": 1798405458.743, "due": 1798405470, "pause": 28, "processor": 2, "round": 35200702, "signature": "8667f8d10138b933419eb727a5978f259f9494fda66711dfd302c8db6cc287fe469ad487aa22fc0bed89efaf90aa638b", "before": 425, "missed": 0, "came": 1798405470.279}
+{"crash": 2, "named": 1798405515.115, "due": 1798405527, "pause": 5, "processor": 1, "round": 35200721, "signature": "a398da057f5ecf4ad1ef1eb41d41ff5c2e98c3e4508de96041a60ed958dd5334bba3176441764f1abdac5e720f7a1080", "before": 425, "missed": 0, "came": 1798405527.241}

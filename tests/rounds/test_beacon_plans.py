@@ -2,9 +2,13 @@
 """The plans of the rows whose moments a public beacon picks (results/again/beacon): are they the ones that the page names, and do they say
 what the program does?"""
 import hashlib
+import json
+import lzma
 from pathlib import Path
 import re
+import subprocess
 import sys
+import time
 
 import pytest
 
@@ -55,3 +59,70 @@ def test_the_beacons_program_is_the_one_that_is_listed():
     listed = dict(line.split("  ", 1)[::-1] for line in (PAGE / "programs.txt").read_text().splitlines())
     for name in ("tests/chain/beacon.py", "tests/chain/chain.py", "tests/chain/chain.sh"):
         assert listed[name] == hashlib.sha256((ROOT / name).read_bytes()).hexdigest(), name
+
+
+SAID = " ".join((PAGE / "README.md").read_text().split())
+# The program for the tables. A later join gave it another name.
+TABLES = next(name for name in ("tests/chain/row_page.py", "tests/chain/page.py") if (ROOT / name).exists())
+
+
+def rows(folder, name="rounds.jsonl"):
+    return [json.loads(line) for line in (folder / name).read_text().splitlines()]
+
+
+def test_the_ten_kept_to_every_limit_of_their_plan():
+    ten, text = rows(PAGE / "ten"), TEXTS["third-ten-plan-2.txt"]
+    assert "each crash: silent at most 4.3 s, protected again within 13 s" in text and "at most 481 MiB after the first crash, at most 257 after each later one" in text
+    silent, protected = [max(one["silent_ms"], one["listener_silent_ms"]) for one in ten], [one["after_panic_ms"]["protected"] for one in ten]
+    assert len(ten) == 10 and max(silent) <= 4300 and max(protected) <= 13000 and ten[0]["away_mib"] <= 481 and max(one["away_mib"] for one in ten[1:]) <= 257
+    assert all(not one["wrong"] and all(piece["why"] for piece in one["left"]) for one in ten) and not (PAGE / "ten/stopped.txt").exists()
+    assert silent.index(max(silent)) == protected.index(max(protected)) == 0
+    assert f"at most {max(silent):,} ms, at crash 1" in SAID and f"at most {max(protected) / 1000:.1f} s, at crash 1" in SAID
+    assert f"| {ten[0]['away_mib']:.0f}, then {max(one['away_mib'] for one in ten[1:]):.0f} |" in SAID
+
+
+def test_three_programs_say_the_same_of_the_ten_the_control_and_the_trial():
+    for name, third in (("ten", "HELD through 10"), ("trial", "HELD through 2"), ("control", "LOST panic 2,")):
+        word = "LOST" if name == "control" else "HELD"
+        own = (PAGE / name / "own-count.txt").read_text()
+        assert re.findall(r"^(?:asks|listens): (HELD|LOST)", own, re.M) == [word] * 2 and (PAGE / name / "second-count.txt").read_text().splitlines()[-1] == word
+        assert any(line.startswith(third) for line in lzma.open(PAGE / name / "third-count.txt.xz", "rt").read().strip().splitlines()[-2:]), name
+    lines = [int(one.replace(",", "")) for one in re.findall(r"HELD: ([\d,]+) lines", (PAGE / "ten/own-count.txt").read_text())]
+    assert f"None of the {sum(lines):,} lines" in SAID and "whole again after 10 of 10 crashes in a row" in (PAGE / "ten/whole.txt").read_text()
+
+
+def test_each_draw_is_right_and_each_panic_came_in_its_second(capsys):
+    text = (PAGE / "README.md").read_text()
+    for name in ("ten", "trial"):
+        assert beacon.check(PAGE / name / "draws.jsonl") == 0
+        for draw, crash in zip(rows(PAGE / name, "draws.jsonl"), rows(PAGE / name), strict=True):
+            due = time.strftime("%T", time.gmtime(draw["due"] + beacon.GRACE + draw["pause"]))
+            assert crash["panic_utc"].split(".")[0] == due and draw["processor"] % crash["of"] == crash["processor"] and draw["missed"] == 0
+            if name == "ten":
+                assert re.search(rf"^\| {draw['crash']} \| {draw['round']} \| .* \| {draw['pause']} \| {draw['processor']} \| {due} \| {re.escape(crash['panic_utc'])}, on {crash['processor']} of {crash['of']} \|$", text, re.M)
+
+
+def test_the_table_of_the_crashes_and_the_one_of_the_loads_are_what_the_files_say():
+    made = subprocess.run([sys.executable, TABLES, "results/again/beacon/ten"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    text = (PAGE / "README.md").read_text()
+    lines = [line for line in made.splitlines() if re.match(r"\| \d+ \| \d\d:", line)]
+    assert len(lines) == 10 and "\n".join(lines) in text
+    loads = [[cell.strip() for cell in line.strip("|").split("|")] for line in text.split("## The first crash is quick")[1].split("## The trial")[0].splitlines() if line.startswith("| [")]
+    assert len(loads) == 8
+    for where, build, load, silence, protected in loads:
+        folder = PAGE / re.search(r"\]\((.+?)\)", where)[1]
+        if (folder / "rounds.jsonl").exists():
+            one = rows(folder)[0]
+            assert (load, silence, protected) == (f"{one['load'][0]:.1f}", f"{max(one['silent_ms'], one['listener_silent_ms']):,}", f"{one['after_panic_ms']['protected'] / 1000:.1f}"), where
+        else:
+            before = json.loads((folder / "meta.json").read_text())["load_before"][0]
+            assert load == f"{before:.1f} before the row" and f"to {silence} ms, the middle" in (folder / "second-count.txt").read_text()
+    quiet = [float(load.split()[0]) < 2 for _, _, load, _, _ in loads]
+    assert all(int(silence.replace(",", "")) < 2000 if calm else int(silence.replace(",", "")) > 3000 for calm, (_, _, _, silence, _) in zip(quiet, loads))
+
+
+def test_the_start_has_its_line_and_its_end():
+    line = next(line for line in (PAGE / "starts.txt").read_text().splitlines() if line.startswith("1 "))
+    written, begun, ended = re.findall(r"2026-12-\d\dT\d\d:\d\d:\d\dZ", line)
+    assert written < "2026-12-28T04:00:00Z" <= begun < ended < "2026-12-28T08:00:00Z" and "held 10 of 10, whole and protected again 10 of 10, no limit crossed" in line
+    assert begun[11:19] < rows(PAGE / "ten")[0]["panic_utc"] < rows(PAGE / "ten")[-1]["panic_utc"] < ended[11:19]
