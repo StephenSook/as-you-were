@@ -159,7 +159,7 @@ For lost blocks the tries count confirmed blocks. For a download the value count
 | `ours-public-lost` | 1 | 22 | judged crashes | [github-ours](../results/github-ours/README.md) <!-- fact: ours-public-lost --> |
 | `one-of-three-ours-called-dead` | 0 | 3 | servers | [one-of-three](../results/one-of-three/README.md) <!-- fact: one-of-three-ours-called-dead --> |
 | `three-59704e324-one-called-dead` | 0 | 3 | servers | [three-59704e324](../results/three-59704e324/README.md) <!-- fact: three-59704e324-one-called-dead --> |
-| `device-address-after` | 0 | 500 | devices | [net (fact only)](../results/facts.json#L2283) <!-- fact: device-address-after --> |
+| `device-address-after` | 0 | 500 | devices | [net](../results/net/README.md) <!-- fact: device-address-after --> |
 | `cold-without` | 0 | 50 | starts | [cold-starts](../results/cold-starts/README.md) <!-- fact: cold-without --> |
 | `place-placed-less` | 0 | 120 | starts | [place](../results/place/README.md) <!-- fact: place-placed-less --> |
 | `place-placed-none` | 0 | 120 | starts | [place](../results/place/README.md) <!-- fact: place-placed-none --> |

@@ -62,9 +62,7 @@ def result(name, fact, text):
         return f"[{folder}](../{page})"
     if (ROOT / source).is_file():
         return f"[{folder}](../{source}#L{line})"
-    # Some copies lack the network recordings. Link to the entry we can read.
-    line = text[:text.index(json.dumps(name))].count("\n") + 1
-    return f"[{folder} (fact only)](../results/facts.json#L{line})"
+    sys.exit(f"{name}: neither {page} nor {source} is in this tree")
 
 
 def table(text):
