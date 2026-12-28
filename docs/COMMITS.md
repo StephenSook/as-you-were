@@ -1,6 +1,6 @@
 # Commits that the pages call by another id
 
-Some commits got a new id when I published them, because a word in a page or in a message had changed, in them or in a commit before them. The programs, the raw files and many pages were made earlier and name such a commit by its first id. Some pages call it a lab commit. This table gives its id in this repository. <!-- not a result: how the ids came about -->
+These ids changed when I prepared this history for publishing, because some words in pages and commit messages changed. The programs, the raw files and many pages name a commit by its first id, and some pages call it a lab commit. The table gives its id in this repository. <!-- not a result: how the ids came about -->
 
 "Same files" means that git has the same tree id for both, so not one byte of any file differs. Look yourself: `git rev-parse <id>^{tree}`.
 
