@@ -9,12 +9,18 @@ The build of a release is made once. Rounds were played while I built, so the nu
 | The picture of the two sessions of `psql` | 59704e324c85 | v0.1.19 | `results/psql-pair` |
 | The session of `psql`, and those of `redis-cli` and `curl` | 35828c8be2ca | v0.1.19 | `results/stock` |
 | The small Kubernetes | de53afe1b208 | v0.1.19 | `results/k3s` |
+| The 100 crashes of the real server with the release, at the top | de53afe1b208 | - | `results/rented-4` | <!-- not a result: a row that names a folder -->
 | The real server with the release, and with eight machines on it | de53afe1b208 | - | `results/rented-3`, `results/rented-traps-2` |
 | The real server beside virtax alone, and the picture at the top | 59704e324c85 | v0.1.19 | `results/rented-2`, `results/rented-controls-2` |
 | That server with eight machines on it, before that | 59704e324c85 | - | `results/rented-traps-1` |
 | One COMMIT on that server | 59704e324c85 | - | `results/rented-commit-1` |
 | The same server with an earlier build | 35828c8be2ca | v0.1.19 | `results/rented-1`, `results/rented-controls-1` |
 | What it costs on a day without a crash | 59704e324c85 | v0.1.19 | `results/rented-cost-1` |
+| The three ways to go on, but for its first row | de53afe1b208 | v0.1.21 | `results/points` |
+| The answer to COMMIT that crashes a virtual server | de53afe1b208 | v0.1.19 | `results/commit` |
+| The hundred crashes in a row on two virtual servers | 56b716047fa7 | - | `results/hundred` |
+| A machine with three disks | de53afe1b208 | v0.1.19 | `results/three-disks` |
+| A machine that is moved away after a comeback, and home again | 59704e324c85 | v0.1.19 | `results/away` |
 | The table of virtual servers | 00354d0e3820 | v0.1.19 | `results/vx`, `results/plain-0.1.19-1` and those beside it |
 | The cluster, and one server of three | 59704e324c85 | v0.1.19 | `results/three-59704e324`, `results/cluster-plain-old` |
 | The same, in the runs before it | 00354d0e3820 | v0.1.19 | `results/cluster-ours`, `results/one-of-three` |
@@ -88,6 +94,9 @@ The first line of the table taken apart, by the same program as above:
 - **The server was equally fast in all three.** From the stop of the processors until the machine went on it took 1,837 to 1,861 ms. <!-- not a result: two lines of the table added up -->
 - **TCP makes the long waits.** It repeats a lost question after pauses that double. In e-1 the caller repeated its question 0.21, 0.42, 0.84 and 1.68 s after the last answer, and all four came to a server that was not back yet. Its next repeat, at 3.35 s, was answered. The third machine's caller has one question open at a time. I think that its waits ended in the same way, but its packets were not recorded. <!-- not a result: read out of packets.pcap of e-1 -->
 - **Before the stop.** In e-1 and e-2 the caller got no more answers for a tenth or two of a second before the processors were told to stop. I read from the times that this was most likely the processor that crashed. It first writes its last words to the serial console, and what it had to do for the machine's packets waits. I did not look for it in the server. <!-- not a result: read from the times of packets and pings -->
+
+**Over the 100 crashes** of the same server with the release (`results/rented-4`) the caller of the judged machine heard nothing for 1,842 to 3,535 ms, and in half of them for 2,121.5 ms or less. <!-- fact: rented-4-went-on-after-100, rented-4-silent-after-100, rented-4-silent-half-after-100 -->
+In 10 of 100 it was more than three seconds. <!-- fact: rented-4-over-three --> The machine was not away for longer in those: by the packets it was sending again after 1.84 to 2.43 s in all of them. <!-- fact: rented-4-again --> What took longer was TCP, as in e-1. [Its page](../results/rented-4/README.md#why-ten-rounds-were-silent-for-longer) has these ten.
 
 ## The first crash of a virtual server
 
