@@ -110,14 +110,14 @@ look_at() { # look_at <file with commits>: these and no others. Each one that wa
 
 objects() { # objects <digits> <revisions>...: each object behind them, whole, whose id begins with one of the digits, and all names.
   # What comes on the standard input is read too
-  local digits=$1 into wrote rc=0 out seen left there files bytes packed broken own
+  local digits=$1 into wrote rc=0 out seen left there files bytes packed cut own
   shift
   into=$(mktemp -d "$folder/objects.XXXXXX")
   wrote=$("$python" "$lib/scan.py" write "$into" "$into.list" "$digits" "$@") || { echo 'the objects of the history could not be written'; exit 1; }
   # Counted once more, by git alone.
   there=$(git rev-list --objects "$@" | cut -d ' ' -f 1 | git cat-file --batch-check='%(objecttype) %(objectname)' |
     { grep -v '^tree ' || [ $? = 1 ]; } | { grep -c " [$digits]" || [ $? = 1 ]; })
-  read -r files bytes packed broken own <<< "$wrote"
+  read -r files bytes packed cut own <<< "$wrote"
   [ "$own" = "$there" ] || { echo "$own of $there objects of the history were written"; exit 1; }
   # The report has the values themselves. It stays in a folder that no other account may open, and goes at the end.
   out=$(gitleaks dir "$into" --no-banner --no-color --ignore-gitleaks-allow --exit-code 0 --report-format json --report-path "$into.json" \
@@ -131,7 +131,7 @@ objects() { # objects <digits> <revisions>...: each object behind them, whole, w
     echo 'a secret was found in an object of the history. If a person looked at it and it is none, tests/ci/not-keys.txt takes its SHA-256'
     exit 1
   }
-  echo "secrets: $there objects read whole, in $files pieces with $bytes bytes. $packed were packed, and $broken of these break off"
+  echo "secrets: $there objects read whole, in $files pieces with $bytes bytes. $packed were packed, and $cut of these break off"
 }
 every=0123456789abcdef
 

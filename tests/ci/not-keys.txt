@@ -1,7 +1,9 @@
 # What gitleaks takes for a key and a person has looked at: it is none, or one that is public on purpose. scan.py goes by this list when it reads
 # the objects of the history whole. The first word is the SHA-256 of the value itself, so another value in the same place is a finding, and the
 # same value in another place is none. (.gitleaksignore goes by path and line. gitleaks reads it for the lines of the commits.)
-# <SHA-256 of the value> <rule of gitleaks> <what it is>
+# The rules pack-broken, pack-too-deep and pack-too-large are of scan.py: a packed file that nobody can read to its end. Their value is the id
+# that git gives the file.
+# <SHA-256 of the value> <rule> <what it is>
 17c7031738705890d1d042be92f1231e82b46a2da2c76f9896662c1f68016998 generic-api-key the SHA-256 of tests/rounds/apic.sh, a public file: a judge writes the sum of each program of a round into meta.json
 0971acfa32465b0a3d240cdcc46c98d93b3797394647ea42a63642f8e975681e generic-api-key the SHA-256 of raise/install/apic.sh, a public file, in the same places
 ec91de073dda2a03a19166a8290a200d2a6a7bdc46f90c0dfc8cebb36e6450e5 generic-api-key the SHA-256 of the installed /usr/lib/raise/apic.sh in the rounds of results/rented-5, between the sums of other programs

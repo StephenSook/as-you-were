@@ -35,8 +35,8 @@ KIND = re.compile(rb"\.(?:php|tf|hcl|ya?ml|p12|pfx)$|nuget\.config$", re.I)
 # It reads a file in goes of 100,000 bytes, and later of fewer, and it does not see a key across the end of one. So a file is written in pieces
 # that it reads in one go. Each piece begins again so many bytes before the end of the one before it.
 PIECE, AGAIN = 90_000, 20_000
-PACKED = {b"\x1f\x8b": lambda: zlib.decompressobj(31), b"\xfd7zXZ\0": lzma.LZMADecompressor, b"BZh": bz2.BZ2Decompressor}
-MOST = 1 << 30  # bytes, of one unpacked file
+# So many bytes and so many layers come out of one packed file at most. More is a finding, and so is one that breaks with an error.
+MOST, DEEPEST = 1 << 28, 5
 
 
 def git(*words, data=None):
@@ -100,28 +100,90 @@ def names_of(revisions):
     return paths
 
 
+class Deflate:
+    """zlib with the same words as lzma and bz2. It reads the bare stream: with its head and its end zlib throws away what it has when the sum
+    at the end is wrong."""
+
+    def __init__(self):
+        self.inner = zlib.decompressobj(-15)
+
+    def decompress(self, data, most):
+        return self.inner.decompress(self.inner.unconsumed_tail + data, most)
+
+    needs_input = property(lambda self: not self.inner.unconsumed_tail)
+    eof = property(lambda self: self.inner.eof)
+    unused_data = property(lambda self: self.inner.unused_data)
+
+
+def steps(new, data, room, known=None):
+    """Unpacks one stream: gives what came out, how much of the data that took, and None, "cut" when the data ends before the stream does,
+    "broken" or "large". A step that fails gives nothing, also when it had unpacked something before. So then it goes to the same place once
+    more ("known" bytes), and on from there byte by byte."""
+    one, out, size, at = new(), [], 0, 0
+    while not one.eof:
+        fine = known is not None and size >= known
+        give = data[at:at + (1 if fine else 1 << 16)] if one.needs_input else b""
+        if one.needs_input and not give:
+            return b"".join(out), at, "cut"
+        most = 1 if fine else min(1 << 18, room + 1 - size if known is None else known - size)
+        try:
+            out.append(one.decompress(give, most))
+        except (zlib.error, lzma.LZMAError, OSError, EOFError):
+            return steps(new, data, room, size) if known is None else (b"".join(out), at, "broken")
+        at, size = at + len(give), size + len(out[-1])
+        if size > room:
+            return b"".join(out), at, "large"
+    return b"".join(out), at - len(one.unused_data), None
+
+
+def gzip_member(data, room):
+    flags, at = data[3] if len(data) > 9 else 0, 10
+    if flags & 4:
+        at += 2 + int.from_bytes(data[at:at + 2], "little")
+    for flag in 8, 16:  # a name, and a remark
+        if flags & flag:
+            at = data.find(b"\0", at) + 1 or len(data)
+    at += 2 if flags & 2 else 0
+    if data[2:3] != b"\x08" or at >= len(data):
+        return b"", 0, "broken"
+    out, used, how = steps(Deflate, data[at:], room)
+    at += used
+    if how is None and len(data) < at + 8:
+        how = "cut"
+    elif how is None and data[at:at + 8] != zlib.crc32(out).to_bytes(4, "little") + (len(out) & 0xFFFFFFFF).to_bytes(4, "little"):
+        how = "broken"
+    return out, at + 8 if how in (None, "broken") and used and len(data) >= at + 8 else at, how
+
+
+PACKED = {b"\x1f\x8b": gzip_member,
+          b"\xfd7zXZ\0": lambda data, room: steps(lzma.LZMADecompressor, data, room),
+          b"BZh": lambda data, room: steps(bz2.BZ2Decompressor, data, room)}
+
+
 def unpacked(data):
-    """What is packed in the data, and whether that came to its end. What was packed twice is unpacked twice."""
-    whole = True
-    while new := next((PACKED[magic] for magic in PACKED if data.startswith(magic)), None):
-        out, size = [], 0
-        # Several can stand one behind the other.
-        while data:
-            one, at = new(), 0
-            try:
-                while at < len(data) and not one.eof:
-                    out.append(one.decompress(data[at:at + (1 << 16)]))
-                    at, size = at + (1 << 16), size + len(out[-1])
-                    if size > MOST:
-                        sys.exit(f"scan: a packed file has more than {MOST} bytes")
-            except (zlib.error, lzma.LZMAError, OSError):
-                # Zeros at the end are no fault. Anything else is, and what came before it is read all the same.
-                whole = whole and at == 0 and bool(out) and not data.strip(b"\0")
+    """Each layer that is packed in the data, what is left in it that could not be unpacked, and what is wrong with it: None, "cut", or the name
+    of a finding. All layers of one file share the room that they have."""
+    layers, wrong, room, before = [], None, MOST, None
+    while data.startswith(tuple(PACKED)):
+        # A file can also be made to unpack into itself.
+        if len(layers) == DEEPEST or layers and data == before:
+            return layers, "pack-too-deep"
+        before, out, how = data, [], None
+        # Several can stand one behind the other. Zeros at the end are no fault, and anything else there is one.
+        while data.strip(b"\0") and how is None:
+            read = next((PACKED[magic] for magic in PACKED if data.startswith(magic)), None)
+            if read is None:
+                how = "broken"
                 break
-            whole = whole and one.eof
-            data = one.unused_data + data[at:]
-        data = b"".join(out)
-    return data, whole
+            one, used, how = read(data, room)
+            out.append(one)
+            data, room = data[used:], room - len(one)
+        layers.append((b"".join(out), data))
+        if how == "large":
+            return layers, "pack-too-large"
+        wrong = "pack-broken" if how == "broken" else wrong or how
+        data = layers[-1][0]
+    return layers, wrong
 
 
 def write(into, listing, digits, revisions):
@@ -139,7 +201,8 @@ def write(into, listing, digits, revisions):
     for name, more in names_of(revisions).items():
         paths.setdefault(name, set()).update(more)
     own = [n for n in objects if kinds[n] != "tree" and n[0] in digits]
-    files = size = packed = broken = 0
+    files = size = packed = cut = 0
+    wrongs = []
     pieces = {}
     reader = subprocess.Popen(["git", "cat-file", "--batch"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
 
@@ -167,9 +230,14 @@ def write(into, listing, digits, revisions):
         kind = next((found[0].decode().lower() for path in sorted(paths.get(name, ())) if (found := KIND.search(path))), "")
         put_both(name, data, kind)
         if data.startswith(tuple(PACKED)):
-            inside, whole = unpacked(data)
-            packed, broken = packed + 1, broken + (not whole)
-            put_both(name + "-unpacked", inside)
+            layers, wrong = unpacked(data)
+            packed, cut = packed + 1, cut + (wrong == "cut")
+            if wrong not in (None, "cut"):
+                wrongs.append([name, wrong])
+            for n, (inside, left) in enumerate(layers, 1):
+                put_both(f"{name}-unpacked-{n}", inside)
+                if left:
+                    put_both(f"{name}-unpacked-{n}-left", left)
     reader.stdin.close()
     if reader.wait():
         sys.exit("scan: not every object was read")
@@ -177,8 +245,8 @@ def write(into, listing, digits, revisions):
     if len(list(into.iterdir())) != files:
         sys.exit("scan: not every object was written")
     listed = {n: [kinds[n], *sorted(p.decode("utf-8", "replace") for p in paths.get(n, ()))] for n in own}
-    Path(listing).write_text(json.dumps([listed, pieces]), encoding="utf-8")
-    print(files, size, packed, broken, len(own))
+    Path(listing).write_text(json.dumps([listed, pieces, wrongs]), encoding="utf-8")
+    print(files, size, packed, cut, len(own))
 
 
 def beside(hit, before, after):
@@ -192,9 +260,12 @@ def beside(hit, before, after):
 
 
 def hits(report, listing, not_keys):
-    listed, pieces = json.loads(Path(listing).read_text(encoding="utf-8"))
+    listed, pieces, wrongs = json.loads(Path(listing).read_text(encoding="utf-8"))
     allowed = {tuple(line.split()[:2]) for line in Path(not_keys).read_text(encoding="utf-8").splitlines() if line and line[0] != "#"}
     found = set()
+    for name, rule in wrongs:
+        if (hashlib.sha256(name.encode()).hexdigest(), rule) not in allowed:
+            found.add(f"{rule}: blob {name}: {', '.join(listed[name][1:4]) or 'a file that only a tag holds'}")
     for hit in json.loads(Path(report).read_text(encoding="utf-8")):
         name = re.split(r"[\\/]", hit["File"])[-1]
         kind, *paths = listed.get(name[:40], ["the names", "a file, a folder, a branch or a tag"])

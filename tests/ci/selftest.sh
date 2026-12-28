@@ -312,6 +312,52 @@ print(lines[:before // 50 * 50] + "x" * (before % 50 - 1) + "\n" + text + "\n" +
   { seq 40000; printf '%s\n' "$key"; seq 40000; } | gzip | head -c -1000 > "$repo/docs/log.gz"
   kept 'A file that breaks off'
   want 1 'docs/log.gz' 'secrets: a key in a packed file that breaks off after it' by_hand
+  # A packed file that breaks with an error hides what stands behind it, so it is a finding by itself. What came before the error is read.
+  pack() { # pack <what is wrong> <text>: writes such a file
+    python3 -c 'import bz2, gzip, lzma, sys
+how, text = sys.argv[1], sys.argv[2].encode()
+def flip(data, at):
+    data = bytearray(data)
+    data[at] ^= 1
+    return bytes(data)
+if how == "sum":
+    data = flip(gzip.compress(text), -6)
+elif how == "xz":
+    data = lzma.compress(text)
+    # The sum of a block stands before the index, and how long that is stands near the end.
+    data = flip(data, len(data) - 12 - (int.from_bytes(data[-8:-4], "little") + 1) * 4 - 1)
+elif how == "bzip2":
+    data = flip(bz2.compress(text), 10)
+elif how == "false":
+    data = gzip.compress(b"BZh\n" + text)
+elif how == "behind":
+    data = gzip.compress(gzip.compress(b"clean\n") + text)
+elif how == "deep":
+    data = bytes(10_000_000)
+    for _ in range(8):
+        data = gzip.compress(data)
+elif how == "large":
+    data = gzip.compress(gzip.compress(bytes(300_000_000), 1))
+sys.stdout.buffer.write(data)' "$1" "$2"
+  }
+  for n in sum xz bzip2 false behind; do
+    fresh "pack-$n"
+    pack "$n" "one"$'\n'"$key"$'\n'"two"$'\n' > "$repo/docs/log.bin"
+    kept 'A packed file'
+    want 1 'github-pat: blob' "secrets: a key in a packed file that is wrong, $n" by_hand
+  done
+  fresh pack-clean
+  pack sum 'clean' > "$repo/docs/log.gz"
+  kept 'A packed file with a wrong sum'
+  want 1 'pack-broken: blob' 'secrets: a packed file that breaks with an error' by_hand
+  printf '%s pack-broken a sample\n' "$(printf '%s' "$(git -C "$repo" rev-parse HEAD:docs/log.gz)" | sha256sum | cut -c 1-64)" >> "$repo/tests/ci/not-keys.txt"
+  want 0 'read whole' 'secrets: a broken file that was looked at' by_hand
+  for n in deep large; do
+    fresh "pack-$n"
+    pack "$n" '' > "$repo/docs/log.gz"
+    kept 'A file that grows'
+    want 1 "pack-too-$n: blob" "secrets: a packed file that is too $n" timeout 60 bash "$repo/tests/ci/secrets.sh" "$repo"
+  done
   # 5: two rules go by the name of a file. The scan of the commits does not see a folder that only a tag holds.
   for n in nuget.config a.p12; do
     fresh "named-$n"
@@ -2618,7 +2664,7 @@ case $group in
     history_group
     ;;
   secrets)
-    planned=75
+    planned=84
     secrets_group
     ;;
   *)
