@@ -21,10 +21,9 @@ fn found_by(folder: &std::path::Path, seed: u64) -> std::path::PathBuf {
 
 /// What one seed finds, to a file of its own: seven lines for each entry, and a last line that says how many entries there are.
 #[cfg(test)]
-fn write_down(folder: &std::path::Path, seed: u64, rules: &[u32], steps: usize) {
-    let found = tallied(&[seed], rules, steps);
+fn write_down(folder: &std::path::Path, seed: u64, found: &Tally) {
     let mut text = String::new();
-    for ((kind, list, how), (tried, told, state, first)) in &found {
+    for ((kind, list, how), (tried, told, state, first)) in found {
         let first = first.as_ref().map_or(String::new(), |first| format!("first {first}"));
         assert!(!kind.contains('\n') && !first.contains('\n'), "a name with two lines");
         text += &format!("{kind}\n{list}\n{how:?}\n{tried}\n{told}\n{state}\n{first}\n");
@@ -82,21 +81,32 @@ mod shares {
         std::thread::scope(|scope| {
             for seed in seeds.iter().skip(n - 1).step_by(of) {
                 let folder = &folder;
-                scope.spawn(move || super::write_down(folder, *seed, rules, steps));
+                scope.spawn(move || super::write_down(folder, *seed, &super::tallied(&[*seed], rules, steps)));
             }
         });
     }
 
+    /// The same sums as in `tallied`: numbers are added, and the first change is that of the first seed that has one.
     #[test]
-    fn what_is_put_together_is_what_one_run_finds() {
+    fn what_seeds_wrote_down_is_put_together() {
         let folder = super::shared_folder().join("small");
         std::fs::create_dir_all(&folder).expect("a folder");
-        for seed in [5, 7] {
-            super::write_down(&folder, seed, &[5], 40);
-        }
-        let whole = super::tallied(&[5, 7], &[5], 40);
-        assert!(whole.values().any(|(tried, ..)| *tried > 0));
-        assert_eq!(super::put_together(&folder, &[5, 7]), whole);
+        let list = super::lists()[0];
+        let both = |kind: &str| (kind.to_owned(), list, super::How::Shuffled);
+        let one = super::Tally::from([(both("a"), (1, 2, 3, None)), (both("b b"), (4, 0, 0, Some("seed 1, change 9".to_owned())))]);
+        let two = super::Tally::from([
+            (both("a"), (10, 20, 30, Some("seed 2, change 0".to_owned()))),
+            (both("b b"), (40, 0, 0, Some("seed 2, change 1".to_owned()))),
+            ((String::new(), "(maps)", super::How::MapsAnew), (5, 6, 7, None)),
+        ]);
+        super::write_down(&folder, 1, &one);
+        super::write_down(&folder, 2, &two);
+        let whole = super::Tally::from([
+            (both("a"), (11, 22, 33, Some("seed 2, change 0".to_owned()))),
+            (both("b b"), (44, 0, 0, Some("seed 1, change 9".to_owned()))),
+            ((String::new(), "(maps)", super::How::MapsAnew), (5, 6, 7, None)),
+        ]);
+        assert_eq!(super::put_together(&folder, &[1, 2]), whole);
     }
 }
 

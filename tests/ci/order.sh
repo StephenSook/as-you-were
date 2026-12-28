@@ -125,8 +125,8 @@ fi
 # Each seed once, and no other.
 [ "$(cd "$folder/found" && printf '%s\n' seed-*.txt | LC_ALL=C sort)" = "$(printf 'seed-%s.txt\n' "${seeds[@]}" | LC_ALL=C sort)" ] ||
   stop "the parts did not run these seeds, each once: ${seeds[*]}"
-run shares::what_is_put_together_is_what_one_run_finds "$shared"
-grep -qx $'passed\tshares::what_is_put_together_is_what_one_run_finds' "$work/ran" || stop 'our own test did not run'
+run shares::what_seeds_wrote_down_is_put_together "$shared"
+grep -qx $'passed\tshares::what_seeds_wrote_down_is_put_together' "$work/ran" || stop 'our own test did not run'
 said=$(told "$shared") || stop "$said"
 all=$("$python" "$lib/which.py" whole "$(jq --arg here "$said" '. + {here: $here}' <<< "${SAID:-null}")" short here 2>&1) || stop "$all"
 echo "suite cluster-order: $all of $package's program order, each in one place"
