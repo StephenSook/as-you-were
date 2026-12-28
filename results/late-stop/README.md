@@ -117,7 +117,7 @@ was [written down before](installed/expected-again.txt) too. `u-1` is a round of
 | `l-2b` | 56b716047 | two | REFUSED | as in `l-2` |
 | `u-1` | 56b716047 | two | REFUSED | the processor stopped after the look. Refused for its missing registers. The other one went on |
 
-The raw files in [`installed`](installed) name the commits of my tests by the ids that they had before they were published. In this repository `32a59765facd` is `b54f11b1a225`, `f3307a060957` is `c3ed4926f5f1`, `55d735a523ea` is `c9b1081b491d` and `6aaf9f04fadd` is `12526360b6c2`. The two of each pair differ only in the text of some pages.
+The raw files in [`installed`](installed) name the commits of my tests by the ids that they had as lab commits, before they were published. In this repository `32a59765facd` is `b54f11b1a225`, `f3307a060957` is `c3ed4926f5f1`, `55d735a523ea` is `c9b1081b491d` and `6aaf9f04fadd` is `12526360b6c2`. The two of each pair differ only in the text of some pages.
 
 **Without the check** (`l-0b`) processor 3 of the server stopped 1.789106 s after the copying had begun. The console of the second
 Linux says:

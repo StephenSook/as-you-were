@@ -95,10 +95,10 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 
 | Folder | What it shows | My build | Counts |
 | --- | --- | --- | --- |
-| [`rented-5`](rented-5/) | Ten real panics under the four loads of `rented-4`: the machine went on in 10 of 10. The server was not ready for the next crash afterwards, also in 10 of 10 | 0c6fcfa0f832 | counted |
-| [`rented-6`](rented-6/) | Two crashes in a row with no restart in between: the machine went on in 2 of 2. The second one showed a fault of mine, and I ended the series there | 592c7376d606 | counted |
-| [`rented-7`](rented-7/) | Six crashes in a row with no restart in between: the machine went on in 6 of 6, and the server made itself ready for the next crash each time. With that switched off the machine was lost with the second crash | daaf1fff1e64 | counted |
-| [`rented-cost-2`](rented-cost-2/) | What keeping a machine costs by itself, beside a machine of the same build that is not kept and beside virtax v0.1.19 alone | 592c7376d606 | measured |
+| [`rented-5`](rented-5/) | Ten real panics under the four loads of `rented-4`: the machine went on in 10 of 10. The server was not ready for the next crash afterwards, also in 10 of 10 | 0c6fcfa0f832, a lab commit | counted |
+| [`rented-6`](rented-6/) | Two crashes in a row with no restart in between: the machine went on in 2 of 2. The second one showed a fault of mine, and I ended the series there | 592c7376d606, a lab commit | counted |
+| [`rented-7`](rented-7/) | Six crashes in a row with no restart in between: the machine went on in 6 of 6, and the server made itself ready for the next crash each time. With that switched off the machine was lost with the second crash | daaf1fff1e64, a lab commit | counted |
+| [`rented-cost-2`](rented-cost-2/) | What keeping a machine costs by itself, beside a machine of the same build that is not kept and beside virtax v0.1.19 alone | 592c7376d606, a lab commit | measured |
 
 ## The real server, with earlier builds
 
