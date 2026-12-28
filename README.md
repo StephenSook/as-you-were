@@ -281,6 +281,12 @@ Without a server, count crashes again from their saved files, on any computer wi
 python3 results/rented-4/count.py
 ```
 
+| Look for | It means |
+| --- | --- |
+| `h-001 disk: whole, silent for 1900 ms` | This is the first crash, while another machine wrote to its disk. The judged machine went on, and everything else that was checked was right too. Its caller heard nothing for 1,900 ms. The other crashes have such a line too. <!-- fact: rented-4-silence-h-001 --> |
+| `  silent for 1842 to 3535 ms, half of them for 2121.5 ms or less` | The caller heard nothing for 1,842 to 3,535 ms, and in half of the crashes for 2,121.5 ms or less. <!-- fact: rented-4-silent-after-100, rented-4-silent-half-after-100 --> |
+| `  eight: 25 of 25 went on` | In 25 of the crashes eight machines ran at once. The judged one went on after each of these. The other three loads have such a line above this one. <!-- fact: rented-4-eight-after-100 --> |
+
 Then eight rounds from before the release, with a [third count](tests/second-count/README.md) that reads the saved packets and answers itself. Three are with my build `59704e324c85`, two with that build and a part left out, and three with virtax alone: <!-- not a result: what the command counts -->
 
 ```sh
