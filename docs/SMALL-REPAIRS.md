@@ -32,6 +32,6 @@ The readings of my code from 25 to 27 December found small faults. Each one is b
 | 23 | With two edges that are no cards, the note named the first one only. | In | 9c88c9bb4. | `raise/net/src/known.rs` `a_node_on_a_device_that_is_not_put_back_waits_for_it` |
 | 24 | Installed and not restarted: `raise status` named ways out that cannot work before the restart. | In | 3b59e0539. | `raise/arm/src/status.rs` `before_the_first_start_that_start_is_the_way_out` |
 | 25 | A test of the kernel's type names asked a kernel other than `7.0.0-*-generic` for every name. | In: the test says NOT RUN and why. With `RAISE_BTF` set it always asks (5d15a7528). | | `raise/state/src/names.rs` `another_kernel_is_asked_for_its_types_only_when_it_is_named` |
-| 26 | 34 tests of `tests/hundred/test_hundred.py` failed once in the fixture that they share, on a loaded computer, and never again in 7 more tries. | Out | Nothing to repair is known: it was seen once, and the cause is not known. | |
+| 26 | 34 tests of `tests/hundred/test_hundred.py` failed in the fixture that they share. That was seen twice, both times under load beside other jobs. Alone they pass. | Out | Nothing to repair is known, and the cause is not known. | |
 
 The commits named in the third and fourth columns are ancestors of 16489dd1d8.
