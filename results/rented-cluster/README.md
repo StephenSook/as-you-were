@@ -32,11 +32,13 @@ FAIL: 4 of 8 machines went on; guest_restarted; wrong_word; connection_reset; ma
 ```
 
 - Server 2: its four machines went on, the one that was moved there before and the one made from a point among them. After
-  the crash one more machine was made on it, and it answered. <!-- fact: rented-cluster-new-answered --> It ran 8.1 s after
-  the order. <!-- fact: rented-cluster-new-ready-s -->
+  the crash one more machine was made on it, and it answered. <!-- fact: rented-cluster-new-answered -->
+  It ran 8.1 s after the order. <!-- fact: rented-cluster-new-ready-s -->
 - Server 3: its second Linux began, and then it stopped, while the driver of the network card (an Intel card of the E800
   series, driver `ice`) started. Then the server started over in the usual way, and its four machines were lost. From its
-  console, [real-1-server-3-console.txt](real-1-server-3-console.txt):
+  console, [real-1-server-3-console.txt](real-1-server-3-console.txt). The card that the driver was setting up,
+  0000:01:00.1, is the port of the private network, which the cluster used in both rounds: on server 3,
+  `ethtool -i enp1s0f1np1` says `bus-info: 0000:01:00.1`, and both of its private addresses are on enp1s0f1np1.
 
 ```
 [    0.993387] Oops: general protection fault, probably for non-canonical address 0xdead000000000122: 0000 [#1] SMP NOPTI
@@ -56,20 +58,33 @@ FAIL: 4 of 8 machines went on; guest_restarted; wrong_word; connection_reset; ma
 
 **The round before it.** The same shape on the same servers, not counted, passed: practice-2 in
 [`rented-cluster-practices`](../rented-cluster-practices/). There all eight machines went on
-<!-- fact: rented-cluster-practices-went-on --> and the ninth answered. <!-- fact: rented-cluster-practices-new-answered -->
+<!-- fact: rented-cluster-practices-went-on --> and the ninth answered.
+<!-- fact: rented-cluster-practices-new-answered -->
 So of 2 rounds of this shape on these servers, 1 passed. <!-- not a result: practice-2 and real-1, the only two -->
 
 **No cause is named.** The fault was seen once. In practice-2 both second Linuxes came up, and in real-1 that of server 2
 did.
 
 **LIMITS, from this one run:** on these servers the second Linux did not always come up. Once, the driver of the network
-card stopped it, and then the machines of that server were lost. How often this happens is not known.
+card stopped it while it set up the port that carried the cluster, and then the machines of that server were lost. How
+often this happens is not known.
 
 **What else is in these runs.** Each run counts from its first order to crash. None is played again, and nothing was put
 right by hand. The usual restarts of each server are counted by tests/metal/server.sh before each order goes out: 9 of 16
-for server 2 and 8 of 16 for server 3 at the end. <!-- not a result: the count of the run, in real-1.txt --> Server 3's
-start after its own panic is no usual restart of ours. Crashes: 3 of each, one before virtax was there, practice-2 and
-real-1. <!-- not a result: the plan's count -->
+for server 2 and 8 of 16 for server 3 at the end of the runs. <!-- not a result: the count of the run, in real-1.txt -->
+Server 3's start after its own panic is no usual restart of ours. Crashes: 3 of each, one before virtax was there,
+practice-2 and real-1. <!-- not a result: the plan's count --> After the plan's runs, on 28 December, our cluster was
+taken off server 3, and both servers were restarted once in the usual way through tests/metal/server.sh, which makes 10
+for server 2 and 9 for server 3. <!-- not a result: the count after the runs -->
+
+The servers fetched the release over plain HTTP from server 1, on the private network. Only server 1 checked what it
+fetched against the list of sums that came to it by ssh. On the servers, each round held their four programs against the
+release's own list (`programs.txt` of the run), and after the install of 28 December, 07:29 UTC, every installed file was
+held against the verified release by sums carried over ssh: 35 of 35, as point 5 of addendum 2 says.
+<!-- not a result: addendum 2 -->
+The shared pool on server 1 is an NVMe over TCP target that lets in any host on the
+private network (`attr_allow_any_host=1`). Both are as the run used them. A later run should check every installed file
+after its own install, and let only the servers' own hosts into the pool.
 
 **A tool of the run: the ear keeper.** The serial console of each server is heard from outside and written to a file
 beside the program of the rounds. The provider's console stopped sending after some minutes without saying so. So a
@@ -83,7 +98,10 @@ it, about 12:20 to 12:24 UTC, while the round still read the cluster. <!-- not a
 line. `real-1-server-2-console.txt` and `real-1-server-3-console.txt` are what the two servers said on their serial
 consoles from the crash on. The files were made clean with `tests/metal/clean.py take`, with a list of the servers' names
 that stays private. `packets.pcap` is copied byte for byte: every address in it is one kept free for examples. After
-that, `tests/metal/clean.py check` found no address, key or name.
+that, `tests/metal/clean.py check` found no address, key or name. The cleaning was then done once more from the raw files
+with tests/metal/clean.py as it is in this repository now, which takes private words that lie inside or over each other
+out as one: every published file came out the same, byte for byte. The clean.py in `tests-ac50e5d06/` is the one that
+ran.
 
 **The tests.** The run's programs are those of ac50e5d06, a lab commit kept in my private repository. Its 55 test files
 are in [`tests-ac50e5d06/`](tests-ac50e5d06/), and `grep -E '^[0-9a-f]{64}  tests/' ../plan-addendum-5.txt | sha256sum -c`
