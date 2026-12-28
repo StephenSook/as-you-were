@@ -45,7 +45,7 @@ git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./
 
 For just the eight crashes in this comparison, run `python3 tests/second-count/count.py --table` in the same folder. <!-- not a result: rounds listed in tests/second-count/README.md -->
 
-Two judges, one in Python and one in Go, agreed on which machines resumed. So did a [third count](../tests/second-count/README.md), written without sight of either. It counts blocks for the whole round. The table counts writes confirmed before the panic.
+Two judges, one in Python and one in Go, agreed on which machines resumed. So did a [third count](../tests/second-count/README.md), written without sight of either. It counts blocks for the whole round. The table counts writes confirmed before the panic. Both judges and the third count are programs of mine, so none of them is an outside check.
 
 ### What I timed
 

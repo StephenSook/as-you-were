@@ -230,7 +230,7 @@ I brought the idea to virtax on Linux and KVM. Its module, monitor, storage serv
 
 ## What was tested
 
-[Tests and controls](TESTS.md) include a lost connection. The Python and Go judges check ten conditions, including a request in progress and a kernel change. <!-- not a result: what the programs do -->
+[Tests and controls](TESTS.md) include a lost connection. My two judges, one in Python and one in Go, check ten conditions, including a request in progress and a kernel change. <!-- not a result: what the programs do -->
 Both judges reported success for the five counted virtual server crashes and for the crashes of the rented server, three with commit `59704e324`, three with `de53afe1b`, the release, and then [100 more](../results/rented-4/README.md) with the release. <!-- fact: vx-went-on-qemu-00354d0e-00354d0e, rented-2-went-on-metal-59704e32-59704e32, rented-3-went-on-metal-de53afe1-de53afe1, rented-4-went-on-metal-de53afe1-de53afe1 -->
 
 - **Rented server.** The installed service loaded the second Linux. With the release the machine resumed in 3 of 3 runs, and then in 100 of 100 under four loads, with a restart of the server before each. With `59704e324` it was 3 of 3. <!-- fact: rented-3-went-on-metal-de53afe1-de53afe1, rented-4-went-on-after-100, rented-2-went-on-metal-59704e32-59704e32 --> It resumed in 0 of 3 with virtax alone and 0 of 2 with a part missing. <!-- fact: rented-controls-2-went-on-metal-plain-59704e32, rented-controls-2-went-on-metal-59704e32-59704e32 -->
