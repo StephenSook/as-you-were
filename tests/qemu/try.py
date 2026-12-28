@@ -254,7 +254,7 @@ class Server:
         if self.lock:
             return
         path = STATE / f"{self.name}.session"
-        self.lock = open(path, "a+")
+        self.lock = open(path, "a+", opener=lambda name, flags: os.open(name, flags | os.O_NOFOLLOW))
         try:
             fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
@@ -901,6 +901,18 @@ def forget():
             print(f"{server.name}: taking it away ended with {code}. Still there: {', '.join(left) or 'nothing'}")
         if not left:
             print(f"{server.name} and its disk are gone. What it was made from is still in {CACHE}.")
+    # Server.made() sees only the chosen network. The keys serve all of them.
+    files = sorted(STATE.iterdir()) if STATE.exists() else []
+    if not worst and not any(re.fullmatch(r"aywt?[0-9]+-[0-9]+", path.name) and stat.S_ISDIR(path.lstat().st_mode) for path in files):
+        kept = []
+        for path in files:
+            if (path.name in ("key", "key.pub") or path.name.endswith(".session")) and stat.S_ISREG(path.lstat().st_mode):
+                path.unlink()
+            else:
+                kept.append(path.name)
+        print(f"Still in {STATE}: {', '.join(kept) or 'nothing'}.")
+        print("To remove the rest and the cache:")
+        print("  " + shlex.join(["rm", "-rf", "--", str(STATE), str(CACHE)]))
     if stays:
         print("./try also changed this computer so that it could run. To take that back too, if nothing else needs it by now:")
         print(*(f"  {shlex.join(command)}" for command in stays), sep="\n")
