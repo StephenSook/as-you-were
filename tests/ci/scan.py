@@ -74,10 +74,12 @@ def paths_of(revisions):
     return paths
 
 
-def names_of(tags):
+def names_of(revisions):
     """Every path in a folder that a tag stands on, by the id of the file. "rev-list --objects" gives one path for each file."""
     paths = {}
-    ends = git("cat-file", "--batch-check=%(objectname) %(objecttype)", data="".join(f"{tag}^{{}}\n" for tag in tags).encode()).decode().split("\n")
+    # What the revisions are, without what comes behind a "--not", and then what stands at the end of each tag.
+    starts = [start for start in git("rev-parse", *revisions).decode().split() if start[0] != "^"]
+    ends = git("cat-file", "--batch-check=%(objectname) %(objecttype)", data="".join(f"{start}^{{}}\n" for start in starts).encode()).decode().split("\n")
     for folder in {end.split()[0] for end in ends if end.endswith(" tree")}:
         for entry in git("ls-tree", "-r", "-t", "-z", folder).split(b"\0"):
             if entry:
@@ -98,8 +100,7 @@ def write(into, listing, digits, revisions):
     kinds = dict(line.split() for line in kinds.splitlines())
     if len(kinds) != len(objects):
         sys.exit(f"scan: git knows {len(kinds)} of {len(objects)} objects")
-    # A folder is behind a commit, whose files are listed above, or a tag stands on it, by itself or by another tag.
-    for name, more in names_of([n for n in objects if kinds[n] in ("tag", "tree")]).items():
+    for name, more in names_of(revisions).items():
         paths.setdefault(name, set()).update(more)
     own = [n for n in objects if kinds[n] != "tree" and n[0] in digits]
     files = size = 0
