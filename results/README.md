@@ -232,7 +232,7 @@ This part is in work: the tests close the gate, and no worker does yet. [`docs/H
 | [`plain-0.1.19-2`](plain-0.1.19-2/) | The same, played again | v0.1.19 | control |
 | [`plain-0.1.19-3`](plain-0.1.19-3/) | The same, played again | v0.1.19 | control |
 | [`plain-0.1.19-calm`](plain-0.1.19-calm/) | The same round without a crash: the machine kept what it had | v0.1.19 | control |
-| [`lab-plain-0.1.25`](lab-plain-0.1.25/) | The same crash with the newest virtax, of 28 December: what is played, written before its round | v0.1.25 | control |
+| [`lab-plain-0.1.25`](lab-plain-0.1.25/) | The same crash with the newest virtax, of 28 December: the connection was reset, the machine started anew, the value was gone | v0.1.25 | control |
 | [`plain-1`](plain-1/) | The server crashes, with the virtax before that | v0.1.18 | control |
 | [`plain-2`](plain-2/) | The same, played again | v0.1.18 | control |
 | [`plain-3`](plain-3/) | The same, played again | v0.1.18 | control |
