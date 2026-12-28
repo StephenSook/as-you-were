@@ -1,0 +1,21 @@
+What we expect of the rounds of part 2, third try, written before the first of them.
+
+The first two tries made no fault that counts: five rounds in fix-2, whose program did not find the worker's line, and five in fix-2b. There the
+machine stood still for longer than four rounds waited, and in the fifth the worker lived on and told the storage server of the new part. All ten
+are kept. The builds are the same as before. The program tests/rounds/missed_freeze.py waits longer now, and kills the worker together with the
+storage server, where it had killed the storage server alone.
+
+The control has the release 592c7376d6, which lacks the repair: release.txt 2fa436dc8835794e6b999efa86b4006beee301f63d14cf0b56d42e2388d85a1c.
+The others have the repair: commit 7aef95a28, release.txt a5d0f53bf4dbedeaee9a26e0575df27635cd1a8b9e28f9417fa9f87c19ce9e92. Three virtual
+servers, each round once, in this order.
+
+  1-control-programs   the storage server and the worker are killed and start again. Confirmed lines are missing after a start from the disk, or
+                       the machine does not start: FAIL confirmed_lost, disk_damaged or does_not_start
+  2-programs           the same with the repair. The machine goes on with its connection, and each confirmed line is there. The storage server
+                       says that the cluster did not hear of the freeze. PASS
+  3-linux              Linux crashes, and the second one takes over. The machine goes on with its connection, and each line is there. PASS
+  4-restart            the server is restarted as usual. The machine starts from its disk, and each line is there. PASS
+  5-stopped            the same, and the machine is stopped by order while its server is away. It starts later, and each line is there. PASS
+
+If the control loses nothing, part 2 does not show that the repair does anything, and we say so. A round is INCOMPLETE when the part was
+closed before all control nodes stood, or with fewer than 20 confirmed lines in the new part. Such a round says nothing.
