@@ -232,6 +232,10 @@ server wrote down (`kept.txt`), the caller's own files, its packets and a ping t
 one of the judges, and this program is none. It ends with an error when a step is missing or when the clock of the server and that
 of the caller do not fit. `docs/NUMBERS.md` has the table.
 
+`row_waits.py results/rented-7/row` is for a row of crashes with no restart in between. It says when the caller's Linux sent
+the waiting question again, which of these repeats was answered, and the steps of each comeback. The two are on clocks of their
+own, and it does not put them on one.
+
 ## Two forms
 
 The files of a round are of form 6 today. The judges take those of form 5 too, and each of them says which it is

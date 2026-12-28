@@ -115,6 +115,28 @@ The machines went on, and the server runs on its second Linux. That one takes th
 
 - The second Linux takes the memory of the one that died unless you say otherwise. With the word `off` in `/etc/raise/grow` it does not: `install -d /etc/raise && echo off > /etc/raise/grow && sync`. Without the `sync` a crash in the seconds after it can take the word away, as it does with every file that was not written to the disk yet. The machines go on as before, but this server's Linux keeps the little memory that it woke with, no further second Linux waits, and `raise status` says `no` and why, until the server is restarted. The word counts from the next crash on, and no new build or start is needed for it. After a crash that found `off`, take the file away and call `raise grow` to have it done then. A word that is neither `on` nor `off` counts as `off`.
 - Read what `raise status` says at "the last crash". When it names an error of the hardware, nothing went on, and the server has started again by itself. When it says "Look at the server's hardware", all went on, and what ended Linux is not known. In both cases look at the server's own log of errors, and test its memory and its processor before it gets new machines.
+- To read what the dead Linux said last, as root: `python3 -c 'import json; print(*json.load(open("/keep/raise/words.json"))["lines"], sep="\n")'`. It prints the end of that kernel's log, 200 lines at most, with the trace of a panic. The machines run on meanwhile. After a restart of the server the same is in `/var/lib/raise/words.json`. Only root can read the two files, because a kernel's log can name what others do on the server. `raise status` shows the one line that says what it died of. <!-- not a result: how many lines the program keeps -->
+
+  This is how it begins after a crash that I ordered on a virtual server ([all of it](../results/last-words/README.md)). The 167 lines before the order are left out:
+
+  ```
+  [   33.494076] sysrq: Trigger a crash
+  [   33.494182] Kernel panic - not syncing: sysrq triggered crash
+  [   33.495335] CPU: 2 UID: 0 PID: 5631 Comm: bash Kdump: loaded Tainted: G           OE       7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy)
+  [   33.496768] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+  [   33.497365] Hardware name: QEMU Standard PC (Q35 + ICH9, 2009), BIOS 1.16.3-debian-1.16.3-2 04/01/2014
+  [   33.498575] Call Trace:
+  [   33.498899]  <TASK>
+  [   33.499195]  dump_stack_lvl+0x27/0xa0
+  [   33.499655]  dump_stack+0x10/0x20
+  [   33.500029]  vpanic+0x38c/0x450
+  [   33.500388]  panic+0x5f/0x60
+  [   33.500725]  sysrq_handle_crash+0x1a/0x20
+  [   33.501167]  __handle_sysrq+0xe5/0x260
+  [   33.501589]  write_sysrq_trigger+0x62/0x90
+  [   33.502091]  proc_reg_write+0x69/0xa0
+  ```
+
 - A caller's open connection goes along at both moves. A connection that the machine itself opened still leaves by the server that crashed. At step 2 it is silent for some seconds, and it can end there. It went on in 3 of 3 counted rounds with my build and in 3 of 3 with virtax alone, and was reset in two of the seven practice rounds before them (`results/away/README.md`). <!-- fact: away-ours-59704e324-own-went-on, away-plain-0.1.19-own-went-on --> When the outside is the one that sends, count on a reset: virtax v0.1.21 alone had one in 3 of 3 restarts ([my report](https://github.com/boxd-sh/virtax/issues/2172)). <!-- not a result: trials for a report, results/outbound-reset -->
 - A server that a machine has left still matters to it: when that server crashes, the connections go on that the machine had opened there. For that, `raise status` on the server that the machine has left has to say `protected against a crash of this server's Linux: yes`, also when it keeps no machine any more. After a start of the server that takes [some seconds](#is-there-always-a-place-for-the-second-linux). I know of no longer time that it has to be up. After a crash it says `no` until the server is ready for the next one, and a second crash before that ends these connections.
 - That was played on virtual servers, with only the outside sending, as in a download: each byte came in 3 of 3 crashes of the server that the machine had left, and in 0 of 3 with virtax v0.1.19 alone (`results/away-crash/README.md`). <!-- fact: away-crash-ours-59704e324-went-on, away-crash-plain-0.1.19-went-on --> The machine had been gone for 15 to 20 s then. <!-- not a result: the times that the seeds gave, results/away-crash --> A crash sooner after the move was not tried.

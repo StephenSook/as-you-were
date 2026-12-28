@@ -70,6 +70,7 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 | [`stock`](stock/) | Open sessions of `psql`, `redis-cli` and `curl` through a crash: 3 of 3, and 0 of 3 with virtax v0.1.19 alone | 35828c8be2ca | counted |
 | [`restarted`](restarted/) | An ordinary restart, and then a crash: 3 of 3. Two other builds beside it for comparison | 35828c8be2ca | counted |
 | [`new-worker`](new-worker/) | A crash right after virtax's worker was started again | 35828c8be2ca | not counted |
+| [`last-words`](last-words/) | The end of the dead Linux's log, read by one command while the machine runs on: the whole call trace of the panic | 16489dd1d84f, a lab commit | not counted |
 | [`worker-restarts`](worker-restarts/) | The worker started again three times, and two crashes with four kinds of machines | b4b3af32e | not counted |
 | [`late-monitor`](late-monitor/) | A monitor that listens late, planted: the older build loses the machine, the newer one does not | 22907e04d, 00354d0e3820 | not counted |
 | [`signal`](signal/) | A crash between two steps of handing a packet to a machine, at five places | ee9d613b0 | not counted |

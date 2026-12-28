@@ -1,0 +1,33 @@
+[   33.494076] sysrq: Trigger a crash
+[   33.494182] Kernel panic - not syncing: sysrq triggered crash
+[   33.495335] CPU: 2 UID: 0 PID: 5631 Comm: bash Kdump: loaded Tainted: G           OE       7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   33.496768] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[   33.497365] Hardware name: QEMU Standard PC (Q35 + ICH9, 2009), BIOS 1.16.3-debian-1.16.3-2 04/01/2014
+[   33.498575] Call Trace:
+[   33.498899]  <TASK>
+[   33.499195]  dump_stack_lvl+0x27/0xa0
+[   33.499655]  dump_stack+0x10/0x20
+[   33.500029]  vpanic+0x38c/0x450
+[   33.500388]  panic+0x5f/0x60
+[   33.500725]  sysrq_handle_crash+0x1a/0x20
+[   33.501167]  __handle_sysrq+0xe5/0x260
+[   33.501589]  write_sysrq_trigger+0x62/0x90
+[   33.502091]  proc_reg_write+0x69/0xa0
+[   33.502506]  vfs_write+0x10d/0x480
+[   33.502892]  ? do_fcntl+0x3eb/0x6c0
+[   33.503282]  ? __x64_sys_fcntl+0x97/0x130
+[   33.503733]  ksys_write+0x71/0xf0
+[   33.504105]  __x64_sys_write+0x19/0x30
+[   33.504533]  x64_sys_call+0x259/0x26e0
+[   33.504954]  do_syscall_64+0xd9/0x5a0
+[   33.505362]  ? exc_page_fault+0x92/0x1c0
+[   33.505808]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   33.506359] RIP: 0033:0x76ad6dd1c484
+[   33.506773] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d c5 eb 0e 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[   33.508767] RSP: 002b:00007ffe98335708 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[   33.509685] RAX: ffffffffffffffda RBX: 0000000000000002 RCX: 000076ad6dd1c484
+[   33.510565] RDX: 0000000000000002 RSI: 000060ac8129e550 RDI: 0000000000000001
+[   33.511489] RBP: 00007ffe98335730 R08: 000076ad6de03b20 R09: 0000000000000410
+[   33.512291] R10: 0000000000000001 R11: 0000000000000202 R12: 0000000000000002
+[   33.513094] R13: 000060ac8129e550 R14: 000076ad6de045c0 R15: 000076ad6de01ee0
+[   33.513892]  </TASK>

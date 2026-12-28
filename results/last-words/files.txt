@@ -1,0 +1,3 @@
+-rw------- 1 root root 28616 Dec 28 19:51 /keep/raise/words.json
+-rw------- 1 root root 28616 Dec 28 19:51 /var/lib/raise/words.json
+the copy on the drive is the same
