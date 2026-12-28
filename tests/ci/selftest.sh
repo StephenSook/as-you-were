@@ -207,6 +207,23 @@ secrets_group() {
   git -C "$repo" add docs/key.bin
   git -C "$repo" commit -qm 'Binary'
   want 1 'secret' 'secrets: a key in a file that git takes for binary' bash "$repo/tests/ci/secrets.sh" "$repo"
+  # Two commits, and the second one has only that file. git counts no lines of it, and gitleaks does.
+  played() { # played <what gitleaks says>...: a gitleaks that is content, and says this
+    mkdir -p "$work/played"
+    printf '#!/bin/sh\ncat << END\n%s\nEND\n' "$1" > "$work/played/gitleaks"
+    chmod +x "$work/played/gitleaks"
+    env PATH="$work/played:$PATH" bash "$repo/tests/ci/secrets.sh" "$repo"
+  }
+  want 1 'gitleaks saw 1 of 2 commits' 'secrets: a commit with a binary file that gitleaks did not look at' played '1 commits scanned.'
+  want 1 'gitleaks met an error' 'secrets: a git that failed under gitleaks, which ends with 0 all the same' \
+    played $'ERR [git] fatal: bad object\n2 commits scanned.'
+
+  # What begins like a program, a PDF or an archive is passed over by gitleaks, if nothing stands before it.
+  fresh in-program
+  { printf '\177ELF\002\001\001\000\n'; printf '%s\n' "$key" | iconv -f ASCII -t UTF-16LE; } > "$repo/docs/program"
+  git -C "$repo" add docs/program
+  git -C "$repo" commit -qm 'Program'
+  want 1 'in a file with NUL bytes' 'secrets: a key in UTF-16 inside a program' bash "$repo/tests/ci/secrets.sh" "$repo"
 
   fresh no-diff
   printf 'docs/key.md -diff\n' >> "$repo/.gitattributes"
@@ -270,7 +287,6 @@ secrets_group() {
     tips=$(sed -n 's/^tips=//p' "$work/shared-said")
     for n in $(bash "$here_too/tests/ci/secrets.sh" parts); do step_of part "$n" || return; done
     "$@" || return 3
-    git -C "$here_too" fetch -q
     last success .
   }
   n=$(git -C "$origin" rev-list --all --count)
@@ -282,7 +298,68 @@ secrets_group() {
   tips=$(git -C "$origin" rev-parse main)
   want 1 'another list of commits' 'secrets: parts that did not go by the tips' last success .
   want 1 'gitleaks saw 0 of' 'secrets: a part whose commits gitleaks did not look at' env PATH="$work/blind:$PATH" TIPS="$tips" bash "$here_too/tests/ci/secrets.sh" part part-1
+  # A loop that cannot read its list ends as one that has read all of it.
+  broken_loop() { # broken_loop <command>...
+    # shellcheck disable=SC2329 # the script calls it, in place of the word that bash has
+    mapfile() { [[ " $* " != *' -u '* ]] || return 1; builtin mapfile "$@"; }
+    export -f mapfile
+    "$@"
+  }
+  tips=$(sed -n 's/^tips=//p' "$work/shared-said")
+  want 1 'not every commit of part-1 was read' 'secrets: a part that came to none of its commits' broken_loop step_of part part-1
+
   want 0 '1 commits came since' 'secrets: a commit that came while the parts ran' shared commit_there lane later.md 'clean\n'
+  shared true > /dev/null # so that what comes next is all that is new
+  commit_there lane later.bin '\000\n'
+  want 1 'not every commit that came since was read' 'secrets: a last job that came to none of the new commits' broken_loop last success .
+  with() { # with <folder> <command>...: the programs in this folder come first
+    local -x PATH="$1:$PATH"
+    shift
+    "$@"
+  }
+  mkdir "$work/silent" "$work/late" "$work/hasty"
+  printf '#!/bin/sh\nexit 0\n' > "$work/silent/gitleaks"
+  chmod +x "$work/silent/gitleaks"
+  want 1 'did not say how many commits it saw' 'secrets: a gitleaks without a word about a new binary file' with "$work/silent" last success .
+  # A gitleaks that is the real one, but for this.
+  # shellcheck disable=SC2016 # the dollar signs belong to the planted program
+  printf '#!/bin/sh\n[ "$1" != dir ] || { echo "scanned ~7 bytes"; exit 0; }\nexec "%s" "$@"\n' "$(command -v gitleaks)" > "$work/hasty/gitleaks"
+  chmod +x "$work/hasty/gitleaks"
+  want 1 'gitleaks read 7 of' 'secrets: files with NUL bytes that gitleaks did not read whole' with "$work/hasty" last success .
+
+  # While the last job reads the files with NUL bytes, a branch comes.
+  # shellcheck disable=SC2016 # the dollar signs belong to the planted program
+  printf '#!/bin/sh\n[ "$1" != dir ] || git -C "%s" update-ref refs/heads/new refs/put-away/new\nexec "%s" "$@"\n' "$origin" "$(command -v gitleaks)" \
+    > "$work/late/gitleaks"
+  chmod +x "$work/late/gitleaks"
+  put_away() { # put_away <name> <text for printf>: a commit that is on no branch
+    git -C "$origin" branch -qf "$1" main
+    commit_there "$1" new.md "$2"
+    git -C "$origin" checkout -q main
+    git -C "$origin" update-ref "refs/put-away/$1" "$1"
+    git -C "$origin" branch -q -D "$1"
+  }
+  put_away new 'clean\n'
+  want 0 'covers the 3 branches and tags that origin had at' 'secrets: a branch that came while the last job read' with "$work/late" shared
+  git -C "$origin" branch -q -D new
+  put_away new "$key\n"
+  want 1 'a secret was found' 'secrets: a key on a branch that came while the last job read' with "$work/late" shared
+  git -C "$origin" branch -q -D new
+
+  # A share of commits is read in several goes when it is long. One of them can have no line of text at all.
+  git -C "$origin" checkout -q lane
+  git -C "$origin" rm -q docs/later.md
+  git -C "$origin" commit -qm 'A file gone'
+  for n in $(seq 400); do
+    [[ $(git -C "$origin" rev-parse HEAD) != [01cd]* ]] || break
+    git -C "$origin" commit -q --amend -m "A file gone, $n"
+  done
+  git -C "$origin" checkout -q main
+  tips=$(git -C "$origin" rev-parse lane)
+  cp "$here_too/tests/ci/secrets.sh" "$work/secrets.sh"
+  sed -i 's/-n 2500/-n 1/' "$here_too/tests/ci/secrets.sh"
+  want 0 'secrets: 0 commits read, 1 have no text' 'secrets: a go with nothing but a deleted file' step_of part part-1
+  cp "$work/secrets.sh" "$here_too/tests/ci/secrets.sh"
   gone() { # the branch lane goes, and the clone has never had its last commit
     commit_there lane gone.md 'clean\n'
     git -C "$origin" checkout -q main
@@ -295,11 +372,14 @@ secrets_group() {
   }
   want 0 'behind 2 tips' 'secrets: a branch that was put away while the parts ran' gone
   git -C "$origin" branch -q lane refs/put-away/lane
+  git -C "$origin" checkout -q lane
+  printf '%s\n' "$key" | iconv -f ASCII -t UTF-16LE > "$origin/docs/key.txt"
+  want 1 'in a file with NUL bytes' 'secrets: a key in a UTF-16 file of a branch that was put away' gone
+  git -C "$origin" branch -q lane refs/put-away/lane~1
 
   want 1 'a secret was found' 'secrets: a key on a branch that came while the parts ran' shared commit_there lane key.md "$key\n"
   git -C "$origin" rm -q docs/key.md
   git -C "$origin" commit -qm 'Key gone'
-  git -C "$here_too" fetch -q
   want 1 'a secret was found' 'secrets: a key that was on one branch, in its part' shared
   ref=refs/pull/7/merge
   want 0 'commits behind 1 tips' 'secrets: a pull request reads its own history in parts' shared
@@ -2302,7 +2382,7 @@ case $group in
     history_group
     ;;
   secrets)
-    planned=24
+    planned=35
     secrets_group
     ;;
   *)

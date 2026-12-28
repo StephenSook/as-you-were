@@ -167,13 +167,14 @@ jobs:
           fetch-depth: 0
           ref: ${{ env.COMMIT }}
       - run: bash tests/ci/tools.sh gitleaks
+      - run: bash tests/ci/selftest.sh secrets
+      - run: bash tests/ci/hooks.sh
+      # At the end: it looks again where the branches stand after all that it read.
       - run: bash tests/ci/secrets.sh whole
         env:
           TIPS: ${{ needs.secrets-tips.outputs.tips }}
           RESULT: ${{ needs.secrets-part.result }}
           SAID: ${{ toJSON(needs.secrets-part.outputs) }}
-      - run: bash tests/ci/selftest.sh secrets
-      - run: bash tests/ci/hooks.sh
 
   papers:
     runs-on: ubuntu-24.04
