@@ -1,0 +1,3 @@
+Each start of the row and of the control of this folder. The line is public before the start, and the end is added afterwards. All times are UTC
+
+start   part        written                begins at the earliest   ended                  what came of it
