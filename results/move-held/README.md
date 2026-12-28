@@ -49,7 +49,7 @@ the move off. The cluster takes what comes first, the call-off or the move:
 | `1-control-2` | FAIL two_copies, as it has to | 40.1 ms | only the old one | two copies: this build lacks both guards | went on at the new server, and the old copy ran too | 0.35 s | 2275 of 2275 | agreed to the move, -0.57 to 0.08 |
 
 The time of the cluster's word is an interval: the last answer in which it had not decided yet, and the first one in which it had. The
-order of its words is from its own history. In the rounds of the afternoon our program read the clock of the wrong control node for
+order of its words is from its own history. In the rounds of the afternoon my program read the clock of the wrong control node for
 that history, so its times are 0.4 to 1.6 s too early there, and this page does not use them.
 
 ## The machine that started again: `1-corner-2`
@@ -65,7 +65,7 @@ Without this last step the same round goes wrong: `2-control-corner` was played 
 
 Four rounds came before those of the table, and they are in the archive too (`earlier`):
 
-- **`3-corner` and `4-taken-alone`** were judged INCOMPLETE and FAIL. Both were faults of our judge. It got a test for each that was red
+- **`3-corner` and `4-taken-alone`** were judged INCOMPLETE and FAIL. Both were faults of my judge. It got a test for each that was red
   before, and the two rounds were played again under the names `1-corner-2` and `2-taken-alone-2`. Today's judge says PASS of the files of
   both.
 - **`1-control` did not go wrong, and it had to.** One guard was taken out of that build, the one that says that the state was given out.
@@ -82,7 +82,7 @@ Of the rounds of the table:
   order to let the machine run. The rule could not tell that from a machine at work. Now KVM's own count is read: how often it let a
   processor of the machine in. A copy that the cluster did not choose must have none. The round was played again as `2-agreed-alone-2`.
 - **In five rounds of the table that went well KVM's count was not read: `1-corner-2`, `2-taken-alone-2`, `3-taken`, `4-taken-cut` and
-  `5-let-go`.** They are those of the afternoon, and our program reads that count only since the evening. That no second copy ran there
+  `5-let-go`.** They are those of the afternoon, and my program reads that count only since the evening. That no second copy ran there
   shows by less: by the answers, by the lines on the disk, by the words of the second Linux, and because no two monitors were at work at
   once for 1.5 s. A second copy that ran for a shorter time and gave no answer would not show in these five.
 - **`2-taken-held`: FAIL, it ran while it was paused.** It did not. One answer of the machine was asked for 1 ms after virtax had answered
@@ -92,9 +92,9 @@ Of the rounds of the table:
   exits of it each time, it had no time of its own, and it had sent no frame. Its monitor used 0.11 s of a processor in that time for work
   of its own. The round was played again as `1-taken-held-2`.
 - **`4-rounds`: FAIL, it goes on nowhere.** It was to crash while the machine still ran on the old server and what it wrote meanwhile was
-  copied again. Our program reads the begin of that copying in the old server's journal, and it heard of it 198 ms after the machine
+  copied again. My program reads the begin of that copying in the old server's journal, and it heard of it 198 ms after the machine
   stood still. So the crash came when the cluster had agreed to the move, and the machine did what it does then, as in `7-agreed-both`.
-- **`7-agreed-both` and `8-control-ran`: FAIL, as we had written down before.** The cluster had agreed to the new server, and that one
+- **`7-agreed-both` and `8-control-ran`: FAIL, as I had written down before.** The cluster had agreed to the new server, and that one
   crashed too. In `7-agreed-both` the machine did not run there yet, and no server has a copy that may go on. In `8-control-ran` it did,
   and only its disk was refused. In both the machine waits for a person, who stops it and starts it from its disk. The next section is
   about the second of the two.
@@ -122,7 +122,7 @@ Three more commits change that:
   never heard that it had come, and refused 244 orders in 120 s to move it on. The second commit is for that. In this round one line was
   written to `far.jsonl` after the sum of that file was taken, because the machine of a round that breaks off goes on calling. So the sum
   does not fit, and today's judge calls the folder changed. Without that line the judge says FAIL stopped, as it did that evening. The
-  file is left as it is. Our program is mended, with a test that was red before.
+  file is left as it is. My program is mended, with a test that was red before.
 - **`1-way-2` and `2-way-alone-2`** have the first two commits. The other server took the machine at the first order.
 - **`1-way-4` and `2-way-alone-4`** have all three. By its journal the crash of `1-way-4` left the note that the third commit is for: "it
   was kept as on its way here and never run here, but it runs". What a pause, an order to run or an end does in that moment was in no round.
@@ -131,7 +131,7 @@ Three more commits change that:
   it. The next order was taken, 1.3 s after the first at most. The refusals of `9-way` were others: the cluster had the machine on its way.
 - **The three with only the old server crashing** use nothing of the three commits. They show that the usual case is as before.
 - **`3-rounds-2`** is not in the table: INCOMPLETE, in the archive under `no-crash`. It was to crash while the machine is copied for the
-  second time. Our program did not hear of that copying within 120 s, so it ordered no crash. The files do not show why.
+  second time. My program did not hear of that copying within 120 s, so it ordered no crash. The files do not show why.
 
 These builds were made before the last words of the commits were written. No line of a program differs, only comments, pages and tests:
 
@@ -143,7 +143,7 @@ These builds were made before the last words of the commits were written. No lin
 
 ## Why a held copy has to show 0
 
-KVM counts for each machine how often it came back out of it, and each time that it lets a processor of the machine in ends in one. So we
+KVM counts for each machine how often it came back out of it, and each time that it lets a processor of the machine in ends in one. So I
 looked whether that count stands still while a machine is held. On one server its owner paused a machine for 65 s: its count was 54,664 at
 the beginning and 54,664 at the end. In the same time the count of the machine beside it went from 67,166 to 92,812. Setting a
 processor's registers 1000 times and an order to run that is broken off at once, 1000 times, left the count at 0. So there is no small
@@ -170,21 +170,21 @@ another file is left out of `exits.txt`.
 
 - The machine stands still until the worker runs again on the old server and has the cluster's word. That took its caller 8.31 to 10.57 s
   in the three rounds of the evening in which nothing else held it, and 9.79 to 13.49 s in the three of the afternoon.
-- The computer under the virtual servers did other work of ours. Its load at the start of a round was 8 to 82 in the afternoon and 1.4 to
+- The computer under the virtual servers did other work of mine. Its load at the start of a round was 8 to 82 in the afternoon and 1.4 to
   5.1 in the evening, and in the night 5 to 11.4 (`load_before` in each `meta.json`). It has 16 processors.
-- In the rounds of the afternoon the crash was up to 0.05 s later than our program had it, because it took the time of a server's
+- In the rounds of the afternoon the crash was up to 0.05 s later than my program had it, because it took the time of a server's
   word before it waited for that word. The program was mended before the rounds of the evening. The silences do not rest on this.
 - KVM's count is read every 20 ms. What a copy did in the last moment before its end can be missing.
 
 ## Keys of the servers
 
-Our program does not search its rounds for keys. These were searched afterwards, on 27 December 2026. They were played on seven sets of four
+My program does not search its rounds for keys. These were searched afterwards, on 27 December 2026. They were played on seven sets of four
 virtual servers. None of the 70 key files of these sets is in the archive: the private keys that lie beside the servers, and virtax's own
 keys and the login key on their drives. The search first found a line of a key that was put in on purpose.
 
 ## How to read it
 
-`rounds.tar.xz` has the raw output of these rounds, with its sums in each folder and the output of our program beside it.
+`rounds.tar.xz` has the raw output of these rounds, with its sums in each folder and the output of my program beside it.
 `python3 tests/rounds/move_crash.py check <folder>` judges a round again from it, with today's rules. [`expected.txt`](expected.txt) says
 what was expected of each round, and when that was written. `bash tests/rounds/three.sh move-crash` plays one: three control nodes, two
 workers, an ingress and the storage pool, spread over four virtual servers.

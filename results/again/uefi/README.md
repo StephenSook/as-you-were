@@ -14,9 +14,9 @@ The Linuxes of this round, build `53ff6ed174`, had nothing on their line that ke
 [two rounds](../../zeros-at-the-start/README.md).
 
 **What did not come.** When both crashes were over and judged, the test restarted the server, and it hung: its first processor ran in
-memory that holds no program, and the firmware never began. We ended that by hand at 13:10:47, with a reset through QEMU, and then the
-server started as usual. We did not know why then, and this hang itself was not traced. On the evening of the same day we played the same again three times. It
-failed each time, and each time processor 0 had been sent two interrupts that cannot be held off. With one word on the line of our
+memory that holds no program, and the firmware never began. I ended that by hand at 13:10:47, with a reset through QEMU, and then the
+server started as usual. I did not know why then, and this hang itself was not traced. On the evening of the same day I played the same again three times. It
+failed each time, and each time processor 0 had been sent two interrupts that cannot be held off. With one word on the line of my
 second Linux it did not fail any more: [that has its own page](../restart). No real server with UEFI was restarted at that point.
 
 | File | What is in it |
@@ -28,9 +28,9 @@ second Linux it did not fail any more: [that has its own page](../restart). No r
 | `hang.txt` | the state of the first processor while the server hung, and the time of the reset by hand |
 
 The hashes of the programs of this round were not kept, and only the image of the second Linux can be told by one. That all of them were
-made from the tree in `row/where.txt` is our word ([what we looked at](../iommu/README.md#which-programs-were-played)).
+made from the tree in `row/where.txt` is my word ([what I looked at](../iommu/README.md#which-programs-were-played)).
 
-Taken out of both consoles: one word, the name of an application in Ubuntu's own list of AppArmor profiles, because our check of what
+Taken out of both consoles: one word, the name of an application in Ubuntu's own list of AppArmor profiles, because my check of what
 goes into this repository refuses it. `(name)` stands there now.
 
 `python3 -I tests/rounds/still/count.py results/again/uefi/row/*-1` judges it again.

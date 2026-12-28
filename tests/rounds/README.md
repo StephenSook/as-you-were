@@ -544,7 +544,7 @@ The names that the caller can write besides those above: `guest_error` `oversize
 
 ## At which step a crash was played
 
-`barriers` in `cases.json` is a list of the moments at which a crash can hit our way through it: right before and right after
+`barriers` in `cases.json` is a list of the moments at which a crash can hit my way through it: right before and right after
 each step that writes something down or hands it on. `state` says what became of each of them.
 
 - `built`: a program in this folder crashes the server there, at a random time.
@@ -620,12 +620,12 @@ the same judges as any other round. What the rounds have in common lies beside t
 | `N-live.jsonl` | Only with `--only`: how a machine beside the crash answered on new connections meanwhile, one line for each look. |
 | `programs.txt` | Only with our release: the SHA-256 of virtax's programs on each server, compared with the release's manifest.json. |
 | `way.json` | Only of `three.sh ways`: how the one server died, and what became of its machines. |
-| `alone.json` | Only of `died_alone.py`: how server 1 died, which keeps connections and no machine, whether our second Linux went on there, and what it said. `loader.txt` beside it is what the loader said when it did not find Linux's count of machine checks. |
+| `alone.json` | Only of `died_alone.py`: how server 1 died, which keeps connections and no machine, whether my second Linux went on there, and what it said. `loader.txt` beside it is what the loader said when it did not find Linux's count of machine checks. |
 | `key-scan.json` | Of every program that `three.sh` calls, and of `died_alone.py`, since 27 December 2026 (`key_search.py`): whether a key of the servers is in any file of the run. It is searched when all callers have ended, and from then on the program opens no file there to write. If something still has one open after 10 s, this says `unchecked`. With another word than `checked` the program ends with 3 however the run ended (4, if a machine moved in it), and the folder stays private. No judge takes a run without `checked`, and none is counted or packed, but for the ones of `searched-before.txt`, which were played before. `resize.py` and `behind.py` do the same. |
-| `raise-status.txt` | Only with `--looks` (died.py), and of page.py with our build: what `raise status` said after all was over. |
+| `raise-status.txt` | Only with `--looks` (died.py), and of page.py with my build: what `raise status` said after all was over. |
 | `wakes.jsonl` | Beside it: the server's own `/keep/raise/wakes.jsonl` (docs/RAISED.md), empty when that file is gone. |
 | `last-words.txt` | Only of `three.sh ways` with a planted fault: what the server's console showed from the order on, up to the next Linux. |
-| `next-words.txt` | Beside it: what the next Linux wrote there after that, ours or the server's own. Empty when there was none. |
+| `next-words.txt` | Beside it: what the next Linux wrote there after that, mine or the server's own. Empty when there was none. |
 | `first-words.txt` | Only with the way `twice`: the same as `last-words.txt`, for the first of its two crashes. |
 | `mixed.jsonl` | Only of `three.sh mixed`, which has none of the other files and in which nothing crashes. A line for each of the four mixes of builds (`mixed.py` says which): what virtax and the servers say of their memory without machines (`empty`) and when there was room for no more (`full`), how many machines each worker got (`machines`), and what is not as it has to be (`wrong`). |
 | `faults.json` | 0 for each server that did not die by itself, 3 for one that did. |
@@ -757,7 +757,7 @@ transaction. After a comeback virtax then stops the machine of Postgres in the u
 - `trial.json`: the case, its seed and the search for keys. `verdict.json`: what the judge said.
 - An answer counts for "afterwards" only when its question was asked after each of the three clients had the answer for which it
   waited through the crash. A Linux that was told to crash still answers for some milliseconds. The judge asks for that since
-  27 December 2026. In copies of the three counted rounds with our build it refuses each of 23 answers that are put 20 ms after the
+  27 December 2026. In copies of the three counted rounds with my build it refuses each of 23 answers that are put 20 ms after the
   order, and before it refused one of them. The rounds themselves pass as before. <!-- not a result: tests/rounds/test_stock.py, test_an_answer_of_the_dying_linux_in_a_counted_round_is_refused -->
 - `region.json`: read on the server before the order to crash: how much the kept region has for pages (`pages`), how much
   of it was free, and the memory of each machine there, in bytes. On virtax alone nothing is kept (`keeps`).
@@ -802,7 +802,7 @@ files of `stock.py`, and these in its folder of the clients:
 sessions, so a round has two answers: did the sessions go on, and did Kubernetes see anything.
 
 Two of its rules came on 27 December 2026, after the six rounds that count: the first look after the crash begins when the clients
-had answers again, and both watches are open at the last look. We had put answers of the dying Linux into copies of the counted
+had answers again, and both watches are open at the last look. I had put answers of the dying Linux into copies of the counted
 rounds, and the judge took some of them ([`docs/PLANTED.md`](../../docs/PLANTED.md)). The six rounds say the same with and without
 these rules. <!-- not a result: tests/rounds/test_k3s.py asks the six again -->
 
@@ -866,7 +866,7 @@ not is counted as one that did not go on, and is in `stopped_later` too. The fir
 
 - `later.jsonl`: what each machine answered then, and what virtax says that it waits for. `plan.json` says that it is asked.
 - `memory.jsonl`: before there is a machine (`empty`), before the crash, after it, and a minute later: what the server's Linux says
-  (`MemTotal`, `MemAvailable`) and what the monitors of the machines take together, in KiB; what our module says of the kept region,
+  (`MemTotal`, `MemAvailable`) and what the monitors of the machines take together, in KiB; what my module says of the kept region,
   in bytes; and what the server's QEMU has of the computer under it.
 - `machines.json`: what virtax says of each machine before the crash. If one waits for something, no crash is ordered.
 - `status.txt`, `status-later.txt`, `steps.txt`: what `raise status` says before the crash and a minute after it, and what the second
@@ -883,7 +883,7 @@ The second line reads all runs that lie packed in a folder and gives a line for 
 ## Six more stock images
 
 `images.py` starts nginx, MySQL, memcached, Vault in its dev mode, Node.js and Java from the images of their makers, unchanged and
-named by their digest, each in a machine of its own. Node.js and Java are no services by themselves: they run a few lines of ours,
+named by their digest, each in a machine of its own. Node.js and Java are no services by themselves: they run a few lines of mine,
 which stand in `images.py`. Each image has one client with one TCP connection that is never opened again, and it asks on through the
 crash. The outside witness runs beside them and says whether the crash was one.
 
@@ -988,7 +988,7 @@ each turn whether every write trapped.
 | `traps.sh` | Counts on one server, without a crash. `traps.py sum` holds the runs of two builds against each other. | Whether a machine on our build misses more than one on plain virtax. |
 | `below.sh` | Two servers with plain virtax at the same time. The threads of their processors run where Linux likes, each on a processor of its own, or are moved on purpose. | Whether traps are lost below a test server. A real server has no KVM below it. |
 | `paused.sh` | One server that runs on one processor, with plain virtax. The monitor of a machine is stopped 120 times for 1.3 s, without a crash. With `PLANTED` it leaves out some writes on purpose. | Whether a pause alone makes a machine miss some soon after, as after a crash. The rule and the answer stand in [results/traps-below](../../results/traps-below/README.md). |
-| `traps-crash.sh` | One machine, or several at once, on any server with our build, also a real one. Somebody else orders the crash, and it has to fall into the turn in which a machine stood still the longest. | Whether a machine misses a trap from the crash on. Each is judged by itself, but it is one crash: what they went through together says less than as many crashes. With `PLANTED` it has to name the last machine and the turn. That the standstill lasted a second or more is asked since 27 December 2026, after the counted crashes, and they say the same with and without it. |
+| `traps-crash.sh` | One machine, or several at once, on any server with my build, also a real one. Somebody else orders the crash, and it has to fall into the turn in which a machine stood still the longest. | Whether a machine misses a trap from the crash on. Each is judged by itself, but it is one crash: what they went through together says less than as many crashes. With `PLANTED` it has to name the last machine and the turn. That the standstill lasted a second or more is asked since 27 December 2026, after the counted crashes, and they say the same with and without it. |
 
 ## Tests
 

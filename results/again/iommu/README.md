@@ -15,7 +15,7 @@ refused access.
 
 In two of them, the second round of 24 December 09:24 and the second one of 26 December 11:20, pages of the kept region had changed
 before the load, 68 and 4, and the test could not say who had written them. Both are rounds in which the test makes a new stand-in for a
-machine: that is 64 pages, and 4 more for what our module writes down about it. Since fefb3e9bc the test gives each stand-in bytes of
+machine: that is 64 pages, and 4 more for what my module writes down about it. Since fefb3e9bc the test gives each stand-in bytes of
 its own and names it. The raw files of these two rounds do not show who it was.
 
 ## The speed
@@ -80,34 +80,34 @@ after the crash, 121.0 and 79.6 MiB/s, were too far apart as well.
 | before, alone, once more | 396.4 | 404.9 | 400.6 |
 | after, alone, once more | 439.7 | 439.0 | 439.3 |
 
-**With three processors on both sides our load alone is not slower after the crash.** The rule had asked for 85 % of the speed before, and it got 110 %, and 105 % the first time. With all four processors it had
+**With three processors on both sides my load alone is not slower after the crash.** The rule had asked for 85 % of the speed before, and it got 110 %, and 105 % the first time. With all four processors it had
 got 482 MiB/s before the crash, and 525 the first time. A server that is without one afterwards gets 91 and 82 % of that. And beside the other loads of the
 test it gets less after the crash: 90 MiB/s and not 129, which is 70 %, with three processors on both sides. All loads together moved 1,018 and 945 MiB/s on
 that drive before the crash, and 761 and 737 after it.
 
 - Why it gets less beside the others is not shown. The rule wants the settings of both Linuxes held against each other: after the crash the drive takes 64 requests at a time in each queue
-  and not 1,023, and it has 4 ways to the processors and not 5. Linux does that in each second Linux after a crash ([limits](../../../docs/LIMITS.md)). We did not test whether that is the reason. One more thing we saw in both plays and had not expected: the login that takes in zeros moved
-  11,711 to 18,024 MiB a minute in the turns after the crash, and 1,666 to 2,467 in the turns before it. We did not test whether the one is the reason for the other.
+  and not 1,023, and it has 4 ways to the processors and not 5. Linux does that in each second Linux after a crash ([limits](../../../docs/LIMITS.md)). I did not test whether that is the reason. One more thing I saw in both plays and had not expected: the login that takes in zeros moved
+  11,711 to 18,024 MiB a minute in the turns after the crash, and 1,666 to 2,467 in the turns before it. I did not test whether the one is the reason for the other.
 - Beside other loads it can still fall under half of what it had with all four processors. The table of the rounds shows that, `27-0453` too.
 
 ## Which programs were played
 
 The hashes of the three programs `raise`, `raise-first` and `raise-state` were not kept by these rounds, and that is a gap. On 27 December a
-round of the same test, the one of 00:34 UTC, turned out to have played a mix of two of our source trees, because both had been compiled into
-one folder. So we looked again at the four rounds of 26 December here and at [the one with UEFI](../uefi), which the same test played.
+round of the same test, the one of 00:34 UTC, turned out to have played a mix of two of my source trees, because both had been compiled into
+one folder. So I looked again at the four rounds of 26 December here and at [the one with UEFI](../uefi), which the same test played.
 
 - What the files show: `build.txt` has the hash of the image of the second Linux, and `raise-first` is in that image. It is the same image
   in `26-1310`, `26-1647`, `26-2110` and the round with UEFI, and another one in `26-1120`. No file of a round shows which `raise` it had, and
   `raise` is the program that does `raise grow`.
-- `26-1647`: three programs still lay in the folder in which they had been compiled for it. That they are the ones it played is our word. Made
+- `26-1647`: three programs still lay in the folder in which they had been compiled for it. That they are the ones it played is my word. Made
   anew in a folder of its own from the tree in its `where.txt`, they are the same byte for byte ([`programs.txt`](26-1647/programs.txt), written on 27
   December and so not in `SHA256SUMS`).
-- `26-1120`, `26-1310`, `26-2110` and the round with UEFI: that all their programs were made from one tree is our word. We looked at the times
+- `26-1120`, `26-1310`, `26-2110` and the round with UEFI: that all their programs were made from one tree is my word. I looked at the times
   of the files and builds on the computer that compiled them, and these times are not here.
 - `26-2110` says "with changes" behind its tree. The change was in `tests/rounds/still.sh` alone, for the two restart rounds that were
-  played with it just before, and not in a program. That too is our word.
-- `27-0453` was played from the same tree with the same change, compiled into a folder of its own, and that is our word as well. It has the same image, and it is the first
-  round here whose hashes were written down when it ended ([`programs.txt`](27-0453/programs.txt), by our own script and so not in `SHA256SUMS`).
+  played with it just before, and not in a program. That too is my word.
+- `27-0453` was played from the same tree with the same change, compiled into a folder of its own, and that is my word as well. It has the same image, and it is the first
+  round here whose hashes were written down when it ended ([`programs.txt`](27-0453/programs.txt), by my own script and so not in `SHA256SUMS`).
 - The two of 24 December were not looked at again.
 
 | Rounds | Tree in `where.txt` | A public commit with the same folder `raise/` |
@@ -117,7 +117,7 @@ one folder. So we looked again at the four rounds of 26 December here and at [th
 | `26-1647` | ea34179ce | 7a78a00db |
 | `26-2110`, `27-0453` | 0cfe5f605 | c59509e1b |
 
-Since 27 December the test writes the hashes of its programs down (`programs.txt`), and we compile each source tree into a folder of its own.
+Since 27 December the test writes the hashes of its programs down (`programs.txt`), and I compile each source tree into a folder of its own.
 
 ## What this does not show
 
@@ -131,5 +131,5 @@ Since 27 December the test writes the hashes of its programs down (`programs.txt
 `busy.txt` of `twice-1` is the load before the first crash, and that of `again-1` the one after it. The comparisons are in `fewer.txt`,
 which also has the settings of both Linuxes. `tests/rounds/test_iommu_speed.py` holds the tables against these files.
 
-Taken out of the consoles: one word, the name of an application in Ubuntu's own list of AppArmor profiles, because our check of what
+Taken out of the consoles: one word, the name of an application in Ubuntu's own list of AppArmor profiles, because my check of what
 goes into this repository refuses it. `(name)` stands there. `SHA256SUMS` in a folder is from before that.

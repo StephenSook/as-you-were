@@ -5,14 +5,14 @@ on the same computer. They are controls and no counted series, and no real serve
 [older page](https://github.com/StephenSook/as-you-were/blob/77fe7b3ac6491bd5700e59a354bb0872c6f5beae/results/first-crash/README.md) asks about first crashes too, with
 four crashes of the release a day before. What it says for and against this one stands below.
 
-Later in that night we asked a second question with four more servers: is the newer build slower in one step, also when the crash is not the first
-one? In a crash after a usual start it is, on four virtual servers, by 138 ms. [The control](#the-control-is-the-newer-build-slower) says what we measured, and why.
+Later in that night I asked a second question with four more servers: is the newer build slower in one step, also when the crash is not the first
+one? In a crash after a usual start it is, on four virtual servers, by 138 ms. [The control](#the-control-is-the-newer-build-slower) says what I measured, and why.
 
 **What was asked.** In a round of that night, which is not here, a new build took 1.4 s after the first crash from the start of its storage
 server until its network was there, and 0.3 s after the second. In the ten crashes of [the series before](../ten) that had taken 0.3 to
-0.4 s each time. Did something that we had joined since then make it slower?
+0.4 s each time. Did something that I had joined since then make it slower?
 
-**What we expected**, written down at 00:38:55 UTC, before the rounds (these times are our word): the release is as slow as the newer build, both 0.5 s or more. The
+**What I expected**, written down at 00:38:55 UTC, before the rounds (these times are my word): the release is as slow as the newer build, both 0.5 s or more. The
 reason is the memory that is set aside for the second Linux. Nothing touched it before the crash, so the computer outside has to find and clear each
 page of it while the second Linux starts. If QEMU takes all of the server's memory before it starts the server, that step takes less than
 0.45 s.
@@ -25,11 +25,11 @@ page of it while the second Linux starts. If QEMU takes all of the server's memo
 
 In all three the machine ran on, and both connections stayed open. All three servers had 8,448 MiB and 4 processors, the kept region had
 2 GiB, and the crash came on processor 3. `server.txt` in each folder has that, and the hashes of the programs that the server had;
-`steps.txt` has the number of processors. Two things are our word, because no file here shows them: that the switch of QEMU was set, and that
+`steps.txt` has the number of processors. Two things are my word, because no file here shows them: that the switch of QEMU was set, and that
 the programs of the two later rounds were made from the commit 376e6b61b, which is not public yet. `release` has no `rounds.txt`: the test
 waits until a server calls itself protected again, and the release never does that.
 
-**What came.** The three numbers are on the sides of 0.5 and 0.45 s where we had expected them. The release was slow too, so what we joined
+**What came.** The three numbers are on the sides of 0.5 and 0.45 s where I had expected them. The release was slow too, so what I joined
 is not needed for that. That it adds something was shown later, see [the control](#the-control-is-the-newer-build-slower). With the memory taken before, the step took a quarter of the time of
 the round `joined`, and the machine was silent for half as long.
 
@@ -51,17 +51,17 @@ the round `joined`, and the machine was silent for half as long.
   the first crash of another. It also shows how much memory QEMU took from the computer in each round: 2.1 and 2.4 GiB more at the first
   crashes, and 0.5 and 0.2 GiB at the later ones. The growth fits memory that is touched for the first time. The times do not follow it: the
   crash with the most new memory, 2.4 GiB, took 656 ms, and one with 0.5 GiB took 824. The older page says that it does not know the
-  cause, and we do not know it either.
+  cause, and I do not know it either.
 - It is not true of each first crash. In the ten the step took 373 ms at the first crash and 276 to 373 ms at the later ones, and in the
   [control](../control) and the [trial](../trial) before them 399 and 337 ms at the first. The load of the computer was 0.4 to 1.6 in
   the ten, and 4.6 to 7.1 when these three began.
 - It is not true of first crashes alone. On servers of [other sizes](../shapes), beside much other work, the second crash was slow too, and
   on one server the third. The load alone does not tell the slow ones from the fast ones there.
-- We read off that this switch makes QEMU take all of a server's memory at its start ([`memory-given.txt`](memory-given.txt)). We did
+- I read off that this switch makes QEMU take all of a server's memory at its start ([`memory-given.txt`](memory-given.txt)). I did
   not read it off for the server of the round itself.
 - On a real server Linux has the memory itself, and nothing outside hands it out. None was in these rounds. In the crashes
   of real servers whose files are on this branch the step took 565 to 594 ms, in 9 crashes ([one](../../rented-1), [two](../../rented-controls-1), [three](../../metal)).
-- `joined-memory-given` has 320 MiB that stay away, and `joined` has 352. We had not expected a difference. The usual start puts the second
+- `joined-memory-given` has 320 MiB that stay away, and `joined` has 352. I had not expected a difference. The usual start puts the second
   Linux at another address each time. Linux takes memory in whole blocks of 128 MiB, and of a block in which the second Linux woke the rest
   stays away. `steps.txt` names each of these pieces.
 
@@ -84,23 +84,23 @@ played it is not in this repository.
 
 A small part of that wait lies before the step begins. The release was as fast at a load of 8.03 as at 3.71.
 
-**The rule** was written down at 02:16 and changed at 02:22 UTC, both before the rounds (the times are our word). The first crash of a new server does not count. It is the build when each counted crash of
+**The rule** was written down at 02:16 and changed at 02:22 UTC, both before the rounds (the times are my word). The first crash of a new server does not count. It is the build when each counted crash of
 376e6b61b took longer than each of the release, and the middles are 50 ms or more apart. It is the size of the server when each counted crash of the release took 675 ms or more. Anything else is
-undecided. We expected the build, with about 100 ms. The change at 02:22 was from two servers with four crashes each to four servers with three, in turn, so that the hour can be told from the build.
+undecided. I expected the build, with about 100 ms. The change at 02:22 was from two servers with four crashes each to four servers with three, in turn, so that the hour can be told from the build.
 
 **Where the time goes.** `raise-net` loads two sets of packet programs, one for the machines and one for the ingress node. The release loads them side by side. In the newer build the second set waits
 until the first is there. With its own times put together in the older order, the newer build's four counted crashes would have taken 595 to 617 ms in this part of `raise-net`. The release's took 608 to 632, and the newer
 build's really took 750 to 774. So the order explains the difference in the counted crashes ([`net_step.py`](../../../tests/rounds/net_step.py) does the sum). Two things it does not show:
 
-- That one change alone did it. The new order came with commit 522f8a2d0, which is not public yet, but 1,052 commits lie between the two builds, and we played no round with only this one.
-- The whole of the first crash. In the older order the newer build's times would still be 200 to 300 ms longer than the release's there, and we do not know why.
+- That one change alone did it. The new order came with commit 522f8a2d0, which is not public yet, but 1,052 commits lie between the two builds, and I played no round with only this one.
+- The whole of the first crash. In the older order the newer build's times would still be 200 to 300 ms longer than the release's there, and I do not know why.
 
 **What it does not cover.** A crash that comes right after another one, with no restart between. There is no control for it. In the rounds of the [restart](../restart) that step took 328 to 360 ms in 8
 such crashes of a joined build with the newer order, about as long as in the ten. In the 4 that came right after the first crash of a new server it took 428 to 825 ms, and in the 6 of [`guilty`](../guilty), with three
-machines, 312 to 727. We do not know how much of that is the order. And one crash of a joined build took 456 ms after a usual start, less than each crash of the release here. This control does not explain that one.
+machines, 312 to 727. I do not know how much of that is the order. And one crash of a joined build took 456 ms after a usual start, less than each crash of the release here. This control does not explain that one.
 
-**On a real server this is not measured, and we cannot calculate it from these files.** The order was changed for servers whose network cards take long to appear. In these virtual servers they were there at once. In the three
-crashes of [a rented server](../../rented-1), with an older build, the step with the cards' drivers took 485 to 496 ms. The newer build is made to load its first set during that time. We expect it to save time
+**On a real server this is not measured, and I cannot calculate it from these files.** The order was changed for servers whose network cards take long to appear. In these virtual servers they were there at once. In the three
+crashes of [a rented server](../../rented-1), with an older build, the step with the cards' drivers took 485 to 496 ms. The newer build is made to load its first set during that time. I expect it to save time
 there, and only a crash can say how much.
 
 ## Count it again
@@ -108,8 +108,8 @@ there, and only a crash can say how much.
     python3 tests/rounds/net_step.py results/again/first-crash/control
 
 prints each crash of the control, the verdict by the rule, and the sum of `raise-net`'s times in both orders. `net-1.txt` to `net-3.txt` are what `raise-net` and the second Linux wrote down after each crash, `log.txt` is
-the log of our test, and `server.txt` has the hashes of the programs that the server had.
+the log of my test, and `server.txt` has the hashes of the programs that the server had.
 
-`tests/rounds/test_again_first_crash.py` holds the tables against the files. `steps.txt` is what our program in the second Linux wrote down, in ms
+`tests/rounds/test_again_first_crash.py` holds the tables against the files. `steps.txt` is what my program in the second Linux wrote down, in ms
 since it began. `asks.txt.xz` and `listens.txt.xz` have one line for each answer; the second number is when it came, in ns. The
 silence is the longest time between two of them.

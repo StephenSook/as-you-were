@@ -34,7 +34,7 @@ rule each crash of a server with 66 GiB is WRONG.** The rule was not changed aft
 
 "Stays away" is counted from the memory that each Linux had, by address. "Named" is what `raise grow` wrote down with a reason.
 The computer under the servers built other programs at the same time: its load at a crash was between 4 and 87, as `rounds.jsonl` says.
-We did not look for what made some of the waits longer than in the ten.
+I did not look for what made some of the waits longer than in the ten.
 
 ## Why more stays away on a large server
 

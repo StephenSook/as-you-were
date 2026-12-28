@@ -19,10 +19,10 @@ machine: on one it sends numbers and gets answers (`ask`), on the other it only 
 | [`machine-one-unheard`](machine-one-unheard), 00:58 UTC | as in `machine` | `asks` | as in `machine` |
 
 **What came.** `machine` and `interrupt` ended as they had to. **`machine-one-unheard` came before them, and its judge says WRONG:** nothing was heard of `other-2`.
-The program that listens to that machine began before the machine's own program did. It was refused, and ended. That it was refused is our word: the public file is empty. So nothing outside saw how that machine went through the crashes. We
+The program that listens to that machine began before the machine's own program did. It was refused, and ended. That it was refused is my word: the public file is empty. So nothing outside saw how that machine went through the crashes. I
 repaired the listener (commit 1df93a78e) and played the round again. That is `machine`. Of the other two machines the judge had nothing to say against.
 
-Each server had 4 processors, a BIOS and no IOMMU, and 2 GiB were kept for its machines, which had 2 processors and 512 MiB each. After the third crash we listened
+Each server had 4 processors, a BIOS and no IOMMU, and 2 GiB were kept for its machines, which had 2 processors and 512 MiB each. After the third crash I listened
 for 105 to 106 s more.
 
 How long each connection was silent at each of the three crashes, in s:
@@ -59,7 +59,7 @@ At the end of each round `raise status` said "protected against a crash of this 
   be the cause.
 - That `asks` can be stopped and started again afterwards was not tried in this round.
 - The first crash took about 4 s in all three rounds, and the later ones 1.1 to 1.8 s. Why the first crash of a new virtual server can take longer was asked on its [own page](../first-crash).
-- Which build it was is our word. `programs.txt` has the hashes of the programs on the server. They are the ones of the joined build on that page.
+- Which build it was is my word. `programs.txt` has the hashes of the programs on the server. They are the ones of the joined build on that page.
 
 ## Count it again
 
@@ -79,6 +79,6 @@ Each prints `as it has to be`, or every reason against it. With `machine` and `r
 | `steps.txt`, `status.txt` | the times of the last comeback, and what `raise status` said at the end |
 | `begun`, `ended` | when the round began and ended, in s since 1970 |
 
-Taken out of the consoles: one word, the name of an application in Ubuntu's own list of AppArmor profiles, `(name)`, because our check of what goes
+Taken out of the consoles: one word, the name of an application in Ubuntu's own list of AppArmor profiles, `(name)`, because my check of what goes
 into this repository refuses it. Taken out of the nine `.json` files: the value of `GPG_KEY`, `(fingerprint)`. It is a variable of the Python image in which the machines run, and
-our check for secrets takes it for one. The judge reads `console.txt`, so unpack it before: `xz -dk console.txt.xz`.
+my check for secrets takes it for one. The judge reads `console.txt`, so unpack it before: `xz -dk console.txt.xz`.

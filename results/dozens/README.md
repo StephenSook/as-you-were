@@ -1,8 +1,8 @@
 # A server with 32 machines crashes
 
-Until now at most eight machines were on a server that we crashed. Here one has 32, each with one processor and 128 MiB of memory. Each machine has a disk and a caller of its own. Then Linux on the server panics, and our second Linux brings the machines back.
+Until now at most eight machines were on a server that I crashed. Here one has 32, each with one processor and 128 MiB of memory. Each machine has a disk and a caller of its own. Then Linux on the server panics, and my second Linux brings the machines back.
 
-**All 32 machines came back after each of our two crashes.** In the second round all 32 went on and were there a minute later too. <!-- fact: dozens-2-went-on --> Each was silent for 5,648 to 7,412 ms. <!-- fact: dozens-2-shortest-pause-ms, dozens-2-pause-ms --> In the first round 13 of 32 stopped again half a minute after the crash, because the server's storage pool was full. So 19 of 32 went on there. <!-- fact: dozens-1-stopped-later, dozens-1-went-on --> With virtax alone 0 of 32 went on. <!-- fact: dozens-plain-2-went-on -->
+**All 32 machines came back after each of my two crashes.** In the second round all 32 went on and were there a minute later too. <!-- fact: dozens-2-went-on --> Each was silent for 5,648 to 7,412 ms. <!-- fact: dozens-2-shortest-pause-ms, dozens-2-pause-ms --> In the first round 13 of 32 stopped again half a minute after the crash, because the server's storage pool was full. So 19 of 32 went on there. <!-- fact: dozens-1-stopped-later, dozens-1-went-on --> With virtax alone 0 of 32 went on. <!-- fact: dozens-plain-2-went-on -->
 
 This is the release `0c6fcfa0f832`, as it is handed out. The server is a virtual one with 4 processors, Ubuntu's 7.0.0-56-generic, 15,616 MiB of memory and a kept region of 8 GiB. All times here are those of a virtual server that shares its processors with its 32 callers. They say nothing about a real one.
 
@@ -24,9 +24,9 @@ A machine writes to a place in the storage pool. After the crash the disks asked
 
 In `dozens-2` the pool had room. There each disk took 320 MiB of new places after the crash, five places of 64 MiB, and none was refused. <!-- fact: dozens-2-room-mib --> [`pool-dozens-2.txt`](pool-dozens-2.txt) has these lines.
 
-The pool had 8 GiB, which is the size of our test servers, and half of it was kept back for new disks. That is too small for 32 machines. [Our limits](../../docs/LIMITS.md) name this: a pool needs more room than its disks have taken. `raise status` does not look at it. It said "protected" before this crash, and a minute after it that the server keeps 32 machines.
+The pool had 8 GiB, which is the size of my test servers, and half of it was kept back for new disks. That is too small for 32 machines. [My limits](../../docs/LIMITS.md) name this: a pool needs more room than its disks have taken. `raise status` does not look at it. It said "protected" before this crash, and a minute after it that the server keeps 32 machines.
 
-Our plan stopped us there: when a machine does not go on, nothing more is played. So this round has no control of its own.
+My plan stopped me there: when a machine does not go on, nothing more is played. So this round has no control of its own.
 
 ## The memory in `dozens-2`
 
@@ -42,10 +42,10 @@ The 32 machines have 4 GiB of memory together, and it lies in the kept region.
 
 ## The plans
 
-- [`PLAN-DOZENS.md`](PLAN-DOZENS.md), SHA-256 `1903186168b059f0f6db1156d17563eda7b3ceaa6547f21d3f35c0fca1ee6499`, was written before `dozens-1`. We expected 32 of 32.
+- [`PLAN-DOZENS.md`](PLAN-DOZENS.md), SHA-256 `1903186168b059f0f6db1156d17563eda7b3ceaa6547f21d3f35c0fca1ee6499`, was written before `dozens-1`. I expected 32 of 32.
 - [`PLAN-DOZENS-2.md`](PLAN-DOZENS-2.md), SHA-256 `d705a101fdc83f837be3400a8f752a65d16dc154e71f32bea35412196fa9b4f1`, was written after it and before `dozens-2`. The pool has 64 GiB there. And each machine is asked once more a minute after its round, because a round can end before a machine stops. `dozens-1` did not ask that.
 
-Before these crashes the program was tried without one: with 3 and with 16 machines on virtax alone, and with 32 on our release. <!-- not a result: trials without a crash -->
+Before these crashes the program was tried without one: with 3 and with 16 machines on virtax alone, and with 32 on my release. <!-- not a result: trials without a crash -->
 
 ## What this does not show
 

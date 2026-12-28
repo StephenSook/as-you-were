@@ -1,17 +1,17 @@
 # What `vx node get` says of a server that may crash
 
-`vx node get <worker>` of our build has one line more than virtax's: "Protected". It says whether the machines on that server would go on if its Linux crashed. A yes that is wrong is the worst that this line can do. So these rounds look for one.
+`vx node get <worker>` of my build has one line more than virtax's: "Protected". It says whether the machines on that server would go on if its Linux crashed. A yes that is wrong is the worst that this line can do. So these rounds look for one.
 
-Three virtual servers with virtax 0.1.19 and our build `d24c16b48`, on 26 and 27 December 2026. Other builds and tests ran on the same computer meanwhile, so no time in here is one to hold a server to.
+Three virtual servers with virtax 0.1.19 and my build `d24c16b48`, on 26 and 27 December 2026. Other builds and tests ran on the same computer meanwhile, so no time in here is one to hold a server to.
 
 | Round | What | What became of it |
 |---|---|---|
 | `cases-2` | Ten cases, one after the other. For each the whole sentence that `vx` has to show was written down before (`tests/rounds/protected_cases.json`) | PASS |
 | `round-2` | A machine is made, another one is made, the first is stopped and started, a minute without a change, the server's Linux crashes, and a minute later the server is restarted as usual | PASS |
-| `cases-1` | The turn before it. Our script wrote the word `off` into a file and crashed the server before that file was on the disk. So the case with the switch did not come about | INCOMPLETE |
-| `round-1` | The turn before it. virtax started the stopped machine on the other server, and our script waited for it on this one | INCOMPLETE |
+| `cases-1` | The turn before it. My script wrote the word `off` into a file and crashed the server before that file was on the disk. So the case with the switch did not come about | INCOMPLETE |
+| `round-1` | The turn before it. virtax started the stopped machine on the other server, and my script waited for it on this one | INCOMPLETE |
 
-An INCOMPLETE round shows nothing, neither good nor bad. The programs were the same in all four. Between the two turns only our scripts changed: the file is written through to the disk now, and the other server is kept out while that one machine starts.
+An INCOMPLETE round shows nothing, neither good nor bad. The programs were the same in all four. Between the two turns only my scripts changed: the file is written through to the disk now, and the other server is kept out while that one machine starts.
 
 ## The ten cases
 
@@ -28,7 +28,7 @@ In each case all three control nodes were asked, and each ended with this senten
 | `switched_on` | It is switched on again, without a restart | yes (1 machine, asked N s ago) |
 | `not_looked` | The server restarts with raise's services held back | not known, because nothing has looked at that on this server since its Linux started (no /run/raise/server.json) (asked N s ago) |
 | `looked` | raise's services are started | yes (no machine there, asked N s ago) |
-| `without` | Our second Linux is removed, and the server restarts | no such line |
+| `without` | My second Linux is removed, and the server restarts | no such line |
 
 In the six cases without a yes there were 469 calls, and none of them said yes, not even for a moment.
 
@@ -53,4 +53,4 @@ What this does not show:
 
 - A real server. These were virtual ones.
 - How often. This is one turn of each.
-- A control node that is cut off from the others, and one of virtax's own build beside ours. Tests of the programs have both, these rounds do not.
+- A control node that is cut off from the others, and one of virtax's own build beside mine. Tests of the programs have both, these rounds do not.

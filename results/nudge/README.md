@@ -1,14 +1,14 @@
 # Telling callers to send again: tried, not shown, taken out
 
-While a server is away, a caller's Linux sends lost words again after pauses that double each time. So a caller can wait on although the machine is back. We built a program, `raise-net nudge`, that tells such callers right after the comeback that they can send again at once. For a connection it sends up to three ICMP messages "host unreachable" (RFC 6069), and behind each of them the machine's last ACK once more: at most seven small packets.
+While a server is away, a caller's Linux sends lost words again after pauses that double each time. So a caller can wait on although the machine is back. I built a program, `raise-net nudge`, that tells such callers right after the comeback that they can send again at once. For a connection it sends up to three ICMP messages "host unreachable" (RFC 6069), and behind each of them the machine's last ACK once more: at most seven small packets.
 
-**Two turns of crashes did not show that callers wait less with it, so we took it out.** They showed no harm either: in all 23 crashes every connection went on, without a reset or an error.
+**Two turns of crashes did not show that callers wait less with it, so I took it out.** They showed no harm either: in all 23 crashes every connection went on, without a reset or an error.
 
 It worked only when the owner of a server had switched it on. No release has it switched on, and the release de53afe1b does not have it at all.
 
 ## What was played
 
-- The build was the release de53afe1b with one program exchanged: `raise-net` with [`program.patch`](program.patch) in it, which is our commit 5872af01f. Each round names the SHA-256 of that program in its `facts.txt`.
+- The build was the release de53afe1b with one program exchanged: `raise-net` with [`program.patch`](program.patch) in it, which is my commit 5872af01f. Each round names the SHA-256 of that program in its `facts.txt`.
 - There were two virtual servers on one test computer. One had a machine, and its Linux was made to panic. The other one was the caller, with ten connections to that machine. On five of them both ends speak, ten times a second, and on five only the caller asks. One more stayed silent, and one more went through nginx.
 - Rounds without the program and with it were mixed. The rule for the answer was written down before the first round that counts: [`PLAN.txt`](PLAN.txt) and [`PLAN-2.txt`](PLAN-2.txt). In these plans a "half" is a turn on the test computer, and the "coordinator" hands these turns out and decides what stays in.
 
@@ -30,14 +30,14 @@ The second turn looked only at connections that were stuck: by the clock of the 
 | `v5` | off | 1.596 s | 3 | 0.102 s |
 | `v6` | on | 1.538 s | 2 | 0.055 s |
 
-In `v1`, `v5` and `v6` the machine had already received what the caller had said, and only its answer was lost. The machine speaks ten times a second, and its next word ended the wait, with the program and without it. The caller cannot know which of the two was lost. Our rule looks only at the caller, so it took these connections for stuck too.
+In `v1`, `v5` and `v6` the machine had already received what the caller had said, and only its answer was lost. The machine speaks ten times a second, and its next word ended the wait, with the program and without it. The caller cannot know which of the two was lost. My rule looks only at the caller, so it took these connections for stuck too.
 
-This does not say that the program does nothing. It says that we could not show that it helps, and the second plan said before its first round that there would be no third turn.
+This does not say that the program does nothing. It says that I could not show that it helps, and the second plan said before its first round that there would be no third turn.
 
 ## What else these rounds say
 
-- **The machine is not seen to be away longer with it.** This was asked of all twelve rounds of the first turn, `n1` to `n12`. From when the second Linux told virtax's worker of the machine until the machine went on it took 712 to 1,112 ms without the program, and 703 to 777 ms with it. No program of ours for the network runs before that.
-- **One control did not fail as it should.** In `red` the program left out the ACK behind each message. We expected nginx to give its connection up, or an error that stays. Neither came. So the good rounds do not show that this ACK is needed.
+- **The machine is not seen to be away longer with it.** This was asked of all twelve rounds of the first turn, `n1` to `n12`. From when the second Linux told virtax's worker of the machine until the machine went on it took 712 to 1,112 ms without the program, and 703 to 777 ms with it. No program of mine for the network runs before that.
+- **One control did not fail as it should.** In `red` the program left out the ACK behind each message. I expected nginx to give its connection up, or an error that stays. Neither came. So the good rounds do not show that this ACK is needed.
 - **What it could cost.** A caller's program that wants to hear of every error of its connection (`IP_RECVERR`) can hear "no route to host" from such a message, and end a connection that would have gone on. That is too much for a gain that is not shown.
 - **Not tried in a crash:** a caller with another system than Linux, and a real server.
 

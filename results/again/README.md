@@ -4,7 +4,7 @@ One virtual server with one small virtax machine crashed 10 times in a row, and 
 connections open. It is not a real server, the panics were ordered, and it is one start of one server: that shows that it can be
 done, and not how often it goes wrong.
 
-The Linux of the server panicked, our second Linux ran the machine on, took over the memory of the dead one and loaded the next
+The Linux of the server panicked, my second Linux ran the machine on, took over the memory of the dead one and loaded the next
 second Linux. Then that one panicked, and so on. The server was not restarted, and the machine was not moved.
 
 **All 10 rounds held, and after each of them the server was whole again and protected.** Whole means here: at most 768 MiB of its
@@ -18,7 +18,7 @@ restart: here from crash 3 on, 3 of 4 are left. A Linux that woke on another pro
 comes back but for 352 of 6,399 MiB after the first crash and 256 after each later one, and the table below says why.
 
 This is build 7a78a00dbe7d4a6004e0444825434afce309d002, and the ten are a result of that build. A later build that has other work
-of ours in it plays a shorter series of its own before it is handed out, and this page names both.
+of mine in it plays a shorter series of its own before it is handed out, and this page names both.
 
 [`orders.txt`](orders.txt) is the plan: the number, the seed, each crash's time and processor, what counts as held, and what ends
 the series. Its first text was public at 11:32:59 UTC on 26 December 2026 and the changed one at 13:06:56, both before the
@@ -88,22 +88,22 @@ Before the plan had its last form, on the same day, each on a server started ane
 
 | Began | Build | Crashes | What came |
 |---|---|---|---|
-| 08:54 | d0771c02c5 | 1 of 2 | BROKE: the machine and both connections held, but the server was not protected again within 240 s. A fault of ours, repaired |
+| 08:54 | d0771c02c5 | 1 of 2 | BROKE: the machine and both connections held, but the server was not protected again within 240 s. A fault of mine, repaired |
 | 09:13 | 5a1ca70aea | 2 | held; the test said no, because it had counted each panic twice. Repaired |
 | 11:12 | 24c403a05e | 2 | held, and whole after both |
 | 11:15 | 24c403a05e | 5 | held, and whole after all five |
 | 12:58 | the build of the ten | 2 | held, and whole after both: 480 MiB away after the first crash, 256 after the second |
 
 **The plan was changed once.** Its first text named the build 24c403a05e. Then a round of another test with three Linuxes in a
-row, on a virtual server with an IOMMU, ended without a place for the next second Linux, and we found a fault of ours in that: a
-block of memory stayed away that did not have to. None of the rounds of the plan had been played, so we repaired it and named the
+row, on a virtual server with an IOMMU, ended without a place for the next second Linux, and I found a fault of mine in that: a
+block of memory stayed away that did not have to. None of the rounds of the plan had been played, so I repaired it and named the
 new build. Both texts are in the history of [`orders.txt`](orders.txt).
 
 The folder [`uefi`](uefi) is no part of the series. It is one round of another test with a build of the same source, on a server
 with UEFI, and has its own page. So have the trials on servers of another size in [`shapes`](shapes): 32 GiB, 66 GiB with eight crashes
 in a row, and one without a machine. <!-- not a result: that page says what they are -->
 
-In that one round the server hung when it was restarted afterwards. That hang was not traced. The rounds that we played because of it,
+In that one round the server hung when it was restarted afterwards. That hang was not traced. The rounds that I played because of it,
 and the word that ended such failures on virtual servers, stand in [`restart`](restart). <!-- not a result: that page counts them -->
 
 More pages have rounds that are no part of the series: why the second Linux takes longer after some crashes
@@ -131,7 +131,7 @@ The first gives [`second-count.txt`](ten/second-count.txt), the second the table
 both, holds each crash against the plan, and looks in the record of each Linux for the name of the one that died before it.
 
 Taken out of the three consoles: the hash of a key that Ubuntu's kernel makes for itself, `(hash)`, and one word, the name of an
-application in Ubuntu's own list of AppArmor profiles, `(name)`, because our checks of what goes into this repository refuse both.
+application in Ubuntu's own list of AppArmor profiles, `(name)`, because my checks of what goes into this repository refuse both.
 
 | In [`ten`](ten) | What it is |
 |---|---|

@@ -1,13 +1,13 @@
 # What a protected worker tells virtax of its region, played on virtual servers
 
-26 and 27 December 2026, AMD EPYC 4345P, QEMU 8.2.2, virtual servers with Linux 7.0.0-56-generic of Ubuntu 24.04, installed from the release archive of commit cacfb9306. That commit has the change of the worker that ends with f70d20c4f: the worker writes the memory in use of its region into the cluster's state itself, when the entry there is off by more than a sixty-fourth of the region (at most 1 GiB). Four turns, one after the other: four plays, then a cluster with a plain server beside ours, then the installer, then the crash with two machines once more, as the first round of a later turn. It counts for no number.
+26 and 27 December 2026, AMD EPYC 4345P, QEMU 8.2.2, virtual servers with Linux 7.0.0-56-generic of Ubuntu 24.04, installed from the release archive of commit cacfb9306. That commit has the change of the worker that ends with f70d20c4f: the worker writes the memory in use of its region into the cluster's state itself, when the entry there is off by more than a sixty-fourth of the region (at most 1 GiB). Four turns, one after the other: four plays, then a cluster with a plain server beside mine, then the installer, then the crash with two machines once more, as the first round of a later turn. It counts for no number.
 
 - `turn.txt`, `mixed.txt` and `install-turn.txt` are what the programs of the first three turns said, as they said it. `mixed.jsonl` is what the second one wrote down, and `install.txt` is the whole output of the installer's test. `crash-2-turn.txt` is the log of the fourth turn up to the end of its first round, and `crash-2.txt` is what that round's test said.
-- `expected.txt`, `expected-mixed.txt`, `expected-install.txt` and `expected-crash-2.txt` are what we wrote down before each turn or round. A correction was added to `expected.txt` before its turn began, and the first text stayed. That first text named the numbers of hand-in-3, a play of ours of 26 December on a virtual server of 14 GiB with the build of de53afe1b, which told virtax the whole memory of the server. Its files are not in this repository.
+- `expected.txt`, `expected-mixed.txt`, `expected-install.txt` and `expected-crash-2.txt` are what I wrote down before each turn or round. A correction was added to `expected.txt` before its turn began, and the first text stayed. That first text named the numbers of hand-in-3, a play of mine of 26 December on a virtual server of 14 GiB with the build of de53afe1b, which told virtax the whole memory of the server. Its files are not in this repository.
 
-## 1. virtax was there before our installation (there-before-1): as it has to be
+## 1. virtax was there before my installation (there-before-1): as it has to be
 
-A new virtual server with 6144 MiB and 4 processors got virtax as its makers publish it, then our build of virtax, then our installation with a region of 1 GiB. virtax counts that region as 976 MiB.
+A new virtual server with 6144 MiB and 4 processors got virtax as its makers publish it, then my build of virtax, then my installation with a region of 1 GiB. virtax counts that region as 976 MiB.
 
 - A machine of 512 MiB started after 2 s, at the first try.
 - One of 320 MiB started beside it. The first wrote 350 MiB, the second 180 MiB. Then 730 MiB of the region were in use and 245 MiB were left.
@@ -36,7 +36,7 @@ Why the machines write their memory first: virtax goes by the memory that is in 
 
 The same 2 checks wrong, for the same reason. Every other check ok.
 
-## 5. A plain server beside ours (repair-mixed-1): as it has to be
+## 5. A plain server beside mine (repair-mixed-1): as it has to be
 
 `tests/rounds/three.sh mixed` on three virtual servers with the sizes that three.sh gives them. Server 1 has the caller's way in, servers 2 and 3 have a worker each, and each of the three has a control node. Nothing crashes. In four states machines of 512 MiB were made, with no server named for them, until virtax had no room for one for a minute.
 
@@ -45,18 +45,18 @@ The same 2 checks wrong, for the same reason. Every other check ok.
 | ours: our build on all three servers | 5 | 5 |
 | controls: the control nodes as virtax publishes them | 5 | 5 |
 | plain: and server 3 as virtax publishes it, without a region | 5 | 32 |
-| back: our control nodes again, server 3 still plain | 5 | 32 |
+| back: my control nodes again, server 3 still plain | 5 | 32 |
 
 - Every machine answered, and `wrong` is empty in all four lines of `mixed.jsonl`. No control node said that it applies the cluster's changes with another build.
 - A protected worker had a region of 3 GiB, which virtax counts as 2988 MiB, with `overcommit` 1.0. 5 machines of 512 MiB are 2560 MiB, and a sixth would be 3072.
 - The plain worker had 8429.5 MiB, the memory of its server, with `overcommit` 2.0. 32 machines are 16384 MiB, and a 33rd would be 16896, more than twice 8429.5.
-- Not shown here, although the expectation said it: that the control nodes as virtax publishes them write the number of memory in use that our worker sends.
+- Not shown here, although the expectation said it: that the control nodes as virtax publishes them write the number of memory in use that my worker sends.
 
 ## 6. The installer (repair-install-1): 2 checks wrong, in the test
 
 `tests/qemu/install.sh` of cacfb9306 on a new virtual server with 8192 MiB and 4 processors. 353 checks were ok and 2 were wrong, in 22 minutes.
 
-- Wrong: "what does not go away stays the reason, and so does what is missing" and "and after an hour once more": wanted 1 1 2, got 1 1 3. The test moves raise-first away, switches kernel.panic_on_oops off, and counts the lines NOT PROTECTED that raise-watch writes then. It wanted two: the setting, and that the second Linux' image cannot be made. Since e5907f5a8 raise names a program of ours that is gone from the drive as a reason of its own, so there are three. The fault is in the test and not in the build.
+- Wrong: "what does not go away stays the reason, and so does what is missing" and "and after an hour once more": wanted 1 1 2, got 1 1 3. The test moves raise-first away, switches kernel.panic_on_oops off, and counts the lines NOT PROTECTED that raise-watch writes then. It wanted two: the setting, and that the second Linux' image cannot be made. Since e5907f5a8 raise names a program of mine that is gone from the drive as a reason of its own, so there are three. The fault is in the test and not in the build.
 - dd7c0baa9 repairs the test: it wants the three lines by their words, and no number. That repair was not played in this turn.
 
 ## 7. The crash with two machines once more (repair-crash-2): as it has to be

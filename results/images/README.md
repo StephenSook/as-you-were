@@ -1,12 +1,12 @@
 # Six stock images through one crash
 
-Postgres and Redis went through [three crashes](../stock/) with their open sessions. Here six other well-known images run on one server: nginx, MySQL, memcached, Vault, Node.js and Java. Each has a machine of its own and one client with one TCP connection. Then Linux on the server panics, and our second Linux brings the machines back.
+Postgres and Redis went through [three crashes](../stock/) with their open sessions. Here six other well-known images run on one server: nginx, MySQL, memcached, Vault, Node.js and Java. Each has a machine of its own and one client with one TCP connection. Then Linux on the server panics, and my second Linux brings the machines back.
 
 **All six went on.** <!-- fact: images-1-went-on --> Each client kept its connection, and what the programs had in memory was still there. The longest wait of a client was 3,939 ms. <!-- fact: images-1-longest-pause-ms --> With virtax alone all six connections were gone. <!-- fact: images-plain-1-went-on -->
 
-This is the release `0c6fcfa0f832`, as it is handed out, on a virtual server with 4 processors. Each image went through one crash, so there is no rate. The images are those of their makers, unchanged and named by their digest in [the plan](PLAN-IMAGES.md) and in `images.json` of each round. Node.js and Java are no services by themselves. They run a few lines of ours, which count in their memory ([`images.py`](../../tests/rounds/images.py)).
+This is the release `0c6fcfa0f832`, as it is handed out, on a virtual server with 4 processors. Each image went through one crash, so there is no rate. The images are those of their makers, unchanged and named by their digest in [the plan](PLAN-IMAGES.md) and in `images.json` of each round. Node.js and Java are no services by themselves. They run a few lines of mine, which count in their memory ([`images.py`](../../tests/rounds/images.py)).
 
-| Image | What was in the program's memory alone | With our release | Longest wait of its client | virtax alone |
+| Image | What was in the program's memory alone | With my release | Longest wait of its client | virtax alone |
 |---|---|---|---:|---|
 | nginx 1.29 | nothing of its own | went on | 3,844 ms | its connection was gone |
 | MySQL 8.4 | a variable of the session, and an open transaction | went on | 3,907 ms | its connection was gone |
@@ -33,11 +33,11 @@ MySQL also had a transaction open. The row in it was there for its session after
 
 nginx keeps no value of its own in memory. For it only the connection, the answers and the processes were asked about.
 
-The outside witness of our other rounds ran beside the six in a machine of its own. It says whether the crash was one.
+The outside witness of my other rounds ran beside the six in a machine of its own. It says whether the crash was one.
 
 ## The rounds
 
-- [`images-1`](images-1.tar.xz): our release, one crash under all seven machines.
+- [`images-1`](images-1.tar.xz): my release, one crash under all seven machines.
 - [`images-plain-1`](images-plain-1.tar.xz): the control, the same on virtax v0.1.19 alone.
 
 Both were played with the programs of commit `a0309e053`.

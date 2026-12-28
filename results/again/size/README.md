@@ -36,8 +36,8 @@ after the first one. It said why: "nowhere are 1952 MiB free in one piece or two
 "Stays away" is counted from the memory that each Linux had, by address. "Named" is what `raise grow` wrote down with a reason.
 `raise status` names 222 MiB in its note after the second crash of `7680-mib-low-part`: that is "named", rounded down.
 
-Before the round on 8,448 MiB we had written down that the server would be protected again after 5 to 8 s each time. After the
-first crash it took 8.9 s. Before the round with the newer build on 7,680 MiB we had written down at most 3.5 s of silence and 11 s
+Before the round on 8,448 MiB I had written down that the server would be protected again after 5 to 8 s each time. After the
+first crash it took 8.9 s. Before the round with the newer build on 7,680 MiB I had written down at most 3.5 s of silence and 11 s
 until it was protected again after the first crash, and 2.5 s and 8 s after the second. Both crashes were inside that.
 
 Crash 1 of each server was also the first crash of its QEMU, which can take longer ([`first-crash`](../first-crash)).
@@ -85,7 +85,7 @@ Each folder has what `tests/chain/chain.sh` wrote, and what the test collected f
 | File | What is in it |
 |---|---|
 | `ready.txt` | the installation and the server's start. One line with the server's address is taken out |
-| `server-before.txt` | the line that Linux was started with, the hashes of our programs, and where the place of the second Linux was |
+| `server-before.txt` | the line that Linux was started with, the hashes of my programs, and where the place of the second Linux was |
 | `server-status-before.txt`, `server-status-after.txt`, `server-status-restarted.txt` | what `raise status` said before the crashes, after them and after the restart |
 | `server-place-after.txt` | where the place of the next second Linux was after the crashes |
 | `server-before.txt`, `server-after.txt` | only in `8448-mib`: what `raise status` and the server said before the crashes, with the hashes of all programs, and after them. It has none of the four other `server-` files above |
