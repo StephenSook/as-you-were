@@ -6,3 +6,4 @@ number  what                                line written           begun        
 1       the control and the third ten       2026-12-27T22:43:00Z   2026-12-28T04:00:00Z   2026-12-28T04:09:25Z   The control lost its machine as it has to. The ten: held 10 of 10, whole and protected again 10 of 10, no limit crossed
 2       a trial of the start script, no row of a plan  2026-12-28T04:28:12Z   2026-12-28T04:40:21Z   2026-12-28T05:01:37Z   It ran as it has to and ended by the clock. 29 crashes: held 29 of 29, whole and protected again 29 of 29. No row of a plan
 3       a second trial of the start script, no row of a plan  2026-12-28T05:06:47Z   2026-12-28T05:08:20Z   2026-12-28T05:14:54Z   It ran as it has to and ended by the clock. 8 crashes: held 8 of 8, whole and protected again 8 of 8. No row of a plan
+4       the 24 hours                        2026-12-28T05:55:07Z
