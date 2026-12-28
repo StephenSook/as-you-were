@@ -10,6 +10,21 @@ virtax/ (edge: sdk, cli, client and others)   Apache-2.0                        
 virtax/ (kernel modules, eBPF, configs)       GPL-2.0-only                              Azin Tech Operating Company B.V.
 virtax/ (module ABI and eBPF maps)            GPL-2.0-only OR MIT                       Azin Tech Operating Company B.V.
 kernel C, Zig and eBPF outside virtax/        GPL-2.0-only                              Stephen Sookra
+files outside virtax/ that quote its core:    PolyForm Noncommercial 1.0.0 with the     Azin Tech Operating Company B.V.
+  docs/hooks/*.patch                          Virtax Small Company Exception            and Stephen Sookra
+  tests/ci/chance-repairs/
+  tests/rounds/disk-broken/*.patch
+  results/disk-given-away/*.patch.txt, *.rs.txt
+  results/disk-power/*.patch
+  results/disk-server-killed/*.patch
+  results/restarted/**/*.patch
+  results/signal/*.diff
+  results/silent-monitor-*/*.patch
+the fonts in tests/pictures/fonts/ and
+site/public/fonts/:
+  anybody-*.woff2                             OFL-1.1                                   The Anybody Project Authors
+  instrument-sans-*.woff2                     OFL-1.1                                   The Instrument Sans Project Authors
+  martian-mono-*.woff2                        OFL-1.1                                   The Martian Mono Project Authors
 everything else outside virtax/               Apache-2.0                                Stephen Sookra
 
 virtax/LICENSE says which paths are edge, kernel or core. A change made here to a
