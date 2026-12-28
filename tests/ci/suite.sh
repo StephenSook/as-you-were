@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # The tests of every crate of virtax that we changed (changed.py), in parts that run side by side.
 # suite.sh part <name> [root of the repository]; suite.sh parts names the parts.
+# suite.sh chosen <name> says only whether the part has to run for this commit. order.sh asks that for cluster-order, whose tests GitHub shares
+# out between jobs of their own. By hand it is a part like the others.
 # The tests that virtax marks as ignored, and where they run, are in virtax-ignored.txt.
 # The tests that a runner does not run are in left-out.txt; suite.sh left-out [package] runs them.
 # The tests that run one at a time, after the others of their crate, are in alone.txt.
@@ -20,7 +22,7 @@ lib=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 stop() { echo "$1"; exit 1; }
 # Before all that can take long, so that the log of a job that stood still ends with the name of what it stood in.
 now() { echo "suite $part: after $SECONDS s: $1"; }
-parts=(cluster-lib-1 cluster-lib-2 cluster-rest-1 cluster-rest-2 cluster-rest-3 cluster-rest-4 cluster-order
+parts=(cluster-lib-1 cluster-lib-2 cluster-rest-1 cluster-rest-2 cluster-rest-3 cluster-rest-4
   storage-1 storage-2 storage-engine-1 storage-engine-2 storage-rest vm net node
   worker-1 worker-2 worker-3 worker-4 worker-alone-1 worker-alone-2 worker-root rest-1 rest-2 rest-3)
 
@@ -29,11 +31,11 @@ case ${1:-} in
     printf '%s\n' "${parts[@]}"
     exit 0
     ;;
-  part) part=${2:-} ;;
+  part | chosen) part=${2:-} ;;
   left-out) part='left-out' ;;
   *) stop 'suite.sh part <name> | suite.sh parts | suite.sh left-out [package]' ;;
 esac
-[[ $part == left-out || " ${parts[*]} " == *" $part "* ]] || stop "no part called $part"
+[[ $part == left-out || $part == cluster-order || " ${parts[*]} " == *" $part "* ]] || stop "no part called $part"
 cd "${3:-$lib/../..}"
 python=$(command -v python3 || command -v python)
 list=$PWD/tests/ci/virtax-ignored.txt
@@ -116,7 +118,7 @@ fi
 # fourth one of the cluster's programs, bins1 to bins4 quarters of the worker's tests, root its tests for
 # root alone, others is storage's programs without the largest.
 large=engine
-# One program of the cluster takes six minutes on a runner by itself, so it has the part cluster-order.
+# One program of the cluster takes six to nine minutes on a runner by itself, so it has the part cluster-order, and order.sh.
 long=order
 takes() { # takes <package> <crate folder>
   local name=$1 folder=${2#virtax/} home
@@ -216,6 +218,10 @@ if [ -n "${AYW_BASE:-}" ] && [ "${AYW_SUITE_ALL:-}" != 1 ]; then
     why="not touched, but not green on main ${base:0:9}: ${said:-no run of it there}"
   fi
   echo "suite $part: runs, because: $why"
+fi
+if [ "$1" = chosen ]; then
+  echo "suite $part: chosen"
+  exit 0
 fi
 unset GH_TOKEN
 
