@@ -36,9 +36,10 @@ FAIL: 4 of 8 machines went on; guest_restarted; wrong_word; connection_reset; ma
   It ran 8.1 s after the order. <!-- fact: rented-cluster-new-ready-s -->
 - Server 3: its second Linux began, and then it stopped, while the driver of the network card (an Intel card of the E800
   series, driver `ice`) started. Then the server started over in the usual way, and its four machines were lost. From its
-  console, [real-1-server-3-console.txt](real-1-server-3-console.txt). The card that the driver was setting up,
-  0000:01:00.1, is the port of the private network, which the cluster used in both rounds: on server 3,
-  `ethtool -i enp1s0f1np1` says `bus-info: 0000:01:00.1`, and both of its private addresses are on enp1s0f1np1.
+  console, [real-1-server-3-console.txt](real-1-server-3-console.txt). The port that the console names right after the
+  fault, 0000:01:00.1, is the one of the private network, which the cluster used in both rounds: on server 3,
+  `ethtool -i enp1s0f1np1` says `bus-info: 0000:01:00.1`, and both of its private addresses are on enp1s0f1np1. The
+  fault itself was in the card's other port, 0000:01:00.0, as I read it now (the correction below).
 
 ```
 [    0.993387] Oops: general protection fault, probably for non-canonical address 0xdead000000000122: 0000 [#1] SMP NOPTI
@@ -62,12 +63,21 @@ FAIL: 4 of 8 machines went on; guest_restarted; wrong_word; connection_reset; ma
 <!-- fact: rented-cluster-practices-new-answered -->
 So of 2 rounds of this shape on these servers, 1 passed. <!-- not a result: practice-2 and real-1, the only two -->
 
-**No cause is named.** The fault was seen once. In practice-2 both second Linuxes came up, and in real-1 that of server 2
-did.
+**Corrected on 28 December 2026, after this page was public.** It said that the driver stopped while it set up
+0000:01:00.1, the port that carried the cluster. I have read the driver's source since then: Linux 7.0, and Ubuntu's
+changes for 7.0.0-56.56~24.04.1, which leave these functions as they are. The lines that name 0000:01:00.1 come from a
+step after the one that failed, and 10 ms after the fault. So that port had passed it, and the fault was in the other
+one. <!-- not a result: read in the source and off one console -->
+
+**What stopped it, as I read it.** The driver makes four rules by which the card sorts packets. When it cannot make one
+of the last three, it takes back those that it has, and it takes the first one back twice
+(`ice_fdir_erase_flow_from_hw`). The console shows such a second removal. **What set it off is not known:** no line says
+which rule could not be made, or why. The fault was seen once, and I did not bring it about again. In practice-2 both
+second Linuxes came up, and in real-1 that of server 2 did. <!-- not a result: read in the source, not played -->
 
 **LIMITS, from this one run:** on these servers the second Linux did not always come up. Once, the driver of the network
-card stopped it while it set up the port that carried the cluster, and then the machines of that server were lost. How
-often this happens is not known.
+card stopped it while it set up one of the card's two ports, and then the machines of that server were lost. How often
+this happens is not known.
 
 **What else is in these runs.** Each run counts from its first order to crash. None is played again, and nothing was put
 right by hand. The usual restarts of each server are counted by tests/metal/server.sh before each order goes out: 9 of 16
