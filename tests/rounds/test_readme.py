@@ -117,6 +117,8 @@ def test_the_two_commands_that_count_say_which_crashes_they_count():
            for command in told}
     assert [run.returncode for run in ran.values()] == [0, 0]
     assert "\nafter 100: 100 of 100 went on, " in ran[hundred].stdout and "the 100 crashes of the rented server with the release" in told[hundred]
+    shown = re.findall(r"^\| `(.+?)` \| ", section, re.M)  # the table under the first one tells three lines that it prints
+    assert len(shown) == 3 and set(shown) <= set(ran[hundred].stdout.splitlines())
     rounds = re.findall(r"^\| ([bd]-[\w-]+) \|", ran[eight].stdout, re.M)
     builds = {}
     for name in rounds:
