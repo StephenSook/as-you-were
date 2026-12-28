@@ -156,7 +156,7 @@ function shared(): Plugin {
           ['property', 'og:image', `${homepage}share.png`],
           ['property', 'og:image:width', String(size.width)],
           ['property', 'og:image:height', String(size.height)],
-          ...(isLong(first) ? [['property', 'og:image:alt', escape(shareAlt(first))] as [string, string, string]] : []),
+          ...(isLong(first) ? [['property', 'og:image:alt', shareAlt(first)] as [string, string, string]] : []),
           ['name', 'twitter:card', 'summary_large_image'],
         ]
         return said.map(([kind, name, content]) => ({ tag: 'meta', attrs: { [kind]: name, content }, injectTo: 'head' }))
