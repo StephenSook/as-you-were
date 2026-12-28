@@ -11,24 +11,32 @@ These ids changed when I prepared this history for publishing, because some word
 | `f3307a060957` | `c3ed4926f5f1` | the same but for words in some pages |
 | `55d735a523ea` | `c9b1081b491d` | the same but for words in some pages |
 | `6aaf9f04fadd` | `12526360b6c2` | the same but for words in some pages |
-| `2731ed5ab3e1` | `533945db9a8a` | the same but for words in some pages and in a comment |
-| `70cda7a75d81` | `e2183e970d08` | the same but for words in some pages and in a comment |
-| `2f44562b5d1c` | `4c5417e56128` | the same but for words in some pages and in a comment |
-| `2bbce19b68e5` | `ff41ea60af00` | the same but for words in some pages and in a comment |
+| `2731ed5ab3e1` | `533945db9a8a` | docs/LIMITS.md differs: two points are held back until virtax has heard of them. Apart from that, words differ in some pages and in one comment |
+| `a82058a3c303` | `1006aad227af` | docs/LIMITS.md differs: two points are held back until virtax has heard of them. Apart from that, words differ in some pages and in one comment |
+| `621e8f5e7d80` | `87c01d83a7da` | docs/LIMITS.md differs: two points are held back until virtax has heard of them. Apart from that, words differ in some pages and in one comment |
+| `d8582526e55a` | `b2ab40c0cc97` | docs/LIMITS.md differs: two points are held back until virtax has heard of them. Apart from that, words differ in some pages and in one comment |
+| `4670671c924a` | `e41b878a937b` | docs/LIMITS.md differs: two points are held back until virtax has heard of them. Apart from that, words differ in some pages and in one comment |
+| `e807614d32ae` | `af144c61d5e2` | the same programs (`raise/` and `virtax/`), and other words or files in pages, results and tests |
+| `305660564f17` | `b5c1d764484f` | docs/LIMITS.md differs: two points are held back until virtax has heard of them. Apart from that, words differ in some pages and in one comment |
+| `70cda7a75d81` | `e2183e970d08` | docs/LIMITS.md differs: two points are held back until virtax has heard of them. Apart from that, words differ in some pages and in one comment |
+| `2f44562b5d1c` | `4c5417e56128` | docs/LIMITS.md differs: two points are held back until virtax has heard of them. Apart from that, words differ in some pages and in one comment |
+| `2bbce19b68e5` | `ff41ea60af00` | docs/LIMITS.md differs: two points are held back until virtax has heard of them. Apart from that, words differ in some pages and in one comment |
 | `6db2bdf1b09a` | `14799fbd9607` | same files, tree `5a54cc596bc0` |
 | `d24c16b48b2f` | `5f59dabdce8c` | same files, tree `c6c182c576b7` |
 | `17d1ba615895` | `8b0d71c96723` | same files, tree `7fd8f401029f` |
 | `fdbff6b6cbe1` | `507f9ef25c19` | same files, tree `01f9eb94c944` |
-| `f70d20c4f924` | `0247a9acd42f` | the same but for words in some pages and in a comment |
+| `f70d20c4f924` | `0247a9acd42f` | docs/LIMITS.md differs: two points are held back until virtax has heard of them. Apart from that, words differ in some pages and in one comment |
 | `cacfb9306c71` | `5fb1d52fe2ab` | same files, tree `41975c0d7091` |
 | `dd7c0baa9e0d` | `eddd3685cde2` | same files, tree `9fc83b5bbcca` |
 | `376e6b61b1db` | `682171a33465` | same files, tree `2db314272583` |
 | `d1fda1e7d549` | `53c22ecbc117` | same files, tree `6a15b67cbd41` |
 | `dbd35a675adc` | `e9724162be07` | same files, tree `81ea82592930` |
+| `a3ba553ce705` | `cce92c15cdea` | same files, tree `7b6133de5461` |
 | `54224aa0e095` | `cf5acfcd6dcd` | same files, tree `03a167607bde` |
 | `8bb375e5552e` | `e77a779ad994` | same files, tree `31c08884c75c` |
 | `3584e3665eef` | `f652e1fd256f` | same files, tree `2006549981fe` |
 | `606abaec996e` | `b94ab6c1e566` | same files, tree `a1750b343836` |
+| `fb30537022a8` | `83afe13368dc` | same files, tree `d0c54e1c2e4f` |
 | `7c24ff97fc51` | `2bb13b8c5a8c` | same files, tree `26f8485c7882` |
 | `ba6bb05131a7` | `192234e84c59` | same files, tree `83e1b4244ce5` |
 | `0c6fcfa0f832` | `799649060c82` | same files, tree `7f3690a517cd` |
@@ -46,4 +54,4 @@ These ids changed when I prepared this history for publishing, because some word
 | `982526c3ecb5` | `eea441091241` | same files, tree `b97bfc9e4cbf` |
 | `16489dd1d84f` | `4f9ad36f5f32` | same files, tree `4db86fce816f` |
 
-These are named too and are not in this repository. They were steps on my own computers, and their pages say what each was used for: `0e7856e9cb80`, `34a659318243`, `36b201882492`, `3ab04ec26798`, `408a4359f532`, `4da4afcd46aa`, `5bbd5e8cdafc`, `715996087c4f`, `7ebfe7feb296`, `83b699b963e2`, `ae8c32e9dd61`, `b43d04cb8220`, `c4fbc6947656`, `d496c7166b8f`, `e3ee651fca6a`.
+The pages also name these. They are lab commits, kept in my private repository: `0e7856e9cb80`, `34a659318243`, `36b201882492`, `3ab04ec26798`, `408a4359f532`, `4da4afcd46aa`, `5bbd5e8cdafc`, `715996087c4f`, `7ebfe7feb296`, `83b699b963e2`, `ae8c32e9dd61`, `b43d04cb8220`, `c4fbc6947656`, `d496c7166b8f`, `e3ee651fca6a`.
