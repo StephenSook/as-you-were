@@ -1,0 +1,102 @@
+# capture | connection | how | ms from the crash until back | each try, ms from the crash | opened by
+results/k3s/1-ours/1-panic | 33471-42408 | at once | 2723 | 1 215 423 839 1727 | machine
+results/k3s/1-ours/1-panic | 51111-30320 | at once | 2723 | 1 215 431 856 1727 | caller
+results/k3s/2-ours.tar.xz:2-ours/1-panic | 35905-51626 | at once | 2630 | 1 210 418 834 1691 | machine
+results/k3s/2-ours.tar.xz:2-ours/1-panic | 36911-30749 | at once | 2630 | 1 210 418 834 1691 | caller
+results/kernels/installed-44-1/judged/1-panic | 43793-52148 | at once | 1552 | 1 216 432 856 | machine
+results/kernels/installed-44-1/judged/1-panic | 50045-31102 | at once | 1552 | 1 216 432 856 | caller
+results/kernels/installed-617-1/judged/1-panic | 38489-48106 | at once | 1404 | 1 215 430 846 | machine
+results/kernels/installed-617-1/judged/1-panic | 55173-32058 | at once | 1404 | 1 215 430 854 | caller
+results/kernels/joined-44-1/judged/1-panic | 33441-49452 | at once | 3833 | 1 212 428 852 1748 3476 | machine
+results/kernels/joined-44-1/judged/1-panic | 48267-32418 | at once | 3833 | 1 212 428 852 1748 3476 | caller
+results/kernels/joined-56-1/judged/1-panic | 35599-45688 | waited | 3437 | 3 213 421 837 1686 3349 6678 | machine
+results/kernels/joined-56-1/judged/1-panic | 47749-30265 | at once | 3437 | 3 213 421 837 1686 3349 | caller
+results/kernels/joined-617-1/judged/1-panic | 33143-35600 | at once | 3429 | 5 216 432 856 1753 | machine
+results/kernels/joined-617-1/judged/1-panic | 52501-32707 | at once | 3429 | 5 216 432 856 1753 | caller
+results/kernels/repaired-617-1/judged/1-panic | 37645-60622 | at once | 1508 | 1 209 417 833 | machine
+results/kernels/repaired-617-1/judged/1-panic | 57751-30147 | at once | 1508 | 1 209 417 833 | caller
+results/kernels/repaired-617-2/judged/2-panic | 40251-30473 | at once | 941 | 1 209 417 833 | caller
+results/kernels/repaired-617-2/judged/2-panic | 42493-40930 | at once | 941 | 1 209 417 833 | machine
+results/kernels/trial-installed-617.tar.xz:installed-617-trial/1-panic | 33747-35782 | waited | 1502 | 1 212 420 836 1700 | machine
+results/kernels/trial-installed-617.tar.xz:installed-617-trial/1-panic | 46685-32007 | at once | 1502 | 1 212 420 836 | caller
+results/kernels/trial-installed.tar.xz:installed-44-trial-2/1-panic | 36493-30368 | at once | 3217 | 1 215 431 856 1719 | caller
+results/kernels/trial-installed.tar.xz:installed-44-trial-2/1-panic | 42609-50446 | at once | 3217 | 1 215 423 839 1719 | machine
+results/new-worker/w7-worker-2/judged/1-panic | 35857-32568 | at once | 1622 | 1 212 427 843 | caller
+results/new-worker/w7-worker-2/judged/1-panic | 37353-35816 | at once | 1622 | 1 212 419 835 | machine
+results/rented-1/r-1/judged/1-panic | 40927-57776 | at once | 2131 | 2 208 416 832 1656 | machine
+results/rented-1/r-1/judged/1-panic | 54599-31541 | at once | 2131 | 2 208 416 832 1720 | caller
+results/rented-1/r-2/judged/2-panic | 33867-46650 | at once | 2155 | 1 213 421 837 1694 | machine
+results/rented-1/r-2/judged/2-panic | 57085-30626 | at once | 2155 | 1 213 421 837 1694 | caller
+results/rented-1/r-3/judged/3-panic | 53221-32267 | waited | 1963 | -207 5 213 629 1502 3165 | caller
+results/rented-2/b-1/judged/1-panic | 38163-53384 | at once | 1931 | 1 212 420 836 1684 | machine
+results/rented-2/b-1/judged/1-panic | 45587-32384 | at once | 1931 | 1 212 420 836 1684 | caller
+results/rented-3/e-1/judged/1-panic | 39311-55982 | waited | 2125 | -205 6 214 630 1478 3142 | machine
+results/rented-3/e-3/judged/3-panic | 43789-33060 | at once | 1846 | 1 208 416 832 1672 | machine
+results/rented-3/e-3/judged/3-panic | 57543-31949 | at once | 1846 | 1 208 416 832 1672 | caller
+results/rented-3/first-3/first-3/judged/1-panic | 41477-40868 | at once | 1886 | 1 210 418 834 1674 | machine
+results/rented-3/first-3/first-3/judged/1-panic | 49459-30801 | at once | 1886 | 1 210 418 834 1674 | caller
+results/stock/1-ours/1-panic | 39369-51264 | at once | 2999 | 2 214 430 854 1695 | machine
+results/stock/1-ours/1-panic | 40291-30494 | at once | 2999 | 2 214 430 854 1694 | caller
+results/stock/3-ours.tar.xz:3-ours/1-panic | 42319-46532 | at once | 2095 | 1 214 423 839 1678 | machine
+results/stock/3-ours.tar.xz:3-ours/1-panic | 43027-30169 | at once | 2095 | 1 214 423 839 1678 | caller
+results/three-59704e324/all/1.tar.xz:1/1-panic | 35379-27374 | at once | 2701 | -33 202 441 905 1833 | caller
+results/three-59704e324/all/1.tar.xz:1/3-panic | 49697-12318 | at once | 2867 | -41 191 424 888 1815 | caller
+results/three-59704e324/all/1.tar.xz:1/4-panic | 56165-21560 | at once | 2757 | -70 167 399 863 1798 | caller
+results/three-59704e324/all/1.tar.xz:1/5-panic | 33439-15103 | at once | 2638 | -42 196 429 893 1876 | caller
+results/three-59704e324/all/1.tar.xz:1/7-panic | 36005-15246 | at once | 2809 | -33 195 428 884 1819 | caller
+results/three-59704e324/all/2.tar.xz:2/1-panic | 59213-20435 | at once | 3347 | -96 137 369 825 1777 | caller
+results/three-59704e324/all/2.tar.xz:2/4-panic | 59915-13392 | at once | 3131 | -47 188 420 884 1828 | caller
+results/three-59704e324/all/2.tar.xz:2/6-panic | 58307-11973 | at once | 3390 | -40 193 433 906 1873 | caller
+results/three-59704e324/all/2.tar.xz:2/8-panic | 56105-28551 | at once | 3107 | -34 200 433 889 1817 | caller
+results/three-59704e324/all/3.tar.xz:3/1-panic | 35871-12307 | at once | 3368 | -28 206 437 901 1869 | caller
+results/three-59704e324/all/3.tar.xz:3/3-panic | 43347-15530 | at once | 3395 | -36 196 428 891 1851 | caller
+results/three-59704e324/all/3.tar.xz:3/5-panic | 37291-22279 | at once | 3339 | -32 197 430 893 1845 | caller
+results/three-59704e324/all/3.tar.xz:3/6-panic | 43961-26184 | at once | 3740 | -41 189 421 877 1829 3686 | caller
+results/three-59704e324/all/3.tar.xz:3/7-panic | 50087-30418 | at once | 3412 | -29 200 424 872 1784 | caller
+results/three-59704e324/one/1.tar.xz:1/4-panic | 37397-50832 | at once | 2841 | 1 227 458 915 1826 | machine
+results/three-59704e324/one/1.tar.xz:1/4-panic | 38571-23327 | at once | 2841 | 1 227 458 915 1826 | caller
+results/three-59704e324/one/1.tar.xz:1/7-panic | 33845-49972 | at once | 2844 | 3 230 462 918 1830 | machine
+results/three-59704e324/one/1.tar.xz:1/7-panic | 52515-26811 | at once | 2844 | 3 230 462 918 1830 | caller
+results/three-59704e324/one/1.tar.xz:1/8-panic | 34541-10704 | at once | 2798 | 3 231 455 903 1807 | caller
+results/three-59704e324/one/1.tar.xz:1/8-panic | 39679-55038 | at once | 2798 | 3 231 455 903 1807 | machine
+results/three-59704e324/one/2.tar.xz:2/2-panic | 35341-42900 | at once | 2787 | 4 235 467 923 1828 | machine
+results/three-59704e324/one/2.tar.xz:2/2-panic | 36027-10275 | at once | 2787 | 4 235 467 923 1891 | caller
+results/three-59704e324/one/2.tar.xz:2/6-panic | 41859-41372 | at once | 2784 | 5 227 452 900 1827 | machine
+results/three-59704e324/one/2.tar.xz:2/6-panic | 57499-22079 | at once | 2784 | 5 227 452 900 1827 | caller
+results/three-59704e324/one/3.tar.xz:3/3-panic | 41673-10102 | waited | 3132 | 1 227 460 916 1843 3700 | caller
+results/three-59704e324/one/3.tar.xz:3/3-panic | 44043-46430 | waited | 3132 | 1 227 451 899 1843 3636 | machine
+results/three-59704e324/one/3.tar.xz:3/4-panic | 33783-48452 | at once | 3156 | 1 233 465 913 1864 | machine
+results/three-59704e324/one/3.tar.xz:3/4-panic | 44829-17526 | at once | 3156 | 1 233 465 913 1864 | caller
+results/three-59704e324/one/3.tar.xz:3/7-panic | 33637-25408 | waited | 3057 | 1 231 455 903 1840 3631 | caller
+results/three-59704e324/one/3.tar.xz:3/7-panic | 41225-33186 | waited | 3057 | 1 231 455 903 1840 3631 | machine
+results/three-59704e324/one/3.tar.xz:3/8-panic | 45601-51042 | waited | 3071 | 2 231 463 919 1840 3695 | machine
+results/three-59704e324/one/3.tar.xz:3/8-panic | 58873-25140 | waited | 3071 | 2 231 463 919 1840 3695 | caller
+results/three-disks/three-disks-1/1-panic | 37893-33608 | at once | 2603 | 4 234 466 922 1851 | machine
+results/three-disks/three-disks-1/1-panic | 38343-31504 | at once | 2603 | 4 234 466 922 1851 | caller
+results/three-disks/three-disks-3/1-panic | 42329-59720 | at once | 1514 | 2 222 446 895 | machine
+results/three-disks/three-disks-3/1-panic | 57437-30033 | at once | 1514 | 2 230 454 902 | caller
+results/two-builds/new-2.tar.xz:new-2/1-panic | 42333-31406 | at once | 2751 | -57 177 417 889 1848 | caller
+results/two-builds/new-2.tar.xz:new-2/2-panic | 41555-25289 | at once | 2747 | -65 164 396 851 1779 | caller
+results/two-builds/new-2.tar.xz:new-2/4-panic | 50333-19531 | at once | 2929 | -153 75 306 763 1682 | caller
+results/two-builds/new-2.tar.xz:new-2/5-panic | 45095-22913 | at once | 2731 | -69 159 391 848 1767 | caller
+results/two-builds/new-2.tar.xz:new-2/6-panic | 58977-14778 | at once | 2722 | -61 162 386 834 1770 | caller
+results/two-builds/new-2.tar.xz:new-2/7-panic | 57143-11449 | at once | 3007 | -87 146 377 834 1753 | caller
+results/two-builds/new-2.tar.xz:new-2/8-panic | 34383-26438 | at once | 2966 | -107 124 356 812 1732 | caller
+results/two-builds/old-1.tar.xz:old-1/2-panic | 43797-12829 | at once | 3598 | -53 180 412 868 1812 | caller
+results/two-builds/old-1.tar.xz:old-1/4-panic | 44369-28734 | at once | 3163 | -96 137 369 824 1769 | caller
+results/two-builds/old-1.tar.xz:old-1/5-panic | 56517-11086 | at once | 3600 | -38 194 427 891 1874 | caller
+results/two-builds/old-2.tar.xz:old-2/2-panic | 46035-24123 | at once | 3579 | -31 203 435 900 1883 | caller
+results/two-builds/old-2.tar.xz:old-2/4-panic | 50567-25133 | at once | 3144 | -25 212 444 908 1860 | caller
+# 88 connections in 58 crashes; 10 waited, in 7 crashes
+# if a try 300 ms or more after the crash and before back were kept, and an earlier one lost: 78 of 88 as it would say
+# if a try 500 ms or more after the crash and before back were kept, and an earlier one lost: 78 of 88 as it would say
+# if a try 700 ms or more after the crash and before back were kept, and an earlier one lost: 78 of 88 as it would say
+# if a try 900 ms or more after the crash and before back were kept, and an earlier one lost: 67 of 88 as it would say
+# if a try 1000 ms or more after the crash and before back were kept, and an earlier one lost: 66 of 88 as it would say
+# if a try 1100 ms or more after the crash and before back were kept, and an earlier one lost: 66 of 88 as it would say
+# if a try 1200 ms or more after the crash and before back were kept, and an earlier one lost: 66 of 88 as it would say
+# if a try 1500 ms or more after the crash and before back were kept, and an earlier one lost: 67 of 88 as it would say
+# opened by the caller: 4 of 57 waited
+# opened by the machine: 6 of 31 waited
+# both in one crash: results/kernels/joined-56-1/judged/1-panic: waited machine; at once caller
+# both in one crash: results/kernels/trial-installed-617.tar.xz:installed-617-trial/1-panic: waited machine; at once caller

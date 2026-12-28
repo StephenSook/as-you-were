@@ -5,6 +5,8 @@ crashes that count lie there unpacked, and test_record and again.py ask about th
 import json
 from pathlib import Path
 import re
+import subprocess
+import sys
 import tarfile
 
 import pytest
@@ -207,3 +209,20 @@ def test_the_try_before_it_never_came_to_a_crash(trial):
     assert sorted(path.name for path in tried.iterdir()) == ["cases.json", "interrupted.json", "totals.json"]
     assert json.loads((tried / "interrupted.json").read_text())["status"] == "INCOMPLETE"
     assert "An earlier try of the trial never came to its crash" in PAGE.read_text(encoding="utf-8")
+
+
+def test_the_tries_timed_from_the_crash_are_what_the_captures_say():
+    """tries-from-the-crash.txt is what its script reads from the captures now, and LIMITS says no more than it."""
+    done = subprocess.run([sys.executable, "-I", str(RECORDED / "tries-from-the-crash.py"), "--check"], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    told = (RECORDED / "tries-from-the-crash.txt").read_text(encoding="utf-8")
+    counts = re.search(r"^# (\d+) connections in (\d+) crashes; (\d+) waited, in (\d+) crashes$", told, re.M)
+    assert counts
+    rows = [line.split(" | ") for line in (RECORDED / "repeats.txt").read_text(encoding="utf-8").splitlines()[1:]]
+    real = {row[0] for row in rows if row[2] == "metal" and row[6] == "waited"}
+    both = re.findall(r"^# both in one crash: .*: waited (\w+); at once (\w+)$", told, re.M)
+    assert len(real) == 2 and both == [("machine", "caller")] * 2
+    said = (f"{counts[3]} of the {counts[1]} connections whose question was said again at least twice, in {counts[4]} of {counts[2]} "
+            "crashes, two of them on the real server. In the two crashes where one connection of a machine waited and the other did "
+            "not, it was the one that the machine had opened.")
+    assert said in (ROOT / "docs/LIMITS.md").read_text(encoding="utf-8")
