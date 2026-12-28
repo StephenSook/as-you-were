@@ -12,7 +12,7 @@
 <!-- not a result: the second column is how each load was made, and the 100 MiB are its limit -->
 
 - All 100 of 100 rounds are whole. That is more than "went on": the load, the second machine, the old connection and the clocks were right too. <!-- fact: rented-4-whole-after-100 -->
-- All 75,860 writes that had been confirmed before the crashes were on the disk afterwards. <!-- fact: rented-4-confirmed-before-on-disk-metal-de53afe1-de53afe1 -->
+- All 75,860 writes that the judged machine had confirmed when the panic showed on the server's console were on the disk afterwards. <!-- fact: rented-4-confirmed-before-on-disk-metal-de53afe1-de53afe1 --> The plan [fixes that moment](before.md): it is when the panic's line arrives on `server-b`. Over the whole rounds it confirmed 118,682, and those were all on the disk too. That is the sum of the column `confirmed` in `again.txt`. <!-- not a result: the sum of the 100 rows, counted again by tests/rounds/test_readme.py -->
 - The caller heard nothing for 1,842 to 3,535 ms, in half of the rounds for 2,121.5 ms or less. <!-- fact: rented-4-silent-after-100, rented-4-silent-half-after-100 -->
 
 **What 100 of 100 can show.** The true share for crashes like these is at least 96.3%, with 95% confidence (Clopper-Pearson, two-sided). <!-- fact: rented-4-went-on-after-100, rented-4-least-after-100 --> That holds for this server, this build, these loads, and crashes that are ordered like these. It says nothing about other servers. The other place that the plan had fixed was round 50. There it was 50 of 50, and at least 92.8%. <!-- fact: rented-4-went-on-after-50, rented-4-least-after-50 -->

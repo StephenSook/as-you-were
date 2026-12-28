@@ -34,7 +34,7 @@ The build of a release is made once. Rounds were played while I built, so the nu
 
 The last row is about writes of a few seconds. In virtax, [by design](https://docs.virtax.dev/internals/storage#writes-and-flushes), a flush can return before the write reaches the drive, and [older writes survived](../results/rented-controls-2/README.md) in one longer test.
 
-The 1,044 writes with virtax alone and the 920 with my build say nothing about speed. The three seeds are the same on both sides, so in each pair the same side spoke first. In the pair where the caller did, there are about four times as many writes as in the pair that crashed as early and where the machine did. The two numbers count what was confirmed before the kernel said that it dies. How long a write takes was measured apart, in `results/rented-cost-1`. <!-- not a result: `first` in judged/rounds.jsonl -->
+The 1,044 writes with virtax alone and the 920 with my build say nothing about speed. The three seeds are the same on both sides, so in each pair the same side spoke first. In the pair where the caller did, there are about four times as many writes as in the pair that crashed as early and where the machine did. The two numbers count what was confirmed when the panic showed on the server's console. The column `confirmed` in each `again.txt` counts the later writes of a round too. How long a write takes was measured apart, in `results/rented-cost-1`. <!-- not a result: `first` in judged/rounds.jsonl -->
 
 ## On a day without a crash
 
