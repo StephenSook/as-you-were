@@ -6,7 +6,7 @@ This page says of each folder here whether its server was a real one or a virtua
 | --- | ---: |
 | [A real server](#a-real-server) | 15 |
 | [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 18 |
-| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 110 |
+| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 111 |
 | [No server at all](#no-server-at-all) | 12 |
 | [The files do not say](#the-files-do-not-say) | 10 |
 
@@ -113,6 +113,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`idle`](idle/) | QEMU ran the idle servers on an EPYC 4345P. | [README.md](idle/README.md) | `QEMU 8.2.2` |
 | [`k3s`](k3s/) | The Kubernetes round ran in QEMU on an EPYC 4345P. | [meta.json](k3s/1-ours/1-live/meta.json) | `"rig":"qemu"` |
 | [`kept-disk-refused`](kept-disk-refused/) | QEMU hosted the damaged disk on an EPYC 4345P. | [README.md](kept-disk-refused/README.md) | `QEMU 8.2.2` |
+| [`lab-plain-0.1.25`](lab-plain-0.1.25/) | The plan names a virtual server in QEMU on a test computer. | [PLAN.md](lab-plain-0.1.25/PLAN.md) | `as a virtual server in QEMU there` |
 | [`late-monitor`](late-monitor/) | The delayed monitor ran in QEMU on an EPYC 4345P. | [meta.json](late-monitor/new/judged/3111-live/meta.json) | `"rig":"qemu"` |
 | [`late-stop`](late-stop/) | The crash console shows QEMU and an EPYC 4345P. | [console.txt](late-stop/after/2-busy-late-1/console.txt) | `QEMU` |
 | [`left`](left/) | One virtual test server hosted the machines at an unnamed site. | [README.md](left/README.md) | `virtual test server` |
