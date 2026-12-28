@@ -111,7 +111,7 @@ def test_the_crash_that_ended_the_row_is_counted_and_is_not_among_those_that_hel
     first = line(lost)
     assert first == ("10 crashes in 1 h 16 min: the program that played them counted 9 as held, and then the row ended. The server was protected again after each of the 9 and whole after 9 of 9. "
                      f"It wrote: {AT_10}. It calls a crash a round. "
-                     "Of the three counts the loop's own says LOST, the second LOST, the third LOST.")
+                     "Of the three counts the loop's own says LOST, the second says LOST, the third says LOST.")
     assert "went on through all" not in first and "clock" not in first
 
 
@@ -143,8 +143,43 @@ def test_a_row_that_was_stopped_from_outside_has_its_line_without_the_files_of_i
     assert "the loop's own is not there, the second is not there, the third is not there" in first
 
 
-@pytest.mark.parametrize("name, says", [("own-count.txt", "the loop's own says LOST, the second HELD, the third HELD"), ("second-count.txt", "the loop's own says HELD, the second LOST, the third HELD"),
-                                        ("third-count.txt.xz", "the loop's own says HELD, the second HELD, the third LOST")])
+def test_a_row_whose_unit_was_ended_has_its_crashes_from_the_file_beside_it(row):
+    """chain.sh puts panics.txt into the folder at its end. When it was ended itself, the file is still beside the folder."""
+    for name in ("own-count.txt", "second-count.txt", "third-count.txt.xz", "meta.json", "whole.txt"):
+        (row / name).unlink()
+    (row / "panics.txt").rename(row.parent / "row.panics")
+    assert line(row).startswith("10 crashes in 1 h 16 min: the program that played them counted 10 as held, and then the row ended. ")
+
+
+def test_a_row_without_any_file_of_its_panics_does_not_say_that_there_were_none(row):
+    (row / "panics.txt").unlink()
+    first = line(row)
+    assert first.startswith("At least 10 crashes in 1 h 16 min: the program that played them counted 10 as held, and then the row ended. ") and "went on through all" not in first
+    assert "The file with the panics of the console is not there." in first
+
+
+def test_a_counter_that_could_not_count_is_not_said_to_have_counted_a_loss(lost):
+    (lost / "second-count.txt").write_text("NOT COUNTED: FileNotFoundError: numbers.txt\n")
+    third(lost, "Run row\nNOT KNOWN bad numbers.txt.gz, no end\n")
+    assert line(lost).endswith("Of the three counts the loop's own says LOST, the second says NOT COUNTED: FileNotFoundError: numbers.txt, the third says NOT KNOWN bad numbers.txt.gz, no end.")
+
+
+def test_a_crash_that_waited_for_the_beacon_is_timed_when_it_came(row):
+    """The last number was named shortly before the hours were over, and it came 500 s late."""
+    draws, rounds = later(71 * 60), lines("rounds.jsonl")
+    draws[-1]["came"] = draws[-1]["due"] + 500
+    rounds[-1]["late_s"] = round(500 - 2 - draws[-1]["pause"], 1)
+    write(row, "draws.jsonl", draws)
+    write(row, "rounds.jsonl", rounds)
+    first = line(row)
+    assert first.startswith("10 crashes in 1 h 25 min, ") and first.endswith("The clock ended the row.")
+    write(row, "rounds.jsonl", rounds[:9])  # The same crash, when it took the machine and has no entry.
+    (row / "stopped.txt").write_text(AT_10)
+    assert line(row).startswith("10 crashes in 1 h 25 min: ")
+
+
+@pytest.mark.parametrize("name, says", [("own-count.txt", "the loop's own says LOST, the second says HELD, the third says HELD"), ("second-count.txt", "the loop's own says HELD, the second says LOST, the third says HELD"),
+                                        ("third-count.txt.xz", "the loop's own says HELD, the second says HELD, the third says LOST")])
 def test_one_counter_that_says_lost_is_enough_to_say_so(row, name, says):
     if name == "third-count.txt.xz":
         third(row, "LOST panic 4, listens a line twice\n")
@@ -156,7 +191,7 @@ def test_one_counter_that_says_lost_is_enough_to_say_so(row, name, says):
 
 def test_a_third_counter_that_is_missing_or_counted_fewer_crashes_is_told(row):
     third(row, "HELD through 9\n")
-    assert "went on through all" not in line(row) and "the third HELD through 9 of 10" in line(row)
+    assert "went on through all" not in line(row) and "the third says HELD through 9 of 10" in line(row)
     (row / "third-count.txt.xz").unlink()
     assert "went on through all" not in line(row) and "the third is not there" in line(row)
 
@@ -171,7 +206,7 @@ def test_a_row_that_the_beacon_ended_says_so_although_all_was_held(row):
     (row / "stopped.txt").write_text("LOST in round 11 at 05:31:02.000 UTC: TimeoutError: no answer of the beacon for 600 s after round 35209999 was due\n")
     first = line(row)
     assert first.startswith("10 crashes in 1 h 16 min: the program that played them counted 10 as held, and then the row ended. ")
-    assert "no answer of the beacon for 600 s" in first and first.endswith("the loop's own says HELD, the second HELD, the third HELD.")
+    assert "no answer of the beacon for 600 s" in first and first.endswith("the loop's own says HELD, the second says HELD, the third says HELD.")
 
 
 def test_a_last_crash_that_the_loop_did_not_finish_is_not_counted_as_held(row):

@@ -6,7 +6,8 @@
 
 The line comes whatever the row was: also when a fault ended it at its first crash or before it, when somebody stopped it, and when a file
 of its end is missing. It says that all was held only when the loop's own count, the second one and the third one say so for each crash that
-the server's console shows (panics.txt). A crash that has no entry in rounds.jsonl is not among those that held.
+the server's console shows (panics.txt, or <folder>.panics when chain.sh did not come to its end). A crash that has no entry in rounds.jsonl
+is not among those that held. A counter that could not count is not said to have counted a loss: its own words stand there.
 
 An hour counts from the moment that the first number of the beacon was named, and an hour without a crash has its line too. The times are
 those of the crashes that held: one that ended the row has none."""
@@ -32,22 +33,37 @@ def read(folder):
     held, draws = ([json.loads(line) for line in text(folder, name).splitlines()] for name in ("rounds.jsonl", "draws.jsonl"))
     if any([one["crash"] for one in its] != list(range(1, len(its) + 1)) for its in (held, draws)) or len(draws) - len(held) not in (0, 1):
         sys.exit(f"{folder}: the rounds and the draws do not fit together")
-    return [(one, moment(draw)) for one, draw in zip(held, draws)], draws
+    return [(one, due(draw) + one["late_s"]) for one, draw in zip(held, draws)], draws
 
 
-def moment(draw):
+def due(draw):
     return draw["due"] + beacon.GRACE + draw["pause"]
+
+
+def last(held, draws):
+    """When the last crash came. One without an entry came when it was due, or at once when its number was late."""
+    return held[-1][1] if len(held) == len(draws) else max(due(draws[-1]), draws[-1]["came"])
+
+
+def panics(folder):
+    """How many the console shows, or None when no file says it."""
+    for path in (folder / "panics.txt", folder.with_name(folder.name + ".panics")):
+        if path.exists():
+            return len(path.read_text().splitlines())
+    return None
 
 
 def counts(folder, crashes):
     """What each of the three counting programs says, and whether all of them say that every crash was held."""
     own, second, third = text(folder, "own-count.txt"), text(folder, "second-count.txt"), text(folder, "third-count.txt").strip()
-    says = [None if not own else "HELD" if own.count(": HELD: ") == 2 else "LOST",
-            None if not second else "HELD" if second.endswith("\nHELD\n") else "LOST",
-            None if not third else "LOST"]
-    if (last := third.splitlines()[-1] if third else "").startswith("HELD through "):
-        says[2] = "HELD" if last == f"HELD through {crashes}" else f"{last} of {crashes}"
-    words = [f"{name} is not there" if one is None else f"{name} {'says ' if name.startswith('the loop') else ''}{one}" for name, one in zip(("the loop's own", "the second", "the third"), says)]
+    says = [None if not own else "HELD" if own.count(": HELD: ") == 2 else "LOST" if ": LOST" in own else own.splitlines()[0],
+            None if not second else "HELD" if second.endswith("\nHELD\n") else "LOST" if second.endswith("\nLOST\n") else second.splitlines()[0],
+            None if not third else third.splitlines()[-1]]
+    if says[2] and says[2].startswith("HELD through "):
+        says[2] = "HELD" if says[2] == f"HELD through {crashes}" else f"{says[2]} of {crashes}"
+    elif says[2] and says[2].startswith("LOST"):
+        says[2] = "LOST"
+    words = [f"{name} is not there" if one is None else f"{name} says {one}" for name, one in zip(("the loop's own", "the second", "the third"), says)]
     return "Of the three counts " + ", ".join(words) + ".", says == ["HELD"] * 3
 
 
@@ -56,11 +72,12 @@ def whole(held):
 
 
 def line(folder, held, draws):
-    crashes = len(text(folder, "panics.txt").splitlines())
+    seen = panics(folder)
+    crashes = len(draws) if seen is None else seen
     said, all_held = counts(folder, crashes)
     stopped, meta = text(folder, "stopped.txt").strip(), json.loads(text(folder, "meta.json") or "{}")
-    minutes = int(moment(draws[-1]) - draws[0]["named"]) // 60 if draws else 0
-    took = f"{crashes:,} crash{'' if crashes == 1 else 'es'}" + (f" in {minutes // 60} h {minutes % 60} min" if crashes else "")
+    minutes = int(last(held, draws) - draws[0]["named"]) // 60 if draws else 0
+    took = ("At least " if seen is None and crashes else "") + f"{crashes:,} crash{'' if crashes == 1 else 'es'}" + (f" in {minutes // 60} h {minutes % 60} min" if crashes else "")
     # No number is named after the hours are over, so the clock ended a row only when its last crash and what came after it reach that far,
     # and when that crash came to its end.
     if stopped:
@@ -71,7 +88,9 @@ def line(folder, held, draws):
         why = "The clock ended the row."
     else:
         why = "Its files do not say why it ended."
-    if crashes and crashes == len(held) and all_held and not stopped:
+    if seen is None:
+        why = f"The file with the panics of the console is not there. {why}"
+    elif crashes and crashes == len(held) and all_held and not stopped:
         return f"**{took}, and the machine and both connections went on through all of them. The server was protected again after each one and {whole(held)}. {why}**"
     after = f"The server was protected again after each of the {len(held):,} and {whole(held)}. " if held else ""
     return f"**{took}{f': the program that played them counted {len(held):,} as held' if crashes else ''}, and then the row ended. {after}{why} {said}**"
