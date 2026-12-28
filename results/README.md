@@ -99,6 +99,7 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 | [`rented-6`](rented-6/) | Two crashes in a row with no restart in between: the machine went on in 2 of 2. The second one showed a fault of mine, and I ended the series there | 592c7376d606, a lab commit | counted |
 | [`rented-7`](rented-7/) | Six crashes in a row with no restart in between: the machine went on in 6 of 6, and the server made itself ready for the next crash each time. With that switched off the machine was lost with the second crash | daaf1fff1e64, a lab commit | counted |
 | [`rented-8`](rented-8/) | Eight crashes in a row of another server with no restart in between: the machine went on in 8 of 8, and the server made itself ready for the next crash each time. With that switched off the machine was lost with the second crash. Some hours before, in another test, one comeback of this server had failed | 16489dd1d84f, a lab commit | counted |
+| [`rented-9`](rented-9/) | A row of 100 crashes of the same server under load, with no restart in between: **lost at the second crash**, because the next second Linux stopped in its own start. Ten more crashes to find the cause, not counted: one of them was lost in the same way | 16489dd1d84f, a lab commit | counted |
 | [`rented-cost-2`](rented-cost-2/) | What keeping a machine costs by itself, beside a machine of the same build that is not kept and beside virtax v0.1.19 alone | 592c7376d606, a lab commit | measured |
 
 ## The real server, with earlier builds

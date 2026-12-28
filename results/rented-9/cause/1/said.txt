@@ -1,0 +1,6 @@
+  1  panic 21:04:28.263 on processor 5 of 12, silent 2,024 and 1,930 ms, tee enabled: yes, protected again after 8.9 s, 11 processors, 17,678 MiB, 548 MiB stays away, lines to 1,277 and 1,085, 2,415 numbers and 2,504 MiB of the load, END: 8 looks at 8192 MiB in 64 s, 0 pieces wrong
+LOST in round 2 at 21:08:12.131 UTC: the connection that asks ended: ConnectionResetError: [Errno 104] Connection reset by peer
+the load: LOST the connection ended after 2,748 confirmed numbers: TimeoutError('timed out')
+asks: LOST after 1,426 lines: no line of the machine came for 1427: 'ConnectionResetError: [Errno 104] Connection reset by peer'
+listens: LOST after 1,213 lines: no line of the machine came for 1214: 'ConnectionError: no line came until the end'
+1 of 10 rounds, stopped

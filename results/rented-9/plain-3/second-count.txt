@@ -1,0 +1,20 @@
+The connection that asks: 429 lines, the last with the count 429, and 1,301 packets. The machine sent 30,993 bytes, and 0 packets of it a second time.
+  no silence at a panic, the longest was 87 ms. By the packets the longest was 87 ms.
+The connection that listens: 358 lines, the last with the count 358, and 722 packets. The machine sent 25,829 bytes, and 0 packets of it a second time.
+  no silence at a panic, the longest was 102 ms. By the packets the longest was 101 ms.
+The machine's file has 2 start, 350 lines for the one and 292 for the other.
+The machine was up for 1 s at the first line and for 37 s at the last, and looked at its memory 8 times.
+The servers panicked 1 times: A 1.
+LOST: the machine
+  the machine's file has not one start, that of the lines that came, 1 times: 2
+LOST: the connection that asks
+  the caller got no line for its number, 1 times: number 430: ConnectionError: no line came until the end
+  a crash that this caller did not notice, 1 times: panic 1, of server A
+  lines came that are not in the machine's file, 1 times: 79
+LOST: the connection that listens
+  it did not end in order, 1 times: no word of the machine that it stopped
+  the caller got no line for its number, 1 times: number 359: ConnectionError: no line came until the end
+  a packet ended the connection, 1 times: packet 722, from the caller
+  a crash that this caller did not notice, 1 times: panic 1, of server A
+  lines came that are not in the machine's file, 1 times: 66
+LOST

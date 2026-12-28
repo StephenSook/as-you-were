@@ -4,7 +4,7 @@ This page says of each folder here whether its server was a real one or a virtua
 
 | Where | Folders |
 | --- | ---: |
-| [A real server](#a-real-server) | 16 |
+| [A real server](#a-real-server) | 17 |
 | [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 18 |
 | [Virtual servers on test computers](#virtual-servers-on-test-computers) | 110 |
 | [No server at all](#no-server-at-all) | 12 |
@@ -29,6 +29,7 @@ The last column gives exact text to find in each linked file.
 | [`rented-6`](rented-6/) | The rented server crashed twice with no restart in between. | [README.md](rented-6/README.md) | `Two crashes of a rented server in a row` |
 | [`rented-7`](rented-7/) | The rented server crashed six times in a row, and twice more in the control. | [README.md](rented-7/README.md) | `Six crashes of a rented server in a row` |
 | [`rented-8`](rented-8/) | A second rented server crashed eight times in a row, and twice more in the control. | [README.md](rented-8/README.md) | `Eight crashes of a second rented server in a row` |
+| [`rented-9`](rented-9/) | A row of 100 crashes of the same server under load, which was lost at its second crash. | [README.md](rented-9/README.md) | `A row of 100 crashes of a real server was lost at its second crash` |
 | [`rented-commit-1`](rented-commit-1/) | The rented server's Linux panicked during a database session. | [README.md](rented-commit-1/README.md) | `on the rented server` |
 | [`rented-controls-1`](rented-controls-1/) | The controls crashed the same rented server. | [README.md](rented-controls-1/README.md)<br>[meta.json](rented-controls-1/c-makers/judged/1-live/meta.json) | `same rented server`<br>`"rig":"metal"` |
 | [`rented-controls-2`](rented-controls-2/) | The controls crashed the same rented server. | [README.md](rented-controls-2/README.md)<br>[meta.json](rented-controls-2/d-makers-1/judged/1-live/meta.json) | `same rented server`<br>`"rig":"metal"` |
