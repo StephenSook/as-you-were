@@ -36,6 +36,12 @@
   text-decoration: none;
 }
 
+.evidence .name svg {
+  width: 28px;
+  margin-right: var(--s-8);
+  vertical-align: -2px;
+}
+
 /* The name, and across from it the ways to what stands far down. */
 .evidence > :has(> nav) {
   display: flex;

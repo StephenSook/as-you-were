@@ -45,7 +45,6 @@ html:has(.recount), .paper:has(.recount) {
 #outcome:has(#result:not(:empty)), .recount:has(#board:not([hidden])) #outcome { margin-top: var(--s-12); padding-block: var(--s-8); }
 .recount:has(#board:not([hidden])) #outcome { min-height: 75px; }
 #counted :is(button, input, select, summary) { scroll-margin-block: 140px var(--s-24); }
-.recount .name svg { width: 28px; margin-right: var(--s-8); vertical-align: -2px; }
 
 .recount header {
   margin: clamp(48px, 12vh, 144px) 0 var(--s-32);

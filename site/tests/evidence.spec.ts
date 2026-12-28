@@ -181,6 +181,10 @@ test('the page begins with what is proved, and leads to the counts, the limits a
   expect(room.length).toBeGreaterThan(2)
   expect(new Set(room).size).toBe(1)
   await expect(page.locator('main section').first()).toHaveAttribute('id', 'real-hundred')
+  // The name has the mark of the first page.
+  const [sign, front] = [page.locator('header .name svg'), await (await page.request.get('/')).text()]
+  await expect(sign).toBeVisible()
+  expect(front).toContain(`d="${await sign.locator('path').getAttribute('d')}"`)
   const ways = page.locator('header nav a')
   await expect(ways).toHaveText(['Counts', 'Limits', 'Changes', 'Count a test on virtual servers', 'Code'])
   for (const name of ['Counts', 'Limits', 'Changes']) {

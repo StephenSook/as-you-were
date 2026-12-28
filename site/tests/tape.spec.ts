@@ -1,6 +1,6 @@
 // The slider that moves the run, the links that open the replay at a moment, and the line that says what this is.
 import type { Page } from '@playwright/test'
-import { aroundPause, expect, openAt, rest, shown, test } from './serve.ts'
+import { aroundPause, differs, expect, openAt, rest, shown, test } from './serve.ts'
 
 const slider = (page: Page) => page.locator('.tape input')
 const here = (page: Page) => page.locator('.moment .here')
@@ -119,6 +119,33 @@ test('the keys move the slider, and it says where it is', async ({ page, run }) 
   await page.keyboard.press('End')
   await expect(page.locator('.after')).toBeVisible()
   expect(before).toBeGreaterThan(0)
+})
+
+test('the ring of the focus goes around the bars and through none of their words', { tag: '@picture' }, async ({ page }) => {
+  for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+    await page.setViewportSize({ width, height })
+    await openAt(page, '/')
+    const words = page.locator('.tape .replay, .tape .sides span')
+    await expect(words).toHaveCount(3)
+    const pictures = async (): Promise<Buffer[]> => Promise.all((await words.evaluateAll((all) => all.map((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      const { x, y, width, height } = range.getBoundingClientRect()
+      return { x, y, width, height }
+    }))).map((clip) => page.screenshot({ clip })))
+    const around = async (): Promise<Buffer> => {
+      const { x, y, width, height } = (await page.locator('.tape').boundingBox())!
+      return page.screenshot({ clip: { x: x - 7, y: y - 7, width: width + 14, height: height + 14 } })
+    }
+    const [bare, slab] = [await pictures(), await around()]
+    for (let i = 0; i < 12 && !(await slider(page).evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab')
+    await expect(slider(page)).toBeFocused()
+    const ringed = await pictures()
+    for (const [i, picture] of ringed.entries()) expect(await differs(page, picture, bare[i]!), `word ${i + 1} at ${width}`).toBe(0)
+    // The control: a ring is there.
+    expect(await differs(page, await around(), slab), `the ring at ${width}`).toBeGreaterThan(1000)
+    await page.goto('about:blank')
+  }
 })
 
 test('while the run plays the bars fill, and virtax alone gets no answer after its crash', async ({ page, run }) => {

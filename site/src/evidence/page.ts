@@ -3,7 +3,7 @@ import { type Kernel, kernelLimit } from '../data/kernels.ts'
 import { escape, lineOf, linesOf } from '../data/link.ts'
 import { buildIn, releaseIn } from '../data/release.ts'
 import { isLong, isRun, type Run, type Said, type Session, type Tally, type Watched } from '../data/run.ts'
-import { apart, buildOf, crashOf, fourth, label, near, shown, wentOn } from '../stage/render.ts'
+import { apart, buildOf, crashOf, fourth, label, mark, near, shown, wentOn } from '../stage/render.ts'
 import { kubernetesHtml } from './kubernetes.ts'
 import { loadsHtml } from './loads.ts'
 import { movingHtml, type Pictures } from './moving.ts'
@@ -179,7 +179,7 @@ ${e.changed.map((file) => `<li><code>${escape(file)}</code></li>`).join('\n')}
   return `<main class="evidence"${sample ? ' data-sample' : ''}>
 ${sample ? '<p class="sample-flag">Sample data. Not a run.</p>' : ''}
 <header>
-<p class="name"><a href="../">As You Were</a></p>
+<p class="name"><a href="../">${mark}As You Were</a></p>
 <nav aria-label="On this page">
 <a href="#counts">Counts</a>
 <a href="#limits">Limits</a>
@@ -206,7 +206,7 @@ ${e.series.filter(isRun).map((run) => crash(run, e)).join('\n\n')}
 <dl class="needs">
 <div><dt>Kernel</dt><dd>${kernelLimit(e.kernels, ({ release, href }) => `<a href="${escape(href)}">${escape(release)}</a>`)}</dd></div>
 <div><dt>Memory</dt><dd>It is set aside at the start, which takes one restart.</dd></div>
-<div><dt>Secure Boot and AVIC</dt><dd>Both have to be off. virtax's installer switches AVIC on, and ours switches it off.</dd></div>
+<div><dt>Secure Boot and AVIC</dt><dd>Both have to be off. virtax's installer switches AVIC on, and mine switches it off.</dd></div>
 </dl>
 <ul>
 ${firstLimits(e.limits).map((said) => `<li>${words(said, e.file)}</li>`).join('\n')}

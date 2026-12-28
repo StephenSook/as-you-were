@@ -210,3 +210,17 @@ export async function emptiest(page: Page, path: string, size: { width: number; 
     return { screens: longest / innerHeight, from }
   })
 }
+
+// How many dots of two pictures of the same size differ by more than the edge of a letter does when it is drawn anew.
+export const differs = (page: Page, one: Buffer, other: Buffer) =>
+  page.evaluate(async (pictures) => {
+    const [a, b] = await Promise.all(pictures.map(async (text) => {
+      const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${text}`)).blob())
+      const pen = new OffscreenCanvas(picture.width, picture.height).getContext('2d')!
+      pen.drawImage(picture, 0, 0)
+      return pen.getImageData(0, 0, picture.width, picture.height).data
+    }))
+    let dots = 0
+    for (let i = 0; i < a!.length; i += 4) if ([0, 1, 2].some((c) => Math.abs(a![i + c]! - b![i + c]!) > 16)) dots++
+    return dots
+  }, [one, other].map((picture) => picture.toString('base64')))

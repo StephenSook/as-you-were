@@ -6,7 +6,7 @@ import { join, posix } from 'node:path'
 import type { Session, Tally, Watched } from '../src/data/run.ts'
 import { buildIn, releaseIn } from '../src/data/release.ts'
 import { dayOf, span } from '../src/stage/render.ts'
-import { aroundPause, emptiest, expect, named, openAt, recorded, rest, said, shown, sources, still, test } from './serve.ts'
+import { aroundPause, differs, emptiest, expect, named, openAt, recorded, rest, said, shown, sources, still, test } from './serve.ts'
 import { numbersIn, unknown } from './numbers.ts'
 import { panicStays } from './panic.ts'
 
@@ -455,20 +455,6 @@ for (const id of ids)
     })
 
 type Clip = { x: number; y: number; width: number; height: number }
-
-// How many dots of two pictures of the same size differ by more than the edge of a letter does when it is drawn anew.
-const differs = (page: Page, one: Buffer, other: Buffer) =>
-  page.evaluate(async (pictures) => {
-    const [a, b] = await Promise.all(pictures.map(async (text) => {
-      const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${text}`)).blob())
-      const pen = new OffscreenCanvas(picture.width, picture.height).getContext('2d')!
-      pen.drawImage(picture, 0, 0)
-      return pen.getImageData(0, 0, picture.width, picture.height).data
-    }))
-    let dots = 0
-    for (let i = 0; i < a!.length; i += 4) if ([0, 1, 2].some((c) => Math.abs(a![i + c]! - b![i + c]!) > 16)) dots++
-    return dots
-  }, [one, other].map((picture) => picture.toString('base64')))
 
 // The label says that this is a recording. When the server has fallen it has to be read as well as before.
 test('no crack runs through the words of the label or of the second button, or through the arrow, on every screen', { tag: '@picture' }, async ({ page }) => {

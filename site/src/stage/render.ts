@@ -230,7 +230,7 @@ const ONE_BEAM = 1.9
 const DEPTH = 7
 
 // The mark is the three memories.
-const mark = '<svg class="mark" viewBox="0 0 39 26" aria-hidden="true"><path fill="currentColor" d="M0 26 9 0h7L7 26zM11.5 26l9-26h7l-9 26zM23 26 32 0h7l-9 26z"/></svg>'
+export const mark = '<svg class="mark" viewBox="0 0 39 26" aria-hidden="true"><path fill="currentColor" d="M0 26 9 0h7L7 26zM11.5 26l9-26h7l-9 26zM23 26 32 0h7l-9 26z"/></svg>'
 // What it is, in small letters at its name, and the way to its code. A phone has room for the first part of the words.
 const about = (repo: string): string =>
   `<p class="about"><span>a change to virtax<span class="spare">,</span></span> <span class="spare">which runs virtual machines</span> <a href="${escape(repo)}">Code</a></p>`
