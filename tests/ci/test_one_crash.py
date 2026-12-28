@@ -2,13 +2,14 @@
 Here each of these lines is read from its commit and has to hold what the README says of it.
 
 The last answer is the last one before the silence, not before the panic: the crashing processor writes its trace first, and until it
-stops the others the machine still answers. In this round the panic line was seen at 8,953 ms and the last answer came at 9,116 ms."""
+stops the others the machine still answers. In this round the panic line was seen at 8,953 ms and the last answer came at 9,116 ms.
+
+It needs the whole history, so it runs in the job papers and not beside the tests of tests/rounds."""
 import json
 from pathlib import Path
 import re
 import subprocess
-
-import pytest
+import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 START = "Check the first of these crashes in four clicks: "
@@ -63,23 +64,31 @@ def check(readme):
         assert (ROOT / path).read_bytes().decode("utf-8", "replace").split("\n")[n - 1] == line, f"{path}:{n} is another line today"
 
 
-def test_each_link_holds_what_it_names():
-    check((ROOT / "README.md").read_text(encoding="utf-8"))
-
-
-@pytest.mark.parametrize("old, new", [
+WRONG = [
     ("console.txt#L4)", "console.txt#L3)"), ("guest.jsonl#L318)", "guest.jsonl#L317)"), ("guest.jsonl#L319)", "guest.jsonl#L320)"),
-    ("again.txt#L4)", "again.txt#L3)"), ("1,900 ms later", "1,800 ms later"), ("the panic]", "the end]"), ("/blob/f3acbd55", "/blob/main55"),
-    ("/console.txt#L4)", "/console.txt)"), (START, "Check it: ")])
-def test_a_wrong_link_is_found(old, new):
-    page = (ROOT / "README.md").read_text(encoding="utf-8")
-    line = next(line for line in page.splitlines() if line.startswith(START))
-    assert old in line
-    with pytest.raises(AssertionError):
-        check(page.replace(line, line.replace(old, new)))
+    ("again.txt#L4)", "again.txt#L3)"), ("again.txt#L4)", "again.txt#L5)"), ("1,900 ms later", "1,800 ms later"), ("the panic]", "the end]"),
+    ("/blob/f3acbd55", "/blob/main55"), ("/console.txt#L4)", "/console.txt)"), (START, "Check it: ")]
 
 
-def test_two_answers_in_a_row_elsewhere_are_not_the_silence():
-    page = (ROOT / "README.md").read_text(encoding="utf-8")
-    with pytest.raises(AssertionError):
-        check(page.replace("guest.jsonl#L318)", "guest.jsonl#L400)").replace("guest.jsonl#L319)", "guest.jsonl#L401)"))
+class OneCrash(unittest.TestCase):
+    def setUp(self):
+        self.page = (ROOT / "README.md").read_text(encoding="utf-8")
+
+    def test_each_link_holds_what_it_names(self):
+        check(self.page)
+
+    def test_a_wrong_link_is_found(self):
+        line = next(line for line in self.page.splitlines() if line.startswith(START))
+        for old, new in WRONG:
+            with self.subTest(new):
+                self.assertIn(old, line)
+                with self.assertRaises(AssertionError):
+                    check(self.page.replace(line, line.replace(old, new)))
+
+    def test_two_answers_in_a_row_elsewhere_are_not_the_silence(self):
+        with self.assertRaises(AssertionError):
+            check(self.page.replace("guest.jsonl#L318)", "guest.jsonl#L400)").replace("guest.jsonl#L319)", "guest.jsonl#L401)"))
+
+
+if __name__ == "__main__":
+    unittest.main()
