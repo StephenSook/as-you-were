@@ -404,6 +404,7 @@ jobs:
       - run: python3 tests/facts.py check
       - run: python3 tests/zeros.py --check
       - run: python3 tests/test_zeros.py
+      - run: python3 tests/test_limits.py
       - run: python3 tests/claims.py
       - run: bash tests/ci/selftest.sh claims
 
