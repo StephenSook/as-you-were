@@ -75,11 +75,14 @@ def places(text, more):
 
 
 def cleaned(text, more):
+    """Places that overlap are one: the one that begins first and is longest names it, and all of them go."""
     out, at = [], 0
-    for start, end, what in sorted(places(text, more)):
+    for start, end, what in sorted(places(text, more), key=lambda place: (place[0], -place[1])):
         if start >= at:
             out += text[at:start], what
             at = end
+        else:
+            at = max(at, end)
     return "".join(out) + text[at:]
 
 
