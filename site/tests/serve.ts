@@ -21,6 +21,7 @@ const types: Record<string, string> = {
   '.json': 'application/json',
   '.txt': 'text/plain; charset=utf-8',
   '.svg': 'image/svg+xml',
+  '.png': 'image/png',
   '.woff2': 'font/woff2',
   // Sent as it is. The host does not say that a browser has to unpack it.
   '.gz': 'application/gzip',

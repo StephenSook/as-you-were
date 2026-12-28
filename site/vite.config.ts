@@ -3,6 +3,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import { keptIn } from './scripts/build-run.ts'
+import { shareAlt, size } from './scripts/share.ts'
 import { isCounted, isLong, isRun, isSession, isWatched, type Series } from './src/data/run.ts'
 import { type Kernel, kernelsIn } from './src/data/kernels.ts'
 import { escape } from './src/data/link.ts'
@@ -10,10 +11,10 @@ import { kubernetes } from './src/evidence/kubernetes.ts'
 import { drawn, still, stillOf } from './src/evidence/moving.ts'
 import { evidenceHtml } from './src/evidence/page.ts'
 import { notesHtml, roadHtml } from './src/road/road.ts'
-import { alsoHtml, hundredHtml, kernelHtml, kernelNote, otherHtml, stageHtml } from './src/stage/render.ts'
+import { alsoHtml, headline, hundredHtml, kernelHtml, kernelNote, otherHtml, stageHtml } from './src/stage/render.ts'
 
 const site = import.meta.dirname
-const repository = (JSON.parse(readFileSync(join(site, 'package.json'), 'utf8')) as { repository: string }).repository
+const { repository, homepage } = JSON.parse(readFileSync(join(site, 'package.json'), 'utf8')) as { repository: string; homepage: string }
 
 const root = join(site, '..')
 
@@ -112,6 +113,37 @@ function repositoryPictures(): Plugin {
   }
 }
 
+// What a chat shows beside a link to a page: its title, its sentence, and the picture of scripts/share.ts, which is the same for all.
+// Such a program follows no address that begins in the page, so each is whole.
+function shared(): Plugin {
+  return {
+    name: 'shared',
+    transformIndexHtml: {
+      // The words of the page are there by then.
+      order: 'post',
+      handler(html, { path }) {
+        const [title, description] = [/<title>([^<]*)<\/title>/, /<meta\s+name="description"\s+content="([^"]*)"/].map((words) => words.exec(html)?.[1])
+        // The page for an unknown address has no sentence, and nobody sends a link to it.
+        if (!title || !description) return
+        const first = builtSeries().find(isRun)!
+        const said: [string, string, string][] = [
+          ['property', 'og:type', 'website'],
+          ['property', 'og:site_name', 'As You Were'],
+          ['property', 'og:url', homepage + path.replace(/^\//, '').replace(/index\.html$/, '')],
+          ['property', 'og:title', path === '/index.html' ? `${title}: ${headline(first).replace(/^A /, 'a ')}` : title],
+          ['property', 'og:description', description],
+          ['property', 'og:image', `${homepage}share.png`],
+          ['property', 'og:image:width', String(size.width)],
+          ['property', 'og:image:height', String(size.height)],
+          ...(isLong(first) ? [['property', 'og:image:alt', escape(shareAlt(first))] as [string, string, string]] : []),
+          ['name', 'twitter:card', 'summary_large_image'],
+        ]
+        return said.map(([kind, name, content]) => ({ tag: 'meta', attrs: { [kind]: name, content }, injectTo: 'head' }))
+      },
+    },
+  }
+}
+
 // The pages that are written by hand name the front of the repository in this way.
 function repositoryFront(): Plugin {
   return { name: 'repository-front', transformIndexHtml: (html) => html.replaceAll('"{repository}"', `"${escape(repository)}"`) }
@@ -136,7 +168,7 @@ function countPage(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [runPages(), repositoryPictures(), repositoryFront(), countPage()],
+  plugins: [runPages(), repositoryPictures(), repositoryFront(), countPage(), shared()],
   build: {
     target: 'es2023',
     assetsInlineLimit: 0,
