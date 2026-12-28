@@ -528,16 +528,15 @@ mod tests {
             cards: vec![card("eth0", "02:00:00:00:00:07"), card("eth1", "02:00:00:00:00:08")],
             ..a_list(Shape::of(&[], &[]))
         };
-        let ok = |list: &Known| Ok::<_, &String>(list);
-        assert_eq!(as_put(ok(&last), &last), Ok(()));
+        assert_eq!(as_put(Ok(&last), &last), Ok(()));
         // The network itself may say more or less: that is what a new list is for. And the kernel may number the cards anew.
         let fewer = Known { taps: Vec::new(), cards: last.cards.iter().rev().cloned().collect(), ..last.clone() };
-        assert_eq!(as_put(ok(&last), &fewer), Ok(()));
+        assert_eq!(as_put(Ok(&last), &fewer), Ok(()));
         let refused = Err(NOT_AS_PUT.to_owned());
         let mut outside = last.clone();
         outside.worker.as_mut().expect("a worker").outside = Some(Outside { card: "eth0".to_owned(), ports: None });
-        assert_eq!(as_put(ok(&last), &outside), refused);
-        assert_eq!(as_put(ok(&Known { connections: Some([4096, 1024]), ..outside.clone() }), &outside), refused);
+        assert_eq!(as_put(Ok(&last), &outside), refused);
+        assert_eq!(as_put(Ok(&Known { connections: Some([4096, 1024]), ..outside.clone() }), &outside), refused);
         let alone = |up: &str, namespace: &str| Alone {
             up: vec![up.to_owned()],
             namespace: namespace.to_owned(),
@@ -545,17 +544,17 @@ mod tests {
             ports: table("ports", &[]),
         };
         let before = Known { alone: Some(alone("--a", "vx-ingress")), ..last.clone() };
-        assert_eq!(as_put(ok(&before), &Known { alone: Some(alone("--b", "vx-ingress")), ..last.clone() }), refused);
-        assert_eq!(as_put(ok(&before), &Known { alone: Some(alone("--a", "other")), ..last.clone() }), refused);
-        assert_eq!(as_put(ok(&before), &before), Ok(()));
+        assert_eq!(as_put(Ok(&before), &Known { alone: Some(alone("--b", "vx-ingress")), ..last.clone() }), refused);
+        assert_eq!(as_put(Ok(&before), &Known { alone: Some(alone("--a", "other")), ..last.clone() }), refused);
+        assert_eq!(as_put(Ok(&before), &before), Ok(()));
         // A card that the comeback did not put back, or one with another address, is no part of the network it made.
         let other = Err(OTHER_CARDS.to_owned());
         let more =
             Known { cards: [last.cards.clone(), vec![card("eth2", "02:00:00:00:00:09")]].concat(), ..last.clone() };
-        assert_eq!(as_put(ok(&last), &more), other);
+        assert_eq!(as_put(Ok(&last), &more), other);
         let mut moved = last.clone();
         moved.cards[0].addresses = vec!["192.0.2.8/24 brd +".to_owned()];
-        assert_eq!(as_put(ok(&last), &moved), other);
+        assert_eq!(as_put(Ok(&last), &moved), other);
         let why = "/keep/raise/net.json: expected value at line 1 column 1".to_owned();
         let none = Err(format!("there is no list that the network was put back from: {why}"));
         assert_eq!(as_put(Err(&why), &last), none);
