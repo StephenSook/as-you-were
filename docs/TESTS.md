@@ -86,6 +86,7 @@ The computer may explain the difference. On the same computer the older build wa
 | --- | --- | --- |
 | [My earlier build 9f075e0ac7ff](../results/github-ours/README.md) | Machine and open connection went on after 21 of 22 <!-- fact: ours-public-carried-on --> | 11 <!-- fact: ours-public-not-judged --> |
 | [virtax v0.1.21 alone](../results/github-plain-0.1.21/README.md) | Machine started again and lost its memory and connection in 4 of 4 <!-- fact: plain-0.1.21-lost --> | 1 <!-- fact: plain-0.1.21-not-judged --> |
+| [virtax v0.1.24 alone](../results/github-plain-0.1.24/README.md), the newest of 27 December 2026 | Machine started again and lost its memory and connection in 4 of 4 <!-- fact: plain-0.1.24-lost --> | 0 <!-- fact: plain-0.1.24-not-judged --> |
 
 In the lost round the machine went on. Its old connection gave its last answer 19.7 s after the crash. I do not know why it stopped. <!-- fact: ours-public-lost, ours-public-lost-silent-after -->
 
