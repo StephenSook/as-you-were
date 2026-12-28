@@ -59,7 +59,8 @@ test('on which builds of the kernel machines are protected is read in the source
   const now = kernelsIn(file)
   for (const { release, ubuntu, line } of now) {
     expect(file.split('\n')[line - 1]).toContain(`"${release}"`)
-    expect(file.split('\n')[line - 2]).toContain(`Ubuntu ${ubuntu}, `)
+    const above = file.split('\n').slice(line - 3, line - 1).filter((one) => one.trim() !== '[').at(-1)
+    expect(above).toContain(`Ubuntu ${ubuntu}, linux-image-${release}.`)
   }
   const said = (...releases: string[]): string => kernelHtml(releases.map((release, line) => ({ release, ubuntu: '24.04', line }))).replace(/<[^>]*>/g, '')
   const always = 'No custom kernel: the server keeps its Ubuntu kernel, and the second Linux starts from that same kernel file. '
@@ -72,6 +73,10 @@ test('on which builds of the kernel machines are protected is read in the source
   const id = '"0123456789abcdef0123456789abcdef01234567",'
   const list = (...releases: string[]): string => `const TRIED: &[[&str; 4]] = &[\n${releases.map((one) => `    [\n        // Ubuntu 24.04, linux-image-${one}.\n        "${one}",\n        ${id}\n        ${id}\n        ${id}\n    ],\n`).join('')}];\n\nlet other = "7.0.0-57-generic";\n`
   expect(kernelsIn(list('7.0.0-56-generic', '6.8.0-90-generic'))).toEqual([{ release: '7.0.0-56-generic', ubuntu: '24.04', line: 4 }, { release: '6.8.0-90-generic', ubuntu: '24.04', line: 11 }])
+  // The same with the comment above the bracket, as this list has it since it holds more than one build. A line more between them is another form.
+  const outside = (between = ''): string => list('7.0.0-56-generic', '6.17.0-42-generic').replace(/    \[\n        (\/\/ .*\n)/g, `    $1${between}    [\n`)
+  expect(kernelsIn(outside())).toEqual([{ release: '7.0.0-56-generic', ubuntu: '24.04', line: 4 }, { release: '6.17.0-42-generic', ubuntu: '24.04', line: 11 }])
+  expect(() => kernelsIn(outside('\n'))).toThrow(/kernels\.rs/)
   for (const other of ['', list(), list('7.0.0-56-generic', '7.0.0-56-generic'), list('7.0.0-56-generic').replace('TRIED', 'KNOWN'), list('7.0.0-56-generic').replace('image-7', 'image-8')]) expect(() => kernelsIn(other)).toThrow(/kernels\.rs/)
 })
 

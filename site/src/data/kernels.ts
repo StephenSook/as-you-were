@@ -8,8 +8,9 @@ export function kernelsIn(source: string): Kernel[] {
   const length = lines.slice(from).findIndex((line) => line.startsWith(']'))
   const kernels = from < 0 || length < 0 ? [] : lines.slice(from, from + length).flatMap((line, i, all) => {
     const release = /^[^/]*"(\d+\.\d+\.\d+-\d+-[a-z]+)"/.exec(line)?.[1]
-    // The line before it says of which Ubuntu it is.
-    const [, ubuntu = '', named] = /^\s*\/\/ Ubuntu (\d+\.\d+), linux-image-(\S+)\.$/.exec(all[i - 1] ?? '') ?? []
+    // The line before it says of which Ubuntu it is. With several builds rustfmt puts the bracket of each one between the two.
+    const above = all[i - 1]?.trim() === '[' ? all[i - 2] : all[i - 1]
+    const [, ubuntu = '', named] = /^\s*\/\/ Ubuntu (\d+\.\d+), linux-image-(\S+)\.$/.exec(above ?? '') ?? []
     return release ? [{ release, ubuntu: named === release ? ubuntu : '', line: from + i + 1 }] : []
   })
   if (kernels.length === 0 || kernels.some(({ ubuntu }) => !ubuntu) || new Set(kernels.map(({ release }) => release)).size < kernels.length)
