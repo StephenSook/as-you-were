@@ -230,10 +230,12 @@ Again, `./try check`.
 
     def test_the_real_pages(self):
         hundred, count, theirs = 'python3 results/rented-4/count.py', 'python3 tests/second-count/count.py --table', 'python3 tests/ci/theirs.py'
+        waits = 'python3 tests/rounds/row_waits.py results/rented-7/row'
         for options, typed in (((), [
                 ('README.md', stranger.START), ('README.md', theirs), ('README.md', hundred), ('README.md', count),
-                ('docs/NUMBERS.md', './try plain'), ('docs/NUMBERS.md', './try forget'), ('docs/TESTS.md', stranger.CHECK)]), (
-                ('--no-kvm',), [('docs/TESTS.md', stranger.CHECK), ('README.md', theirs), ('README.md', hundred), ('README.md', count)])):
+                ('docs/NUMBERS.md', waits), ('docs/NUMBERS.md', './try plain'), ('docs/NUMBERS.md', './try forget'),
+                ('docs/TESTS.md', stranger.CHECK)]), (
+                ('--no-kvm',), [('docs/TESTS.md', stranger.CHECK), ('README.md', theirs), ('README.md', hundred), ('README.md', count), ('docs/NUMBERS.md', waits)])):
             code, said = self.real(*options)
             self.assertEqual(code, 0, said)
             rows = [row.split('\t') for row in said.splitlines()]

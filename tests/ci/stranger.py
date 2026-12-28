@@ -48,6 +48,7 @@ RULES = {
     'vx ssh': 'needs a cluster and a machine',
     'vx host': 'needs a virtax cluster',
     'python3 tests/ci/theirs.py': Type(180),
+    'python3 tests/rounds/row_waits.py results/rented-7/row': Type(120),
     START: Type(3600, REPAIR, SERVER),
     './try': 'the text names it again, and the line above it has run it',
     './try plain': Type(1800, REPAIR, SERVER),

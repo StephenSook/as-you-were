@@ -64,7 +64,7 @@ Without this last step the same round goes wrong: `2-control-corner` was played 
 virtax without my changes can come to such an old copy in another way, without a crash of the server: only the worker's program ends in
 the middle of a move. The machine runs on the new server and is stopped or hibernated there, and is then to start on the old one again.
 I saw that in virtax's own worker tests with v0.1.24, with their stand-ins and on no server. The tests set the cluster's record so, and
-run no machine on a second server. I [reported it](https://github.com/boxd-sh/virtax/issues/2842) on 28 December 2026.
+run no machine on a second server. I [reported it](https://github.com/boxd-sh/virtax/issues/2842) on 28 December 2026, and virtax's makers confirmed it the same day.
 
 ## Verdicts that stay as they fell
 
