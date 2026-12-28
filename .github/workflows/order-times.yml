@@ -1,0 +1,38 @@
+# Measures how long the two tests of the cluster's program "order" take, each by itself and with its dependencies optimised. It goes again.
+name: order-times
+on:
+  push:
+    branches: ['wip/order-times']
+permissions:
+  contents: read
+jobs:
+  time:
+    name: time (${{ matrix.what }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [first, second, both-1, both-2, both-3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/results/
+      - run: bash tests/ci/tools.sh zig bpf-linker
+      - run: cd virtax && rustup toolchain install && cargo fetch --locked
+      - run: |
+          case $WHAT in
+            first) words=(--exact tests::at_the_fifth_rules_no_held_kind_decides_but_those_that_wait) ;;
+            second) words=(--exact tests::the_order_run_runs_and_reorders_every_held_kind) ;;
+            both-*) words=(); export CARGO_PROFILE_TEST_OPT_LEVEL=${WHAT#both-} ;;
+          esac
+          export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
+          cd virtax
+          s=$SECONDS; cargo test --locked --package virtax-cluster --example order --no-run; echo "built after $((SECONDS - s)) s"
+          s=$SECONDS; cargo test --locked --package virtax-cluster --example order -- "${words[@]}"; echo "ran for $((SECONDS - s)) s"
+        env:
+          WHAT: ${{ matrix.what }}
