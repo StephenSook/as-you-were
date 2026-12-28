@@ -28,8 +28,9 @@ import subprocess
 import sys
 import zlib
 
-# gitleaks looks at the first bytes of a file, and passes over what begins like a program, a PDF or an archive. So this comes first.
-LINE = b"one object of the history:\n"
+# gitleaks looks at the first bytes of a file, and passes over what begins like a program, a PDF or an archive. So this comes first. A tar has
+# its sign at byte 257, so this is longer than that: a text can have that word anywhere.
+LINE = b"one object of the history:" + b" " * 300 + b"\n"
 # Some of its rules hold only for files with such a name. Every other name is left out, because it passes over many of them.
 KIND = re.compile(rb"\.(?:php|tf|hcl|ya?ml|p12|pfx)$|nuget\.config$", re.I)
 # It reads a file in goes of 100,000 bytes, and later of fewer, and it does not see a key across the end of one. So a file is written in pieces
