@@ -327,6 +327,13 @@ secrets_group() {
   chmod +x "$work/hasty/gitleaks"
   want 1 'gitleaks read 7 of' 'secrets: files with NUL bytes that gitleaks did not read whole' with "$work/hasty" last success .
 
+  # A git whose question to origin breaks off after the first branch.
+  mkdir "$work/cut"
+  # shellcheck disable=SC2016 # the dollar signs belong to the planted program
+  printf '#!/bin/sh\n[ "$1" != ls-remote ] || { "%s" "$@" | tail -n 1; exit 128; }\nexec "%s" "$@"\n' "$(command -v git)" "$(command -v git)" > "$work/cut/git"
+  chmod +x "$work/cut/git"
+  want 1 'origin does not say where its branches stand' 'secrets: a last job that hears of some branches only' with "$work/cut" last success .
+
   # While the last job reads the files with NUL bytes, a branch comes.
   # shellcheck disable=SC2016 # the dollar signs belong to the planted program
   printf '#!/bin/sh\n[ "$1" != dir ] || git -C "%s" update-ref refs/heads/new refs/put-away/new\nexec "%s" "$@"\n' "$origin" "$(command -v gitleaks)" \
@@ -2382,7 +2389,7 @@ case $group in
     history_group
     ;;
   secrets)
-    planned=35
+    planned=36
     secrets_group
     ;;
   *)

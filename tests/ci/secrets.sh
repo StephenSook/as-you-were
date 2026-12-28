@@ -158,9 +158,10 @@ echo "secrets: $all behind ${#tips[@]} tips, each read in one of ${#parts[@]} pa
 # A branch can move while this reads what came to another one. So it asks origin again after each time, until there is nothing new.
 came=0
 for round in $(seq 0 10); do
-  now=$(standing) moment=$(date -u '+%H:%M:%S UTC on %Y-%m-%d')
-  [ -n "$now" ] || stop 'origin does not say where its branches stand'
+  now=$(standing) || stop 'origin does not say where its branches stand'
+  moment=$(date -u '+%H:%M:%S UTC on %Y-%m-%d')
   mapfile -t ids < <(cut -f 1 <<< "$now")
+  [ -n "$now" ] && [ "${#ids[@]}" = "$(wc -l <<< "$now")" ] || stop 'origin does not say where its branches stand'
   have "${ids[@]}"
   git rev-list "${ids[@]}" --not "${tips[@]}" > "$folder/new"
   if [ "$round" -gt 0 ] && [ ! -s "$folder/new" ]; then break; fi
