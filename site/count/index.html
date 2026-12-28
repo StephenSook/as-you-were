@@ -53,6 +53,8 @@
         <button id="run">Check the recording</button>
         <p id="hint">Your browser loads <!--megabytes--> MB and looks for lines that are missing, repeated or out of order. Nothing is sent back.</p>
       </div>
+      <div id="counted">
+      <div id="outcome"><p id="result" role="status" aria-atomic="true"></p></div>
       <div id="board" hidden>
         <figure>
           <figcaption><span>Silence per crash</span><span id="readout"></span></figcaption> <!-- fact: hundred-held -->
@@ -71,7 +73,6 @@
           <div><dt>Machine starts</dt><dd id="starts"></dd></div>
         </dl>
       </div>
-      <div id="outcome"><p id="result" role="status" aria-atomic="true"></p></div>
       <details id="proof" hidden>
         <summary>SHA-256 of the unpacked originals</summary>
         <div class="hashes">
@@ -100,6 +101,7 @@
           <button id="restore">Restore the copy</button>
         </div>
       </section>
+      </div>
       <footer>
         <p>26 December 2026 &nbsp; <a href="{repository}/results/hundred/orders.txt">Build 56b716047fa7</a></p>
         <p>This count reads the caller's lines on two TCP connections and the panic times.</p>
