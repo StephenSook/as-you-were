@@ -940,7 +940,8 @@ mod tests {
     /// and nothing would say so.
     #[test]
     fn a_device_whose_number_cannot_be_read_is_an_error() {
-        let folder = std::env::temp_dir().join(format!("raise-net-devices-{}", std::process::id()));
+        // A folder of its own: the tests of a program run beside each other, and one in follow.rs has its own.
+        let folder = std::env::temp_dir().join(format!("raise-net-numbers-{}", std::process::id()));
         let device = |name: &str, index: Option<&str>| {
             fs::create_dir_all(folder.join(name)).expect("a folder");
             if let Some(index) = index {
