@@ -53,6 +53,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Once GitHub took more than five minutes to send a whole commit, for the few files that this job reads.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/results/
       - run: python3 -m pip install --require-hashes -r requirements.txt
       - run: bash tests/ci/selftest.sh witness
       - run: bash tests/ci/witness.sh whole
@@ -270,6 +275,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Once GitHub took more than five minutes to send a whole commit, for the few files that this job reads.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/results/
       - run: bash tests/ci/selftest.sh site count
       - run: bash tests/ci/site.sh whole
         env:
