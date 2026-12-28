@@ -1,0 +1,9 @@
+# Ours: the release from the commit 592c7376d606797c97b037ce492cca5baa9936fc, tree 87fb048c9bd624fe97f98504debeb5bfc2280764. That commit is not public when this plan is written
+sha256 2fa436dc8835794e6b999efa86b4006beee301f63d14cf0b56d42e2388d85a1c release.txt
+sha256 502b27bba22460175d2b0d31f83854af99ce7a75a33c8ffb75fe2e644ce4095b as-you-were-592c7376d606-x86_64.tar.xz
+# Plain virtax: the package 0.1.19 of its makers, the same as in results/rented-cost-1
+# The programs
+sha256 3b1328b6835e2cc5bcf6e9a117656d636632855f44c1e23e03dbfb917bd2ecd2 results/rented-cost-1/measure.py
+sha256 25070ad0a75f1be4070e318510953b1acbcff747a66d5de98d49a83ee0027bd2 results/rented-cost-1/inside.py
+sha256 bb184677962a5418afc43e8e2ade8ca1a9958fc9a185fb38756a729a63e9e202 results/rented-cost-2/number.py
+sha256 cf009438070403cd073551ddc5ee041c355d0c48e85fa7afac4043aef0110c20 results/rented-cost-1/number.py

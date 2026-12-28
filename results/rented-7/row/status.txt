@@ -1,0 +1,114 @@
+---- after crash 1, 6.8 s after the panic, 22:51:30.773 UTC
+protected against a crash of this server's Linux: no
+NOT PROTECTED: no program follows the changes of the network: start raise-net.service
+NOT PROTECTED: the list of the network is of an earlier start of this server
+NOT PROTECTED: after a crash this server's tables could not be read, and machines would wait for virtax: what is known is from another start of this server
+status 1
+---- after crash 1, 8.4 s after the panic, 22:51:32.321 UTC
+protected against a crash of this server's Linux: yes
+status 0
+---- all of it, after crash 1, 8.4 s after the panic
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 1 now
+Linux 7.0.0-56-generic started 2026-12-27T22:51:25Z, as a second Linux after a crash
+since then it was 2.3 s without a second Linux
+comebacks written down: 1; the last crash 2026-12-27T22:51:25Z: it went on in a second Linux with 1 of 1 machines. It died of: Kernel panic - not syncing: sysrq triggered crash
+note: card 0000:07:00.0 (1002:13c0, no driver) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+note: this server has no picture of its own until it is restarted: card 0000:07:00.0 (1002:13c0) could not be reset after the crash, so it is kept off the bus and gets no driver
+note: 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+note: until the next start this server's drives and cards take fewer requests at a time, and 547 MiB of its memory stay away: raise grow says which
+status 0
+---- after crash 2, 7.0 s after the panic, 22:58:56.967 UTC
+protected against a crash of this server's Linux: no
+NOT PROTECTED: no program follows the changes of the network: start raise-net.service
+NOT PROTECTED: the list of the network is of an earlier start of this server
+NOT PROTECTED: after a crash this server's tables could not be read, and machines would wait for virtax: what is known is from another start of this server
+status 1
+---- after crash 2, 8.6 s after the panic, 22:58:58.523 UTC
+protected against a crash of this server's Linux: yes
+status 0
+---- all of it, after crash 2, 8.6 s after the panic
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 1 now
+Linux 7.0.0-56-generic started 2026-12-27T22:58:51Z, as a second Linux after a crash
+since then it was 2.3 s without a second Linux
+comebacks written down: 2; the last crash 2026-12-27T22:58:51Z: it went on in a second Linux with 1 of 1 machines. It died of: Kernel panic - not syncing: sysrq triggered crash
+note: card 0000:07:00.0 (1002:13c0, no driver) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+note: this server has no picture of its own until it is restarted: card 0000:07:00.0 (1002:13c0) could not be reset after the crash, so it is kept off the bus and gets no driver
+note: 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+note: until the next start this server's drives and cards take fewer requests at a time, and 611 MiB of its memory stay away: raise grow says which
+status 0
+---- after crash 3, 7.0 s after the panic, 23:06:19.925 UTC
+protected against a crash of this server's Linux: no
+NOT PROTECTED: no program follows the changes of the network: start raise-net.service
+NOT PROTECTED: the list of the network is of an earlier start of this server
+NOT PROTECTED: after a crash this server's tables could not be read, and machines would wait for virtax: what is known is from another start of this server
+status 1
+---- after crash 3, 8.5 s after the panic, 23:06:21.475 UTC
+protected against a crash of this server's Linux: yes
+status 0
+---- all of it, after crash 3, 8.5 s after the panic
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 1 now
+Linux 7.0.0-56-generic started 2026-12-27T23:06:14Z, as a second Linux after a crash
+since then it was 2.3 s without a second Linux
+comebacks written down: 3; the last crash 2026-12-27T23:06:14Z: it went on in a second Linux with 1 of 1 machines. It died of: Kernel panic - not syncing: sysrq triggered crash
+note: card 0000:07:00.0 (1002:13c0, no driver) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+note: this server has no picture of its own until it is restarted: card 0000:07:00.0 (1002:13c0) could not be reset after the crash, so it is kept off the bus and gets no driver
+note: 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+note: until the next start this server's drives and cards take fewer requests at a time, and 611 MiB of its memory stay away: raise grow says which
+status 0
+---- after crash 4, 7.5 s after the panic, 23:14:02.468 UTC
+protected against a crash of this server's Linux: yes
+status 0
+---- all of it, after crash 4, 7.5 s after the panic
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 1 now
+Linux 7.0.0-56-generic started 2026-12-27T23:13:56Z, as a second Linux after a crash
+since then it was 2.2 s without a second Linux
+comebacks written down: 4; the last crash 2026-12-27T23:13:56Z: it went on in a second Linux with 1 of 1 machines. It died of: Kernel panic - not syncing: sysrq triggered crash
+note: card 0000:07:00.0 (1002:13c0, no driver) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+note: this server has no picture of its own until it is restarted: card 0000:07:00.0 (1002:13c0) could not be reset after the crash, so it is kept off the bus and gets no driver
+note: 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+note: until the next start this server's drives and cards take fewer requests at a time, and 611 MiB of its memory stay away: raise grow says which
+status 0
+---- after crash 5, 7.7 s after the panic, 23:21:42.593 UTC
+protected against a crash of this server's Linux: yes
+status 0
+---- all of it, after crash 5, 7.7 s after the panic
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 1 now
+Linux 7.0.0-56-generic started 2026-12-27T23:21:37Z, as a second Linux after a crash
+since then it was 2.2 s without a second Linux
+comebacks written down: 5; the last crash 2026-12-27T23:21:36Z: it went on in a second Linux with 1 of 1 machines. It died of: Kernel panic - not syncing: sysrq triggered crash
+note: card 0000:07:00.0 (1002:13c0, no driver) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+note: this server has no picture of its own until it is restarted: card 0000:07:00.0 (1002:13c0) could not be reset after the crash, so it is kept off the bus and gets no driver
+note: 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+note: until the next start this server's drives and cards take fewer requests at a time, and 611 MiB of its memory stay away: raise grow says which
+status 0
+---- after crash 6, 7.1 s after the panic, 23:29:05.052 UTC
+protected against a crash of this server's Linux: no
+NOT PROTECTED: no program follows the changes of the network: start raise-net.service
+NOT PROTECTED: the list of the network is of an earlier start of this server
+NOT PROTECTED: after a crash this server's tables could not be read, and machines would wait for virtax: what is known is from another start of this server
+status 1
+---- after crash 6, 8.6 s after the panic, 23:29:06.603 UTC
+protected against a crash of this server's Linux: yes
+status 0
+---- all of it, after crash 6, 8.6 s after the panic
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 1 now
+Linux 7.0.0-56-generic started 2026-12-27T23:28:59Z, as a second Linux after a crash
+since then it was 2.3 s without a second Linux
+comebacks written down: 6; the last crash 2026-12-27T23:28:59Z: it went on in a second Linux with 1 of 1 machines. It died of: Kernel panic - not syncing: sysrq triggered crash
+note: card 0000:07:00.0 (1002:13c0, no driver) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+note: this server has no picture of its own until it is restarted: card 0000:07:00.0 (1002:13c0) could not be reset after the crash, so it is kept off the bus and gets no driver
+note: 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+note: until the next start this server's drives and cards take fewer requests at a time, and 611 MiB of its memory stay away: raise grow says which
+status 0

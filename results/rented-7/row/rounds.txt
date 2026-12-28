@@ -1,0 +1,6 @@
+  1  panic 22:51:23.957 on processor 2 of 12, silent 3,401 and 1,876 ms, tee enabled: yes, protected again after 8.4 s, 11 processors, 17,678 MiB, lines to 7,576 and 3,831, END: 46 looks at 8192 MiB in 303 s, 0 pieces wrong
+  2  panic 22:58:49.965 on processor 7 of 11, silent 1,891 and 1,908 ms, tee enabled: yes, protected again after 8.6 s, 11 processors, 17,616 MiB, lines to 16,341 and 8,247, END: 46 looks at 8192 MiB in 303 s, 0 pieces wrong
+  3  panic 23:06:12.947 on processor 9 of 11, silent 1,925 and 1,973 ms, tee enabled: yes, protected again after 8.5 s, 11 processors, 17,616 MiB, lines to 25,089 and 12,653, END: 46 looks at 8192 MiB in 303 s, 0 pieces wrong
+  4  panic 23:13:54.930 on processor 3 of 11, silent 1,859 and 1,892 ms, tee enabled: yes, protected again after 7.5 s, 11 processors, 17,616 MiB, lines to 34,136 and 17,211, END: 46 looks at 8192 MiB in 303 s, 0 pieces wrong
+  5  panic 23:21:34.929 on processor 6 of 11, silent 1,941 and 1,921 ms, tee enabled: yes, protected again after 7.7 s, 11 processors, 17,616 MiB, lines to 43,174 and 21,765, END: 46 looks at 8192 MiB in 303 s, 0 pieces wrong
+  6  panic 23:28:57.961 on processor 5 of 11, silent 1,997 and 2,043 ms, tee enabled: yes, protected again after 8.6 s, 11 processors, 17,616 MiB, lines to 51,845 and 26,136, END: 46 looks at 8192 MiB in 303 s, 0 pieces wrong

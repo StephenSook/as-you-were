@@ -10490,6 +10490,156 @@
     "value": 10,
     "worst": null
   },
+  "rented-6-first-look-away": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 2,
+    "run": "python3 results/rented-6/counted.py",
+    "source_line": "results/rented-6/counted.txt:5",
+    "source_sha256": "445b37228d418c46d11afd05064496adb50d401a9654e434d93200d361e369f3",
+    "unit": "MiB of the server's memory that stayed away, after the last crash, worst: after the first",
+    "value": 484,
+    "worst": 420
+  },
+  "rented-6-first-look-held": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 2,
+    "run": "python3 results/rented-6/counted.py",
+    "source_line": "results/rented-6/counted.txt:1",
+    "source_sha256": "445b37228d418c46d11afd05064496adb50d401a9654e434d93200d361e369f3",
+    "unit": "crashes of a real server in a row, with no restart in between, after which the machine and both connections went on",
+    "value": 2,
+    "worst": null
+  },
+  "rented-6-first-look-looks": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 2,
+    "run": "python3 results/rented-6/counted.py",
+    "source_line": "results/rented-6/counted.txt:4",
+    "source_sha256": "445b37228d418c46d11afd05064496adb50d401a9654e434d93200d361e369f3",
+    "unit": "looks at 8192 MiB of the second Linux's memory, worst: the wrong pieces in all of them",
+    "value": 93,
+    "worst": 0
+  },
+  "rented-6-first-look-protected": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 2,
+    "run": "python3 results/rented-6/counted.py",
+    "source_line": "results/rented-6/counted.txt:2",
+    "source_sha256": "445b37228d418c46d11afd05064496adb50d401a9654e434d93200d361e369f3",
+    "unit": "s from the panic until raise status said yes again, the longest, worst: the shortest",
+    "value": 8.5,
+    "worst": 7.4
+  },
+  "rented-6-first-look-silent": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 4,
+    "run": "python3 results/rented-6/counted.py",
+    "source_line": "results/rented-6/counted.txt:3",
+    "source_sha256": "445b37228d418c46d11afd05064496adb50d401a9654e434d93200d361e369f3",
+    "unit": "ms that one of the two callers heard nothing, the longest, worst: the shortest",
+    "value": 2066,
+    "worst": 1789
+  },
+  "rented-7-control-lost": {
+    "commit": "daaf1fff1e644e2eff229c471a316bc268c02798",
+    "n": 3,
+    "run": "python3 results/rented-7/counted.py",
+    "source_line": "results/rented-7/counted.txt:10",
+    "source_sha256": "31f554e0da85996b776a1ab6d5ee1f89540f0b17b9fecd705f3601a6afca7d9a",
+    "unit": "of the three (machine, both connections) that were lost with the second crash of the control",
+    "value": 3,
+    "worst": null
+  },
+  "rented-7-row-away": {
+    "commit": "daaf1fff1e644e2eff229c471a316bc268c02798",
+    "n": 6,
+    "run": "python3 results/rented-7/counted.py",
+    "source_line": "results/rented-7/counted.txt:8",
+    "source_sha256": "31f554e0da85996b776a1ab6d5ee1f89540f0b17b9fecd705f3601a6afca7d9a",
+    "unit": "MiB of the server's memory that stayed away after the last crash, worst: after the first",
+    "value": 612,
+    "worst": 548
+  },
+  "rented-7-row-graphics-off": {
+    "commit": "daaf1fff1e644e2eff229c471a316bc268c02798",
+    "n": 5,
+    "run": "python3 results/rented-7/counted.py",
+    "source_line": "results/rented-7/counted.txt:6",
+    "source_sha256": "31f554e0da85996b776a1ab6d5ee1f89540f0b17b9fecd705f3601a6afca7d9a",
+    "unit": "second Linuxes from the second crash on in which the graphics unit was off the bus, without a driver, and the driver wrote no line about it",
+    "value": 5,
+    "worst": null
+  },
+  "rented-7-row-held": {
+    "commit": "daaf1fff1e644e2eff229c471a316bc268c02798",
+    "n": 6,
+    "run": "python3 results/rented-7/counted.py",
+    "source_line": "results/rented-7/counted.txt:1",
+    "source_sha256": "31f554e0da85996b776a1ab6d5ee1f89540f0b17b9fecd705f3601a6afca7d9a",
+    "unit": "crashes of a real server in a row, with no restart in between, after which the machine and both connections went on",
+    "value": 6,
+    "worst": null
+  },
+  "rented-7-row-lines": {
+    "commit": "daaf1fff1e644e2eff229c471a316bc268c02798",
+    "n": 2,
+    "run": "python3 results/rented-7/counted.py",
+    "source_line": "results/rented-7/counted.txt:5",
+    "source_sha256": "31f554e0da85996b776a1ab6d5ee1f89540f0b17b9fecd705f3601a6afca7d9a",
+    "unit": "lines of the machine over both connections, none missing and none twice",
+    "value": 77983,
+    "worst": null
+  },
+  "rented-7-row-looks": {
+    "commit": "daaf1fff1e644e2eff229c471a316bc268c02798",
+    "n": 6,
+    "run": "python3 results/rented-7/counted.py",
+    "source_line": "results/rented-7/counted.txt:4",
+    "source_sha256": "31f554e0da85996b776a1ab6d5ee1f89540f0b17b9fecd705f3601a6afca7d9a",
+    "unit": "looks at 8192 MiB of the second Linux's memory, worst: the wrong pieces in all of them",
+    "value": 276,
+    "worst": 0
+  },
+  "rented-7-row-processors": {
+    "commit": "daaf1fff1e644e2eff229c471a316bc268c02798",
+    "n": 6,
+    "run": "python3 results/rented-7/counted.py",
+    "source_line": "results/rented-7/counted.txt:9",
+    "source_sha256": "31f554e0da85996b776a1ab6d5ee1f89540f0b17b9fecd705f3601a6afca7d9a",
+    "unit": "processors that ran after the crashes, the fewest, of the 12 of the server",
+    "value": 11,
+    "worst": null
+  },
+  "rented-7-row-protected": {
+    "commit": "daaf1fff1e644e2eff229c471a316bc268c02798",
+    "n": 6,
+    "run": "python3 results/rented-7/counted.py",
+    "source_line": "results/rented-7/counted.txt:2",
+    "source_sha256": "31f554e0da85996b776a1ab6d5ee1f89540f0b17b9fecd705f3601a6afca7d9a",
+    "unit": "s from the panic until raise status said yes again, the longest, worst: the shortest",
+    "value": 8.6,
+    "worst": 7.5
+  },
+  "rented-7-row-silent": {
+    "commit": "daaf1fff1e644e2eff229c471a316bc268c02798",
+    "n": 12,
+    "run": "python3 results/rented-7/counted.py",
+    "source_line": "results/rented-7/counted.txt:3",
+    "source_sha256": "31f554e0da85996b776a1ab6d5ee1f89540f0b17b9fecd705f3601a6afca7d9a",
+    "unit": "ms that one of the two callers heard nothing, the longest, worst: the shortest",
+    "value": 3401,
+    "worst": 1859
+  },
+  "rented-7-row-usb-alive": {
+    "commit": "daaf1fff1e644e2eff229c471a316bc268c02798",
+    "n": 5,
+    "run": "python3 results/rented-7/counted.py",
+    "source_line": "results/rented-7/counted.txt:7",
+    "source_sha256": "31f554e0da85996b776a1ab6d5ee1f89540f0b17b9fecd705f3601a6afca7d9a",
+    "unit": "second Linuxes from the second crash on in which the USB controller did not die",
+    "value": 5,
+    "worst": null
+  },
   "rented-commit-1-sent-after-order-s": {
     "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
     "n": 1,
@@ -10749,6 +10899,276 @@
     "unit": "times as long as with virtax alone, worst: the upper bound",
     "value": 1.8,
     "worst": 1.9
+  },
+  "rented-cost-2-answer-keep-stock": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 4,
+    "run": "python3 results/rented-cost-2/facts.py",
+    "source_line": "results/rented-cost-2/facts.txt:2",
+    "source_sha256": "03e5bfb9753c87db2e34068bf34dc0a225d67f574762526d95accc9d1949d590",
+    "unit": "times as long, keep / stock, worst: the upper bound (not seen)",
+    "value": 1.014,
+    "worst": 1.081
+  },
+  "rented-cost-2-answer-keep-sync": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 4,
+    "run": "python3 results/rented-cost-2/facts.py",
+    "source_line": "results/rented-cost-2/facts.txt:3",
+    "source_sha256": "03e5bfb9753c87db2e34068bf34dc0a225d67f574762526d95accc9d1949d590",
+    "unit": "times as long, keep / sync, worst: the upper bound (not seen)",
+    "value": 1.0,
+    "worst": 1.079
+  },
+  "rented-cost-2-answer-sync-stock": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 4,
+    "run": "python3 results/rented-cost-2/facts.py",
+    "source_line": "results/rented-cost-2/facts.txt:1",
+    "source_sha256": "03e5bfb9753c87db2e34068bf34dc0a225d67f574762526d95accc9d1949d590",
+    "unit": "times as long, sync / stock, worst: the upper bound (not seen)",
+    "value": 1.015,
+    "worst": 1.103
+  },
+  "rented-cost-2-exit-keep-stock": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 4,
+    "run": "python3 results/rented-cost-2/facts.py",
+    "source_line": "results/rented-cost-2/facts.txt:17",
+    "source_sha256": "03e5bfb9753c87db2e34068bf34dc0a225d67f574762526d95accc9d1949d590",
+    "unit": "times as long, keep / stock, worst: the upper bound (slower)",
+    "value": 1.058,
+    "worst": 1.063
+  },
+  "rented-cost-2-exit-keep-sync": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 4,
+    "run": "python3 results/rented-cost-2/facts.py",
+    "source_line": "results/rented-cost-2/facts.txt:18",
+    "source_sha256": "03e5bfb9753c87db2e34068bf34dc0a225d67f574762526d95accc9d1949d590",
+    "unit": "times as long, keep / sync, worst: the upper bound (slower)",
+    "value": 1.043,
+    "worst": 1.049
+  },
+  "rented-cost-2-exit-keep-us": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 1200,
+    "run": "python3 results/rented-cost-2/facts.py",
+    "source_line": "results/rented-cost-2/facts.txt:27",
+    "source_sha256": "03e5bfb9753c87db2e34068bf34dc0a225d67f574762526d95accc9d1949d590",
+    "unit": "microseconds out of the machine and in again (cpuid), the middle one",
+    "value": 1.55,
+    "worst": null
+  },
+  "rented-cost-2-exit-stock-us": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 2400,
+    "run": "python3 results/rented-cost-2/facts.py",
+    "source_line": "results/rented-cost-2/facts.txt:21",
+    "source_sha256": "03e5bfb9753c87db2e34068bf34dc0a225d67f574762526d95accc9d1949d590",
+    "unit": "microseconds out of the machine and in again (cpuid), the middle one",
+    "value": 1.46,
+    "worst": null
+  },
+  "rented-cost-2-exit-sync-stock": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 4,
+    "run": "python3 results/rented-cost-2/facts.py",
+    "source_line": "results/rented-cost-2/facts.txt:16",
+    "source_sha256": "03e5bfb9753c87db2e34068bf34dc0a225d67f574762526d95accc9d1949d590",
+    "unit": "times as long, sync / stock, worst: the upper bound (not seen)",
+    "value": 1.014,
+    "worst": 1.017
+  },
+  "rented-cost-2-exit-sync-us": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 1200,
+    "run": "python3 results/rented-cost-2/facts.py",
+    "source_line": "results/rented-cost-2/facts.txt:24",
+    "source_sha256": "03e5bfb9753c87db2e34068bf34dc0a225d67f574762526d95accc9d1949d590",
+    "unit": "microseconds out of the machine and in again (cpuid), the middle one",
+    "value": 1.47,
+    "worst": null
+  },
+  "rented-cost-2-loop-keep-stock": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 4,
+    "run": "python3 results/rented-cost-2/facts.py",
+    "source_line": "results/rented-cost-2/facts.txt:14",
+    "source_sha256": "03e5bfb9753c87db2e34068bf34dc0a225d67f574762526d95accc9d1949d590",
+    "unit": "times as long, keep / stock, worst: the upper bound (not seen)",
+    "value": 1.011,
+    "worst": 1.027
+  },
+  "rented-cost-2-loop-keep-sync": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 4,
+    "run": "python3 results/rented-cost-2/facts.py",
+    "source_line": "results/rented-cost-2/facts.txt:15",
+    "source_sha256": "03e5bfb9753c87db2e34068bf34dc0a225d67f574762526d95accc9d1949d590",
+    "unit": "times as long, keep / sync, worst: the upper bound (not seen)",
+    "value": 1.012,
+    "worst": 1.027
+  },
+  "rented-cost-2-loop-sync-stock": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 4,
+    "run": "python3 results/rented-cost-2/facts.py",
+    "source_line": "results/rented-cost-2/facts.txt:13",
+    "source_sha256": "03e5bfb9753c87db2e34068bf34dc0a225d67f574762526d95accc9d1949d590",
+    "unit": "times as long, sync / stock, worst: the upper bound (not seen)",
+    "value": 0.998,
+    "worst": 1.004
+  },
+  "rented-cost-2-start-again-keep-stock": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 4,
+    "run": "python3 results/rented-cost-2/facts.py",
+    "source_line": "results/rented-cost-2/facts.txt:11",
+    "source_sha256": "03e5bfb9753c87db2e34068bf34dc0a225d67f574762526d95accc9d1949d590",
+    "unit": "times as long, keep / stock, worst: the upper bound (not seen)",
+    "value": 1.014,
+    "worst": 1.018
+  },
+  "rented-cost-2-start-again-keep-sync": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 4,
+    "run": "python3 results/rented-cost-2/facts.py",
+    "source_line": "results/rented-cost-2/facts.txt:12",
+    "source_sha256": "03e5bfb9753c87db2e34068bf34dc0a225d67f574762526d95accc9d1949d590",
+    "unit": "times as long, keep / sync, worst: the upper bound (not seen)",
+    "value": 1.004,
+    "worst": 1.009
+  },
+  "rented-cost-2-start-again-sync-stock": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 4,
+    "run": "python3 results/rented-cost-2/facts.py",
+    "source_line": "results/rented-cost-2/facts.txt:10",
+    "source_sha256": "03e5bfb9753c87db2e34068bf34dc0a225d67f574762526d95accc9d1949d590",
+    "unit": "times as long, sync / stock, worst: the upper bound (not seen)",
+    "value": 1.01,
+    "worst": 1.014
+  },
+  "rented-cost-2-start-keep-stock": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 4,
+    "run": "python3 results/rented-cost-2/facts.py",
+    "source_line": "results/rented-cost-2/facts.txt:8",
+    "source_sha256": "03e5bfb9753c87db2e34068bf34dc0a225d67f574762526d95accc9d1949d590",
+    "unit": "times as long, keep / stock, worst: the upper bound (not seen)",
+    "value": 1.007,
+    "worst": 1.013
+  },
+  "rented-cost-2-start-keep-sync": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 4,
+    "run": "python3 results/rented-cost-2/facts.py",
+    "source_line": "results/rented-cost-2/facts.txt:9",
+    "source_sha256": "03e5bfb9753c87db2e34068bf34dc0a225d67f574762526d95accc9d1949d590",
+    "unit": "times as long, keep / sync, worst: the upper bound (not seen)",
+    "value": 1.002,
+    "worst": 1.009
+  },
+  "rented-cost-2-start-sync-stock": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 4,
+    "run": "python3 results/rented-cost-2/facts.py",
+    "source_line": "results/rented-cost-2/facts.txt:7",
+    "source_sha256": "03e5bfb9753c87db2e34068bf34dc0a225d67f574762526d95accc9d1949d590",
+    "unit": "times as long, sync / stock, worst: the upper bound (not seen)",
+    "value": 1.005,
+    "worst": 1.013
+  },
+  "rented-cost-2-write-keep-over-1-ms": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 18000,
+    "run": "python3 results/rented-cost-2/facts.py",
+    "source_line": "results/rented-cost-2/facts.txt:26",
+    "source_sha256": "03e5bfb9753c87db2e34068bf34dc0a225d67f574762526d95accc9d1949d590",
+    "unit": "synced writes that took longer than 1 ms",
+    "value": 23,
+    "worst": null
+  },
+  "rented-cost-2-write-keep-stock": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 4,
+    "run": "python3 results/rented-cost-2/facts.py",
+    "source_line": "results/rented-cost-2/facts.txt:5",
+    "source_sha256": "03e5bfb9753c87db2e34068bf34dc0a225d67f574762526d95accc9d1949d590",
+    "unit": "times as long, keep / stock, worst: the upper bound (slower)",
+    "value": 1.748,
+    "worst": 1.782
+  },
+  "rented-cost-2-write-keep-sync": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 4,
+    "run": "python3 results/rented-cost-2/facts.py",
+    "source_line": "results/rented-cost-2/facts.txt:6",
+    "source_sha256": "03e5bfb9753c87db2e34068bf34dc0a225d67f574762526d95accc9d1949d590",
+    "unit": "times as long, keep / sync, worst: the upper bound (not seen)",
+    "value": 1.019,
+    "worst": 1.032
+  },
+  "rented-cost-2-write-keep-us": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 18000,
+    "run": "python3 results/rented-cost-2/facts.py",
+    "source_line": "results/rented-cost-2/facts.txt:25",
+    "source_sha256": "03e5bfb9753c87db2e34068bf34dc0a225d67f574762526d95accc9d1949d590",
+    "unit": "microseconds for a synced write of 4096 bytes, the middle one",
+    "value": 227,
+    "worst": null
+  },
+  "rented-cost-2-write-stock-over-1-ms": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 36000,
+    "run": "python3 results/rented-cost-2/facts.py",
+    "source_line": "results/rented-cost-2/facts.txt:20",
+    "source_sha256": "03e5bfb9753c87db2e34068bf34dc0a225d67f574762526d95accc9d1949d590",
+    "unit": "synced writes that took longer than 1 ms",
+    "value": 3,
+    "worst": null
+  },
+  "rented-cost-2-write-stock-us": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 36000,
+    "run": "python3 results/rented-cost-2/facts.py",
+    "source_line": "results/rented-cost-2/facts.txt:19",
+    "source_sha256": "03e5bfb9753c87db2e34068bf34dc0a225d67f574762526d95accc9d1949d590",
+    "unit": "microseconds for a synced write of 4096 bytes, the middle one",
+    "value": 128,
+    "worst": null
+  },
+  "rented-cost-2-write-sync-over-1-ms": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 18000,
+    "run": "python3 results/rented-cost-2/facts.py",
+    "source_line": "results/rented-cost-2/facts.txt:23",
+    "source_sha256": "03e5bfb9753c87db2e34068bf34dc0a225d67f574762526d95accc9d1949d590",
+    "unit": "synced writes that took longer than 1 ms",
+    "value": 30,
+    "worst": null
+  },
+  "rented-cost-2-write-sync-stock": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 4,
+    "run": "python3 results/rented-cost-2/facts.py",
+    "source_line": "results/rented-cost-2/facts.txt:4",
+    "source_sha256": "03e5bfb9753c87db2e34068bf34dc0a225d67f574762526d95accc9d1949d590",
+    "unit": "times as long, sync / stock, worst: the upper bound (slower)",
+    "value": 1.716,
+    "worst": 1.753
+  },
+  "rented-cost-2-write-sync-us": {
+    "commit": "592c7376d606797c97b037ce492cca5baa9936fc",
+    "n": 18000,
+    "run": "python3 results/rented-cost-2/facts.py",
+    "source_line": "results/rented-cost-2/facts.txt:22",
+    "source_sha256": "03e5bfb9753c87db2e34068bf34dc0a225d67f574762526d95accc9d1949d590",
+    "unit": "microseconds for a synced write of 4096 bytes, the middle one",
+    "value": 222,
+    "worst": null
   },
   "rented-traps-1-still": {
     "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",

@@ -1,0 +1,1 @@
+at-the-loss-A-journal-before.txt and at-the-loss-A-journal.txt: the journals of the server around the loss, larger than what is taken here
