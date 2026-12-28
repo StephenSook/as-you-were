@@ -726,8 +726,13 @@ fn outside(words: &[String]) -> Result<Option<Outside>, String> {
 }
 
 fn devices() -> Result<Vec<(u32, String)>, String> {
+    devices_in(Path::new(CARDS))
+}
+
+/// Each network device of this Linux with its number.
+fn devices_in(folder: &Path) -> Result<Vec<(u32, String)>, String> {
     let mut found = Vec::new();
-    for device in fs::read_dir(CARDS).map_err(|error| format!("{CARDS}: {error}"))?.flatten() {
+    for device in fs::read_dir(folder).map_err(|error| format!("{}: {error}", folder.display()))?.flatten() {
         let index = fs::read_to_string(device.path().join("ifindex")).unwrap_or_default();
         if let Ok(index) = index.trim().parse() {
             found.push((index, device.file_name().to_string_lossy().into_owned()));
@@ -914,6 +919,32 @@ mod tests {
 
     use super::made_up::*;
     use super::*;
+
+    /// A device whose number cannot be read is not a device that is gone: else its machine would be missing in the list,
+    /// and nothing would say so.
+    #[test]
+    fn a_device_whose_number_cannot_be_read_is_an_error() {
+        let folder = std::env::temp_dir().join(format!("raise-net-devices-{}", std::process::id()));
+        let device = |name: &str, index: Option<&str>| {
+            fs::create_dir_all(folder.join(name)).expect("a folder");
+            if let Some(index) = index {
+                fs::write(folder.join(name).join("ifindex"), index).expect("written");
+            }
+        };
+        device("tap1", Some("7\n"));
+        // One that is taken away right now has lost its number already.
+        device("gone", None);
+        let fine = devices_in(&folder);
+        device("tap2", Some("seven\n"));
+        let unparsed = devices_in(&folder);
+        fs::remove_file(folder.join("tap2/ifindex")).expect("removed");
+        fs::create_dir(folder.join("tap2/ifindex")).expect("a folder in its place");
+        let unread = devices_in(&folder);
+        fs::remove_dir_all(&folder).expect("removed");
+        assert_eq!(fine, Ok(vec![(7, "tap1".to_owned())]));
+        assert!(unparsed.as_ref().is_err_and(|why| why.contains("tap2/ifindex")), "{unparsed:?}");
+        assert!(unread.as_ref().is_err_and(|why| why.contains("tap2/ifindex")), "{unread:?}");
+    }
 
     #[test]
     fn only_the_owner_can_read_the_list() {
