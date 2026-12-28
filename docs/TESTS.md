@@ -150,7 +150,7 @@ I also spoilt things on purpose, to see whether my own checks notice it: parts o
 
 ## Tests I kept from virtax
 
-Of virtax's own 5,270 Rust tests, 5,225 stand unchanged in my tree. I changed 45 and removed none. Count them in a clone with `python3 tests/ci/theirs.py`. <!-- not a result: what tests/ci/theirs.py prints --> In the public CI run of the release 4,975 of the 5,270 ran on my build, and none failed. [`ran.txt`](../tests/ci/ran.txt) names the other 295, each with its reason, and [`ran.py`](../tests/ci/ran.py) made it from the logs of the 25 `suite` jobs. <!-- not a result: what tests/ci/ran.py read in the logs of that run -->
+Of virtax's own 5,270 Rust tests, 5,225 stand unchanged in this tree. I changed 45 and removed none. In the release, `de53afe1b208`, 5,239 were unchanged and 31 changed. Count them in a clone with `python3 tests/ci/theirs.py`, for another build with its commit behind it. <!-- not a result: what tests/ci/theirs.py prints --> In the public CI run of that release 4,975 of the 5,270 ran, and none failed. [`ran.txt`](../tests/ci/ran.txt) names the other 295, each with its reason, and [`ran.py`](../tests/ci/ran.py) made it from the logs of the 25 `suite` jobs. <!-- not a result: what tests/ci/ran.py read in the logs of that run -->
 
 ## What N of N shows
 
