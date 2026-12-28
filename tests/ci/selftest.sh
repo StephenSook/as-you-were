@@ -1413,7 +1413,7 @@ workflow_group() {
   wf() { # wf <name>: the real workflow and list in a place of their own
     repo="$work/$1"
     mkdir -p "$repo/.github/workflows" "$repo/tests/ci"
-    cp "$here/../../.github/workflows/ci.yml" "$repo/.github/workflows/"
+    cp "$here/../../.github/workflows/ci.yml" "$here/../../.github/workflows/secrets.yml" "$repo/.github/workflows/"
     cp "$here/jobs.txt" "$here/workflow.py" "$repo/tests/ci/"
   }
   check() { (cd "$repo" && "$python" tests/ci/workflow.py); }
@@ -1441,10 +1441,23 @@ workflow_group() {
   wf beside
   printf 'on:\n  push:\n    branches: ['"'"'try/**'"'"']\n  schedule:\n    - cron: x\n' > "$repo/.github/workflows/try.yml"
   printf 'on:\n  pull_request:\n    paths: [a]\n  push:\n    branches: [main]\n    paths: [a]\n' > "$repo/.github/workflows/models.yml"
-  want 0 'beside ci.yml: models.yml, try.yml' 'workflow: one that no merge waits for, and one for its own paths' check
+  want 0 'beside ci.yml: models.yml, secrets.yml, try.yml' 'workflow: one that no merge waits for, and one for its own paths' check
   wf main-push
   printf 'on:\n  push:\n    branches: [main]\n' > "$repo/.github/workflows/more.yml"
   want 1 'runs on every push to main' 'workflow: a second workflow on main' check
+  wf every-push
+  printf "on:\n  push:\n    branches: ['**']\n" > "$repo/.github/workflows/more.yml"
+  want 1 'runs on every push to main' 'workflow: a second workflow on every branch, main too' check
+  # The search for keys stands in two files.
+  wf no-secrets
+  rm "$repo/.github/workflows/secrets.yml"
+  want 1 'secrets.yml is gone' 'workflow: no search for keys on a push to a branch' check
+  wf some-branches
+  sed -i "s/^    branches: .*/    branches: ['wip\/**']/" "$repo/.github/workflows/secrets.yml"
+  want 1 'secrets.yml does not run on a push to every branch' 'workflow: a search for keys on some branches only' check
+  wf other-search
+  sed -i 's/secrets.sh part/secrets.sh parts/' "$repo/.github/workflows/secrets.yml"
+  want 1 'secrets-part in secrets.yml is not the one of ci.yml' 'workflow: a search for keys that is not the one of main' check
 }
 
 green_group() {
@@ -2408,7 +2421,7 @@ case $group in
     witness_group
     ;;
   workflow)
-    planned=9
+    planned=13
     workflow_group
     ;;
   chance)

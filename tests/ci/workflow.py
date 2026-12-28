@@ -7,6 +7,7 @@
 #   facts    results/facts.json is read where main is in it: a branch can hold other facts than what GitHub would merge.
 #   others   another workflow is left alone when no merge waits for all of it: it runs on no pull request and
 #            no push to main, or only for its own paths (merge-ok.sh refuses its red checks when it ran).
+#   secrets  secrets.yml has the search for keys that ci.yml has, job by job, for a push to every other branch.
 # It reads the few shapes that ci.yml uses and refuses any other, so that nothing is passed over.
 import re, sys
 from pathlib import Path
@@ -33,26 +34,46 @@ for other in others:
     push = events.get('push')
     if push is not None and not re.search(r'^\s+paths:', push, re.M):
         branches = re.search(r'branches: \[([^\]]*)\]', push)
-        if not branches or re.search(r"(^|[\s,'\"])(main|\*\*?)($|[\s,'\"])", branches.group(1)):
+        on_main = not branches
+        for name in branches.group(1).split(',') if branches else []:
+            # GitHub goes by the last word that fits.
+            name = name.strip(' \'"')
+            on_main = name in ('main', '*', '**') or on_main and name != '!main'
+        if on_main:
             sys.exit(f'workflow: {other} runs on every push to main, and tests/ci/jobs.txt covers only ci.yml')
-lines = (folder / 'ci.yml').read_text(encoding='utf-8').splitlines()
-try:
-    start = lines.index('jobs:')
-except ValueError:
-    sys.exit('workflow: no line "jobs:"')
 
-jobs, key = {}, None
-for line in lines[start + 1:]:
-    found = re.fullmatch(r'  ([\w-]+):', line)
-    if found:
-        key = found.group(1)
-        jobs[key] = []
-    elif line.strip() and not line.lstrip().startswith('#'):
-        if key is None or not line.startswith('    '):
-            sys.exit(f'workflow: a line under "jobs:" that this check cannot read: {line.strip()}')
-        jobs[key].append(line)
 
+def jobs_of(file):
+    lines = (folder / file).read_text(encoding='utf-8').splitlines()
+    try:
+        start = lines.index('jobs:')
+    except ValueError:
+        sys.exit(f'workflow: no line "jobs:" in {file}')
+    jobs, key = {}, None
+    for line in lines[start + 1:]:
+        found = re.fullmatch(r'  ([\w-]+):', line)
+        if found:
+            key = found.group(1)
+            jobs[key] = []
+        elif line.strip() and not line.lstrip().startswith('#'):
+            if key is None or not line.startswith('    '):
+                sys.exit(f'workflow: a line under "jobs:" that this check cannot read: {line.strip()}')
+            jobs[key].append(line)
+    return jobs, lines[:start]
+
+
+jobs, _ = jobs_of('ci.yml')
 names, bad = [], []
+if 'secrets.yml' not in others:
+    sys.exit('workflow: secrets.yml is gone, so no push to a branch has its search for keys')
+search, head = jobs_of('secrets.yml')
+if [line for line in head if not line.startswith('#')][:5] != ['name: branch secrets', '', 'on:', '  push:', "    branches: ['**', '!main', '!suite/**']"]:
+    bad.append('workflow: secrets.yml does not run on a push to every branch but main and suite/**')
+for key in sorted({k for k in jobs if k.startswith('secrets')} | set(search)):
+    if [line for line in jobs.get(key, []) if not line.startswith('    name:')] != [line for line in search.get(key, []) if not line.startswith('    name:')]:
+        bad.append(f'workflow: the job {key} in secrets.yml is not the one of ci.yml')
+if not any('COMMIT:' in line for line in head) or 'env:' not in head:
+    bad.append('workflow: secrets.yml does not say which COMMIT its jobs read')
 for key, body in jobs.items():
     text = '\n'.join(body)
     if re.search(r'^    uses:|^\s+(include|exclude):', text, re.M):

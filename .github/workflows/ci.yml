@@ -1,5 +1,6 @@
 name: ci
 
+# On a push to any other branch only the search for keys runs, by secrets.yml.
 on:
   push:
     branches: [main, 'suite/**']
