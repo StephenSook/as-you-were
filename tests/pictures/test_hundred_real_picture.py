@@ -82,7 +82,7 @@ def test_each_number_is_a_fact(drawn):
 
 def test_the_front_page_has_it_below_the_moving_picture():
     page = (ROOT / "README.md").read_text(encoding="utf-8")
-    said, moving, place, strip = (page.index(words) for words in ("**100 of 100.**", *(f'src="docs/pictures/{name}.svg"' for name in ("moving", "hundred-real", "hundred-strip"))))
+    said, moving, place, strip = (page.index(words) for words in ("**100 of 100 on the rented server.**", *(f'src="docs/pictures/{name}.svg"' for name in ("moving", "hundred-real", "hundred-strip"))))
     assert said < moving < place < strip and page.count("hundred-real") == 2
     assert '<source media="(max-width: 640px)" srcset="docs/pictures/hundred-real-narrow.svg">\n<img alt="' in page
     assert "](hundred-real.svg)" in (PICTURES / "README.md").read_text(encoding="utf-8")
