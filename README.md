@@ -228,11 +228,13 @@ I also planted other faults to see whether my checks notice them. [The table](do
 ## On a day without a crash
 
 - **Synced writes** of 4096 bytes took **1.8 times as long** as with virtax alone. Median times were 258 and 228 microseconds against 130 microseconds. <!-- fact: rented-cost-1-write-bytes, rented-cost-1-write-ratio, rented-cost-1-write-before-us, rented-cost-1-write-after-us, rented-cost-1-write-makers-us -->
+- **Slow writes.** With my build, 67 of 36,000 took over a millisecond. With virtax alone, none of 18,000 did. My longest took 43 milliseconds. <!-- fact: rented-cost-1-write-over-1-ms, rented-cost-1-write-longest-ms, rented-cost-1-write-makers-over-1-ms -->
+- **A CPUID exit and return** took **1.06 times as long**. I timed only that kind of exit. <!-- fact: rented-cost-1-exit-ratio -->
 - **Memory.** I reserved 13,120 MiB of 32 GiB at boot, including 10 GiB of kept memory and 2,880 MiB for the second Linux. <!-- not a result: server settings in server.txt -->
 
 Waiting for the drive may explain the slower writes. I [didn't measure that wait separately](results/rented-cost-1/README.md).
 
-[Slow writes, replies and the cost of a CPUID exit](docs/NUMBERS.md#on-a-day-without-a-crash)
+[All of these, and replies](docs/NUMBERS.md#on-a-day-without-a-crash)
 
 ## Limits
 
@@ -243,6 +245,8 @@ Waiting for the drive may explain the slower writes. I [didn't measure that wait
 - [**Move the machine away**](docs/INSTALL.md#after-a-crash) before restarting and bring it home afterwards. In [3 of 3 virtual runs](results/away/README.md), one machine that wrote little kept its caller's connection throughout. I have not tried it on a real server. <!-- fact: away-ours-59704e324-went-on -->
 - **Hard resets and power cuts** make machines start again from disk, as with virtax alone.
 - **Connections through virtax's own channel** (`vx run`, `vx ssh`) and `vx host` end.
+- **Kept memory can run out.** It can be [promised to more machines than fit](docs/LIMITS.md#how-many-machines-fit-into-the-kept-memory). When it is full, a machine that needs one more page stands still, and is shown as running, until another one gives memory back.
+- **A panic leaves no crash dump.** The second Linux waits in the place that a dump tool would use.
 
 **Where I tested**
 
