@@ -1,0 +1,3 @@
+{"events": 601, "how": ["crash"], "order_ns": 477542350195529}
+{"line": "Kernel panic - not syncing: sysrq triggered crash", "panic_ns": 477542780709706}
+{"code": 0, "said_ns": 477542781127642}

@@ -1,0 +1,5 @@
+WENT ON
+1. one connection to the end mark: True (end mark True, error None)
+2. the same start of the machine and of its program: True
+3. no gap beyond the silence: True (the silence 6.849 s from the last piece before the panic, 0 other pauses of 2.0 s or more)
+4. nothing missing: True (3001 events, asked again: 3001, end mark True)

@@ -1,3 +1,5 @@
+Added 28 December 2026: a second round under [PLAN-2.md](PLAN-2.md) is in [ROUND-2.md](ROUND-2.md). Nothing below this line has changed.
+
 # A language model answers, and its server's Linux panics in the middle of the sentence
 
 **By the plan's rule, the round with my release is NOT AS EXPECTED.** Its silence came in two parts: 4.882 s, then one lone piece, then 2.075 s, and the second part is over the plan's bound of 2 s. <!-- not a result: one round -->

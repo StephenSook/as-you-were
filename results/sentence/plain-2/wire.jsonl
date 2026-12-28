@@ -1,0 +1,2 @@
+{"answer": "answer", "found": [{"port": 52124, "socket": 154814929, "state": 1, "to_port": 31526}], "t_ns": 477763392725492, "when": "before"}
+{"answer": "answer", "found": [{"port": 52124, "socket": 154814929, "state": 1, "to_port": 31526}], "t_ns": 478071437367192, "when": "after"}
