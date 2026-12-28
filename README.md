@@ -129,7 +129,9 @@ I use virtax's guest kernel and first program unchanged. I use `vx` to create, m
 
 Of virtax's own 5,270 Rust tests, 5,239 stand unchanged in my tree. I changed 31 and removed none. In the [public CI run of the release](https://github.com/StephenSook/as-you-were/actions/runs/51874273681) the `suite` jobs ran most of these tests on my build, and none failed. After you have [cloned the repository](#try-it), count them with `python3 tests/ci/theirs.py`. <!-- not a result: what tests/ci/theirs.py prints -->
 
-[Each call and what breaks without it](docs/VIRTAX-CALLS.md). Of [six proposed hooks](docs/HOOKS.md), I built [two as separate patches](docs/hooks) and [tried them](results/two-hooks/README.md) on virtax v0.1.19.
+[Each call and what breaks without it](docs/VIRTAX-CALLS.md). Of [six proposed hooks](docs/HOOKS.md), I built [two as separate patches](docs/hooks) and [tried them](results/two-hooks/README.md) on one virtual server with virtax v0.1.19.
+
+**What virtax would have to take in.** The hooks alone are not enough. What the monitor writes down of each device, and two smaller parts, [cannot become a hook](docs/HOOKS.md#what-cannot-become-a-hook) and would have to go into virtax itself. The second Linux, its installer and `raise` stay outside. My module reads private fields of KVM, so it protects machines only with the one build of `kvm_amd` that it was made for.
 
 ## Faults I found in virtax
 
@@ -251,9 +253,9 @@ Waiting for the drive may explain the slower writes. I [didn't measure that wait
 **Where I tested**
 
 - I ordered the panics on **one real server**, a freshly started AMD EPYC 4245P with one to nine small, single-disk machines. The other crash tests used virtual servers. There, a machine with three disks [went through 3 of 3 crashes](results/three-disks/README.md). I don't know how long the silence is with dozens of machines on one server. <!-- fact: three-disks-went-on -->
-- **AMD only** with Ubuntu 24.04 kernel `7.0.0-56-generic`. On other kernels `raise status` reports no protection.
+- **AMD only** with Ubuntu 24.04 kernel `7.0.0-56-generic`. On other kernels `raise status` reports no protection. The installer lets other builds of 7.0.0 through, and `raise status` says no only [after the restart](docs/INSTALL.md#what-stops-the-installer).
 - **AVIC, encrypted machines (SEV), Secure Boot and crash dump tools** must be off. virtax's installer enables AVIC.
-- **I based this on virtax v0.1.19.** Five releases came after it. The last, [v0.1.24](https://github.com/boxd-sh/virtax/releases/tag/v0.1.24) of 27 December, closes eight of the reports made against v0.1.23 and repairs four others in part, by its makers' count. My tree has only those repairs that [my limits](docs/LIMITS.md#the-whole-list) name. <!-- not a result: dates of releases, and the makers' own count -->
+- **I based this on virtax v0.1.19.** Five releases came after it. The last, [v0.1.24](https://github.com/boxd-sh/virtax/releases/tag/v0.1.24) of 27 December, closes eight of the reports made against v0.1.23 and repairs four others in part, by its makers' count. My tree has only those repairs that [my limits](docs/LIMITS.md#faults-of-virtax-v0119-in-this-tree) name, and virtax's repair of report 2057 is not among them. <!-- not a result: dates of releases, and the makers' own count -->
 - For **`virtio-pci` and `uhci_hcd`** (old USB controllers), I trust that the second Linux's reset stopped the card.
 
 [Full limits](docs/LIMITS.md) include [when `raise status` wrongly says yes](docs/LIMITS.md#where-raise-status-says-yes-and-should-say-no).
