@@ -13,7 +13,7 @@ cluster does not hear that, and virtax's programs on that server start again, th
 flushed since is in the new one, and nothing says so. We reported it to virtax's makers
 ([issue 2057](https://github.com/boxd-sh/virtax/issues/2057)), and they repaired it in v0.1.21
 ([pull request 2060](https://github.com/boxd-sh/virtax/pull/2060)). Commit 9c0ebec58 brings that repair to our version, with additions of our
-own.
+own. It is a lab commit, as is every other one that this page names.
 
 ## How it was made
 
@@ -97,8 +97,8 @@ Each came out as written down before in [`expected-moves.txt`](expected-moves.tx
 
 Three more rounds were about a refusal that is not true. After this fault the storage server can call a disk another server's that a live move
 had brought here, although it is this server's. [`docs/LIMITS.md`](../../docs/LIMITS.md) tells of it. One more change of ours is against
-that: 0e7856e9c, a lab commit that is not public and not in this version. It has the storage server judge and open such a disk rightly. We
-call it the closure here. What we expected was written and hashed before the first round: [`expected-moved.txt`](expected-moved.txt).
+that. It is 0e7856e9c, a lab commit: the storage server judges and opens such a disk rightly. This version does not have it. We call it the
+closure here. What we expected was written and hashed before the first round: [`expected-moved.txt`](expected-moved.txt).
 
 **These rounds do not show that the closure does anything.** The control lacks it, and its storage server should have called the disk another
 server's. It did not. The text from before the rounds says what that means: "If the control's storage server does not call the disk another
@@ -119,13 +119,12 @@ disk has them.
 
 - With the repair: commit 7aef95a28. That is 9c0ebec58 with our round program on it, and nothing else. The SHA-256 of its `virtax-worker` begins
   with 0085afc943e2.
-- The control: commit 592c7376d, a build of ours from before the repair was brought in. The SHA-256 of its `virtax-worker` begins with
-  8bac0f0a7038.
-- Under `virtax/` the two differ in the storage server and its tests alone. The control also has two newer commits on our second Linux and
-  what loads it, which the other build lacks. c564ee67b gives a card to a driver that was loaded early, and d5dd41fb0 reads the IOMMU's second
-  kind of page tables too. No server crashed in the control's round, so they had no part in it.
-- In the three rounds of a moved disk the control is the first build, with the repair. The other is b43d04cb8, a lab commit that is not public
-  either: the closure with our round program on it. The SHA-256 of its `virtax-worker` begins with e232df0f22c9.
+- The control: 592c7376d, a lab commit: a build of ours without the repair. The SHA-256 of its `virtax-worker` begins with 8bac0f0a7038.
+- Under `virtax/` the two differ in the storage server and its tests alone. The control also has two newer changes in our second Linux and
+  what loads it, which the other build lacks. One is c564ee67b, a lab commit: a card goes to a driver that was loaded early. The other is
+  d5dd41fb0, a lab commit: the IOMMU's second kind of page tables is read too. No server crashed in the control's round, so they had no part in it.
+- In the three rounds of a moved disk the control is the first build, with the repair. The other is b43d04cb8, a lab commit: the closure
+  with our round program on it. The SHA-256 of its `virtax-worker` begins with e232df0f22c9.
 
 ## What this does not show
 
