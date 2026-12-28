@@ -35,9 +35,21 @@ The build is de53afe1b, the release. In each round a machine made with `vx` coun
 
 In 10 rounds the caller heard nothing for more than 3 s. <!-- fact: rented-4-over-three --> The machine was not away for longer in them. By the packets it was sending again after 1.84 to 2.43 s in all 100 rounds, in half of them after 2.11 s or less. <!-- fact: rented-4-again, rented-4-again-half -->
 
-What took longer was the caller's own TCP. It repeats an unanswered question after pauses that double. In these ten rounds one try came at 1.5 to 1.8 s, a moment too early. The next one was due only at 3.1 to 3.5 s, and that one was answered. <!-- not a result: the ten rounds one by one, in longer.txt --> So a client that is to live through such a crash has to wait for longer than that.
+What took longer was the caller's own TCP. It repeats an unanswered question after pauses that double: after about 0.2, 0.4, 0.8 and 1.5 to 1.8 s, and then only after 3.1 to 3.5 s. <!-- not a result: the repeats of each round, in longer.txt --> All repeats up to 1.8 s were too early, because the machine was not back yet. <!-- not a result: the shortest and the longest in longer.txt --> So a client that is to live through such a crash has to wait for longer than that.
 
-These numbers are not from `count.py`, and they were not in the plan. `longer.py`, which reads them from the packets, was written after the rounds had begun.
+**A try that comes too early is not enough to explain these ten.** Until 28 December this page gave it as the reason, and 51 of the 90 other rounds have such a try too. <!-- not a result: read out of the packets by repeats.py, in repeats.txt --> What differs is whether the machine already had the question when its last packet before the silence left:
+
+| At that moment | Rounds | The caller heard nothing for |
+|---|---|---|
+| No question was open: the machine had confirmed all that the caller had sent | 39 | 1,900 to 2,435 ms |
+| A question was open, and its first sending had reached the machine. The machine answered it as soon as it was back, and needed no repeat | 51 | 1,842 to 2,326 ms |
+| A question was open, and its first sending had not reached the machine. It got it with the sixth sending, 3.13 to 3.51 s after its last packet | 10 | 3,349 to 3,535 ms |
+
+<!-- not a result: read out of the packets by repeats.py, in repeats.txt, and held to this table by tests/rounds/test_repeats.py -->
+
+Each sending has a time stamp of its own, and the machine's confirmation names the one that it is for. That is how the packets tell the first sending from a repeat. **Not known:** where the first sending was lost in these ten. The packets were recorded at the caller, and they do not show whether the server's network card, its Linux or the machine did not take it in.
+
+These numbers are not from `count.py`, and they were not in the plan. `longer.py`, which reads them from the packets, was written after the rounds had begun, and `repeats.py` after they had ended.
 
 ## The old connections
 
@@ -67,6 +79,7 @@ After the 100 the same server was crashed four more times while a screen was rec
 
 - `order.txt` has every round with its seed, load and waits, `what.txt` the release and the judges, `trials.txt` the practice and the start that was not begun.
 - `counted.txt` is what `count.py` and `counted.py` print, `longer.txt` what `longer.py` prints. `longer.py` needs the unpacked folder: `python3 results/rented-4/raw.py unpack results/rented-4 <new folder>`.
+- `repeats.txt` is what `python3 results/rented-4/repeats.py` prints. It reads the packed files as they are.
 - `second-count.txt` is what the third count prints.
 - `again.txt` is what both judges say today, from the files alone. To ask them yourself, with Linux and Go: `python3 results/rented-4/raw.py again`.
 - `open/h-001/guest.jsonl` has the answers of the first round as they are in its archive. The website plays this round, and its links lead to the lines of that file. It was not chosen for what it shows: it is the one with the lowest number.

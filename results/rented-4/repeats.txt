@@ -1,0 +1,104 @@
+h-001: the caller heard nothing for 1900 ms. no question was open
+h-002: the caller heard nothing for 2066 ms. sent at 0.0 0.21 0.43 0.85 1.72, and the machine confirmed sending 1; sent at 0.0 0.21 0.42 0.83 1.72, and the machine confirmed sending 1
+h-003: the caller heard nothing for 1912 ms. no question was open
+h-004: the caller heard nothing for 1955 ms. no question was open
+h-005: the caller heard nothing for 1982 ms. no question was open
+h-006: the caller heard nothing for 2105 ms. sent at 0.0 0.21 0.43 0.85 1.7, and the machine confirmed sending 1; sent at 0.0 0.21 0.43 0.85 1.7, and the machine confirmed sending 1
+h-007: the caller heard nothing for 1917 ms. no question was open
+h-008: the caller heard nothing for 2008 ms. sent at -0.02 0.2 0.42 0.86 1.76, and the machine confirmed sending 1
+h-009: the caller heard nothing for 2104 ms. no question was open
+h-010: the caller heard nothing for 2278 ms. sent at 0.0 0.21 0.42 0.83 1.68, and the machine confirmed sending 1; sent at 0.0 0.21 0.42 0.83 1.68, and the machine confirmed sending 1
+h-011: the caller heard nothing for 2326 ms. sent at 0.0 0.21 0.42 0.84 1.69, and the machine confirmed sending 1; sent at 0.0 0.21 0.42 0.84 1.69, and the machine confirmed sending 1
+h-012: the caller heard nothing for 1994 ms. sent at 0.0 0.22 0.44 0.87 1.77, and the machine confirmed sending 1; sent at 0.0 0.21 0.43 0.86 1.77, and the machine confirmed sending 1
+h-013: the caller heard nothing for 2158 ms. no question was open
+h-014: the caller heard nothing for 2009 ms. sent at 0.0 0.22 0.43 0.86 1.7, and the machine confirmed sending 1; sent at 0.0 0.22 0.43 0.86 1.7, and the machine confirmed sending 1
+h-015: the caller heard nothing for 1984 ms. sent at 0.0 0.21 0.42 0.83 1.7, and the machine confirmed sending 1; sent at 0.0 0.21 0.42 0.83 1.7, and the machine confirmed sending 1
+h-016: the caller heard nothing for 3361 ms. sent at -0.2 0.0 0.21 0.63 1.47 3.13, and the machine confirmed sending 6
+h-017: the caller heard nothing for 2065 ms. no question was open
+h-018: the caller heard nothing for 1973 ms. sent at 0.0 0.21 0.42 0.83 1.7, and the machine confirmed sending 1; sent at 0.0 0.21 0.42 0.83 1.7, and the machine confirmed sending 1
+h-019: the caller heard nothing for 1912 ms. no question was open
+h-020: the caller heard nothing for 2294 ms. sent at 0.0 0.21 0.43 0.85 1.7, and the machine confirmed sending 1; sent at 0.0 0.21 0.42 0.84 1.7, and the machine confirmed sending 1
+h-021: the caller heard nothing for 2168 ms. sent at -0.0 0.2 0.41 0.83 1.71, and the machine confirmed sending 1
+h-022: the caller heard nothing for 2224 ms. sent at 0.0 0.22 0.44 0.87 1.74, and the machine confirmed sending 1; sent at 0.0 0.21 0.43 0.85 1.74, and the machine confirmed sending 1
+h-023: the caller heard nothing for 2435 ms. no question was open
+h-024: the caller heard nothing for 2075 ms. sent at 0.0 0.22 0.44 0.86 1.75, and the machine confirmed sending 1; sent at 0.0 0.21 0.43 0.85 1.75, and the machine confirmed sending 1
+h-025: the caller heard nothing for 2203 ms. no question was open
+h-026: the caller heard nothing for 2108 ms. sent at 0.0 0.21 0.43 0.85 1.71, and the machine confirmed sending 1; sent at 0.0 0.21 0.42 0.84 1.71, and the machine confirmed sending 1
+h-027: the caller heard nothing for 2201 ms. no question was open
+h-028: the caller heard nothing for 1966 ms. sent at 0.0 0.21 0.43 0.85 1.72, and the machine confirmed sending 1; sent at 0.0 0.21 0.43 0.85 1.72, and the machine confirmed sending 1
+h-029: the caller heard nothing for 1992 ms. sent at 0.0 0.21 0.41 0.83 1.67, and the machine confirmed sending 1; sent at 0.0 0.21 0.41 0.83 1.67, and the machine confirmed sending 1
+h-030: the caller heard nothing for 2120 ms. sent at -0.01 0.21 0.42 0.85 1.71, and the machine confirmed sending 1
+h-031: the caller heard nothing for 1976 ms. no question was open
+h-032: the caller heard nothing for 2158 ms. sent at 0.0 0.21 0.42 0.83 1.7, and the machine confirmed sending 1; sent at 0.0 0.21 0.42 0.83 1.7, and the machine confirmed sending 1
+h-033: the caller heard nothing for 2335 ms. no question was open
+h-034: the caller heard nothing for 2037 ms. sent at 0.0 0.21 0.43 0.86 1.78, and the machine confirmed sending 1; sent at 0.0 0.21 0.43 0.85 1.71, and the machine confirmed sending 1
+h-035: the caller heard nothing for 2083 ms. sent at 0.0 0.22 0.43 0.86 1.72, and the machine confirmed sending 1; sent at 0.0 0.21 0.43 0.85 1.72, and the machine confirmed sending 1
+h-036: the caller heard nothing for 2230 ms. sent at 0.0 0.21 0.43 0.86 1.74, and the machine confirmed sending 1; sent at 0.0 0.21 0.43 0.85 1.74, and the machine confirmed sending 1
+h-037: the caller heard nothing for 2266 ms. no question was open
+h-038: the caller heard nothing for 2123 ms. sent at 0.0 0.21 0.43 0.85 1.71, and the machine confirmed sending 1; sent at 0.0 0.21 0.42 0.84 1.71, and the machine confirmed sending 1
+h-039: the caller heard nothing for 2003 ms. no question was open
+h-040: the caller heard nothing for 3532 ms. sent at 0.0 0.22 0.43 0.87 1.76 3.49, and the machine confirmed sending 6; sent at 0.0 0.22 0.43 0.87 1.76 3.49, and the machine confirmed sending 6
+h-041: the caller heard nothing for 2078 ms. no question was open
+h-042: the caller heard nothing for 2098 ms. sent at -0.01 0.21 0.42 0.85 1.74, and the machine confirmed sending 1
+h-043: the caller heard nothing for 2168 ms. sent at 0.0 0.21 0.43 0.85 1.75, and the machine confirmed sending 1; sent at 0.0 0.21 0.43 0.85 1.75, and the machine confirmed sending 1
+h-044: the caller heard nothing for 3389 ms. sent at -0.21 0.01 0.21 0.63 1.49 3.15, and the machine confirmed sending 6
+h-045: the caller heard nothing for 1848 ms. sent at 0.0 0.21 0.42 0.84 1.69, and the machine confirmed sending 1; sent at 0.0 0.21 0.41 0.83 1.69, and the machine confirmed sending 1
+h-046: the caller heard nothing for 3458 ms. sent at -0.2 0.01 0.22 0.65 1.5 3.22, and the machine confirmed sending 6; sent at -0.2 0.01 0.22 0.63 1.5 3.16, and the machine confirmed sending 6
+h-047: the caller heard nothing for 3458 ms. sent at 0.0 0.21 0.43 0.85 1.71 3.44, and the machine confirmed sending 6; sent at 0.0 0.21 0.43 0.85 1.71, and the machine confirmed sending 1
+h-048: the caller heard nothing for 2219 ms. sent at 0.0 0.21 0.42 0.84 1.69, and the machine confirmed sending 1; sent at 0.0 0.21 0.42 0.84 1.69, and the machine confirmed sending 1
+h-049: the caller heard nothing for 2240 ms. no question was open
+h-050: the caller heard nothing for 2212 ms. sent at 0.0 0.21 0.43 0.85 1.71, and the machine confirmed sending 1; sent at 0.0 0.21 0.43 0.85 1.71, and the machine confirmed sending 1
+h-051: the caller heard nothing for 3491 ms. sent at 0.0 0.21 0.43 0.85 1.75 3.48, and the machine confirmed sending 6; sent at 0.0 0.21 0.43 0.85 1.75 3.48, and the machine confirmed sending 6
+h-052: the caller heard nothing for 2034 ms. sent at -0.01 0.21 0.42 0.86 1.73, and the machine confirmed sending 1
+h-053: the caller heard nothing for 2182 ms. no question was open
+h-054: the caller heard nothing for 1842 ms. sent at 0.0 0.21 0.42 0.83 1.72, and the machine confirmed sending 1; sent at 0.0 0.21 0.42 0.83 1.72, and the machine confirmed sending 1
+h-055: the caller heard nothing for 2167 ms. no question was open
+h-056: the caller heard nothing for 2078 ms. no question was open
+h-057: the caller heard nothing for 2098 ms. no question was open
+h-058: the caller heard nothing for 2173 ms. sent at -0.01 0.21 0.42 0.85 1.77, and the machine confirmed sending 1
+h-059: the caller heard nothing for 2076 ms. no question was open
+h-060: the caller heard nothing for 3490 ms. sent at 0.0 0.22 0.43 0.86 1.73 3.46, and the machine confirmed sending 6; sent at 0.0 0.22 0.43 0.86 1.73 3.46, and the machine confirmed sending 6
+h-061: the caller heard nothing for 2265 ms. no question was open
+h-062: the caller heard nothing for 2050 ms. sent at 0.0 0.22 0.44 0.87 1.78, and the machine confirmed sending 1; sent at 0.0 0.21 0.43 0.85 1.72, and the machine confirmed sending 1
+h-063: the caller heard nothing for 2120 ms. no question was open
+h-064: the caller heard nothing for 2077 ms. sent at 0.0 0.21 0.43 0.85 1.71, and the machine confirmed sending 1; sent at 0.0 0.21 0.42 0.84 1.71, and the machine confirmed sending 1
+h-065: the caller heard nothing for 2232 ms. no question was open
+h-066: the caller heard nothing for 2094 ms. sent at 0.0 0.22 0.43 0.86 1.74, and the machine confirmed sending 1; sent at 0.0 0.22 0.43 0.86 1.74, and the machine confirmed sending 1
+h-067: the caller heard nothing for 2175 ms. no question was open
+h-068: the caller heard nothing for 2255 ms. sent at 0.0 0.22 0.44 0.87 1.78, and the machine confirmed sending 1; sent at 0.0 0.21 0.43 0.85 1.72, and the machine confirmed sending 1
+h-069: the caller heard nothing for 2070 ms. no question was open
+h-070: the caller heard nothing for 2217 ms. sent at 0.0 0.21 0.43 0.85 1.71, and the machine confirmed sending 1; sent at 0.0 0.21 0.43 0.85 1.71, and the machine confirmed sending 1
+h-071: the caller heard nothing for 1904 ms. sent at 0.0 0.21 0.42 0.84 1.68, and the machine confirmed sending 1; sent at 0.0 0.21 0.42 0.84 1.68, and the machine confirmed sending 1
+h-072: the caller heard nothing for 2180 ms. sent at -0.0 0.2 0.41 0.83 1.67, and the machine confirmed sending 1
+h-073: the caller heard nothing for 2140 ms. no question was open
+h-074: the caller heard nothing for 2031 ms. sent at 0.0 0.22 0.43 0.87 1.77, and the machine confirmed sending 1; sent at 0.0 0.22 0.43 0.87 1.77, and the machine confirmed sending 1
+h-075: the caller heard nothing for 1929 ms. no question was open
+h-076: the caller heard nothing for 2019 ms. sent at -0.01 0.2 0.42 0.84 1.71, and the machine confirmed sending 1
+h-077: the caller heard nothing for 3349 ms. sent at -0.04 0.17 0.37 0.79 1.63 3.29, and the machine confirmed sending 6
+h-078: the caller heard nothing for 2048 ms. no question was open
+h-079: the caller heard nothing for 2202 ms. sent at 0.0 0.21 0.42 0.83 1.68, and the machine confirmed sending 1; sent at 0.0 0.21 0.42 0.83 1.68, and the machine confirmed sending 1
+h-080: the caller heard nothing for 1879 ms. sent at 0.0 0.21 0.42 0.84 1.67, and the machine confirmed sending 1; sent at 0.0 0.21 0.42 0.84 1.67, and the machine confirmed sending 1
+h-081: the caller heard nothing for 2067 ms. no question was open
+h-082: the caller heard nothing for 2187 ms. sent at 0.0 0.21 0.43 0.85 1.7, and the machine confirmed sending 1; sent at 0.0 0.21 0.43 0.85 1.7, and the machine confirmed sending 1
+h-083: the caller heard nothing for 2316 ms. sent at 0.0 0.22 0.43 0.86 1.72, and the machine confirmed sending 1; sent at 0.0 0.21 0.42 0.83 1.72, and the machine confirmed sending 1
+h-084: the caller heard nothing for 3535 ms. sent at 0.0 0.22 0.43 0.87 1.78 3.51, and the machine confirmed sending 6; sent at 0.0 0.22 0.43 0.86 1.71 3.44, and the machine confirmed sending 6
+h-085: the caller heard nothing for 2266 ms. no question was open
+h-086: the caller heard nothing for 2176 ms. sent at 0.0 0.22 0.44 0.87 1.78, and the machine confirmed sending 1; sent at 0.0 0.21 0.43 0.85 1.72, and the machine confirmed sending 1
+h-087: the caller heard nothing for 2131 ms. sent at 0.0 0.21 0.42 0.83 1.69, and the machine confirmed sending 1; sent at 0.0 0.21 0.42 0.83 1.69, and the machine confirmed sending 1
+h-088: the caller heard nothing for 2141 ms. sent at 0.0 0.22 0.44 0.87 1.72, and the machine confirmed sending 1; sent at 0.0 0.21 0.43 0.85 1.72, and the machine confirmed sending 1
+h-089: the caller heard nothing for 2193 ms. no question was open
+h-090: the caller heard nothing for 3492 ms. sent at -0.04 0.17 0.39 0.81 1.7 3.43, and the machine confirmed sending 6
+h-091: the caller heard nothing for 2093 ms. no question was open
+h-092: the caller heard nothing for 1922 ms. sent at 0.0 0.22 0.44 0.87 1.73, and the machine confirmed sending 1; sent at 0.0 0.22 0.44 0.87 1.73, and the machine confirmed sending 1
+h-093: the caller heard nothing for 2325 ms. no question was open
+h-094: the caller heard nothing for 2177 ms. sent at 0.0 0.21 0.43 0.85 1.72, and the machine confirmed sending 1; sent at 0.0 0.21 0.42 0.84 1.72, and the machine confirmed sending 1
+h-095: the caller heard nothing for 1927 ms. no question was open
+h-096: the caller heard nothing for 2388 ms. no question was open
+h-097: the caller heard nothing for 2068 ms. sent at 0.0 0.21 0.42 0.84 1.69, and the machine confirmed sending 1; sent at 0.0 0.21 0.42 0.84 1.69, and the machine confirmed sending 1
+h-098: the caller heard nothing for 2038 ms. sent at 0.0 0.22 0.43 0.86 1.76, and the machine confirmed sending 1; sent at 0.0 0.22 0.43 0.86 1.7, and the machine confirmed sending 1
+h-099: the caller heard nothing for 2024 ms. no question was open
+h-100: the caller heard nothing for 2214 ms. sent at 0.0 0.21 0.43 0.86 1.72, and the machine confirmed sending 1; sent at 0.0 0.21 0.43 0.85 1.72, and the machine confirmed sending 1
+up to 3000 ms: 90 rounds. In 39 no question was open. In 51 the machine confirmed the first sending of each open question. In 0 it confirmed a repeat of one
+  the first sending was enough: the last repeat was sent at 1.67 to 1.78 s
+more than 3000 ms: 10 rounds. In 0 no question was open. In 0 the machine confirmed the first sending of each open question. In 10 it confirmed a repeat of one
+  a repeat was needed: sending 6, sent at 3.13 to 3.51 s
