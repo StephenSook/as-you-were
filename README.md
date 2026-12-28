@@ -154,6 +154,16 @@ virtax's engineers confirmed all seven. I've seen them only in tests.
 
 On servers that keep machines, my worker keeps the disk while the monitor is silent. I also [corrected report 2062](https://github.com/boxd-sh/virtax/issues/2062) because it [claimed too much](results/disk-replugged/README.md), and virtax's makers agree.
 
+## The final test: the build that I hand in
+
+Every other result with my changes on this page is of an earlier build. These three series play only the build that I hand in, commit [`16489dd1d84f`](docs/COMMITS.md). A series that fails or is broken off keeps its row.
+
+| Series | Counted | Page |
+|---|---|---|
+| One virtual server crashes again and again for 24 hours, with no restart in between | Not over yet. It began on 28 December 2026 at 05:56 UTC <!-- not a result: when it began --> | [The plan](https://github.com/StephenSook/as-you-were/blob/b84f51e328ef16fe2ecf747c42bcbcd0ff7323c7/results/again/beacon/day-plan-3.txt), public before the first crash |
+| Two rented servers of one cluster crash at the same moment, while the third stays up | No counted crash yet | [The plan](https://github.com/StephenSook/as-you-were/blob/5f855d6d95b8bab6c8a38e3296a3506e67f0c66c/results/rented-cluster/plan.txt) and [what changed in it](https://github.com/StephenSook/as-you-were/tree/6b0674cb7b7f126fd142e3851294f42342670596/results/rented-cluster), public before the first counted crash |
+| One rented server crashes again and again, with no restart in between | Not begun yet | The plan goes public before the first crash |
+
 ## More tests
 
 **Kubernetes.** virtax plans apps such as ["managed databases, managed Kubernetes and AI sandboxes"](https://github.com/boxd-sh/virtax/blob/v0.1.21/README.md?plain=1#L245) on top of its machines. I ran a small Kubernetes (K3s) in two machines of one virtual server and crashed the server's Linux. In [3 of 3 rounds](results/k3s/README.md) the open sessions of `psql`, `redis-cli` and `curl` went on, no container was started again, and Kubernetes saw no change of a node or a pod. <!-- fact: k3s-went-on-ours, k3s-kubernetes-saw-nothing-ours -->
