@@ -172,6 +172,7 @@ jobs:
           note=${note//$'\n'/%0A}
           echo "::$said${note:+%0A$note}"
           echo "$said" | sed 's/^[a-z]* title=/.\/try ended with /' >> "$GITHUB_STEP_SUMMARY"
+          # shellcheck disable=SC2016 # the marks of a block of Markdown, and no command
           if [ -n "$judged" ]; then printf '```\n%s```\n' "$judged" >> "$GITHUB_STEP_SUMMARY"; fi
           exit "$code"
       # The files have to say it too: one round for each half, new, with a crash, of this very checkout.
