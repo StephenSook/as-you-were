@@ -3,6 +3,7 @@ the runs, byte for byte, except where tools/BLOBS.txt says why not. Its list beg
 summaries say what its runs wrote of themselves as they ended."""
 from hashlib import sha1, sha256
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 
 import pytest
 
@@ -172,19 +174,38 @@ def test_the_page_is_what_its_runs_say():
     assert done.stdout.count("as the files of its runs say") == 2
 
 
-def test_a_summary_that_says_another_number_is_refused(tmp_path):
+@pytest.fixture
+def page_copy(tmp_path):
     # The names of the numbers come from the place below results/, and the list has to find all the runs that it ordered.
     copy = tmp_path / "results/cluster-spread"
     copy.mkdir(parents=True)
     shutil.copy(PAGE / "orders.txt", copy)
     for name in ("ours-0c6fcfa0f832", "plain-0.1.19"):
         shutil.copytree(PAGE / name, copy / name)
-    summary = copy / "plain-0.1.19/summary.txt"
-    text = summary.read_text()
     assert check(copy / "plain-0.1.19").returncode == 0
+    return copy
+
+
+def test_a_summary_that_says_another_number_is_refused(page_copy):
+    summary = page_copy / "plain-0.1.19/summary.txt"
+    text = summary.read_text()
     went_on = '"id": "cluster-spread-plain-0.1.19-went-on", "value": '
     summary.write_text(text.replace(f"{went_on}0,", f"{went_on}1,"))
-    assert summary.read_text() != text and check(copy / "plain-0.1.19").returncode == 1
+    assert summary.read_text() != text and check(page_copy / "plain-0.1.19").returncode == 1
+
+
+def test_a_round_with_a_line_less_is_seen(page_copy):
+    # The judge judges a round's files, not its verdict.json, the caller's own word: a changed word there alone changes nothing.
+    archive, cut = page_copy / "plain-0.1.19/plain-3.tar.xz", "plain-3/7-panic/caller.jsonl"
+    with tarfile.open(archive) as tar:
+        members = [(m, tar.extractfile(m).read() if m.isfile() else None) for m in tar.getmembers()]
+    with tarfile.open(archive, "w:xz") as tar:
+        for m, data in members:
+            if m.name == cut:
+                data = b"".join(data.splitlines(keepends=True)[:-1])
+                m.size = len(data)
+            tar.addfile(m, io.BytesIO(data) if data is not None else None)
+    assert cut in {m.name for m, _ in members} and check(page_copy / "plain-0.1.19").returncode == 1
 
 
 page = importlib.util.module_from_spec(spec := importlib.util.spec_from_file_location("spread_verdicts", PAGE / "verdicts.py"))
