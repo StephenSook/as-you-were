@@ -63,3 +63,27 @@ def test_the_writes_of_the_hundred_crashes_are_counted_up_to_the_panic():
         text = (ROOT / page).read_text(encoding="utf-8")
         assert [until in line for line in text.splitlines() if f"{early:,}" in line] == [True], page
     assert f"Over the whole rounds it confirmed {every:,}" in text
+
+
+def test_the_top_has_the_third_count_beside_the_hundred_and_the_two_hundreds_apart():
+    table = (ROOT / "results/rented-4/second-count.txt").read_text(encoding="utf-8")
+    said = re.findall(r"^\| (\d+)-panic \|.*\| ([A-Z ]+) \|$", table, re.M)
+    assert [int(n) for n, _ in said] == list(range(1, 101)) and {word for _, word in said} == {"WENT ON", "NOT KNOWN"}
+    went = sum(word == "WENT ON" for _, word in said)
+    top = (ROOT / "README.md").read_text(encoding="utf-8").split("<picture>")[0].splitlines()
+    rented, = (line for line in top if "(results/rented-4/README.md)" in line)
+    virtual, = (line for line in top if "(results/hundred/README.md)" in line)
+    assert rented.startswith("**100 of 100 on the rented server.**") and virtual.startswith("**Another test, on virtual servers: 100 crashes in a row.**")
+    assert f"of the same rounds says so of {went} and leaves {100 - went} undecided" in rented
+
+
+def test_the_bound_stands_nowhere_without_what_it_assumes():
+    places = {}
+    for page in ["README.md", "CLAIMS.md", *(f"docs/{path.name}" for path in (ROOT / "docs").glob("*.md")), "results/rented-4/README.md"]:
+        for line in (ROOT / page).read_text(encoding="utf-8").splitlines():
+            for sentence in re.split(r"(?<=[.|]) ", re.sub(r"<!--.*?-->", "", line)):
+                if "96.3%" in sentence:
+                    places.setdefault(page, []).append(sentence)
+    assert set(places) == {"CLAIMS.md", "docs/TESTS.md", "results/rented-4/README.md"}
+    for sentence in sum(places.values(), []):
+        assert sentence.startswith("If the 100 rounds are independent and each has the same chance, "), sentence
