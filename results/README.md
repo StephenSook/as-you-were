@@ -62,7 +62,7 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 | [`vx`](vx/) | The five crashes in the table on the front page: 5 of 5 went on. `orders.txt` lists the trials before them | 00354d0e3820 | counted |
 | [`stock`](stock/) | Open sessions of `psql`, `redis-cli` and `curl` through a crash: 3 of 3, and 0 of 3 with virtax v0.1.19 alone | 35828c8be2ca | counted |
 | [`restarted`](restarted/) | An ordinary restart, and then a crash: 3 of 3. Two other builds beside it for comparison | 35828c8be2ca | counted |
-| [`sentence`](sentence/) | A language model streams an answer while its server's Linux panics: the plan and its trial without a crash, written before the rounds | 16489dd1d8, and v0.1.19 alone | not counted |
+| [`sentence`](sentence/) | A language model streams an answer while its server's Linux panics: by the plan's rule not as expected, as its silence came in two parts; the control stopped. A second plan | 16489dd1d8, and v0.1.19 alone | not counted |
 | [`new-worker`](new-worker/) | A crash right after virtax's worker was started again | 35828c8be2ca | not counted |
 | [`worker-restarts`](worker-restarts/) | The worker started again three times, and two crashes with four kinds of machines | b4b3af32e | not counted |
 | [`late-monitor`](late-monitor/) | A monitor that listens late, planted: the older build loses the machine, the newer one does not | 22907e04d, 00354d0e3820 | not counted |

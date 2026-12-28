@@ -1,0 +1,4 @@
+{"answer": "answer", "found": [{"port": 57888, "socket": 152836980, "state": 1, "to_port": 30989}], "t_ns": 468628228676380, "when": "before"}
+{"answer": "answer", "found": [{"port": 57888, "socket": 152836980, "state": 1, "to_port": 30989}], "t_ns": 468699638325624, "when": "after"}
+{"answer": "again", "found": [{"port": 57058, "socket": 152837030, "state": 1, "to_port": 30989}], "t_ns": 468700280835049, "when": "before"}
+{"answer": "again", "found": [{"port": 57058, "socket": 152837030, "state": 8, "to_port": 30989}], "t_ns": 468764295181568, "when": "after"}

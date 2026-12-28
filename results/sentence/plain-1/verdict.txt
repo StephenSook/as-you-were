@@ -1,0 +1,6 @@
+STOPPED
+1. one connection to the end mark: False (end mark False, error OSError: [Errno 9] Bad file descriptor)
+2. the same start of the machine and of its program: False
+3. no gap beyond the silence: False (the pause across the crash 0.014645054 s, 0 other pauses of 2.0 s or more)
+4. nothing missing: False (632 events, asked again: 0, end mark False)
+the answer stopped after 632 events: OSError: [Errno 9] Bad file descriptor

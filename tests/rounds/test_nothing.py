@@ -48,12 +48,13 @@ FILES = {
         "watch-nodes.jsonl watch-pods.jsonl psql.txt one.log two.log"
     ),
     SECOND: "caller.jsonl guest.jsonl tcp.jsonl events.jsonl packets.pcap",
+    "rounds/sentence_judge.py": "meta.json crash.json pieces.jsonl wire.jsonl machine.jsonl answer.bin again.bin",
 }
 
 
 def readers():
     # These particular pytest suites also end in _judge.py. Do not exempt new matches.
-    suites = {f"rounds/test_{name}.py" for name in ("cluster_judge", "disk_judge", "judge", "k3s_judge")}
+    suites = {f"rounds/test_{name}.py" for name in ("cluster_judge", "disk_judge", "judge", "k3s_judge", "sentence_judge")}
     return {p.relative_to(TESTS).as_posix()
             for pattern in ("count.py", "judge.py", "*_judge.py", "recheck.go")
             for p in TESTS.rglob(pattern) if p.is_file()} - suites
