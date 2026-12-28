@@ -4,10 +4,10 @@
 
 virtax does that by itself in a move that goes through the pool, which is a setting of its own (`move_way = "pool"`). When the worker begins
 to switch such a move, all three control nodes are held still, inside the virtual servers (missed_freeze_aim.py). So the cluster cannot take
-the word of the new part. The move fails, the machine runs on where it was, and it writes into the new part. While the control nodes still
-stand, one of these comes to the server that has the machine:
+the word of the new part. The worker waits half a minute for that, then the move fails, the machine runs on where it was, and it writes into
+the new part. While the control nodes still stand, one of these comes to the server that has the machine:
 
-  storage   its storage server is killed, and systemd starts it again
+  programs  virtax's storage server and its worker are killed, and systemd starts them again. The machine's monitor runs on
   linux     its Linux crashes, and the second one takes over
   restart   it is restarted as usual, and the machine starts from its disk
   stopped   the same, and the machine is stopped by order while its server is away
@@ -22,7 +22,7 @@ Then the control nodes go on. In the end the machine is stopped and started from
 
 It says PASS when each line that the machine had confirmed to its callers is there, whole and in its place, and FAIL with the name of each
 fault: `confirmed_lost`, `disk_damaged`, `written_by_both`, `does_not_start`, and `connection_ended` when the one connection from outside
-did not outlive `storage` or `linux`. It says INCOMPLETE when the fault was not made: the control nodes did not all stand before the part was
+did not outlive `programs` or `linux`. It says INCOMPLETE when the fault was not made: the control nodes did not all stand before the part was
 closed, by the clock of the machine's server, or the machine had confirmed fewer than 20 lines in the new part. Exit code: 0, 1 or 2,
 and 3 when a server died of the computer under it. It is 4 when a file may hold a key of a server (key_search.py): then nobody else may see
 the folder.
@@ -48,9 +48,10 @@ from elsewhere import Incomplete, is_there, now, on, parsed, part, reach, tree  
 import move_crash  # noqa: E402
 from move_crash import BROKE  # noqa: E402
 
-THENS = "storage", "linux", "restart", "stopped"
+THENS = "programs", "linux", "restart", "stopped"
 CONTROLS = "60", "61", "62"
 AGE, WRITES, LEFT_ALONE = (5, 15), 5, 20  # In seconds.
+GIVES_UP = 60  # So long the worker may take to give the move up. It waits 30 s for the cluster to have the machine's point.
 FEW = 20  # So many lines have to be confirmed in the new part.
 SETTING = 'move_way = "pool" # missed_freeze.py'
 CLOSED, GOES_ON = "a volume's live layer is frozen", "the disk goes on in the layer the freeze made"
@@ -136,7 +137,7 @@ class Round(move_crash.Round):
         self.until("all control nodes stand", lambda: any("all_held" in row for row in self.heard.rows), 60)
         self.note("the control nodes stand")
         self.until("the storage server closed a part", lambda: CLOSED in on(self.source, f"{STORAGE} --since @{int(time.time()) - 60}"), 20)
-        self.answered(now(), 30)
+        self.answered(now(), GIVES_UP)
         line = self.old.last["line"]
         self.until("the machine writes on", lambda: self.old.last["line"] >= line + 2 * FEW, 30)
         time.sleep(WRITES)
@@ -150,12 +151,15 @@ class Round(move_crash.Round):
     def trip(self, worker, boot):
         self.note("then", then=self.then)
         since = int(time.time())
-        if self.then == "storage":
-            on(self.source, "systemctl kill -s KILL virtax-storage.service")
-            self.tried("the storage server runs again", lambda: on(self.source, "systemctl is-active virtax-storage").strip() == "active", 60)
-            self.tried("the machine answers after that", lambda: self.old.ended or (self.old.at_ns or 0) > now() - 1e9, 30)
-            time.sleep(WRITES)
+        if self.then == "programs":
+            # Both: a worker that lives on still has the word, and tells it to the next storage server. And no monitor of a machine, which
+            # is in the worker's unit too.
+            before = self.programs()
+            on(self.source, "systemctl kill --kill-whom=main -s KILL virtax-worker.service virtax-storage.service")
+            self.until("both programs are gone", lambda: not before & self.programs(), 20)
             self.free()
+            self.tried("both programs run again", lambda: len(self.programs() - before) == 2, 60)
+            self.tried("the machine answers after that", lambda: self.old.ended or (self.old.at_ns or 0) > now() - 1e9, 60)
         else:
             crash = "echo c > /proc/sysrq-trigger" if self.then == "linux" else "systemctl reboot"
             try:
@@ -177,6 +181,11 @@ class Round(move_crash.Round):
         self.journals("after")
         self.save("storage-after.txt", on(self.source, f"{STORAGE} --since @{since}", 60))
         self.operate()
+
+    def programs(self):
+        """The numbers of the storage server and the worker there, each that runs."""
+        said = on(self.source, "systemctl show -p MainPID --value virtax-storage.service virtax-worker.service", 20)
+        return {int(one) for one in said.split()} - {0}
 
     def gone(self):
         """Whether nobody can log in there any more, or it is another Linux already."""
@@ -280,7 +289,7 @@ def judge(files):
             notes.append("the storage server says that another server had the disk")
     if meta.get("moved") and not any(row["name"] == "to the first server" and row["code"] == 0 for row in files["moves"]):
         raise Incomplete("no live move had brought the machine")
-    if meta["then"] in ("storage", "linux") and (ends := [row for row in files["old"] if "error" in row]):
+    if meta["then"] in ("programs", "linux") and (ends := [row for row in files["old"] if "error" in row]):
         faults.append(("connection_ended", ends[0]["error"]))
     if "stopped" in files:
         faults.append(("does_not_start", files["stopped"].strip()[-300:]))

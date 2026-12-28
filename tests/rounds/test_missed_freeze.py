@@ -33,7 +33,7 @@ def says(at, frozen="v-0", live="v-1"):
             f"\x1b[3mfrozen\x1b[0m\x1b[2m=\x1b[0m{frozen} \x1b[3mlive\x1b[0m\x1b[2m=\x1b[0m{live} \x1b[3mend\x1b[0m\x1b[2m=\x1b[0m4096")
 
 
-def whole(then="storage"):
+def whole(then="programs"):
     """A round as it should be: 10 lines before the control nodes stood at 10 s, 100 in the new part, and the crash at 30 s."""
     old = [answer(s * S, s) for s in range(1, 10)] + [answer(11 * S + n * S // 10, 10 + n) for n in range(100)]
     return dict(meta=dict(then=then), closed=says(900.0, "v-x", "v-0") + "\n" + says(CLOSED) + "\n", old=old, new=[],
@@ -110,7 +110,7 @@ def test_a_machine_that_was_not_started_again_shows_nothing():
         missed_freeze.judge(dict(whole(), started=dict(boot="one")))
 
 
-@pytest.mark.parametrize("then, faults", [("storage", ["connection_ended"]), ("linux", ["connection_ended"]), ("restart", []), ("stopped", [])])
+@pytest.mark.parametrize("then, faults", [("programs", ["connection_ended"]), ("linux", ["connection_ended"]), ("restart", []), ("stopped", [])])
 def test_the_connection_has_to_outlive_only_what_leaves_the_machine_running(then, faults):
     files = whole(then)
     files["old"].append(dict(ns=35 * S, error="ConnectionError: closed by the other side"))
@@ -118,7 +118,7 @@ def test_the_connection_has_to_outlive_only_what_leaves_the_machine_running(then
 
 
 def test_the_verdict_is_read_from_the_folder(tmp_path):
-    folder, files = tmp_path / "1-storage", whole()
+    folder, files = tmp_path / "1-programs", whole()
     folder.mkdir()
     for stem, said in files.items():
         kind = "txt" if isinstance(said, str) else "json" if isinstance(said, dict) else "jsonl"
@@ -210,6 +210,28 @@ def test_the_control_nodes_are_let_go_once_and_that_of_the_machines_server_last(
     one.free()
     one.free()
     assert asked == ["60", "62", "61"]
+
+
+def test_both_programs_are_killed_and_no_monitor_and_the_control_nodes_go_on_only_then(monkeypatch):
+    said, asked = iter(["7\n8\n", "", "0\n8\n", "0\n0\n", "17\n0\n", "17\n18\n"]), []
+
+    def on(_, command, seconds=60):
+        asked.append(command.split()[1])
+        return next(said)
+
+    class Stop(Exception):
+        pass
+
+    def left_alone(_):
+        raise Stop
+    monkeypatch.setattr(missed_freeze, "on", on)
+    monkeypatch.setattr(missed_freeze.time, "sleep", lambda seconds: left_alone(seconds) if seconds == missed_freeze.LEFT_ALONE else None)
+    one = object.__new__(missed_freeze.Round)
+    one.source, one.then, one.old = "61", "programs", type("Old", (), dict(ended="closed", at_ns=0))
+    one.note, one.free = lambda *_, **__: None, lambda: asked.append("free")
+    with pytest.raises(Stop):
+        one.trip("worker-1", "boot")
+    assert asked == ["show", "kill", "show", "show", "free", "show", "show"]
 
 
 def test_it_builds_on_the_round_of_a_move():
