@@ -73,6 +73,21 @@ impl Keeper {
     /// Writes the list with virtax' tables as they were at this look, if the file does not say that already, and gives it
     /// then.
     pub fn take(&mut self, look: &Look) -> Result<Option<Known>, String> {
+        self.take_if(look, |_, _| Ok(()))
+    }
+
+    /// The same right after `raise-net put` has made the network out of the list in this file. What the new list takes from
+    /// the server's own drive has to be what that list says. Else it would not be the network that was put back, and a
+    /// crash before virtax's network is open again would bring another one.
+    pub fn take_after_put(&mut self, look: &Look) -> Result<Option<Known>, String> {
+        self.take_if(look, as_put)
+    }
+
+    fn take_if(
+        &mut self,
+        look: &Look,
+        fits: impl FnOnce(Option<&Known>, &Known) -> Result<(), String>,
+    ) -> Result<Option<Known>, String> {
         let kernel = match self.kernel.take() {
             Some(kernel) if known::stands(&kernel) => kernel,
             _ => known::kernel()?,
@@ -81,9 +96,26 @@ impl Keeper {
         // One of an earlier start too: it says what the owner had set before a crash.
         let last = Known::read(&self.file).ok();
         let now = Known::of(kernel, look, last.as_ref().map_or(&[], |last| last.settings.as_slice()))?;
+        fits(last.as_ref(), &now)?;
         let Some(new) = next(last, now) else { return Ok(None) };
         new.write(&self.file).map(|()| Some(new))
     }
+}
+
+/// What a list takes from the server's own drive and not from the network: virtax's settings of the way out for machines
+/// and of an ingress node of its own, and with a way out the size of the kernel's table of connections.
+fn from_the_drive(known: &Known) -> serde_json::Value {
+    let outside = known.worker.as_ref().map(|worker| &worker.outside);
+    let alone = known.alone.as_ref().map(|alone| (&alone.up, &alone.namespace));
+    serde_json::json!([outside, alone, known.connections])
+}
+
+const NOT_AS_PUT: &str =
+    "virtax's settings on the server's drive are not those of the list that the network was put back from";
+
+fn as_put(last: Option<&Known>, now: &Known) -> Result<(), String> {
+    let last = last.ok_or("there is no list that the network was put back from")?;
+    if from_the_drive(last) == from_the_drive(now) { Ok(()) } else { Err(NOT_AS_PUT.into()) }
 }
 
 /// The list to write when there is this now, or none if the last one still says it. There may be no last one, and one of an
@@ -463,9 +495,34 @@ mod tests {
     use std::sync::{Arc, Mutex, RwLock};
 
     use super::*;
-    use crate::known::Card;
-    use crate::known::made_up::{a_list, a_net, harmful, with_nets};
+    use crate::known::made_up::{a_list, a_net, harmful, table, with_nets};
+    use crate::known::{Alone, Card, Outside};
     use virtax_network_maps::Net;
+
+    /// Right after a comeback a new list is written only when it has what was put back: else the list before stays.
+    #[test]
+    fn a_list_after_put_has_the_settings_that_were_put_back() {
+        let last = a_list(Shape::of(&[], &[]));
+        assert_eq!(as_put(Some(&last), &last), Ok(()));
+        // The network itself may say more or less: that is what a new list is for.
+        let fewer = Known { taps: Vec::new(), ..last.clone() };
+        assert_eq!(as_put(Some(&last), &fewer), Ok(()));
+        let refused = Err(NOT_AS_PUT.to_owned());
+        let mut outside = last.clone();
+        outside.worker.as_mut().expect("a worker").outside = Some(Outside { card: "eth0".to_owned(), ports: None });
+        assert_eq!(as_put(Some(&last), &outside), refused);
+        assert_eq!(as_put(Some(&Known { connections: Some([4096, 1024]), ..outside.clone() }), &outside), refused);
+        let alone = |up: &str| Alone {
+            up: vec![up.to_owned()],
+            namespace: "vx-ingress".to_owned(),
+            hardware: "02:00:00:00:00:01".to_owned(),
+            ports: table("ports", &[]),
+        };
+        let before = Known { alone: Some(alone("--a")), ..last.clone() };
+        assert_eq!(as_put(Some(&before), &Known { alone: Some(alone("--b")), ..last.clone() }), refused);
+        assert_eq!(as_put(Some(&before), &before), Ok(()));
+        assert_eq!(as_put(None, &last), Err("there is no list that the network was put back from".to_owned()));
+    }
 
     /// After a comeback a person asks while the list is written. It has to be seen soon after it is there.
     #[test]
