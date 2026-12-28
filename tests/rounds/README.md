@@ -14,7 +14,8 @@ commit it was made with and the hash of each program that it used. To ask the ju
     python3 tests/rounds/record.py --then results/witness-checks/1-panic
 
 Only a commit of this repository's own history is taken, so a round that somebody sends cannot bring a
-program of its own. The hashes say which programs the round used. They do not prove who made it. Rounds
+program of its own. Some rounds name a commit by the id that it had before I published it. The program looks up its
+id here in [COMMITS.md](../../docs/COMMITS.md), and says so. The hashes say which programs the round used. They do not prove who made it. Rounds
 from before form 5 do not name all of them and are refused.
 
 To ask about all crashes of a series that are kept, and to count them:

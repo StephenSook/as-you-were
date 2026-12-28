@@ -351,13 +351,29 @@ print(json.dumps(answers))
 """
 
 
+def elsewhere(commit, repository):
+    """What docs/COMMITS.md says of a commit that is not in this history: its id here and what of its files is the same, or
+    (None, "private") for one that is kept in my private repository, or (None, None)."""
+    page = Path(repository) / "docs/COMMITS.md"
+    for line in page.read_text(encoding="utf-8").splitlines() if page.is_file() else ():
+        row = re.fullmatch(r"\| `([0-9a-f]{12})` \| `([0-9a-f]{12})` \| (.+) \|", line)
+        if row and commit.startswith(row[1]):
+            return row[2], row[3]
+        if "kept in my private repository" in line and f"`{commit[:12]}`" in line:
+            return None, "private"
+    return None, None
+
+
 def then(folder, repository=HERE.parents[1]):
     """The judges of the commit that this round was made with: their answers, and the commit.
 
     Programs of that commit run here, and it is the round that names it. So only a commit of our own
     history is taken, never one that merely lies in the store, as that of a pull request does. The hashes
     come from the round too: they show that it says to have used these very programs. They are no proof of
-    who made the round, and none that it is true."""
+    who made the round, and none that it is true.
+
+    Some commits got another id when this history was published. docs/COMMITS.md has it, and that one is asked, on the same
+    two conditions: it is in our history, and each program is the one that the round names."""
     meta, = rows(folder / "meta.json")
     made = meta.get("provenance", meta)  # A packed round has it one level higher.
     commit, named = made.get("commit"), made.get("source_sha256")
@@ -366,10 +382,25 @@ def then(folder, repository=HERE.parents[1]):
     if not isinstance(named, dict) or not named:
         raise ValueError("the round names no programs that it used")
     git = ["git", "-C", repository]
-    if not any(subprocess.run([*git, "merge-base", "--is-ancestor", commit, ours], capture_output=True).returncode == 0
-               for ours in ("HEAD", "refs/remotes/origin/main")):
-        raise ValueError(f"commit {commit} is not in the history that is here, and no program of another one is "
-                         "run. If this is not the whole history, get it first: git fetch --unshallow")
+
+    def ours(one):
+        return any(subprocess.run([*git, "merge-base", "--is-ancestor", one, tip], capture_output=True).returncode == 0
+                   for tip in ("HEAD", "refs/remotes/origin/main"))
+    if not ours(commit):
+        named_as, (twin, files) = commit, elsewhere(commit, repository)
+        if files == "private":
+            raise ValueError(f"commit {commit} is a lab commit, kept in my private repository. Its programs are not here, so none is run. "
+                             "The sums that a round names can be held against a commit of this repository only where "
+                             "docs/COMMITS.md gives one")
+        found = subprocess.run([*git, "rev-parse", "-q", "--verify", f"{twin}^{{commit}}"], capture_output=True, text=True).stdout.strip()
+        if not twin or not found or not ours(found):
+            whole = subprocess.run([*git, "rev-parse", "--is-shallow-repository"], capture_output=True, text=True).stdout.strip() != "true"
+            raise ValueError(f"commit {commit}{f', here {twin} (docs/COMMITS.md),' if twin else ''} is not in the history that is here, "
+                             "and no program of another one is run"
+                             + ("" if whole else ". This is not the whole history. Get it first: git fetch --unshallow"))
+        commit = found
+        print(f"The round names commit {named_as[:12]}. In this repository it is {twin}, {files} (docs/COMMITS.md). "
+              "Its judges are asked, if each program is the one that the round names.", file=sys.stderr)
     with tempfile.TemporaryDirectory() as d:
         tree, work = Path(d) / "tree", Path(d) / "work"
         tree.mkdir()
