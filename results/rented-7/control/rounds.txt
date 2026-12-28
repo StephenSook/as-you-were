@@ -1,0 +1,1 @@
+  1  panic 23:38:32.789 on processor 11 of 12, silent 1,753 and 1,732 ms, tee enabled: NO, not protected for 300 s, as it has to be, 11 processors, 2,958 MiB, lines to 8,619 and 4,334

@@ -1,0 +1,12 @@
+before crash 1: runs, 898 s left
+after crash 1: off
+before crash 2: runs, 898 s left
+after crash 2: off
+before crash 3: runs, 898 s left
+after crash 3: off
+before crash 4: runs, 898 s left
+after crash 4: off
+before crash 5: runs, 898 s left
+after crash 5: off
+before crash 6: runs, 898 s left
+after crash 6: off

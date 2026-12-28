@@ -1,0 +1,4 @@
+t-ours-1 N1 N2 N3 K1 K2 K3 40
+t-ours-2 N1 N2 N3 K1 K2 K3 40
+t-stock-1 P1 P2 P3 P4 P5 P6 40
+t-stock-2 P1 P2 P3 P4 P5 P6 40

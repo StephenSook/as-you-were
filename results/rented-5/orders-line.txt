@@ -1,0 +1,31 @@
+Ten questions of the computer that gives the orders to each of the two servers, before each round.
+n-01
+  server-a: 10 of 10 answered, median 32.0 ms, longest 38 ms: good
+  server-b: 10 of 10 answered, median 34.0 ms, longest 69 ms: good
+n-02
+  server-a: 10 of 10 answered, median 33.5 ms, longest 39 ms: good
+  server-b: 10 of 10 answered, median 33.0 ms, longest 38 ms: good
+n-03
+  server-a: 10 of 10 answered, median 33.5 ms, longest 36 ms: good
+  server-b: 10 of 10 answered, median 34.0 ms, longest 38 ms: good
+n-04
+  server-a: 10 of 10 answered, median 33.0 ms, longest 38 ms: good
+  server-b: 10 of 10 answered, median 34.5 ms, longest 137 ms: good
+n-05
+  server-a: 10 of 10 answered, median 33.0 ms, longest 52 ms: good
+  server-b: 10 of 10 answered, median 34.5 ms, longest 82 ms: good
+n-06
+  server-a: 10 of 10 answered, median 34.5 ms, longest 66 ms: good
+  server-b: 10 of 10 answered, median 34.5 ms, longest 39 ms: good
+n-07
+  server-a: 10 of 10 answered, median 34.5 ms, longest 39 ms: good
+  server-b: 10 of 10 answered, median 34.5 ms, longest 51 ms: good
+n-08
+  server-a: 10 of 10 answered, median 34.0 ms, longest 38 ms: good
+  server-b: 10 of 10 answered, median 35.0 ms, longest 37 ms: good
+n-09
+  server-a: 10 of 10 answered, median 33.5 ms, longest 35 ms: good
+  server-b: 10 of 10 answered, median 33.5 ms, longest 35 ms: good
+n-10
+  server-a: 10 of 10 answered, median 34.0 ms, longest 39 ms: good
+  server-b: 10 of 10 answered, median 31.5 ms, longest 34 ms: good

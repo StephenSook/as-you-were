@@ -1,0 +1,13 @@
+de53afe1b208c09a2c00ff13f55d13dd59431939
+0
+# usage on server-b: judge.sh <run name> <seed> <number of the round> <list of the orders>   suite A, one run of each case, from the clean clone, with the clone's own driver. PLAIN=1: without --takeover
+set -eu
+umask 077
+cd /root/ayw-caller/judge
+[ -z "$(git status --porcelain --untracked-files=all -- . ':!results')" ]
+export AYW_SERVER=$PWD/tests/metal/server.sh AYW_STATE=/root/ayw-caller/state AYW_BUILD=/root/ayw-caller/release.txt AYW_ORDERS=/root/ayw-caller/$4 PYTHONDONTWRITEBYTECODE=1
+take=--takeover; [ -z "${PLAIN:-}" ] || take=; [ -z "${PLAIN:-}" ] || unset AYW_BUILD
+exec python3 -m tests.rounds.run --run "$1" --rig metal --suite A --rounds 1 --server 2 --seed "$2" --from "$3" $take
+51b690172b039c68a2e70d94c053f49c5ae3d11e620b2f5af283a8d9bda14ebf  /root/ayw-caller/release.txt
+4ec52a01608a5a0d12f2c13a3c8e5ebf67b7dea960dec373a4b23e9b1906cdd0  tests/metal/server.sh
+a78eaef6-dd94-438f-a913-9687e6a7f822

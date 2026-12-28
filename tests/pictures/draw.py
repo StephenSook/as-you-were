@@ -40,6 +40,9 @@ INK, FROST, TEAL, CORAL = "#06212B", "#EDF6F3", "#17B5A6", "#FF6B57"
 FOG, SERVER, SOFT = "#C8D3D1", "#24444F", "#A9C0C2"
 # A silence on the light ground, and the line of a panic there: CORAL is too pale for a line on either of the two.
 SILENCE, PANIC = "#D3DEDB", "#D63F2A"
+# The charts have two looks, and the reader's own setting takes one: in light and in dark. In the drawing each colour stands by its name.
+LOOKS = {"paper": (FROST, INK), "ink": (INK, FROST), "axis": (SERVER, SOFT), "grid": (FOG, SERVER), "silence": (SILENCE, "#15363F"), "panic": (PANIC, CORAL)}
+DARK = "(prefers-color-scheme:dark)"
 FACES = {
     "Anybody": ("anybody-latin-wdth-normal.woff2", "font-weight:100 900;font-stretch:50% 150%"),
     "Instrument Sans": ("instrument-sans-latin-wght-normal.woff2", "font-weight:400 700"),
@@ -266,19 +269,29 @@ def lines(x, y, step, words, look, wide):
     return [text(x, y + i * step, line, look) for i, line in enumerate(broken)], y + len(broken) * step
 
 
-def svg(ground, ink, title, alt, parts, faces=tuple(FACES), size=(W, H)):
+def looks():
+    light, dark = ("".join(f"--{name}:{both[i]};" for name, both in LOOKS.items()) for i in (0, 1))
+    return f":root{{{light}}}\n@media {DARK}{{:root{{{dark}}}}}\n"
+
+
+def chart_svg(title, alt, parts, size=(W, H)):
+    """A chart in both looks."""
+    return svg("var(--paper)", "var(--ink)", title, alt, parts, ("Anybody", "Instrument Sans"), size, looks(), "var(--paper)")
+
+
+def svg(ground, ink, title, alt, parts, faces=tuple(FACES), size=(W, H), colours="", halo=FROST):
     """The whole picture, with its letters in it: a page of GitHub loads nothing for a picture."""
     wide, high = size
     style = "".join(
         f'@font-face{{font-family:"{name}";{FACES[name][1]};src:url(data:font/woff2;base64,'
         f'{base64.b64encode((FONTS / FACES[name][0]).read_bytes()).decode()}) format("woff2")}}\n' for name in faces)
-    style += (
+    style += colours + (
         f'text{{fill:{ink};font-family:"Instrument Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}}\n'
         '.head{font:800 80px "Anybody","Arial Narrow",sans-serif;font-stretch:72%}\n'
         '.name{font:800 44px "Anybody","Arial Narrow",sans-serif;font-stretch:72%}\n'
         f'{".less{font-size:74px}" * (wide == NARROW)}'
         '.lead{font-size:31px;font-weight:500}.big{font-size:38px;font-weight:700}.note{font-size:28px;font-weight:600}\n'
-        f'.halo{{paint-order:stroke;stroke:{FROST};stroke-width:10px;stroke-linejoin:round}}\n'
+        f'.halo{{paint-order:stroke;stroke:{halo};stroke-width:10px;stroke-linejoin:round}}\n'
         '.tick{font-size:26px;font-weight:600}.small{font-size:24px;font-weight:500}\n'
         '.mono{font:400 22px "Martian Mono",ui-monospace,monospace;white-space:pre}\n')
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {wide:g} {high:g}" width="{wide:g}" height="{high:g}" role="img" aria-labelledby="title alt">\n'
@@ -377,7 +390,7 @@ class Chart:
     def axes(self, seconds):
         parts = []
         for count in range(0, self.high + 1, STEP_ANSWERS):
-            parts.append(f'<path d="M{self.left} {at(self.y(count))}H{self.right}" stroke="{SERVER if count == 0 else FOG}" stroke-width="2"/>')
+            parts.append(f'<path d="M{self.left} {at(self.y(count))}H{self.right}" stroke="var(--{"axis" if count == 0 else "grid"})" stroke-width="2"/>')
             parts.append(text(self.left - 18, self.y(count) + 9, n(count), "tick", text_anchor="end"))
         for second in range(0, self.long + 1, seconds):
             words = f"{second} s" if second == self.long else str(second)
@@ -385,10 +398,10 @@ class Chart:
         return parts
 
     def silence(self, begin, end):
-        return box(self.x(begin), self.top, self.x(end) - self.x(begin), self.bottom - self.top, SILENCE)
+        return box(self.x(begin), self.top, self.x(end) - self.x(begin), self.bottom - self.top, "var(--silence)")
 
     def panic(self, ms):
-        return f'<path d="M{at(self.x(ms))} {self.top}V{self.bottom}" stroke="{PANIC}" stroke-width="5" stroke-dasharray="14 9"/>'
+        return f'<path d="M{at(self.x(ms))} {self.top}V{self.bottom}" stroke="var(--panic)" stroke-width="5" stroke-dasharray="14 9"/>'
 
     def line(self, answers, lift=None):
         """Each count holds until the next answer. Over the silence, ahead of the answer `lift`, there is no line."""
@@ -397,10 +410,10 @@ class Chart:
             here = at(self.x(answer["t_ms"])), at(self.y(answer["count"]))
             line += f"M{here[0]} {here[1]}" if now is None or answer is lift else f"H{here[0]}V{here[1]}"
             now = answer
-        return f'<path d="{line}" fill="none" stroke="{INK}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>'
+        return f'<path d="{line}" fill="none" stroke="var(--ink)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>'
 
     def dot(self, answer):
-        return f'<circle cx="{at(self.x(answer["t_ms"]))}" cy="{at(self.y(answer["count"]))}" r="10" fill="{TEAL}" stroke="{INK}" stroke-width="4"/>'
+        return f'<circle cx="{at(self.x(answer["t_ms"]))}" cy="{at(self.y(answer["count"]))}" r="10" fill="{TEAL}" stroke="var(--ink)" stroke-width="4"/>'
 
 
 def contrast_picture(r, p):
@@ -435,7 +448,7 @@ def contrast_picture(r, p):
         middle, height = (chart.x(end["t_ms"]) + right) / 2, (top + chart.bottom) / 2 + 30
         return parts + [
             # The silence is longer than the chart.
-            f'<path d="M{right - 34} {height - 24:g}l24 24l-24 24" fill="none" stroke="{INK}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>',
+            f'<path d="M{right - 34} {height - 24:g}l24 24l-24 24" fill="none" stroke="var(--ink)" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>',
             text(middle, top + 92, "The machine started again.", "tick", text_anchor="middle"),
             text(middle, top + 130, "The connection was reset.", "tick", text_anchor="middle"),
             chart.dot(end),
@@ -466,8 +479,7 @@ def contrast_picture(r, p):
     for sentence in foot:
         more, y = lines(SIDE, y, 32, sentence, "small", 54)
         small += more
-    faces = "Anybody", "Instrument Sans"
-    return svg(FROST, INK, title, alt, parts, faces), alt, svg(FROST, INK, title, alt, small, faces, (NARROW, y))
+    return chart_svg(title, alt, parts), alt, chart_svg(title, alt, small, (NARROW, y))
 
 
 def brief(r):
@@ -548,8 +560,8 @@ def silences_picture(r, groups, root):
 
     def ending(x, y, lived, size):
         if lived:
-            return f'<circle cx="{at(x)}" cy="{at(y)}" r="{at(size)}" fill="{TEAL}" stroke="{INK}" stroke-width="{at(size / 3)}"/>'
-        return f'<path d="M{at(x - size)} {at(y - size)}l{at(2 * size)} {at(2 * size)}m0 {at(-2 * size)}l{at(-2 * size)} {at(2 * size)}" stroke="{PANIC}" stroke-width="{at(size * 0.6)}"/>'
+            return f'<circle cx="{at(x)}" cy="{at(y)}" r="{at(size)}" fill="{TEAL}" stroke="var(--ink)" stroke-width="{at(size / 3)}"/>'
+        return f'<path d="M{at(x - size)} {at(y - size)}l{at(2 * size)} {at(2 * size)}m0 {at(-2 * size)}l{at(-2 * size)} {at(2 * size)}" stroke="var(--panic)" stroke-width="{at(size * 0.6)}"/>'
 
     def half(side, left, right, top, bottom, step, rooms):
         """One of the two charts, with what stands above it. Each group has as many lines of room as `rooms` says."""
@@ -561,7 +573,7 @@ def silences_picture(r, groups, root):
         parts = [text(left, top - 78, name, "name"), ending(left + 10, top - 43, side == 2, 9),
                  text(left + 32, top - 34, f"{what}: {n(len(whose))} of the {n(len(whose))} drawn here", "tick")]
         for second in range(0, LONG_S + 1, 4):
-            parts.append(f'<path d="M{at(x(second * 1000))} {at(top)}V{at(bottom)}" stroke="{SERVER if second == 0 else FOG}" stroke-width="2"/>')
+            parts.append(f'<path d="M{at(x(second * 1000))} {at(top)}V{at(bottom)}" stroke="var(--{"axis" if second == 0 else "grid"})" stroke-width="2"/>')
             parts.append(text(x(second * 1000), bottom + 34, f"{second} s" if second == LONG_S else str(second), "tick",
                               text_anchor="end" if second == LONG_S else "middle" if second else "start"))
         y = top
@@ -573,13 +585,13 @@ def silences_picture(r, groups, root):
             for i, one in enumerate(sides[side - 1]):
                 here = y + label + (i + 0.5) * step
                 if one.ms <= LONG_S * 1000:
-                    parts += [f'<path d="M{left} {at(here)}H{at(x(one.ms))}" stroke="{INK}" stroke-width="{at(thick)}"/>', ending(x(one.ms), here, one.lived, dot)]
+                    parts += [f'<path d="M{left} {at(here)}H{at(x(one.ms))}" stroke="var(--ink)" stroke-width="{at(thick)}"/>', ending(x(one.ms), here, one.lived, dot)]
                 else:
-                    parts.append(f'<path d="M{left} {at(here)}H{right - 14}" stroke="{INK}" stroke-width="{at(thick)}"/>')
+                    parts.append(f'<path d="M{left} {at(here)}H{right - 14}" stroke="var(--ink)" stroke-width="{at(thick)}"/>')
             if past:
                 # They stand last in their group. One arrow for all of them, and below it when they were lost.
                 here, high = y + label + (len(sides[side - 1]) - len(past) / 2) * step, max(9, len(past) * step / 2 + 3)
-                parts += [f'<path d="M{right - 16} {at(here - high)}l14 {at(high)}l-14 {at(high)}" fill="none" stroke="{INK}" stroke-width="4"/>',
+                parts += [f'<path d="M{right - 16} {at(here - high)}l14 {at(high)}l-14 {at(high)}" fill="none" stroke="var(--ink)" stroke-width="4"/>',
                           text(right, here + high + 25, f"lost after {past[0] / 1000:.0f}{f' to {past[-1] / 1000:.0f}' if len(past) > 1 else ''} s", "note halo", text_anchor="end")]
             y += label + room * step + gap
         if side == 2:
@@ -613,8 +625,7 @@ def silences_picture(r, groups, root):
     for sentence in (ends, builds, more):
         broken, y = lines(SIDE, y, 32, sentence, "small", 54)
         small += broken
-    faces = "Anybody", "Instrument Sans"
-    return svg(FROST, INK, title, alt, parts, faces), alt, svg(FROST, INK, title, alt, small, faces, (NARROW, y))
+    return chart_svg(title, alt, parts), alt, chart_svg(title, alt, small, (NARROW, y))
 
 
 def answers_picture(r):
@@ -646,7 +657,7 @@ def answers_picture(r):
         text(EDGE, 930, r.source(), "small"),
         text(EDGE, 964, f"This is {r.where()}. {others(r)}", "small"),
     ]
-    return svg(FROST, INK, title, alt, parts, ("Anybody", "Instrument Sans")), alt
+    return chart_svg(title, alt, parts), alt
 
 
 def others(r):
@@ -905,7 +916,8 @@ def png(picture, program, room):
     """The picture as a browser shows it, with the hash of its SVG in it, so that a check sees an old one."""
     source, target = room / "picture.svg", room / "picture.png"
     size = tuple(map(int, re.search(r'viewBox="0 0 (\d+) (\d+)"', picture).groups()))
-    source.write_text(picture, encoding="utf-8", newline="\n")
+    # For posts it is the light one, whatever the setting of this computer is.
+    source.write_text(picture.replace(DARK, "not all"), encoding="utf-8", newline="\n")
     target.unlink(missing_ok=True)
     subprocess.run([program, "--headless", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1",
                     f"--user-data-dir={room / 'profile'}", f"--window-size={size[0]},{size[1]}", f"--screenshot={target}", source.as_uri()],

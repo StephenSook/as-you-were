@@ -1,0 +1,25 @@
+machines 3 N 3 K 3 N 3 K 6 P 6 P
+start        first start / second: sync 1.001, keep 1.000, stock 1.005
+             sync / stock  1.005 (0.998 to 1.013)   not seen
+             keep / stock  1.007 (1.001 to 1.013)   not seen
+             keep / sync   1.002 (0.994 to 1.009)   not seen
+answer       first start / second: sync 0.960, keep 1.087, stock 0.973
+             sync / stock  1.015 (0.945 to 1.103)   not seen
+             keep / stock  1.014 (0.957 to 1.081)   not seen
+             keep / sync   1.000 (0.920 to 1.079)   not seen
+write        first start / second: sync 1.002, keep 1.001, stock 0.989
+             sync / stock  1.716 (1.682 to 1.753)   slower
+             keep / stock  1.748 (1.715 to 1.782)   slower
+             keep / sync   1.019 (1.004 to 1.032)   not seen
+loop         first start / second: sync 1.001, keep 1.022, stock 0.998
+             sync / stock  0.998 (0.991 to 1.004)   not seen
+             keep / stock  1.011 (0.996 to 1.027)   not seen
+             keep / sync   1.012 (0.998 to 1.027)   not seen
+start-again  first start / second: sync 1.000, keep 0.999, stock 1.002
+             sync / stock  1.010 (1.006 to 1.014)   not seen
+             keep / stock  1.014 (1.010 to 1.018)   not seen
+             keep / sync   1.004 (0.999 to 1.009)   not seen
+exit         first start / second: sync 1.000, keep 1.000, stock 1.000
+             sync / stock  1.014 (1.011 to 1.017)   not seen
+             keep / stock  1.058 (1.053 to 1.063)   slower
+             keep / sync   1.043 (1.037 to 1.049)   slower

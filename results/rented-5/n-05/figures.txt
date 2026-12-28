@@ -1,0 +1,45 @@
+n-05 restart FAIL guest_restarted,wrong_word,original_connection_lost,connection_reset,machine_started_again silence_ms None resent 0 confirmed 3
+n-05 live PASS no_crash_continuous silence_ms None resent 0 confirmed 7
+n-05 panic PASS crash_survived silence_ms 1744 resent 7 confirmed 915
+   raise-first: all 12 processors of the dead Linux stopped, 826 ms ago; processor 0 had crashed
+   raise-first: 32 MiB of the kept disk are free for what is written now
+   raise-first: virtax's module found 8 regions and 8 layers of the dead Linux again, with 969748480 bytes
+   raise-next:    920 ms the worker is told of 8 machines
+   raise-next:    920 ms this program's place among those that are ended when memory runs out: -999
+   raise-next:   1391 ms the server's own drives are there
+   raise-next:   1410 ms the storage server is started
+   raise-next:   1530 ms the network is there
+   raise-next:   1559 ms machine mch_43b29879e665a81f8a9a runs, and waits for its disks: boot
+   raise-next:   1559 ms machine mch_5b64dd5382af58fb45f5 runs, and waits for its disks: boot
+   raise-next:   1561 ms machine mch_8f154277435a5db24784 runs, and waits for its disks: boot
+   raise-next:   1562 ms machine mch_4763601625b8eaf0442c runs, and waits for its disks: boot
+   raise-next:   1563 ms machine mch_d30735d78e7a3c914fc4 runs, and waits for its disks: boot
+   raise-next:   1564 ms machine mch_f5a3df9499a4c2bbb7bc runs, and waits for its disks: boot
+   raise-next:   1564 ms machine mch_704013f385d90cd3abd8 runs, and waits for its disks: boot
+   raise-next:   1566 ms machine mch_bfa743d6891d51e9ce88 runs, and waits for its disks: boot
+   raise-next:   1577 ms machine mch_bfa743d6891d51e9ce88 goes on
+   raise-next:   1578 ms machine mch_f5a3df9499a4c2bbb7bc goes on
+   raise-next:   1584 ms machine mch_5b64dd5382af58fb45f5 goes on
+   raise-next:   1584 ms machine mch_d30735d78e7a3c914fc4 goes on
+   raise-next:   1584 ms machine mch_8f154277435a5db24784 goes on
+   raise-next:   1584 ms machine mch_43b29879e665a81f8a9a goes on
+   raise-next:   1586 ms machine mch_4763601625b8eaf0442c goes on
+   raise-next:   1586 ms machine mch_704013f385d90cd3abd8 goes on
+   raise-next:   1586 ms of this crash no machine is known to be the cause
+   raise-next:   1586 ms 12 processors run
+   raise-next:   1587 ms what the dead Linux died of is kept
+   raise-next:   1990 ms card 0000:00:14.0 (1022:790b) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   1991 ms card 0000:05:00.0 (1a03:2000) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   1991 ms card 0000:06:00.0 (1b21:0622) has no driver here: off the bus, reset, still off
+   raise-next:   1991 ms card 0000:07:00.0 (1002:13c0) cannot be reset: Not a tty (os error 25): it only shows a picture, so it stays off the bus and without a driver until the server is restarted
+   raise-next:   1991 ms card 0000:08:00.0 (1022:14de) has no driver here and never had the bus in the dead Linux: nothing to forget
+   raise-next:   1991 ms NOT PROTECTED: card 0000:07:00.2 (1022:1649) had the bus in the dead Linux, has no driver here and offers no reset
+   raise-next:   1991 ms NOT PROTECTED: 0000:07:00.0 has page tables of a kind that is not read yet
+   raise-first: it went on in a second Linux with 8 of 8 machines
+   raise-first: the server's own system starts beside the machines
+   longest step of the machine's own clock between two answers: 1934.6 ms, after answer 549 of 915
+   second ruler, uncounted: 11839 pings answered, the longest silence 1672 ms, after number 1239 at 1798399807.369
+test: 5 right
+n-05 5-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+n-05 5-panic {"clocks": "fit", "exchanges": 915, "room_ms": 4.4, "before_hole": [6205.8, 6209.9], "after_hole": [6204.7, 6211.7], "hole_ms": 1934.6}
+n-05 5-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
