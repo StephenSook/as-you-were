@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """How missed_freeze.py tells a round in which the cluster missed a closed part from one in which it did not, and what it counts then."""
 import copy
+import hashlib
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
+import tarfile
 import zlib
 
 import pytest
@@ -16,6 +19,7 @@ import missed_freeze_aim as aim  # noqa: E402
 import move_crash  # noqa: E402
 
 S = 1_000_000_000
+RECORDED = Path(__file__).resolve().parents[2] / "results/missed-freeze"
 HELD, CLOSED = 1000.0, 1000.02  # By the clock of the machine's server.
 
 
@@ -236,3 +240,59 @@ def test_both_programs_are_killed_and_no_monitor_and_the_control_nodes_go_on_onl
 
 def test_it_builds_on_the_round_of_a_move():
     assert issubclass(missed_freeze.Round, move_crash.Round)
+
+
+# ---- The page on the recorded rounds.
+
+def test_the_page_says_what_the_files_of_its_rounds_show(tmp_path):
+    with tarfile.open(RECORDED / "rounds.tar.xz") as packed:
+        packed.extractall(tmp_path, filter="data")
+    text = (RECORDED / "README.md").read_text()
+    tables = [[[cell.strip() for cell in line.strip("|").split("|")] for line in block.splitlines()[2:]]
+              for block in re.findall(r"(?:^\|.*\n)+", text, re.M)]
+    counted, one, two, moves = tables
+    for folder, table in (("try-3", counted), ("try-1", one), ("try-2", two), ("moves", moves)):
+        rounds = sorted(path.name for path in (tmp_path / folder).iterdir() if path.is_dir())
+        assert rounds == sorted(row[0].strip("`") for row in table), folder
+
+    def metas(folder):
+        return [json.loads(path.read_text()) for path in sorted((tmp_path / folder).glob("*/meta.json"))]
+    # Between the tries only the round program changed, and the page names the commit that changed it each time.
+    assert [{meta["tree"] for meta in metas(folder)} for folder in ("moves", "try-1", "try-2", "try-3")] == [
+        {"688c1763721b4f5ef01c3a9e04ff279040dba50c"}, {"688c1763721b4f5ef01c3a9e04ff279040dba50c"},
+        {"598491095303ddd824dc4edac09e943c54e2989b"}, {"b97bfc9e4cbfbf1fea7d20dfb4ce4d945e5efa76"}]
+    for path in tmp_path.glob("*/*/programs.txt"):
+        worker = "8bac0f0a7038" if "control" in path.parent.name else "0085afc943e2"
+        assert {line.split()[3][:12] for line in path.read_text().splitlines() if " virtax-worker " in line} == {worker} and worker in text, path
+    assert len(list(tmp_path.glob("*/*/programs.txt"))) == 21
+    for name, repair, _, verdict, after, new, lines in counted:
+        assert (repair == "no") == ("control" in name)
+        folder = tmp_path / "try-3" / name.strip("`")
+        code, faults, words, numbers = missed_freeze.look(folder)
+        assert (code, faults) == ((1, ["confirmed_lost"]) if repair == "no" else (0, [])), words
+        assert verdict == ("FAIL confirmed_lost, as expected" if code else "PASS")
+        assert (after, new) == (f"{numbers['closed_after_held_ms']} ms", str(numbers["lines_in_the_new_part"]))
+        assert lines == f"{numbers['confirmed'] - numbers['lost_started']} of {numbers['confirmed']}"
+        said = missed_freeze.GOES_ON in (folder / "storage-after.txt").read_text()
+        assert said == (name in ("`2-programs`", "`4-restart`", "`5-stopped`"))
+    running, started = ((tmp_path / "try-3/1-control-programs" / f"lines-{name}.txt").read_text().splitlines() for name in ("running", "started"))
+    assert len(running) == 1358 and len(started) == 9 and {line.split()[1] for line in running}.isdisjoint(line.split()[1] for line in started)
+    for folder, table in (("try-1", one), ("try-2", two)):
+        for name, verdict in table:
+            code, _, words, _ = missed_freeze.look(tmp_path / folder / name.strip("`"))
+            why = "all control nodes stand" if folder == "try-1" else "the old connection has an answer"
+            assert (verdict == "PASS" and code == 0) or (verdict == "INCOMPLETE" and code == 2 and why in words), words
+    alone = (tmp_path / "try-2/2-storage-b/storage-after.txt").read_text()
+    assert missed_freeze.GOES_ON not in alone and re.search(r"a volume is warm.*layers.*3", alone), "the worker's answer had the new part already"
+    for name, _, did, silent, lines in moves:
+        code, faults, words, numbers = move_crash.look(tmp_path / "moves" / name.strip("`"))
+        assert (code, faults) == (0, []) and f"{lines} that were confirmed outside" in words, words
+        assert silent == (f"{numbers['silent_s']} s" if "silent_s" in numbers else "")
+        assert did.startswith("started from its disk") == ("started again from its disk" in words)
+
+
+def test_what_was_expected_is_as_it_was_hashed_before_the_rounds():
+    hashed = {"expected-moves.txt": "d7619ce2f00f540ebbbc83498fbe6e9f981626b182259f942b7a56de407201f3",
+              "expected-1.txt": "cf400fc27bd922f8d6028ed2084f10534e43925c8834fd923411cfac46371bce",
+              "expected-3.txt": "2439eed57387c40d4b4d6d127f56c3b2bfbe79cdbbcad2b46469751a857ac026"}
+    assert {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in RECORDED.glob("expected-*.txt")} == hashed

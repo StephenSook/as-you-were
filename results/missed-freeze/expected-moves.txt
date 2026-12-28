@@ -1,0 +1,18 @@
+What we expect of the rounds of part 1, written before the first of them.
+
+Build: commit 7aef95a28, release.txt a5d0f53bf4dbedeaee9a26e0575df27635cd1a8b9e28f9417fa9f87c19ce9e92. It is the repair of a freeze that the
+cluster missed (virtax's pull request 2060, with our additions) and the program of part 2, on the tree of the release 592c7376d6
+without its last joins. Three virtual servers. The program is tests/rounds/move_crash.py, unchanged. Each round once, in this order.
+
+  1-none               no crash: the machine moves and goes on at the new server. PASS
+  2-paused-both        both servers crash as the machine stands still. It goes on at the old server, once the cluster agreed that it stays. PASS
+  3-taken-both         both crash as its state was given out. It goes on at the old server, with its connection. PASS
+  4-agreed-alone       the old server crashes 40 ms after its state was given out. It goes on at the new server. PASS
+  5-resumed-both       both crash 300 ms after it runs on the new server. It goes on there. PASS
+  6-corner             as 4, and then the machine writes on the new server, is stopped there, and is started on the old one, which had no network.
+                       It starts from its disk, and each line that it had confirmed is there. PASS
+
+In no round are there two copies, and no confirmed line is missing. A crash can miss its step: then the round is one of the step that its
+files show, and is not played again for a nicer result. The order of the rounds, their seeds and the builds are fixed.
+
+What would show a fault of the repair: a line missing on the disk, a disk that is refused, or a machine that does not start at the end.

@@ -26,6 +26,7 @@ import test_hardware_refusal
 import test_kernels
 import test_late_stop
 import test_machine_check
+import test_missed_freeze
 import test_move_crash
 import test_node_line
 import test_nudge
@@ -301,7 +302,7 @@ def test_every_archive_is_of_a_series_that_is_judged_again():
              *(test_planted_faults.RECORDED / name for name in test_planted_faults.SERIES),
              test_started_sum.RECORDED, test_late_stop.KEPT, test_machine_check.RECORDED, test_hardware_refusal.RECORDED,
              test_broken_pages.RECORDED,
-             test_move_crash.RECORDED, test_move_crash.HELD, test_node_line.RECORDED, test_kernels.RECORDED,
+             test_move_crash.RECORDED, test_move_crash.HELD, test_missed_freeze.RECORDED, test_node_line.RECORDED, test_kernels.RECORDED,
              test_registers.PAGES["registers"], results / "stock", results / "k3s"}
     assert packed and not packed - known
 
