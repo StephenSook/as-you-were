@@ -74,7 +74,7 @@ run() {
   server down "$n"
   start=$(server console "$n" --size 2> /dev/null || echo 0)
   # shellcheck disable=SC2064 # these very values
-  trap "early $n '$out' $start" EXIT
+  trap "$(printf '%q ' early "$n" "$out" "$start")" EXIT
   # Half of the memory below 4 GiB and the region above it, then 6 GiB for everything else.
   server up "$n" --fresh --virtax "$virtax" --mem $((2048 + region + 6144)) --files "$work/files" \
     --append "memmap=${region}M\$0x100000000 crashkernel=1G"
