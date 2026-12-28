@@ -16,7 +16,7 @@ Node 22.18 or newer, and Python 3 as `python3`.
 | `npm run build:sample` | the same build from the made-up rounds in `tests/rounds/sample/`. The page then says "Sample data. Not a run." in large letters |
 | `npm test` | all tests, the pages in Chromium. The page tests build three pages first: `dist/` from the sample, on which most tests run, `dist-recorded/` from the recorded rounds, which `recorded.spec.ts`, `corner.spec.ts`, `moving.spec.ts` and `kubernetes.spec.ts` look at, and `dist-folder/`, the same for a folder of the host, which `folder.spec.ts` and `ways.spec.ts` look at. `npm test -- tokens` runs one group |
 | `BROWSERS=all npm test` | the pages in Firefox and WebKit too. Install them with `npx playwright install firefox webkit`. On Windows WebKit has to run on a Linux, `playwright.config.ts` says how |
-| `npm run share` | draws `public/share.png` again, the picture that a chat shows beside a link to a page. It needs a build from the recorded rounds in `dist/`, or the name of another folder with one |
+| `npm run share` | draws `public/share.png` and `public/share-count.png` again, the pictures that a chat shows beside a link to a page. It needs a build from the recorded rounds in `dist/`, or the name of another folder with one |
 | `npm run tokens` | writes `src/styles/tokens.css` again after a change in `tokens/tokens.json` |
 
 ## Publishing
@@ -25,7 +25,7 @@ Node 22.18 or newer, and Python 3 as `python3`.
 It builds the site from the rounds of that commit and stops for sample data or the address of a computer.
 Then `tests/ci/served.py` asks the public address for each file that was built and compares the bytes.
 
-Each page names its title, its sentence and one picture for a link in a chat, at the address in `homepage` of `package.json`. The picture is the first page at the end of its run (`scripts/share.ts`). On the beam stands the count of the long series and not the caller's one. `tests/share.spec.ts` compares its words with the page and its numbers with `results/facts.json`.
+Each page names its title, its sentence and one picture for a link in a chat, at the address in `homepage` of `package.json`. The picture is the first page at the end of its run (`scripts/share.ts`). On the beam stands the count of the long series and not the caller's one. `count/` has a picture of its own, because it is about two virtual servers and not about a real one. `tests/share.spec.ts` compares its words with the page and its numbers with `results/facts.json`.
 
 ## Which rounds the page shows
 

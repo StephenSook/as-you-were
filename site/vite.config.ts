@@ -4,7 +4,7 @@ import { join, relative } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import { keptIn } from './scripts/build-run.ts'
 import { readComeback } from './scripts/rounds.ts'
-import { shareAlt, size } from './scripts/share.ts'
+import { countAlt, shareAlt, size } from './scripts/share.ts'
 import { isCounted, isLong, isRun, isSession, isWatched, type Series } from './src/data/run.ts'
 import { type Kernel, kernelsIn } from './src/data/kernels.ts'
 import { escape } from './src/data/link.ts'
@@ -134,7 +134,8 @@ function repositoryPictures(): Plugin {
   }
 }
 
-// What a chat shows beside a link to a page: its title, its sentence, and the picture of scripts/share.ts, which is the same for all.
+// What a chat shows beside a link to a page: its title, its sentence, and a picture of scripts/share.ts. The page that counts has one of its
+// own, because it is about virtual servers and the other picture about a real one.
 // Such a program follows no address that begins in the page, so each is whole.
 function shared(): Plugin {
   return {
@@ -147,17 +148,23 @@ function shared(): Plugin {
         // The page for an unknown address has no sentence, and nobody sends a link to it.
         if (!title || !description) return
         const first = builtSeries().find(isRun)!
+        const [picture, alt] = path === '/count/index.html' ? ['share-count.png', countAlt] : ['share.png', isLong(first) ? shareAlt(first) : headline(first)]
+        const long = path === '/index.html' ? `${title}: ${headline(first).replace(/^A /, 'a ')}` : title
         const said: [string, string, string][] = [
           ['property', 'og:type', 'website'],
           ['property', 'og:site_name', 'As You Were'],
           ['property', 'og:url', homepage + path.replace(/^\//, '').replace(/index\.html$/, '')],
-          ['property', 'og:title', path === '/index.html' ? `${title}: ${headline(first).replace(/^A /, 'a ')}` : title],
+          ['property', 'og:title', long],
           ['property', 'og:description', description],
-          ['property', 'og:image', `${homepage}share.png`],
+          ['property', 'og:image', homepage + picture],
           ['property', 'og:image:width', String(size.width)],
           ['property', 'og:image:height', String(size.height)],
-          ...(isLong(first) ? [['property', 'og:image:alt', shareAlt(first)] as [string, string, string]] : []),
+          ['property', 'og:image:alt', alt],
           ['name', 'twitter:card', 'summary_large_image'],
+          ['name', 'twitter:title', long],
+          ['name', 'twitter:description', description],
+          ['name', 'twitter:image', homepage + picture],
+          ['name', 'twitter:image:alt', alt],
         ]
         return said.map(([kind, name, content]) => ({ tag: 'meta', attrs: { [kind]: name, content }, injectTo: 'head' }))
       },

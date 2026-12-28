@@ -1,5 +1,7 @@
-// Draws public/share.png, the picture that a chat shows beside a link to the site: the first page at the end of its run, without what
-// belongs to a visitor's hand, and with the count of the long series in the place of the answers. "npm run share" after "npm run build".
+// Draws the pictures that a chat shows beside a link to the site. "npm run share" after "npm run build".
+//   public/share.png        the first page at the end of its run, without what belongs to a visitor's hand, and with the count of the long
+//                           series in the place of the answers. It speaks of a real server
+//   public/share-count.png  for the page that counts a test on two virtual servers. It says what the page is for, and nothing of how it went
 import { createServer } from 'node:http'
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
@@ -22,6 +24,9 @@ export const shareAlt = (run: Run & Long): string => {
   const [head, count, what] = shareWords(run)
   return `${head} A server lies on the ground with the words of its panic. A second one stands behind it, and the same memory carries the words: ${count} ${what}.`
 }
+
+export const countWords = ['Count a test on virtual servers', 'in your own browser']
+export const countAlt = `${countWords.join(' ')}. The drawing has two lines that run from a caller to two servers, and a crash at one of them.`
 
 // The words stand in the file too, so that a test sees an old picture.
 const KEY = 'Words'
@@ -54,6 +59,16 @@ const look = `
 .beam .front { display: grid !important; place-items: center; color: var(--frost); font: 700 25px/1 var(--type-text); }
 `
 
+const countLook = `
+.recount { max-width: none !important; padding: 0 !important; }
+.recount > :not(header, .top), .recount nav { display: none !important; }
+.recount .name { position: absolute; left: 72px; bottom: 64px; font-size: 40px !important; }
+.recount .name svg { width: 46px !important; margin-right: 14px !important; }
+.recount header { position: absolute; inset: 0; margin: 0 !important; }
+.recount h1 { position: absolute; left: 72px; top: 64px; font-size: 88px !important; line-height: 0.98 !important; white-space: pre; }
+.recount .wires { position: absolute; right: 60px; bottom: 48px; width: 640px !important; }
+`
+
 async function draw(dir: string): Promise<void> {
   const run = JSON.parse(readFileSync(join(dir, 'data', `${Object.keys(JSON.parse(readFileSync(join(site, 'rounds.json'), 'utf8')) as object)[0]!}.json`), 'utf8')) as Run & Long
   if (run.sample) throw new Error(`${dir} was built from sample data`)
@@ -68,8 +83,9 @@ async function draw(dir: string): Promise<void> {
   const { chromium } = await import('@playwright/test')
   const browser = await chromium.launch()
   try {
-    const page = await browser.newPage({ viewport: size })
-    await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}/#at=999999999`)
+    const page = await browser.newPage({ viewport: size, colorScheme: 'light' })
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`
+    await page.goto(`${base}#at=999999999`)
     await page.locator('.stage[data-played]').waitFor()
     await page.addStyleTag({ content: look })
     await page.evaluate(([, count, what]) => {
@@ -86,6 +102,12 @@ async function draw(dir: string): Promise<void> {
     await page.evaluate(() => document.fonts.ready)
     await page.waitForTimeout(500)
     writeFileSync(join(site, 'public', 'share.png'), noted(await page.screenshot(), words))
+
+    await page.goto(`${base}count/`)
+    await page.addStyleTag({ content: countLook })
+    await page.locator('h1').evaluate((h1, words) => (h1.textContent = words), countWords.join('\n'))
+    await page.evaluate(() => document.fonts.ready)
+    writeFileSync(join(site, 'public', 'share-count.png'), noted(await page.screenshot(), countWords))
   } finally {
     await browser.close()
     server.closeAllConnections()
@@ -95,5 +117,5 @@ async function draw(dir: string): Promise<void> {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   await draw(join(site, process.argv[2] ?? 'dist'))
-  console.log('public/share.png')
+  console.log('public/share.png, public/share-count.png')
 }
