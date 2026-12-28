@@ -278,10 +278,16 @@ Without a server, count [crashes of the rented one](tests/second-count/README.md
 python3 tests/second-count/count.py --table
 ```
 
+## How I built it
+
+I made all of my own work in this repository during the hackathon, which began on 21 December 2026. Its first commit is from 23 December. The rest is other people's work, used under its own license: virtax v0.1.19 by boxd in `virtax/`, which my changes build on; three fonts under the OFL-1.1 (Anybody, Instrument Sans and Martian Mono); and lines of virtax that some of my files quote. `REUSE.toml` names each one.
+
+I built this with AI coding agents working in parallel under my direction. Changes had to pass tests, many written to fail first, and the riskier ones also had a review by a second AI model. The main crash results, such as the 100 crashes of the real server, come from plans published before their runs. <!-- fact: rented-4-went-on-after-100 -->
+
 ## What is new
 
 A live move needs a working kernel. Going back to a saved point can undo work the machine already confirmed. As You Were keeps its memory in place and gives it a new monitor.
 
 The idea is older than this project: Otherworld (2010) restarted a crashed kernel and ReHype (2011) a crashed hypervisor, each keeping what ran on it. [Earlier work](docs/DESIGN.md#earlier-work) says what each did and what I added for virtax.
 
-My work since 23 December 2026 includes everything outside `virtax/` and my changes to the [virtax import](docs/VIRTAX-IMPORT.md). [Licences](LICENSE).
+My work since 23 December 2026 includes everything outside `virtax/` except the third-party work named in [How I built it](#how-i-built-it), and my changes to the [virtax import](docs/VIRTAX-IMPORT.md). [Licences](LICENSE).
