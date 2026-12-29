@@ -4,7 +4,7 @@ Three servers run one virtax cluster, with eight machines on two of them. A call
 
 With my build all machines went on, in each of six runs: three with the build 59704e324c85, and three before them with the build 00354d0e3820. With virtax alone none went on, in nine. The servers are virtual ones on one computer, and the crash is a panic of their Linux, not a loss of power.
 
-**How long the callers waited.** With the newer build of the two, 59704e324c85, which is the one before the release, the silences are about twice as long as in the runs before it. A silence is the longest time without an answer that a caller saw on its one connection, and the middle value is the mean of the two in the middle.
+**How long the callers waited.** With the newer build of the two, 59704e324c85, which is the one before the 100-round build, the silences are about twice as long as in the runs before it. A silence is the longest time without an answer that a caller saw on its one connection, and the middle value is the mean of the two in the middle.
 
 | | With 59704e324c85 | With 00354d0e3820, before it |
 | --- | --- | --- |
@@ -125,7 +125,7 @@ With virtax alone Linux writes the hang into its log and stands still. Nothing s
 
 The test switched that alarm on in both (`kernel.nmi_watchdog=1`), because Linux leaves it off in a virtual server. On the real server where I looked, with Ubuntu 24.04 and before my installer ran, it was on, and `kernel.hardlockup_panic` was 0. Such a server notices the hang, writes it down and stands still. My installer sets the second one to 1. <!-- not a result: settings that were read, not measured -->
 
-**Linux dies of a fault.** In the tests above I ordered the panic, or stopped the server from outside. In 28 more runs I planted a fault, and Linux died of it by itself. With my build the machines went on after a wrong write in the kernel, after memory that was used up and after a full stack. They did not after a triple fault, which restarts the computer without a word of Linux. The release also went on after an error of the processor, and it should not. [The table with virtax alone beside it](../results/planted-faults/README.md). <!-- not a result: the length of the list, the page has the numbers -->
+**Linux dies of a fault.** In the tests above I ordered the panic, or stopped the server from outside. In 28 more runs I planted a fault, and Linux died of it by itself. With my build the machines went on after a wrong write in the kernel, after memory that was used up and after a full stack. They did not after a triple fault, which restarts the computer without a word of Linux. The 100-round build also went on after an error of the processor, and it should not. [The table with virtax alone beside it](../results/planted-faults/README.md). <!-- not a result: the length of the list, the page has the numbers -->
 
 ## What a power cut leaves on the disks
 

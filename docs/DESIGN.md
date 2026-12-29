@@ -259,16 +259,16 @@ I brought the idea to virtax on Linux and KVM. Its module, monitor, storage serv
 ## What was tested
 
 [Tests and controls](TESTS.md) include a lost connection. My two judges, one in Python and one in Go, check ten conditions, including a request in progress and a kernel change. <!-- not a result: what the programs do -->
-Both judges reported success for the five counted virtual server crashes and for the crashes of the rented server, three with commit `59704e324`, three with `de53afe1b`, the release, and then [100 more](../results/rented-4/README.md) with the release. <!-- fact: vx-went-on-qemu-00354d0e-00354d0e, rented-2-went-on-metal-59704e32-59704e32, rented-3-went-on-metal-de53afe1-de53afe1, rented-4-went-on-metal-de53afe1-de53afe1 -->
+Both judges reported success for the five counted virtual server crashes and for the crashes of the rented server, three with commit `59704e324`, three with `de53afe1b`, the 100-round build, and then [100 more](../results/rented-4/README.md) with it. <!-- fact: vx-went-on-qemu-00354d0e-00354d0e, rented-2-went-on-metal-59704e32-59704e32, rented-3-went-on-metal-de53afe1-de53afe1, rented-4-went-on-metal-de53afe1-de53afe1 -->
 
-- **Rented server.** The installed service loaded the second Linux. With the release the machine resumed in 3 of 3 runs, and then in 100 of 100 under four loads, with a restart of the server before each. With `59704e324` it was 3 of 3. <!-- fact: rented-3-went-on-metal-de53afe1-de53afe1, rented-4-went-on-after-100, rented-2-went-on-metal-59704e32-59704e32 --> It resumed in 0 of 3 with virtax alone and 0 of 2 with a part missing. <!-- fact: rented-controls-2-went-on-metal-plain-59704e32, rented-controls-2-went-on-metal-59704e32-59704e32 -->
+- **Rented server.** The installed service loaded the second Linux. With the 100-round build the machine resumed in 3 of 3 runs, and then in 100 of 100 under four loads, with a restart of the server before each. With `59704e324` it was 3 of 3. <!-- fact: rented-3-went-on-metal-de53afe1-de53afe1, rented-4-went-on-after-100, rented-2-went-on-metal-59704e32-59704e32 --> It resumed in 0 of 3 with virtax alone and 0 of 2 with a part missing. <!-- fact: rented-controls-2-went-on-metal-plain-59704e32, rented-controls-2-went-on-metal-59704e32-59704e32 -->
 - **Virtual cluster.** Three servers panicked. A fourth held the shared pool. <!-- not a result: the set-up of the test -->
   With commit `59704e324`, 24 of 24 machines resumed. With an earlier build, 24 of 24 resumed. With virtax alone, 0 of 24 resumed. The runs of the earlier build and of virtax alone were on another computer. <!-- fact: three-59704e324-all-went-on, cluster-ours-went-on, cluster-plain-old-went-on -->
 
 <details>
 <summary>Other runs and what they leave open</summary>
 
-- On the rented server a machine resumed in 3 of 3 runs with an earlier build. <!-- fact: rented-1-went-on-metal-35828c8b-35828c8b --> With eight machines at a time, 32 of 32 resumed, and 8 of 8 with the release. <!-- fact: rented-traps-1-went-on, rented-traps-2-went-on -->
+- On the rented server a machine resumed in 3 of 3 runs with an earlier build. <!-- fact: rented-1-went-on-metal-35828c8b-35828c8b --> With eight machines at a time, 32 of 32 resumed, and 8 of 8 with the 100-round build. <!-- fact: rented-traps-1-went-on, rented-traps-2-went-on -->
 - The judged machine resumed after five virtual server panics (`results/vx/h-1` to `h-5`). <!-- fact: vx-went-on-qemu-00354d0e-00354d0e -->
   Each installation had one panic. A script loaded the second Linux. <!-- not a result: limits of those rounds -->
   These runs used an AMD EPYC 4345P with Linux 7.0.0-56-generic and at most 2 processors per machine. <!-- not a result: the setting of those rounds -->

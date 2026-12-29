@@ -10,8 +10,8 @@ I published the [plan](../results/rented-2/before.md) before I ordered any crash
 
 | What ran | Machine went on | What changed |
 | --- | --- | --- |
-| [The release, de53afe1b208](../results/rented-3/README.md) | 3 of 3 <!-- fact: rented-3-went-on-metal-de53afe1-de53afe1 --> | The caller kept its connection. Other seeds, one day later. |
-| [The release again, under four loads](../results/rented-4/README.md) | 100 of 100 <!-- fact: rented-4-went-on-after-100 --> | The caller kept its connection. I restarted the server before each panic. |
+| [The 100-round build, de53afe1b208](../results/rented-3/README.md) | 3 of 3 <!-- fact: rented-3-went-on-metal-de53afe1-de53afe1 --> | The caller kept its connection. Other seeds, one day later. |
+| [The 100-round build again, under four loads](../results/rented-4/README.md) | 100 of 100 <!-- fact: rented-4-went-on-after-100 --> | The caller kept its connection. I restarted the server before each panic. |
 | [As You Were, build 59704e324c85](../results/rented-2/README.md) | 3 of 3 <!-- fact: rented-2-went-on-metal-59704e32-59704e32 --> | The caller kept its connection. |
 | [virtax v0.1.19 alone](../results/rented-controls-2/README.md) | 0 of 3 <!-- fact: rented-controls-2-went-on-metal-plain-59704e32 --> | The machine started again from disk. The caller needed a new connection. |
 | [My build with a part missing](../results/rented-controls-2/README.md) | 0 of 2 <!-- fact: rented-controls-2-went-on-metal-59704e32-59704e32 --> | I left out the kept disk once and the record of the processors once. `raise status` warned me before both crashes. |
@@ -21,13 +21,13 @@ My script stopped the [initial control](../results/rented-controls-2/README.md) 
 
 The [front page](../README.md#on-a-real-server) counts the writes that were confirmed when the panic showed on the server's console. The [independent count](../tests/second-count/README.md) compares the final file length with the blocks expected for the whole round. The counts agree on which machines went on.
 
-On a machine beside the judged one, an old connection [kept answering for ten minutes](../results/rented-2/README.md) after the crash in all three runs. It did so again in [the three runs](../results/rented-3/README.md) with the release. I did not count that machine. <!-- not a result: old.txt of the rounds in results/rented-2 and results/rented-3 -->
+On a machine beside the judged one, an old connection [kept answering for ten minutes](../results/rented-2/README.md) after the crash in all three runs. It did so again in [the three runs](../results/rented-3/README.md) with the 100-round build. I did not count that machine. <!-- not a result: old.txt of the rounds in results/rented-2 and results/rented-3 -->
 
-### A hundred crashes with the release
+### A hundred crashes with the 100-round build
 
-The release then went through [100 more panics](../results/rented-4/README.md) of that server, under four loads: idle, network traffic, disk writes, and six more machines. [The plan](../results/rented-4/before.md) was public before the first one. The judged machine went on in 100 of 100. All 75,860 writes that it had confirmed when the panic showed on the server's console were on the disk. The caller heard nothing for 1,842 to 3,535 ms. <!-- fact: rented-4-went-on-after-100, rented-4-confirmed-before-on-disk-metal-de53afe1-de53afe1, rented-4-silent-after-100 -->
+That build then went through [100 more panics](../results/rented-4/README.md) of that server, under four loads: idle, network traffic, disk writes, and six more machines. [The plan](../results/rented-4/before.md) was public before the first one. The judged machine went on in 100 of 100. All 75,860 writes that it had confirmed when the panic showed on the server's console were on the disk. The caller heard nothing for 1,842 to 3,535 ms. <!-- fact: rented-4-went-on-after-100, rented-4-confirmed-before-on-disk-metal-de53afe1-de53afe1, rented-4-silent-after-100 -->
 
-If the 100 rounds are independent and each has the same chance, the true share for such crashes is at least 96.3%, <!-- fact: rented-4-least-after-100 --> with 95% confidence (Clopper-Pearson, two-sided). <!-- not a result: the level of that interval --> The rounds cannot show that they are: it was one server, crashed again and again, under four loads. The bound is about this server, this build, these loads and panics that are ordered like these. I restarted the server before each panic and made new, small machines, so nothing here was old. No control with virtax alone ran beside the release. The three above ran beside the build before it.
+If the 100 rounds are independent and each has the same chance, the true share for such crashes is at least 96.3%, <!-- fact: rented-4-least-after-100 --> with 95% confidence (Clopper-Pearson, two-sided). <!-- not a result: the level of that interval --> The rounds cannot show that they are: it was one server, crashed again and again, under four loads. The bound is about this server, this build, these loads and panics that are ordered like these. I restarted the server before each panic and made new, small machines, so nothing here was old. No control with virtax alone ran beside the 100-round build. The three above ran beside the build before it.
 
 My [third count](../results/rented-4/README.md#a-third-count-and-seven-rounds-that-it-does-not-decide) says `WENT ON` for 93 of these rounds and `NOT KNOWN` for 7. It says of none that the machine began anew. <!-- not a result: second-count.txt, a count beside the judges -->
 
@@ -57,7 +57,7 @@ I timed a CPUID exit and return [without a crash](../results/rented-cost-1/READM
 
 I crashed the server four times while the machines counted hardware breakpoints. [32 of 32 machines went on](../results/rented-traps-1/README.md). In the runs without a planted fault, 24 of 24 missed no breakpoint. <!-- fact: rented-traps-1-went-on, rented-traps-1-whole -->
 
-With the release I did this [once more](../results/rented-traps-2/README.md): 8 of 8 went on, and 8 of 8 missed no breakpoint. <!-- fact: rented-traps-2-went-on, rented-traps-2-whole -->
+With the 100-round build I did this [once more](../results/rented-traps-2/README.md): 8 of 8 went on, and 8 of 8 missed no breakpoint. <!-- fact: rented-traps-2-went-on, rented-traps-2-whole -->
 
 In the last of the four runs I left out four writes in one machine on purpose. The test found those four and nothing else. <!-- not a result: planted omissions in results/rented-traps-1 -->
 
@@ -103,7 +103,7 @@ In the lost round the machine went on. Its old connection gave its last answer 1
 
 In the rounds that passed, the latest answer I recorded was 20.8 s after the crash. A later loss would not have shown. [How long I watched](NUMBERS.md#the-crashes-with-my-build-on-computers-of-github). <!-- fact: ours-public-last-answer-longest -->
 
-[Tests on the release before I used it](../results/release-gates/README.md) and [the program that checks the figures](../tests/facts.py).
+[Tests on the 100-round build before I used it](../results/release-gates/README.md) and [the program that checks the figures](../tests/facts.py).
 
 ### Results on branches of their own
 
@@ -141,10 +141,10 @@ An uncounted machine on the rented server [answered for ten minutes](../results/
 
 | What was checked | On what | What that does not show |
 |---|---|---|
-| Memory module: finds its layers, regions and pages again | QEMU servers, no machine running on them: with the release 390 of 390 crashes, one at each step (`results/module/crash-steps-de53afe1b.txt`), and 56 of 56 cases (`results/module/crashes-de53afe1b.txt`); 1000 of 1000 at random moments with an older build (`results/module/crash-busy.txt`) | a running machine after the crash <!-- fact: module-crash-steps-release, module-crash-cases-release, module-crash-busy --> |
-| Monitor: a machine goes on | the five counted crashes, 5 of 5 (`results/vx`); 200 of 200 stops made each access once (`results/stops`), and 200 of 200 again on the build before the release (`results/stops-59704e324`) | a machine that sleeps at the crash <!-- fact: vx-went-on-qemu-00354d0e-00354d0e, counted-stops --> |
+| Memory module: finds its layers, regions and pages again | QEMU servers, no machine running on them: with the 100-round build 390 of 390 crashes, one at each step (`results/module/crash-steps-de53afe1b.txt`), and 56 of 56 cases (`results/module/crashes-de53afe1b.txt`); 1000 of 1000 at random moments with an older build (`results/module/crash-busy.txt`) | a running machine after the crash <!-- fact: module-crash-steps-release, module-crash-cases-release, module-crash-busy --> |
+| Monitor: a machine goes on | the five counted crashes, 5 of 5 (`results/vx`); 200 of 200 stops made each access once (`results/stops`), and 200 of 200 again on the build before the 100-round build (`results/stops-59704e324`) | a machine that sleeps at the crash <!-- fact: vx-went-on-qemu-00354d0e-00354d0e, counted-stops --> |
 | Storage: confirmed writes stay | the cluster runs, shared pool: 1,414 of 1,414 writes confirmed before the crash (`results/three-59704e324`) | lost power, a lying drive, a crash of the pool <!-- fact: three-59704e324-all-confirmed-before-on-disk --> |
-| Network: objects and connections are back | virtual servers: callers without a machine 3 of 3, objects 3 of 3 (`results/net`) | real network cards; that with the release every setting is as before at once <!-- fact: counted-callers, counted-network-objects --> |
+| Network: objects and connections are back | virtual servers: callers without a machine 3 of 3, objects 3 of 3 (`results/net`) | real network cards; that with the 100-round build every setting is as before at once <!-- fact: counted-callers, counted-network-objects --> |
 | Second Linux: starts at the crash and takes over | the five counted crashes, 5 of 5 (`results/vx`), and on a real server, loaded by the installed service, 3 of 3 (`results/rented-2`), 3 of 3 (`results/rented-3`) and 100 of 100 (`results/rented-4`), AMD processors | a processor by Intel; a server that was left alone from the installation to the crash <!-- fact: vx-went-on-qemu-00354d0e-00354d0e, rented-2-went-on-metal-59704e32-59704e32, rented-3-went-on-metal-de53afe1-de53afe1, rented-4-went-on-after-100 --> |
 | Worker: what came back is not started again | seen inside whole rounds (`results/vx`), and once each with four kinds of machines on virtual servers: virtax's worker started again three times, a crash after that, and a crash of a new server (`results/worker-restarts`, not counted) | how often it goes well when the worker was started again before; that on a real server <!-- not a result: what an uncounted round did --> |
 | A machine that was made larger while it ran keeps its size, its memory and its counts | three crashes of virtual servers, not counted, one of them 0.1 s after the order (`results/resized`) | how often; at which step of such a change; a machine that was made smaller <!-- not a result: three uncounted rounds --> |
@@ -152,7 +152,7 @@ An uncounted machine on the rented server [answered for ten minutes](../results/
 | Cluster: its servers crash at once | three virtual servers, 24 of 24 machines (`results/three-59704e324`) | real servers; the pool server crashing <!-- fact: three-59704e324-all-went-on --> |
 | Models: take-over by another server | searches inside small bounds (`models/results`) | that the code is right; that take-over is not in this tree |
 
-**Five of the module's 56 cases failed when they were first played with the release.** They load the module after a crash and asked whether it leaves the whole crash record as it was. Since 23 December the module takes two places of that record for the next crash when it starts, and what goes on with the machines has copied the record before that. The test now names those two places word by word, and every other word that changed is still an error. I checked it with two faults planted in the module: it named the right word both times. The release itself was not changed. `results/module/crashes-de53afe1b.txt` has the rounds that failed too. <!-- fact: module-crash-cases-release -->
+**Five of the module's 56 cases failed when they were first played with the 100-round build.** They load the module after a crash and asked whether it leaves the whole crash record as it was. Since 23 December the module takes two places of that record for the next crash when it starts, and what goes on with the machines has copied the record before that. The test now names those two places word by word, and every other word that changed is still an error. I checked it with two faults planted in the module: it named the right word both times. The build itself was not changed. `results/module/crashes-de53afe1b.txt` has the rounds that failed too. <!-- fact: module-crash-cases-release -->
 
 ## What must be zero
 
@@ -224,17 +224,17 @@ For lost blocks the tries count confirmed blocks. For a download the value count
 
 ## Faults I planted
 
-I also spoilt things on purpose, to see whether my own checks notice it: parts of the product, its programs, result files, and what a server tells its Linux. [PLANTED.md](PLANTED.md) has one table of them. It begins with the faults that a check missed. One of these is open in the release de53afe1b: after a hardware error that says that a processor's state is damaged, the machines go on, and they should not. With the build after it nothing goes on then ([`hardware-refusal`](../results/hardware-refusal/README.md)).
+I also spoilt things on purpose, to see whether my own checks notice it: parts of the product, its programs, result files, and what a server tells its Linux. [PLANTED.md](PLANTED.md) has one table of them. It begins with the faults that a check missed. One of these is open in the 100-round build, `de53afe1b208`: after a hardware error that says that a processor's state is damaged, the machines go on, and they should not. With the build after it nothing goes on then ([`hardware-refusal`](../results/hardware-refusal/README.md)).
 
 **A judge that had nothing to read must not say that all is well.** `tests/rounds/test_nothing.py` gives each program that judges or counts my rounds too little: no folder, an empty one, empty files, or a plan of which no round was played, 90 cases or more in all. When I wrote it on 26 December, one program called a disk good after a plan without a single step, and three ended without a complaint when they had been given no round. All four say it now. The plans of my published disk rounds have steps, so no result changed. <!-- not a result: what a test of my own programs does -->
 
 ## Tests I kept from virtax
 
-Of virtax's own 5,270 Rust tests, 5,225 stand unchanged in this tree. I changed 45 and removed none. In the release, `de53afe1b208`, 5,239 were unchanged and 31 changed. Count them in a clone with `python3 tests/ci/theirs.py`, for another build with its commit behind it. <!-- not a result: what tests/ci/theirs.py prints --> In the public CI run of that release 4,975 of the 5,270 ran on my build, and none failed. [`ran.txt`](../tests/ci/ran.txt) names the other 295, each with its reason, and [`ran.py`](../tests/ci/ran.py) made it from the logs of the 25 `suite` jobs. <!-- not a result: what tests/ci/ran.py read in the logs of that run -->
+Of virtax's own 5,270 Rust tests, 5,225 stand unchanged in this tree. I changed 45 and removed none. In the 100-round build, `de53afe1b208`, 5,239 were unchanged and 31 changed. Count them in a clone with `python3 tests/ci/theirs.py`, for another build with its commit behind it. <!-- not a result: what tests/ci/theirs.py prints --> In the public CI run of that build 4,975 of the 5,270 ran on my build, and none failed. [`ran.txt`](../tests/ci/ran.txt) names the other 295, each with its reason, and [`ran.py`](../tests/ci/ran.py) made it from the logs of the 25 `suite` jobs. <!-- not a result: what tests/ci/ran.py read in the logs of that run -->
 
-**Which 45 they are, and why.** `python3 tests/ci/theirs.py` names each one, and git has each difference between [the import](VIRTAX-IMPORT.md) and this tree. The 31 of the release are among them. I sorted them by reading the differences: <!-- not a result: read in the differences, held against what tests/ci/theirs.py prints -->
+**Which 45 they are, and why.** `python3 tests/ci/theirs.py` names each one, and git has each difference between [the import](VIRTAX-IMPORT.md) and this tree. The 31 of the 100-round build are among them. I sorted them by reading the differences: <!-- not a result: read in the differences, held against what tests/ci/theirs.py prints -->
 
-| Why the test changed | In this tree | In the release | Where |
+| Why the test changed | In this tree | In the 100-round build | Where |
 |---|---:|---:|---|
 | Something that the test calls has one more argument, field or name by my changes. What it asks for is the same, and one of them also wants the new field left out | 25 | 13 | 19 in `virtax/worker/bin/src`, 3 in `virtax/sdk/rust/tests/nodes.rs`, 2 in `virtax/client`, 1 in `virtax/worker/vmm/src` |
 | It asks for more than before, such as the line of a machine that did not come back, or the sizes of the module's new calls | 7 | 5 | 2 each in `virtax/cli/tests/machine.rs`, `virtax/worker/bin/src/work/tests/arrived.rs` and `virtax/worker/kernel/src/lib.rs`, 1 in `virtax/worker/network/src/tests.rs` |
@@ -253,10 +253,10 @@ If N rounds in a row go well, the true failure rate can still be as high as `1 -
 | the same with a busy processor, crashed at one of 15 places in KVM's own work for that processor | `results/processors`, `one-1` and `one-2` | 30 of 30, two at each place | 9.5%, for one place 78% <!-- fact: counted-places, counted-places-bound --> |
 | the same after a panic out of the server's timer interrupt, on the processor that runs the machine | `results/processors`, `interrupt` | 10 of 10 | 26% <!-- fact: counted-interrupt, counted-interrupt-bound --> |
 | a machine with two busy processors goes on, crashed while KVM takes the timer's interrupt, each processor of the test server on one of its own | `results/traps-below/after-a-crash` | 10 of 10 | 26% <!-- fact: counted-timer-taken, counted-timer-taken-bound --> |
-| every network object is there again, with a program from before the release: that one changes three settings of each card for a while | `results/net/network-1` and two more | 3 of 3 | 63% <!-- fact: counted-network-objects, counted-network-objects-bound --> |
+| every network object is there again, with a program from before the 100-round build: that one changes three settings of each card for a while | `results/net/network-1` and two more | 3 of 3 | 63% <!-- fact: counted-network-objects, counted-network-objects-bound --> |
 | callers' connections go on, without a machine | `results/net/callers-1` and two more | 3 of 3 | 63% <!-- fact: counted-callers, counted-callers-bound --> |
 | an access is made once although its monitor was stopped | `results/stops`, and again `results/stops-59704e324` | 200 of 200 each time, in ten cells of 20 | 1.5%, for one cell 14% <!-- fact: counted-stops, counted-stops-bound --> |
-| the module finds memory again after a crash at each of its steps | `results/module/crash-steps.txt`, and with the release `crash-steps-de53afe1b.txt` | 390 of 390 each time | not said: each step was tried once with each build <!-- fact: module-crash-steps, module-crash-steps-release --> |
+| the module finds memory again after a crash at each of its steps | `results/module/crash-steps.txt`, and with the 100-round build `crash-steps-de53afe1b.txt` | 390 of 390 each time | not said: each step was tried once with each build <!-- fact: module-crash-steps, module-crash-steps-release --> |
 | the same after a crash at a random moment, with 16 threads that write, with an older build | `results/module/crash-busy.txt` | 1000 of 1000 | 0.3% <!-- fact: module-crash-busy, module-crash-busy-bound --> |
 | my reading of a machine is virtax's own save, but for timers that fired in between | `results/state-4`, `results/state-1`, `results/state-2` | 330 of 330 | 0.9% <!-- fact: counted-state, counted-state-bound --> |
 | virtax v0.1.19 without my parts loses the machine (control) | `results/plain-0.1.19-1` and two more | 3 of 3 | 63% <!-- fact: counted-plain-0.1.19, counted-plain-0.1.19-bound --> |
