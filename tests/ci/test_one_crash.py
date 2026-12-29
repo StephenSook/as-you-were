@@ -108,6 +108,10 @@ class TheBuild(unittest.TestCase):
         for first, public in ((lab, short), (lab_before, before)):
             tree = git("rev-parse", f"{public}^{{tree}}").stdout.decode()[:12]
             self.assertIn(f"| `{first}` | `{public}` | same files, tree `{tree}` |", listed)
+        # The front page has a command that shows it, and what the command says.
+        asked, says = re.search(r"`git rev-parse ([0-9a-f]+)\^\{tree\}` says `([0-9a-f]{40})`", page).groups()
+        self.assertTrue(whole.startswith(asked))
+        self.assertEqual(git("rev-parse", f"{asked}^{{tree}}").stdout.decode().strip(), says)
 
 
 if __name__ == "__main__":

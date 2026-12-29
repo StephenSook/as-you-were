@@ -4,8 +4,8 @@ I made a rented virtax server's own Linux panic, the one under all its machines.
 
 | Build | What was crashed | Held | Lost, or did not pass | Longest silence of a caller |
 | --- | --- | --- | --- | --- |
-| **The one that I hand in**, [`fb0fea232ff3`](https://github.com/StephenSook/as-you-were/commit/fb0fea232ff3f43ffaa124975815978608cbe777) | A rented server, twice in a row under load, ten times | [10 of 10](results/rented-11/README.md) rounds of a trial, no counted series | None | 3,972 ms <!-- not a result: counted on its own page --> |
-| The same | That server, dying in five other ways, five times each | [23 of 25](results/rented-12/README.md) | 2 [**did not pass**](results/rented-12/README.md#what-was-not-held), both hangs: one of my three counters could not tell | 3,982 ms, and 61,962 ms with a hang <!-- not a result: counted on its own page --> |
+| **The one that I hand in**, [`fb0fea232ff3`](https://github.com/StephenSook/as-you-were/commit/fb0fea232ff3f43ffaa124975815978608cbe777) | A rented server, twice in a row under load, ten times | [10 of 10](results/rented-11/README.md) rounds. Its plan calls it a trial and no counted series, because it looks at the repair. The counted series of this build is the next row. In round 5 I logged in by hand once and only read, against the plan | None | 3,972 ms <!-- not a result: counted on its own page --> |
+| The same, its counted series | That server, dying in five other ways, five times each | [23 of 25](results/rented-12/README.md) | 2 [**did not pass**](results/rented-12/README.md#what-was-not-held), both hangs: one of my three counters could not tell | 3,982 ms, and 61,962 ms with a hang <!-- not a result: counted on its own page --> |
 | A first form of its repair | A virtual server whose drive's driver is built into the kernel, with a stuck interrupt planted | - | [**Lost**](results/left-interrupt/README.md) | For good |
 | The earlier build, [`4f9ad36f5f32`](https://github.com/StephenSook/as-you-were/commit/4f9ad36f5f3234b6e8500e0fad0476f4b300f45c) | That rented server, eight times in a row | [8 of 8](results/rented-8/README.md) | None | 3,392 ms <!-- fact: rented-8-row-held, rented-8-row-silent --> |
 | The same | It died in five other ways | [24 of 25](results/rented-10/README.md) | 1 not held: my own test broke it off | 3,923 ms, and 40,528 ms with a hang <!-- not a result: counted on its own page --> |
@@ -18,7 +18,9 @@ I made a rented virtax server's own Linux panic, the one under all its machines.
 
 Each machine on a rented server in this table had 512 MiB of memory. Under load there were two: one was asked, and one wrote 25 MiB a second to its disk. The machine with virtax's own tests had 7 GiB. <!-- not a result: settings of the tests, from their plans and programs -->
 
-**This tree is the build that I hand in:** `virtax/` and `raise/` are the files of that commit, but for 4 files of tests and examples. The result pages call the two by the ids that they had before I published them, `969a6ec05115` (public as `fb0fea232ff3`, the same tree) and `16489dd1d84f`, [with the same files](docs/COMMITS.md). Three things are new: it ends interrupts that a dead Linux left, goes on when an old timer gives no tick, and starts the ports of a network card in turn. <!-- not a result: git diff --name-only of the two, held by tests/ci/test_one_crash.py -->
+**Held:** the machine went on with its memory and its open connections, and my counting programs say so. **Counted series:** its plan says before the first crash how many there are and what counts. **Trial:** it has a plan too, and goes into no count. **Point:** virtax's word for a snapshot of a machine. Each build has two ids: a lab id, which the result pages use, and the public id of this repository.
+
+**This tree is the build that I hand in:** `virtax/` and `raise/` are the files of that commit, but for 4 files of tests and examples. The result pages call the two by the ids that they had before I published them, `969a6ec05115` (public as `fb0fea232ff3`, the same tree) and `16489dd1d84f`, [with the same files](docs/COMMITS.md). Look yourself: `git rev-parse fb0fea232^{tree}` says `92ec98fa6e149957a961c156c00c8f9c03e33a6b`, the tree that that page has for `969a6ec05115`. With the release comes `compared.txt`, which holds the programs built from the two ids against each other. Three things are new: it ends interrupts that a dead Linux left, goes on when an old timer gives no tick, and starts the ports of a network card in turn. <!-- not a result: git diff --name-only of the two, held by tests/ci/test_one_crash.py -->
 
 virtax can ["Move a running VM to another server; its IP addresses and open connections move with it."](https://virtax.dev/) That needs a Linux that works under the VM. My build keeps a running VM and its open connections when that Linux has crashed.
 
@@ -39,13 +41,11 @@ The picture is of [a build before those two](docs/EARLIER-BUILDS.md).
 
 **The first crash of its trial,** in ms from the NMI that stops the other processors ([its files](results/rented-11/README.md)): 904 the second kernel is up and virtax's worker knows of the machine, 1,218 the drives are there, 1,759 the network card, 1,789 the machine runs in its new monitor. The caller had its next answer 2,094 ms after the last one. <!-- not a result: one crash, held to its files by tests/rounds/test_readme.py -->
 
-**Five words on this page**
+**Three more words on this page**
 
 - **Second Linux:** the server's own kernel once more. It waits in memory set aside, and starts when the first one dies.
 - **`raise`:** my tool. It loads the second Linux and says whether the server is protected.
 - **`/keep`:** a file system in memory that a crash leaves alone, with the list of open disk writes.
-- **Point:** virtax's word for a snapshot of a machine.
-- **Held:** the machine went on with its memory and its open connections. My counting programs decide it.
 
 | Question | Where the answer is |
 | --- | --- |
@@ -67,8 +67,17 @@ The picture is of [a build before those two](docs/EARLIER-BUILDS.md).
 - **The caller waits.** In the trial callers waited 1.9 to 4.0 seconds. A processor that hangs costs more, because Linux's watchdog needs about half a minute to see it: [in five hangs](results/rented-12/README.md#what-a-client-felt) the longest wait was 37.5 to 62.0 seconds. A client with a shorter time limit gives up before. <!-- not a result: the shortest and the longest of 20 crashes and of 5, counted on their own pages -->
 - **A machine can run twice** just after `vx machine back --silent`, until its server hears from the cluster.
 - **Only AMD, and three kernel builds** of Ubuntu 24.04. Secure Boot, encrypted machines, crash dump tools and AVIC have to be off. virtax's installer switches AVIC on. What that costs I have not measured. <!-- not a result: what raise status asks for -->
-- **The memory for kept machines has a fixed size,** set at the installation, which takes a restart. When it is full, a machine that needs one more page stands still.
+- **The memory for kept machines has a fixed size,** set at the installation, which takes a restart. When it is full, a machine that needs one more page stands still, and [is shown as running](docs/LIMITS.md#what-to-know-first).
 - **It is virtax v0.1.19,** with [known faults of it](docs/LIMITS.md#faults-of-virtax-v0119-in-this-tree). Seven releases came after it, and most of their repairs are not here.
+
+**After a comeback, and on a larger server**
+
+- **For some seconds the server is not protected.** `raise status` said yes again 16.1 to 17.5 s after a crash [in the trial](results/rented-11/README.md#the-rounds), whose test asks for other things first, 9.0 to 10.2 s [in the five other ways](results/rented-12/README.md), and up to 32.9 s after a hang. [A second crash before that](docs/LIMITS.md#what-to-know-first) takes the machines. <!-- not a result: counted on their own pages -->
+- **Until its next restart [the server has less](docs/LIMITS.md#the-server-after-a-comeback):** one processor, when it crashed on another than the one it started with, up to 612.5 MiB of memory, and 64 requests at a time in each queue of a drive in place of 1,023. <!-- not a result: from the page of the trial, and from the limits -->
+- **Connections of `vx run`, `vx ssh` and `vx host` [end](docs/LIMITS.md#in-short-and-where-i-tested).**
+- **The fix for the unfinished interrupt [comes too late](docs/LIMITS.md#the-crash-and-the-second-linux)** where the driver of the server's drive is built into the kernel. Ubuntu has those of NVMe and SATA as modules.
+- **On real servers I ran one to nine small machines at a time.** [Dozens](docs/LIMITS.md#in-short-and-where-i-tested) were not tried there. <!-- not a result: how the tests were made -->
+- **A card can still write** where the dead Linux had told it to, until the second Linux takes the bus from it. [One that no IOMMU holds back](docs/LIMITS.md#cards-in-the-second-linux) can write to all memory.
 
 [Full limits](docs/LIMITS.md) include [when `raise status` wrongly says yes](docs/LIMITS.md#where-raise-status-says-yes-and-should-say-no).
 
@@ -112,13 +121,13 @@ virtax's engineers confirmed all ten. I've seen them only in tests. On this one 
 
 The plans were public before their runs. A series that fails or is broken off keeps its row.
 
-The table at the top has its result, and all of the earlier build. The new build was put to the setup in which that one was lost. Then it died in the same five other ways, by [a plan](results/rented-12/before.md) that was public before the first crash, and [23 of 25 held](results/rented-12/README.md). In the two hangs that did not, both machines and their connections went on, but one of my three counters could not tell. Each of the 25 was a first crash after a usual start, so they say nothing of the fix. <!-- not a result: counted on its own page --> [All plans and outcomes](docs/EARLIER-BUILDS.md#the-build-right-before-the-one-that-i-hand-in)
+The new build was put to the setup in which the earlier one was lost. Then it died in the five other ways, by [a plan](results/rented-12/before.md) that was public before the first crash. In the two hangs that are not held, both machines and their connections went on. Each of the 25 was a first crash after a usual start, so they say nothing of the fix. [All plans and outcomes](docs/EARLIER-BUILDS.md#the-build-right-before-the-one-that-i-hand-in)
 
 ## More tests
 
-**100 of 100 on another rented server.** With a build before both, `de53afe1b208`, it panicked [100 times](results/rented-4/README.md), freshly restarted each time. The machine went on every time, and all 75,860 writes that it had confirmed when the panic showed on the server's console were on its disk. <!-- fact: rented-4-went-on-after-100, rented-4-confirmed-before-on-disk-metal-de53afe1-de53afe1 --> My [third count](results/rented-4/README.md#a-third-count-and-seven-rounds-that-it-does-not-decide) of the same rounds says so of 93 and leaves 7 undecided. <!-- not a result: second-count.txt, a count beside those two programs -->
+An older build, `de53afe1b208`, on another rented server, with a restart before each crash: the machine went on after [100 of 100](results/rented-4/README.md), and all 75,860 writes that it had confirmed when the panic showed on the server's console were on its disk. <!-- fact: rented-4-went-on-after-100, rented-4-confirmed-before-on-disk-metal-de53afe1-de53afe1 --> My [third count](results/rented-4/README.md#a-third-count-and-seven-rounds-that-it-does-not-decide) of the same rounds says so of 93 and leaves 7 undecided. <!-- not a result: second-count.txt, a count beside those two programs -->
 
-**Kubernetes.** A server crashed under a small Kubernetes in two of its machines. In [3 of 3 rounds](results/k3s/README.md) its open sessions went on, and it saw no change of a node or a pod. <!-- fact: k3s-went-on-ours, k3s-kubernetes-saw-nothing-ours --> With virtax alone it was 0 of 3. <!-- fact: k3s-went-on-plain, k3s-kubernetes-saw-nothing-plain -->
+**Kubernetes,** on virtual servers and with that older build. A server crashed under a small Kubernetes in two of its machines. In [3 of 3 rounds](results/k3s/README.md) its open sessions went on, and it saw no change of a node or a pod. <!-- fact: k3s-went-on-ours, k3s-kubernetes-saw-nothing-ours --> With virtax alone it was 0 of 3. <!-- fact: k3s-went-on-plain, k3s-kubernetes-saw-nothing-plain -->
 
 [A database's COMMIT, a cluster, a row of a hundred](docs/MORE-TESTS.md) | [All tests](docs/TESTS.md) | [All pictures](docs/pictures/README.md) | [Claims with their evidence](CLAIMS.md)
 
@@ -146,13 +155,19 @@ git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./
 
 It needs x86-64 Linux with KVM, 9.4 GB of free memory and 11 GB of free disk. <!-- not a result: what ./try asks for, as docs/NUMBERS.md says --> Until my build is published, `./try` says so and runs only the half with virtax alone. [What it does](docs/NUMBERS.md#try-it) | [Install it on your server](docs/INSTALL.md)
 
-Without a server, count the eight crashes of the earlier build again, from their raw files, with Python 3.12. It takes about a second and ends with `HELD`: <!-- not a result: the time of one PC -->
+Without a server, count the crashes of the build that I hand in again, from their raw files, with Python 3.12. First the ten rounds of its trial. It takes about two seconds and ends with `HELD`: <!-- not a result: the time of one PC -->
 
 ```sh
-python3 tests/hundred/count.py results/rented-8/row
+python3 tests/hundred/rounds.py results/rented-11
 ```
 
-[Those of the 100-round build too, and a third count](docs/NUMBERS.md#count-the-crashes-again)
+Then its 25 crashes in five other ways. One of my three counters counts again, and the words of the two others are read from their files. 23 say `held`, and two say `not held`. <!-- not a result: what the command counts -->
+
+```sh
+python3 results/rented-12/counted.py
+```
+
+[Those of the earlier builds too, and a third count](docs/NUMBERS.md#count-the-crashes-again)
 
 ## How I built it
 

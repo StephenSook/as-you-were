@@ -112,21 +112,26 @@ def test_the_table_of_the_real_server_compares_the_same_two_times():
     assert old[0] == "Reset" and re.match(r"Kept, and silent for \[{:,}, {:,} and {:,} ms\]\(".format(*silences), old[1])
 
 
-def test_the_three_commands_that_count_say_which_crashes_they_count():
+def test_the_commands_that_count_say_which_crashes_they_count():
     commands = lambda text: dict((command, words) for words, command in re.findall(r"([^`]*(?:`[^`]+`[^`]*)*)\n```sh\n(python3 [^\n]+)\n```", text))
     front = commands((ROOT / "README.md").read_text(encoding="utf-8").split("## Try it")[1].split("\n## ")[0])
     section = (ROOT / "docs/NUMBERS.md").read_text(encoding="utf-8").split("## Count the crashes again")[1].split("\n## ")[0]
     told = commands(section)
-    handed = "python3 tests/hundred/count.py results/rented-8/row"
+    trial, ways = "python3 tests/hundred/rounds.py results/rented-11", "python3 results/rented-12/counted.py"
+    before = "python3 tests/hundred/count.py results/rented-8/row"
     hundred, eight = "python3 results/rented-4/count.py", "python3 tests/second-count/count.py --table"
-    assert list(told) == [handed, hundred, eight]
+    assert list(told) == [trial, ways, before, hundred, eight]
     ran = {command: subprocess.run([sys.executable, "-B", *command.split()[1:]], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
            for command in told}
-    assert [run.returncode for run in ran.values()] == [0, 0, 0]
-    # The command that counts the row of the real server says what came of it with its last word.
-    assert list(front) == [handed] and "the eight crashes of the earlier build" in front[handed] and "ends with `HELD`" in front[handed]
-    assert "its eight crashes in a row" in told[handed] and "ends with `HELD`" in told[handed]
-    assert ran[handed].stdout.split()[-1].strip(".") == "HELD"
+    assert [run.returncode for run in ran.values()] == [0] * 5
+    # The front page counts the build that is handed in, and each command ends or answers as the words before it say.
+    assert list(front) == [trial, ways] and "the build that I hand in" in front[trial] and "ends with `HELD`" in front[trial]
+    assert "the ten rounds of its trial" in told[trial] and ran[trial].stdout.splitlines()[-1] == "10 of 10 rounds: HELD"
+    rounds = [line for line in ran[ways].stdout.splitlines() if line.startswith("round ")]
+    lost = [line.split()[2] for line in rounds if " not held (" in line]
+    assert (len(rounds), len(lost)) == (25, 2) and "23 say `held`, and two say `not held`" in front[ways] and "23 lines say `held`" in told[ways]
+    assert "its eight crashes in a row" in told[before] and "ends with `HELD`" in told[before]
+    assert ran[before].stdout.split()[-1].strip(".") == "HELD"
     assert "\nafter 100: 100 of 100 went on, " in ran[hundred].stdout and "the 100 crashes of the rented server" in told[hundred]
     shown = re.findall(r"^\| `(.+?)` \| ", section, re.M)  # the table under the first one tells three lines that it prints
     assert len(shown) == 3 and set(shown) <= set(ran[hundred].stdout.splitlines())

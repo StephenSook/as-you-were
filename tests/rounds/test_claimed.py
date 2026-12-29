@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """What rows of CLAIMS.md say and no other test counts again: each is read here from the raw files."""
 import json
+import lzma
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 
@@ -139,6 +141,20 @@ def test_the_same_build_held_crashes_in_five_other_ways():
     assert front.count("[24 of 25](results/rented-10/README.md)") == 1 and "**HELD** in 24 of 25, not in one:" in page
 
 
+def test_a_round_of_the_trial_that_is_not_whole_is_not_counted_as_held(tmp_path):
+    """rounds.py asks count.py of each round. One round with a line taken out has to turn its last word."""
+    for name in ("round-1", "round-9"):
+        shutil.copytree(RESULTS / "rented-11" / name, tmp_path / name)
+    program = ROOT / "tests/hundred/rounds.py"
+    assert said(program, tmp_path).splitlines()[-1] == "2 of 2 rounds: HELD"
+    asks = tmp_path / "round-9/asks.txt.xz"
+    kept = lzma.decompress(asks.read_bytes()).splitlines(True)
+    asks.write_bytes(lzma.compress(b"".join(kept[:900] + kept[901:])))
+    words = said(program, tmp_path, code=1).splitlines()
+    assert words[-1] == "1 of 2 rounds: LOST" and words[0].startswith("round-1: HELD. ") and words[1].startswith("round-9: LOST. ")
+    assert "no folder round-<n>" in said(program, RESULTS / "rented-8", code=2)
+
+
 def test_the_build_that_i_hand_in_held_23_of_25_crashes_in_five_other_ways():
     """The two that are not held are hangs. Two counters call them held and the third does not know, and every page has to say 23."""
     folder = RESULTS / "rented-12"
@@ -148,7 +164,7 @@ def test_the_build_that_i_hand_in_held_23_of_25_crashes_in_five_other_ways():
     assert len(rounds) == 25 and sorted(lost) == ["lockup-2", "lockup-3"]
     assert all("HELD, THIS WAY; the third counter: NOT KNOWN" in line for line in lost.values())
     front, limits, tests = ((ROOT / name).read_text(encoding="utf-8") for name in ("README.md", "docs/LIMITS.md", "docs/TESTS.md"))
-    assert front.count("[23 of 25](results/rented-12/README.md)") == 1 and "[23 of 25 held](results/rented-12/README.md)" in front
+    assert front.count("[23 of 25](results/rented-12/README.md)") == 1
     assert "[23 of 25](../results/rented-12/README.md)" in limits and "23 of 25 crashes in five other ways" in tests
 
 

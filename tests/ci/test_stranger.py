@@ -230,12 +230,13 @@ Again, `./try check`.
 
     def test_the_real_pages(self):
         hundred, count, theirs = 'python3 results/rented-4/count.py', 'python3 tests/second-count/count.py --table', 'python3 tests/ci/theirs.py'
-        waits, handed = 'python3 tests/rounds/row_waits.py results/rented-7/row', 'python3 tests/hundred/count.py results/rented-8/row'
+        waits, before = 'python3 tests/rounds/row_waits.py results/rented-7/row', 'python3 tests/hundred/count.py results/rented-8/row'
+        trial, ways = 'python3 tests/hundred/rounds.py results/rented-11', 'python3 results/rented-12/counted.py'
         for options, typed in (((), [
-                ('README.md', stranger.START), ('README.md', handed), ('docs/NUMBERS.md', waits), ('docs/NUMBERS.md', './try plain'),
-                ('docs/NUMBERS.md', './try forget'), ('docs/NUMBERS.md', hundred), ('docs/NUMBERS.md', count),
+                ('README.md', stranger.START), ('README.md', trial), ('README.md', ways), ('docs/NUMBERS.md', waits), ('docs/NUMBERS.md', './try plain'),
+                ('docs/NUMBERS.md', './try forget'), ('docs/NUMBERS.md', before), ('docs/NUMBERS.md', hundred), ('docs/NUMBERS.md', count),
                 ('docs/TESTS.md', stranger.CHECK), ('docs/TESTS.md', theirs)]), (
-                ('--no-kvm',), [('docs/TESTS.md', stranger.CHECK), ('README.md', handed), ('docs/NUMBERS.md', waits), ('docs/NUMBERS.md', hundred),
+                ('--no-kvm',), [('docs/TESTS.md', stranger.CHECK), ('README.md', trial), ('README.md', ways), ('docs/NUMBERS.md', waits), ('docs/NUMBERS.md', before), ('docs/NUMBERS.md', hundred),
                                 ('docs/NUMBERS.md', count), ('docs/TESTS.md', theirs)])):
             code, said = self.real(*options)
             self.assertEqual(code, 0, said)

@@ -2,7 +2,7 @@
 5	README.md	| Build | What was crashed | Held | Lost, or did not pass | Longest silence of a caller |	one table with the same columns in every row took its place
 7	README.md	| [8 of 8](x) | None | 3,392 ms	the build is the earlier one now, and the table has other columns
 8	README.md	| 1,082 of 1,083 | [**Lost** after 12 h 41 min](x)	the build is the earlier one now, and the table has other columns
-9	README.md	**100 of 100 on another rented server.**	this build has its own paragraph instead of a row
+9	README.md	the machine went on after [100 of 100](x), and all 75,860 writes	that build is an older one now, and its row is no headline
 10	README.md	| virtax v0.1.19 alone | That rented server, once, three times | - | [**Lost** in 3 of 3](x)	the control beside the last two builds took its place
 43	README.md	| What was hard? | [The hard parts](x) |	the ways are a table of questions now
 45	README.md	- **The second Linux itself can fail, on a real server.**	the limits stand once on the page, and the build handed in is another one
@@ -28,4 +28,4 @@
 260	docs/MORE-TESTS.md	I published the [plan](x) before the first panic of [the comparison on the real server](x), and show all eight runs:	the place that it pointed to is on another page now
 277	README.md	[All costs](x)	the page of the numbers would have led to itself
 297	docs/LIMITS.md	Seven releases came after v0.1.19, and the newest is [v0.1.26](x) of 29 December.	virtax had one more release since
-310	docs/NUMBERS.md	First the build right before the one that I hand in and its eight crashes in a row, out of the raw files alone.	the build handed in is another one now
+310	docs/NUMBERS.md	Then the build right before it and its eight crashes in a row, out of the raw files alone.	the build that I hand in is counted first now

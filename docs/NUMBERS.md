@@ -215,7 +215,19 @@ In a fork, enable **Actions**, choose **try**, then **Run workflow**. It uses no
 
 ## Count the crashes again
 
-Without a server, count crashes again from their saved files, on any computer with Python 3.12. On my PC each of these three counts takes 3 seconds or less. First the build right before the one that I hand in and its eight crashes in a row, out of the raw files alone. It ends with `HELD`: <!-- not a result: times of one PC, and what the command counts -->
+Without a server, count crashes again from their saved files, on any computer with Python 3.12. On my PC each of these counts takes 5 seconds or less. First the build that I hand in, out of the raw files: the ten rounds of its trial, two crashes in each. It ends with `HELD`: <!-- not a result: times of one PC, and what the command counts -->
+
+```sh
+python3 tests/hundred/rounds.py results/rented-11
+```
+
+Then its 25 crashes in five other ways. It asks the second counter once more of the raw files and reads what the other two wrote down after each round. 23 lines say `held`, and two say `not held`: <!-- not a result: what the command counts -->
+
+```sh
+python3 results/rented-12/counted.py
+```
+
+Then the build right before it and its eight crashes in a row, out of the raw files alone. It ends with `HELD`: <!-- not a result: what the command counts -->
 
 ```sh
 python3 tests/hundred/count.py results/rented-8/row
