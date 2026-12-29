@@ -702,6 +702,8 @@ const elsewhere: Record<string, string> = {
   'dozens-1-went-on': '32 machines at once, and the page shows one',
   'dozens-2-went-on': '32 machines at once, and the page shows one',
   'dozens-plain-2-went-on': '32 machines at once, and the page shows one',
+  'left-interrupt-planted-went-on': 'two waiting interrupts were planted, and no round of them is on the page',
+  'left-interrupt-planted-without-went-on': 'two waiting interrupts were planted, and no round of them is on the page',
   'images-1-went-on': 'six other images, one crash each, and no round of them is on the page',
   'images-plain-1-went-on': 'six other images, one crash each, and no round of them is on the page',
   'plain-0.1.24-lost': 'the same crash with a later release of virtax, and the page has the one of v0.1.21',
