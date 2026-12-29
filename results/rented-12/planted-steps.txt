@@ -1,0 +1,33 @@
+# Jumps of the machine's clock that were planted in copies of published rounds, and the last line of both counters over each copy.
+# The copy is made by: planted-steps.py <round> <new folder> <line> <seconds> [<line of the asks>]. The third counter is count.py of the branch
+# wip/hundred-third-count, whose sum is in what.txt. The second reading is the same program with third-held-back.diff.txt.
+
+# Without a planted jump the third counter says NOT KNOWN of lockup-2 and lockup-3 already, so in those copies only the second reading shows
+# something: without one it says HELD through 1 of every round.
+
+FOUR PLANTED CLOCK JUMPS, all found by the second reading
+write-1 1123 5
+   third counter:  NOT KNOWN listens unexplained uptime jump
+   second reading: NOT KNOWN listens unexplained uptime jump
+lockup-2 1500 5
+   third counter:  NOT KNOWN listens unexplained uptime jump
+   second reading: NOT KNOWN listens unexplained uptime jump
+lockup-3 1300 -5
+   third counter:  LOST panic 1, listens uptime reversed, disk listens uptime reversed
+   second reading: LOST panic 1, listens uptime reversed, disk listens uptime reversed
+lockup-2 1100 40
+   third counter:  NOT KNOWN listens unexplained uptime jump
+   second reading: NOT KNOWN listens unexplained uptime jump
+
+THE BLIND PLACE OF THE SECOND READING: among late lines a jump that is not much longer than they were late
+lockup-2 960 20
+   third counter:  NOT KNOWN listens weak clock alignment, listens packet/line byte totals differ, listens unexplained uptime jump
+   second reading: NOT KNOWN listens weak clock alignment, listens packet/line byte totals differ
+lockup-2 960 30
+   third counter:  NOT KNOWN listens weak clock alignment, listens packet/line byte totals differ, listens unexplained uptime jump
+   second reading: NOT KNOWN listens weak clock alignment, listens packet/line byte totals differ, listens unexplained uptime jump
+
+THE SAME 20 SECONDS IN BOTH CONNECTIONS, as when the whole machine's clock jumps
+lockup-2 960 20 1146
+   third counter:  NOT KNOWN asks few matching byte ends, asks packet/line byte totals differ, asks unexplained uptime jump, listens weak clock alignment, listens packet/line byte totals differ, listens unexplained uptime jump
+   second reading: NOT KNOWN asks few matching byte ends, asks packet/line byte totals differ, asks unexplained uptime jump, listens weak clock alignment, listens packet/line byte totals differ
