@@ -27,9 +27,21 @@ Round 9, crash 2, on processor 0, at 05:22:59 UTC. All of this is in `round-9/`:
 - Both machines went on. The connections were silent for 3,899 and 1,930 ms, no line is missing and none came twice.
 - **Only the part for processor 0 had something to do.** On the other six processors that were looked at in five of the rounds, nothing was found.
 
-**What I do not know.** Before the repair 4 of 4 second crashes on processor 0 were lost. Since then "Stale ISR" stands in the log of 1 of 15, and that line is Linux' own and does not depend on the repair. If the stuck interrupt is that rare, it hardly explains four losses in a row. Something else may be different, and I have not found it.
+**When it can come, as far as these files show.** A second Linux often starts with one processor only, although the server has more. [`waited.py`](waited.py) looks at all 72 crashes of `rented-9`, `rented-9-trials`, `rented-10` and this folder after which a second Linux had to go on. [`waited.txt`](waited.txt) is what it says:
 
-There is one lead. After each of the ten second crashes here at least one interrupt had waited (`timer.txt`): IRQ1 alone in rounds 1, 2, 4 and 7, others in rounds 3, 5, 6, 8 and 10, and IRQ3 and IRQ1 together only in round 9.
+| The Linux that crashed, and on which processor | Crashes | With a log | IRQ1 had waited | IRQ3 too | One stayed |
+|---|---|---|---|---|---|
+| the usual Linux | 46 | 44 | 0 | 0 | 0 |
+| a second Linux with one processor, on processor 0 | 14 | 11 | **11** | 2 | 2 |
+| a second Linux with one processor, on another one | 2 | 2 | 0 | 0 | 0 |
+| a second Linux with seven processors, on processor 0 | 8 | 8 | 0 | 0 | 0 |
+| a second Linux with seven processors, on another one | 2 | 2 | 0 | 0 | 0 |
+
+So the stuck interrupt came only in one of these five kinds, and not once at a first crash after a usual start.
+
+**How often it comes.** Of the 14 crashes of that kind, 6 were without the whole repair, and 4 of those were lost. Only one of the four shows the stuck interrupt. The other three left no log. The other 8 were with the repair, and an interrupt was stuck at 1 of them. The repair ends such an interrupt and does not change how often one comes. If all four losses came from it, 4 of 6 and 1 of 8 should be the same share, and a difference as large comes by chance in about 1 of 16 cases. <!-- calculated: Fisher's exact test, one-sided, 189/3003 = 0.063 --> I found this kind of crash only afterwards, in the files. Whether something else is different too I do not know.
+
+An earlier form of this page said "4 of 4" and "1 of 15" here. That count had left out two held crashes of this kind and had seven of another kind in it.
 
 ## What the ports in turn cost
 
