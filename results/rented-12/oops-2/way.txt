@@ -1,0 +1,55 @@
+07:19:51.919 UTC, the order: taskset -c 5 insmod /root/ayw-die/die.ko way=oops
+[   94.442940] die: oops: on processor 5, in insmod (5151)
+[   94.442957] BUG: kernel NULL pointer dereference, address: 0000000000000008
+[   94.456706] #PF: supervisor write access in kernel mode
+[   94.462598] #PF: error_code(0x0002) - not-present page
+[   94.468395] PGD 0 P4D 0 
+[   94.471268] Oops: Oops: 0002 [#1] SMP NOPTI
+[   94.475995] CPU: 5 UID: 0 PID: 5151 Comm: insmod Kdump: loaded Tainted: G           OE       7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   94.490475] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[   94.496469] Hardware name: Supermicro AS -3015MR-H10TNR/H13SRE-F, BIOS 2.6.V1 04/02/2026
+[   94.505584] RIP: 0010:die_init+0x1d4/0xff0 [die]
+[   94.510800] Code: f6 31 ff 45 31 c0 c3 cc cc cc cc 48 c7 c6 a0 ba 38 86 48 8d bb d0 24 00 00 e8 b8 aa 4a c5 eb ba b8 fd ff ff ff e9 f4 fe ff ff <c7> 04 25 08 00 00 00 01 00 00 00 b8 fb ff ff ff e9 df fe ff ff be
+[   94.531915] RSP: 0018:ffffd51d83fe3b28 EFLAGS: 00010246
+[   94.537812] RAX: 0000000000000000 RBX: ffff8d8c20a76030 RCX: 0000000000000000
+[   94.545853] RDX: 0000000000000000 RSI: 0000000000000000 RDI: 0000000000000000
+[   94.553889] RBP: ffffd51d83fe3b48 R08: 0000000000000000 R09: 0000000000000000
+[   94.561932] R10: 0000000000000000 R11: 0000000000000000 R12: 0000000000000000
+[   94.569973] R13: 0000000000000000 R14: ffffd51d83fe3b58 R15: 0000000000000000
+[   94.578010] FS:  00007ec918d97080(0000) GS:ffff8d90f465a000(0000) knlGS:0000000000000000
+[   94.587127] CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+[   94.593603] CR2: 0000000000000008 CR3: 00000003e0a52000 CR4: 0000000000f50ef0
+[   94.601641] PKRU: 55555554
+[   94.604708] Call Trace:
+[   94.607481]  <TASK>
+[   94.609865]  ? __pfx_die_init+0x10/0x10 [die]
+[   94.614785]  do_one_initcall+0x5f/0x360
+[   94.619123]  do_init_module+0x97/0x2c0
+[   94.623363]  load_module+0x9f4/0xb20
+[   94.627408]  init_module_from_file+0x153/0x160
+[   94.632427]  idempotent_init_module+0x10f/0x300
+[   94.637541]  __x64_sys_finit_module+0x73/0xf0
+[   94.642460]  x64_sys_call+0x106d/0x26e0
+[   94.646790]  do_syscall_64+0xd9/0x5a0
+[   94.650935]  ? ext4_llseek+0xc0/0x120
+[   94.655078]  ? ksys_lseek+0x4f/0xd0
+[   94.659024]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   94.665501]  ? do_syscall_64+0x116/0x5a0
+[   94.669927]  ? irqentry_exit+0x9d/0x640
+[   94.674259]  ? exc_page_fault+0x92/0x1c0
+[   94.678689]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   94.684492] RIP: 0033:0x7ec91852716d
+[   94.688626] Code: ff c3 66 2e 0f 1f 84 00 00 00 00 00 90 f3 0f 1e fa 48 89 f8 48 89 f7 48 89 d6 48 89 ca 4d 89 c2 4d 89 c8 4c 8b 4c 24 08 0f 05 <48> 3d 01 f0 ff ff 73 01 c3 48 8b 0d 7b bc 0d 00 f7 d8 64 89 01 48
+[   94.709904] RSP: 002b:00007fffe3de8af8 EFLAGS: 00000246 ORIG_RAX: 0000000000000139
+[   94.718521] RAX: ffffffffffffffda RBX: 00005e71e8fb2740 RCX: 00007ec91852716d
+[   94.726649] RDX: 0000000000000000 RSI: 00005e71e8fb22a0 RDI: 0000000000000003
+[   94.734781] RBP: 00007fffe3de8bb0 R08: 0000000000000040 R09: 0000000000000000
+[   94.742898] R10: 00007ec918603b20 R11: 0000000000000246 R12: 00005e71e8fb22a0
+[   94.751029] R13: 0000000000000000 R14: 00005e71e8fb2720 R15: 00005e71e8fb22a0
+[   94.759156]  </TASK>
+[   94.761716] Modules linked in: die(OE+) vhost_net vhost vhost_iotlb tap dummy geneve ip6_udp_tunnel udp_tunnel nft_masq qrtr nft_chain_nat nf_nat veth cfg80211 8021q garp mrp stp llc ip6t_REJECT nf_reject_ipv6 xt_hl ip6t_rt ipt_REJECT nf_reject_ipv4 xt_LOG nf_log_syslog nft_limit xt_limit xt_addrtype xt_tcpudp tcp_bbr xt_conntrack sch_fq nf_conntrack nf_defrag_ipv6 nf_defrag_ipv4 nft_compat nf_tables binfmt_misc amdgpu intel_rapl_msr nls_iso8859_1 intel_rapl_common virtax_host(OE) amd_atl amd64_edac edac_mce_amd amdxcp drm_panel_backlight_quirks mlx5_core gpu_sched drm_buddy drm_ttm_helper mlxfw ttm psample kvm_amd drm_exec tls drm_suballoc_helper drm_display_helper pci_hyperv_intf cec kvm ixgbe spd5118 xfrm_algo rc_core i2c_piix4 ast irqbypass mdio joydev input_leds i2c_smbus rapl k10temp i2c_algo_bit mac_hid ccp dca dm_multipath msr nfnetlink dmi_sysfs ip_tables x_tables autofs4 btrfs libblake2b raid10 raid456 async_raid6_recov async_memcpy async_pq async_xor async_tx xor raid6_pq raid0 linear xhci_pci_renesas
+[   94.761759]  mpt3sas raid_class scsi_transport_sas bnxt_en raid1 ice libeth_xdp nvme gnss nvme_core hid_generic libeth libie usbhid video nvme_keyring nd_pmem libie_adminq hid ahci nvme_auth wmi nd_btt ghash_clmulni_intel dax_pmem hkdf libie_fwlog libahci aesni_intel [last unloaded: sp5100_tco]
+[   94.892073] CR2: 0000000000000008
+
+raise-first: the local APIC of processor 0 (xAPIC, version 0x81050010): no interrupt of the dead Linux was left in it
+[    0.000000] 

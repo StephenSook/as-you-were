@@ -1,0 +1,26 @@
+# The last line of the third counter as the plan has it, and of the same program with third-held-back.diff.txt, over the raw files of each round
+write-1   HELD through 1                                          | HELD through 1
+write-2   HELD through 1                                          | HELD through 1
+vcpu-1    HELD through 1                                          | HELD through 1
+oops-1    HELD through 1                                          | HELD through 1
+vcpu-2    HELD through 1                                          | HELD through 1
+write-3   HELD through 1                                          | HELD through 1
+vcpu-3    HELD through 1                                          | HELD through 1
+lockup-1  HELD through 1                                          | HELD through 1
+write-4   HELD through 1                                          | HELD through 1
+oops-2    HELD through 1                                          | HELD through 1
+irq-1     HELD through 1                                          | HELD through 1
+oops-3    HELD through 1                                          | HELD through 1
+lockup-2  NOT KNOWN listens unexplained uptime jump               | HELD through 1
+lockup-3  NOT KNOWN listens unexplained uptime jump               | HELD through 1
+irq-2     HELD through 1                                          | HELD through 1
+irq-3     HELD through 1                                          | HELD through 1
+oops-4    HELD through 1                                          | HELD through 1
+vcpu-4    HELD through 1                                          | HELD through 1
+lockup-4  HELD through 1                                          | HELD through 1
+write-5   HELD through 1                                          | HELD through 1
+irq-4     HELD through 1                                          | HELD through 1
+vcpu-5    HELD through 1                                          | HELD through 1
+irq-5     HELD through 1                                          | HELD through 1
+lockup-5  HELD through 1                                          | HELD through 1
+oops-5    HELD through 1                                          | HELD through 1
