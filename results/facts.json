@@ -12410,6 +12410,106 @@
     "value": 5,
     "worst": null
   },
+  "rented-8-control-lost": {
+    "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38",
+    "n": 3,
+    "run": "python3 results/rented-8/counted.py",
+    "source_line": "results/rented-8/counted.txt:10",
+    "source_sha256": "56b7bc9e5754bda95fafc66e301c575f32d021d27613e68de82fd7d3f4654feb",
+    "unit": "of the three (machine, both connections) that were lost with the second crash of the control",
+    "value": 3,
+    "worst": null
+  },
+  "rented-8-row-away": {
+    "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38",
+    "n": 8,
+    "run": "python3 results/rented-8/counted.py",
+    "source_line": "results/rented-8/counted.txt:8",
+    "source_sha256": "56b7bc9e5754bda95fafc66e301c575f32d021d27613e68de82fd7d3f4654feb",
+    "unit": "MiB of the server's memory that stayed away after the last crash, worst: after the first",
+    "value": 612,
+    "worst": 548
+  },
+  "rented-8-row-graphics-off": {
+    "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38",
+    "n": 7,
+    "run": "python3 results/rented-8/counted.py",
+    "source_line": "results/rented-8/counted.txt:6",
+    "source_sha256": "56b7bc9e5754bda95fafc66e301c575f32d021d27613e68de82fd7d3f4654feb",
+    "unit": "second Linuxes from the second crash on in which the graphics unit was off the bus, without a driver, and the driver wrote no line about it",
+    "value": 7,
+    "worst": null
+  },
+  "rented-8-row-held": {
+    "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38",
+    "n": 8,
+    "run": "python3 results/rented-8/counted.py",
+    "source_line": "results/rented-8/counted.txt:1",
+    "source_sha256": "56b7bc9e5754bda95fafc66e301c575f32d021d27613e68de82fd7d3f4654feb",
+    "unit": "crashes of a real server in a row, with no restart in between, after which the machine and both connections went on",
+    "value": 8,
+    "worst": null
+  },
+  "rented-8-row-lines": {
+    "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38",
+    "n": 2,
+    "run": "python3 results/rented-8/counted.py",
+    "source_line": "results/rented-8/counted.txt:5",
+    "source_sha256": "56b7bc9e5754bda95fafc66e301c575f32d021d27613e68de82fd7d3f4654feb",
+    "unit": "lines of the machine over both connections, none missing and none twice",
+    "value": 103817,
+    "worst": null
+  },
+  "rented-8-row-looks": {
+    "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38",
+    "n": 8,
+    "run": "python3 results/rented-8/counted.py",
+    "source_line": "results/rented-8/counted.txt:4",
+    "source_sha256": "56b7bc9e5754bda95fafc66e301c575f32d021d27613e68de82fd7d3f4654feb",
+    "unit": "looks at 8192 MiB of the second Linux's memory, worst: the wrong pieces in all of them",
+    "value": 368,
+    "worst": 0
+  },
+  "rented-8-row-processors": {
+    "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38",
+    "n": 8,
+    "run": "python3 results/rented-8/counted.py",
+    "source_line": "results/rented-8/counted.txt:9",
+    "source_sha256": "56b7bc9e5754bda95fafc66e301c575f32d021d27613e68de82fd7d3f4654feb",
+    "unit": "processors that ran after the crashes, the fewest, of the 12 of the server",
+    "value": 11,
+    "worst": null
+  },
+  "rented-8-row-protected": {
+    "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38",
+    "n": 8,
+    "run": "python3 results/rented-8/counted.py",
+    "source_line": "results/rented-8/counted.txt:2",
+    "source_sha256": "56b7bc9e5754bda95fafc66e301c575f32d021d27613e68de82fd7d3f4654feb",
+    "unit": "s from the panic until raise status said yes again, the longest, worst: the shortest",
+    "value": 8.6,
+    "worst": 7.0
+  },
+  "rented-8-row-silent": {
+    "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38",
+    "n": 16,
+    "run": "python3 results/rented-8/counted.py",
+    "source_line": "results/rented-8/counted.txt:3",
+    "source_sha256": "56b7bc9e5754bda95fafc66e301c575f32d021d27613e68de82fd7d3f4654feb",
+    "unit": "ms that one of the two callers heard nothing, the longest, worst: the shortest",
+    "value": 3392,
+    "worst": 1724
+  },
+  "rented-8-row-usb-alive": {
+    "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38",
+    "n": 7,
+    "run": "python3 results/rented-8/counted.py",
+    "source_line": "results/rented-8/counted.txt:7",
+    "source_sha256": "56b7bc9e5754bda95fafc66e301c575f32d021d27613e68de82fd7d3f4654feb",
+    "unit": "second Linuxes from the second crash on in which the USB controller did not die",
+    "value": 7,
+    "worst": null
+  },
   "rented-commit-1-sent-after-order-s": {
     "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
     "n": 1,
