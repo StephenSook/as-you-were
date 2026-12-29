@@ -29,7 +29,7 @@ The programs of the round are those of `results/rented-13`, unchanged. [`frozen.
 | **NOT HELD** | The crash was ordered, no loss was seen, and something of HELD is missing. So also when a counter does not know, or when one of my programs broke. |
 | **NOT BEGUN** | The round broke off before its crash was ordered. |
 
-These rules are those of `results/rented-13`, with one crash in a round and not two. Each row also has the longest time that any of the three connections waited for an answer. When a connection never spoke again, that is the time until its end was noticed.
+These rules are those of `results/rented-13`, with one crash in a round and not two. For each round `now.json` also has the longest time that any of the three connections waited for an answer. When a connection never spoke again, that is the time until its end was noticed.
 
 The page itself says one of these:
 
@@ -49,7 +49,7 @@ The page itself says one of these:
   - a port of a machine was open to others, or it is not known whether it was. A round that took too long and had to be ended counts here too
   - one of my programs broke off in a round
 
-After a stop no crash is ordered any more, and the page says why. Then the schedule's rows after it stay without a result. After a single loss the files are saved, the server gets a usual start, and the next crash comes at its time. A round that was missed is not made up for, and no round is played twice.
+After a stop no crash is ordered any more, and `now.json` says why. The rows of the schedule after it stay without a result. After a single loss the files are saved, the server gets a usual start, and the next crash comes at its time. A round that was missed is not made up for, and no round is played twice.
 
 **A loss stays where it is.** The program that sends the file refuses one in which a round that was public is missing or has another word.
 
