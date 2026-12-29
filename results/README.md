@@ -13,6 +13,8 @@ Which of these ran on a real server and which on virtual ones stands in [`WHERE.
 
 ## The 100-round build, de53afe1b208
 
+Pages in the folders that were written before it had this name call it "the release".
+
 | Folder | What it shows | Counts |
 | --- | --- | --- |
 | [`rented-3`](rented-3/) | The Linux of the rented real server panics: the machine went on in 3 of 3 crashes. `longest-wait.txt` says how long two callers waited, and `first-3` is one more round that is not counted | counted |

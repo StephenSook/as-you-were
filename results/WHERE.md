@@ -23,8 +23,8 @@ The last column gives exact text to find in each linked file.
 | [`metal`](metal/) | The tests crashed the kernels of two rented servers. | [README.md](metal/README.md) | `two rented servers` |
 | [`rented-1`](rented-1/) | The rented server itself crashed three times. | [README.md](rented-1/README.md)<br>[meta.json](rented-1/r-1/judged/1-live/meta.json) | `crashes of a rented server`<br>`"rig":"metal"` |
 | [`rented-2`](rented-2/) | The rented server crashed with two more machines on it. | [README.md](rented-2/README.md)<br>[meta.json](rented-2/b-1/judged/1-live/meta.json) | `crashes of the rented server`<br>`"rig":"metal"` |
-| [`rented-3`](rented-3/) | The release ran through crashes of the rented server. | [README.md](rented-3/README.md)<br>[meta.json](rented-3/e-1/judged/1-live/meta.json) | `crashes of the rented server`<br>`"rig":"metal"` |
-| [`rented-4`](rented-4/) | The release ran through 100 crashes of the rented server. | [README.md](rented-4/README.md)<br>[meta.json](rented-4/h-001/judged/1-live/meta.json) | `crashes of the rented server`<br>`"rig":"metal"` |
+| [`rented-3`](rented-3/) | The 100-round build ran through crashes of the rented server. | [README.md](rented-3/README.md)<br>[meta.json](rented-3/e-1/judged/1-live/meta.json) | `crashes of the rented server`<br>`"rig":"metal"` |
+| [`rented-4`](rented-4/) | The 100-round build ran through 100 crashes of the rented server. | [README.md](rented-4/README.md)<br>[meta.json](rented-4/h-001/judged/1-live/meta.json) | `crashes of the rented server`<br>`"rig":"metal"` |
 | [`rented-5`](rented-5/) | A later build ran through ten crashes of the rented server. | [README.md](rented-5/README.md)<br>[meta.json](rented-5/n-01/judged/1-live/meta.json) | `crashes of the same rented server`<br>`"rig":"metal"` |
 | [`rented-6`](rented-6/) | The rented server crashed twice with no restart in between. | [README.md](rented-6/README.md) | `Two crashes of a rented server in a row` |
 | [`rented-7`](rented-7/) | The rented server crashed six times in a row, and twice more in the control. | [README.md](rented-7/README.md) | `Six crashes of a rented server in a row` |
@@ -36,7 +36,7 @@ The last column gives exact text to find in each linked file.
 | [`rented-cost-1`](rented-cost-1/) | The measurements used the same server as the rented crash tests. | [before.md](rented-cost-1/before.md)<br>[README.md](rented-cost-1/README.md) | `server-a`<br>`Nothing crashes here` |
 | [`rented-cost-2`](rented-cost-2/) | The measurements used the same server as the 100 crashes. | [before.md](rented-cost-2/before.md)<br>[README.md](rented-cost-2/README.md) | `the server of `<br>`Nothing crashes here` |
 | [`rented-traps-1`](rented-traps-1/) | Eight machines shared the rented server through four crashes. | [README.md](rented-traps-1/README.md) | `crashes of the rented server` |
-| [`rented-traps-2`](rented-traps-2/) | The rented server crashed with eight machines on the release. | [README.md](rented-traps-2/README.md) | `crash of the rented server` |
+| [`rented-traps-2`](rented-traps-2/) | The rented server crashed with eight machines on the 100-round build. | [README.md](rented-traps-2/README.md) | `crash of the rented server` |
 
 ## Virtual servers on GitHub's computers
 

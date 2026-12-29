@@ -234,6 +234,6 @@ Two places decide it, and they are opposite for the two kinds of write. How ofte
 |  | OUT of seven bytes by one instruction | 20 stops: 1 | 3 stops: 1 | 3 stops: 2 |
 |  | IN of a byte from the serial port | 20 stops: 1 | 3 stops: 0 | 3 stops: 0 |
 
-Each cell is counted from one line for each stop in `results/stops/stops.txt`. `tests/rounds/stops.sh 20` makes the stops again, and `tests/rounds/stops.sh table results/stops` makes this table. They were made again on the build 59704e324c85, whose `virtax/` is that of the release byte for byte, with the same count in every cell (`results/stops-59704e324`).
+Each cell is counted from one line for each stop in `results/stops/stops.txt`. `tests/rounds/stops.sh 20` makes the stops again, and `tests/rounds/stops.sh table results/stops` makes this table. They were made again on the build 59704e324c85, whose `virtax/` is that of the 100-round build byte for byte, with the same count in every cell (`results/stops-59704e324`).
 
 So the monitor's mark and numbers say whether the effect has happened, and only the saved registers with `open` say whether the processor has moved on. Neither is enough alone.
