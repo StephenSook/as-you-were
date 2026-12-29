@@ -46,7 +46,10 @@ export function chartSvg(round: Run | Control, beside: Run): string {
     `<rect class="silence" x="${at(x(since))}" y="${plot.top}" width="${at(x(until) - x(since))}" height="${plot.bottom - plot.top}"/>
 <text class="note" x="${at((x(since) + x(until)) / 2)}" y="${plot.top - 12}" text-anchor="middle">${words}</text>`
   const end = (row: typeof first): string => `<circle class="end" cx="${at(x(row.t))}" cy="${at(y(row.count))}" r="5"/>`
-  const before = (row: typeof first): string => `${end(row)}<text class="value" x="${at(x(row.t) - 12)}" y="${at(y(row.count) - 12)}" text-anchor="end">${shown(row.count)}</text>`
+  // The count stands before the line of the panic where that line would run through it.
+  const clear = (row: typeof first): number =>
+    Math.min(x(row.t) - 12, ...(y(row.count) - 12 > plot.top ? panics.map((e) => x(e.t_ms)).filter((line) => line < x(row.t) && line > x(row.t) - 50).map((line) => line - 7) : []))
+  const before = (row: typeof first): string => `${end(row)}<text class="value" x="${at(clear(row))}" y="${at(y(row.count) - 12)}" text-anchor="end">${shown(row.count)}</text>`
   const drawn = control
     ? [`${shade(last.t, to, 'no answer any more')}${before(last)}`]
     // Only the silence of the crash has its words. One that begins where it ends has its length alone, and any other is seen, and is
@@ -73,7 +76,7 @@ ${high === own.high ? `<text class="tick" x="${plot.left - 12}" y="${at(y(high) 
 ${ticks.map((t) => `<text class="tick${marks.includes(t) ? '' : ' edge'}" x="${at(x(t))}" y="${plot.bottom + 26}" text-anchor="${t === last.t ? 'end' : 'middle'}">${shown(t)} ms</text>`).join('\n')}
 ${drawn.join('\n')}
 ${panics.map((e) => `<line class="panic" x1="${at(x(e.t_ms))}" x2="${at(x(e.t_ms))}" y1="${plot.top}" y2="${plot.bottom}"><title>Server ${e.server}: ${called} at ${shown(e.t_ms)} ms</title></line>`).join('\n')}
-<text class="note word" x="${at(x(panics[0]!.t_ms) - 8)}" y="${risen ? plot.bottom - 12 : plot.top + 16}" text-anchor="end">${word}</text>
+<text class="note word"${risen ? ' data-low' : ''} x="${at(x(panics[0]!.t_ms) - 8)}" y="${risen ? plot.bottom - 12 : plot.top + 16}" text-anchor="end">${word}</text>
 <path class="count" d="${d}"/>
 <g class="probe" hidden><line y1="${plot.top}" y2="${plot.bottom}"/><circle r="5"/></g>
 </svg>`

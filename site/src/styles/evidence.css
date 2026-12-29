@@ -198,6 +198,7 @@
 .evidence thead th {
   border-bottom-color: var(--ink);
   font: var(--type-label) var(--type-text);
+  text-wrap: balance;
 }
 
 .evidence tbody th {
@@ -236,6 +237,11 @@
 
 .evidence tr.control :is(th, td) {
   padding-top: 0;
+}
+
+/* A row with no virtax alone under it ends there. */
+.evidence .counts tr:not(.control, :has(.build)):has(+ tr:not(.control)) :is(th, td) {
+  border-bottom: 1px solid var(--fog);
 }
 
 .evidence tr.control th {
@@ -658,7 +664,7 @@
   }
 
   .chart .next,
-  .chart .word {
+  .chart .word:not([data-low]) {
     transform: translateY(14px);
   }
 
