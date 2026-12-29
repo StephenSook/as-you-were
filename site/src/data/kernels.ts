@@ -21,5 +21,12 @@ export function kernelsIn(source: string): Kernel[] {
 // The one sentence on it for all pages. `name` can make a link of the build.
 export function kernelLimit<K extends Kernel>(kernels: K[], name: (one: K) => string = ({ release }) => release): string {
   const each = kernels.map((one) => `${name(one)} of Ubuntu ${one.ubuntu}`).join(', ')
-  return `So far machines are protected on ${kernels.length === 1 ? 'one kernel build' : `${kernels.length} kernel builds`} only${kernels.length === 1 ? ',' : ':'} ${each}.`
+  return `So far machines are protected on ${buildsOf(kernels)} only${kernels.length === 1 ? ',' : ':'} ${each}.`
 }
+
+const buildsOf = ({ length }: Kernel[]): string =>
+  length === 1 ? 'one kernel build' : `${['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][length] ?? length} kernel builds`
+
+// Beside the button of the first page there is room for one name. Of several it says how many, and its link leads to the names.
+export const kernelShort = (kernels: Kernel[]): string =>
+  kernels.length === 1 ? kernelLimit(kernels) : `So far machines are protected on ${buildsOf(kernels)} only.`

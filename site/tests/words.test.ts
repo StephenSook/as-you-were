@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { Counted, Long, Run } from '../src/data/run.ts'
 import { plainHtml } from '../src/evidence/page.ts'
-import { kernelsIn } from '../src/data/kernels.ts'
+import { kernelLimit, kernelsIn } from '../src/data/kernels.ts'
 import { alone, alsoHtml, crashOf, headline, hundredHtml, intro, kernelHtml, kernelNote, label, labelHtml, otherHtml, outcome, pressHtml, says, waits, whose, wordOf } from '../src/stage/render.ts'
 
 const run = (parts: Partial<Run>): Run => ({
@@ -65,7 +65,10 @@ test('on which builds of the kernel machines are protected is read in the source
   const said = (...releases: string[]): string => kernelHtml(releases.map((release, line) => ({ release, ubuntu: '24.04', line }))).replace(/<[^>]*>/g, '')
   const always = 'No custom kernel: the server keeps its Ubuntu kernel, and the second Linux starts from that same kernel file. '
   expect(said('7.0.0-56-generic')).toBe(`${always}So far machines are protected on one kernel build only, 7.0.0-56-generic of Ubuntu 24.04.`)
-  expect(said('7.0.0-56-generic', '6.8.0-90-generic')).toBe(`${always}So far machines are protected on 2 kernel builds only: 7.0.0-56-generic of Ubuntu 24.04, 6.8.0-90-generic of Ubuntu 24.04.`)
+  // The first page has room for one name. Of several it says how many, and the page behind the link names each.
+  const two = ['7.0.0-56-generic', '6.8.0-90-generic'].map((release, line) => ({ release, ubuntu: '24.04', line }))
+  expect(said(...two.map(({ release }) => release))).toBe(`${always}So far machines are protected on two kernel builds only.`)
+  expect(kernelLimit(two)).toBe('So far machines are protected on two kernel builds only: 7.0.0-56-generic of Ubuntu 24.04, 6.8.0-90-generic of Ubuntu 24.04.')
   for (const html of [kernelHtml(now), kernelNote]) expect(html).toContain('<a href="evidence/#limits">')
   // The one line of a small screen begins as the wide one does.
   expect(always).toContain(kernelNote.replace(/<[^>]*>/g, '').slice(0, -1))
