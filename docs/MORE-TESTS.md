@@ -43,6 +43,8 @@ With a later build, [one more such crash](../results/rented-traps-2/README.md): 
 
 The first row is from the rented server, the other two from virtual ones, the points with v0.1.21. There the synced lines that the new machine lacked were still on the first one's disk. <!-- not a result: where each row is from -->
 
+A third round with my build [broke off](../results/points/README.md) before its crash, so it is in no number.
+
 ## How it was tested
 
 I published the [plan](../results/rented-2/before.md) before the first panic of [the comparison on the real server](EARLIER-BUILDS.md#on-a-real-server), and show all eight runs: three with my build, three with virtax alone, and two with a part of mine left out. One control was [started twice](../results/rented-controls-2/README.md), because my own script stopped its first start before the order to crash. Two counting programs of mine, one in Python and one in Go, agreed on which machines resumed.
