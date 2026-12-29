@@ -1,7 +1,7 @@
 // Loads the recording and counts it beside the page, so that the page goes on drawing. The first count keeps the texts, and
 // each later one counts them again with one line changed or as they are. Nothing is loaded twice.
 import { count, type Edit, type Progress, type Recording, type Result, type Side } from './counter.ts'
-import known from './recording.json'
+import known from './recording.json' with { type: 'json' }
 
 export type Request = { folder: string } | { edit?: Edit }
 type Loading = { received: number; total?: number }
