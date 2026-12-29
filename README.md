@@ -20,11 +20,20 @@ Each machine on a rented server in this table had 512 MiB of memory. Under load 
 
 **Held:** the machine went on with its memory and its open connections, and my counting programs say so. **Counted series:** its plan says before the first crash how many there are and what counts. **Trial:** it has a plan too, and goes into no count. **Point:** virtax's word for a snapshot of a machine. Each build has two ids: a lab id, which the result pages use, and the public id of this repository.
 
-**This tree is the build that I hand in:** `virtax/` and `raise/` are the files of that commit, but for 4 files of tests and examples. The result pages call the two by the ids that they had before I published them, `969a6ec05115` (public as `fb0fea232ff3`, the same tree) and `16489dd1d84f`, [with the same files](docs/COMMITS.md). Look yourself: `git rev-parse fb0fea232^{tree}` says `92ec98fa6e149957a961c156c00c8f9c03e33a6b`, the tree that that page has for `969a6ec05115`. With the release comes `compared.txt`, which holds the programs built from the two ids against each other. Three things are new: it ends interrupts that waited when Linux died and that the next Linux never ended, goes on when an old timer gives no tick, and starts the ports of a network card in turn. <!-- not a result: git diff --name-only of the two, held by tests/ci/test_one_crash.py -->
+**This tree is the build that I hand in:** `virtax/` and `raise/` are the files of that commit, but for 4 files of tests and examples. The result pages call the two by the ids that they had before I published them, `969a6ec05115` (public as `fb0fea232ff3`, the same tree) and `16489dd1d84f`, [with the same files](docs/COMMITS.md). `git rev-parse fb0fea232^{tree}` says `92ec98fa6e149957a961c156c00c8f9c03e33a6b`, the tree that that page has for `969a6ec05115`. The release's `compared.txt` holds the programs built from both ids against each other. Three things are new: it ends interrupts that waited when Linux died and that the next Linux never ended, goes on when an old timer gives no tick, and starts the ports of a network card in turn. <!-- not a result: git diff --name-only of the two, held by tests/ci/test_one_crash.py -->
 
 virtax can ["Move a running VM to another server; its IP addresses and open connections move with it."](https://virtax.dev/) That needs a Linux that works under the VM. My build keeps a running VM and its open connections when that Linux has crashed.
 
 **This is no restore from a copy.** The same machine goes on from the crash itself, on the same server. When the whole server is lost, it does not help.
+
+| After the crash | |
+| --- | --- |
+| The machine's memory and its `boot_id` | The same |
+| Its open TCP connections | Go on |
+| Its open disk writes | Survive, by a list in `/keep` |
+| Its clock | Steps forward by the pause |
+| The server until its restart | [Lacks](docs/LIMITS.md#the-server-after-a-comeback) up to 612.5 MiB, and one processor if it crashed on another than its first. A drive takes 64 requests at a time in each queue, not 1,023 <!-- not a result: from the page of the trial, and from the limits --> |
+| Connections of `vx run`, `vx ssh` and `vx host` | [End](docs/LIMITS.md#in-short-and-where-i-tested) |
 
 <a href="https://stephensook.github.io/as-you-were/">
 <picture>
@@ -35,9 +44,9 @@ virtax can ["Move a running VM to another server; its IP addresses and open conn
 
 The picture is of [a build before those two](docs/EARLIER-BUILDS.md).
 
-[The website](https://stephensook.github.io/as-you-were/) replays one such crash at real speed, from its recording. The picture leads there too.
+[The website](https://stephensook.github.io/as-you-were/) replays one such crash at real speed, from its recording.
 
-**In kernel terms.** The guest's pages lie in RAM that `memmap=` keeps from the server's Linux, so they cross the `kexec` where they are, with the guest's TCP sockets and virtio rings in them. At the panic the other processors save their registers in the NMI that stops them. The one that panicked saves its own and copies into that RAM what KVM holds of each vCPU, such as the VMCB and the local APIC. The state of the devices was written there while the guest ran. The second kernel checks that each processor stopped, and a new monitor puts that state into new vCPUs over the same pages. The guest keeps its `boot_id`, and its clock steps forward by the pause.
+**In kernel terms.** The guest's pages lie in RAM that `memmap=` keeps from the server's Linux, so they cross the `kexec` where they are, with the guest's TCP sockets and virtio rings in them. At the panic the other processors save their registers in the NMI that stops them. The one that panicked saves its own and copies into that RAM what KVM holds of each vCPU, such as the VMCB and the local APIC. The state of the devices was written there while the guest ran. The second kernel checks that each processor stopped, and a new monitor puts that state into new vCPUs over the same pages.
 
 **No kernel patch.** The server keeps its Ubuntu kernel, and the second Linux starts from that same file in `/boot`. My kernel code is in [virtax's own module](virtax/worker/kernel): out of tree and unsigned, as with virtax alone. It sets ten `ftrace` hooks, three in the crash path and seven in KVM ([`still.c`](virtax/worker/kernel/c/still.c), [`crash.c`](virtax/worker/kernel/c/crash.c)), and probes on the tracepoints `kvm_entry` and `kvm_exit`. It finds KVM's fields [by the kernel's BTF](raise/state/src/btf.rs). <!-- not a result: counted in the two files, held by tests/rounds/test_readme.py -->
 
@@ -47,7 +56,7 @@ The picture is of [a build before those two](docs/EARLIER-BUILDS.md).
 
 - **Second Linux:** the server's own kernel once more. It waits in memory set aside, and starts when the first one dies.
 - **`raise`:** my tool. It loads the second Linux and says whether the server is protected.
-- **`/keep`:** a file system in memory that a crash leaves alone, with the list of open disk writes.
+- **`/keep`:** a file system in memory that a crash leaves alone.
 
 | Question | Where the answer is |
 | --- | --- |
@@ -74,9 +83,7 @@ The picture is of [a build before those two](docs/EARLIER-BUILDS.md).
 
 **After a comeback, and on a larger server**
 
-- **For some seconds the server is not protected.** The first yes of `raise status` came 16.1 to 17.5 s after a crash [in the trial](results/rented-11/README.md#the-rounds), 9.0 to 10.2 s [in the five other ways](results/rented-12/README.md), and up to 32.9 s after a hang. My tests ask for other things first, so it may have been ready earlier. [A second crash before that](docs/LIMITS.md#what-to-know-first) takes the machines. <!-- not a result: counted on their own pages -->
-- **Until its next restart [the server has less](docs/LIMITS.md#the-server-after-a-comeback):** one processor, when it crashed on another than the one it started with, up to 612.5 MiB of memory, and 64 requests at a time in each queue of a drive in place of 1,023. <!-- not a result: from the page of the trial, and from the limits -->
-- **Connections of `vx run`, `vx ssh` and `vx host` [end](docs/LIMITS.md#in-short-and-where-i-tested).**
+- **For some seconds the server is not protected.** The first yes of `raise status` came 16.1 to 17.5 s after a crash [in the trial](results/rented-11/README.md#the-rounds), 9.0 to 10.2 s [in the five other ways](results/rented-12/README.md), and up to 32.9 s after a hang. My tests ask other things first, so it may be earlier. [A second crash before that](docs/LIMITS.md#what-to-know-first) takes the machines. <!-- not a result: counted on their own pages -->
 - **The fix for that interrupt can [come too late](docs/LIMITS.md#the-crash-and-the-second-linux)** where the driver of the server's drive is built into the kernel. A first form of it did, in the one try, with `virtio_blk`. This build was not tried there, and a built-in NVMe driver was not tried at all. Ubuntu has those of NVMe and SATA as modules.
 - **On real servers I ran one to nine small machines at a time.** [Dozens](docs/LIMITS.md#in-short-and-where-i-tested) were not tried there. <!-- not a result: how the tests were made -->
 - **A card can still write** where the dead Linux had told it to, until the second Linux takes the bus from it. [One that no IOMMU holds back](docs/LIMITS.md#cards-in-the-second-linux) can write to all memory.
@@ -104,7 +111,7 @@ virtax's guest kernel and first program are unchanged. [My changes](docs/HOOKS.m
 
 - **Its kernel module** takes [a machine's pages](virtax/worker/kernel/c/page.c) from kept memory and writes down [each processor's state](virtax/worker/kernel/c/crash.c) at the panic.
 - **Its monitor** keeps [a record](virtax/worker/vmm/src/keep/record.rs) of each device, and a [new one](virtax/worker/vmm/src/vm/mod.rs) goes on from it.
-- **Its storage server** [waits for the drive](virtax/worker/storage/src/engine/store.rs) at a flush, and its [open requests](virtax/worker/storage/src/vhost/inflight.rs) survive.
+- **Its storage server** has [each write of the log](virtax/worker/storage/src/engine/store.rs) on the drive before its answer, where disks are kept, and its [open requests](virtax/worker/storage/src/vhost/inflight.rs) survive.
 - **Its worker** [takes back](virtax/worker/bin/src/work/raised.rs) the machines that went on. It [checks whose memory a region holds](virtax/worker/bin/src/work.rs#L641) before it uses it. With an older build, `35828c8be2ca`, on a virtual server, [each machine kept regions of its own](results/restarted/README.md) after an ordinary restart and then a crash, in 3 of 3 rounds. With only this check taken out it was 1 of 3, and 0 of 3 with a build from before it. A capture after a restart was not tested. In virtax's own code the same reuse of names is [2966](#faults-i-found-in-virtax). <!-- not a result: counted on its own page --> [`raise-net`](raise/net/src/taps.rs) calls virtax's own `tap` and `carry` for the network.
 
 [What virtax gives in each, and what I built on it](docs/VIRTAX-CALLS.md#what-virtax-gives-and-what-i-add). Of [six proposed hooks](docs/HOOKS.md) I built [two](docs/hooks). The monitor's record [cannot become a hook](docs/HOOKS.md#what-cannot-become-a-hook) and would have to go into virtax.
