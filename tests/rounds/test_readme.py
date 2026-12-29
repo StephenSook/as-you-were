@@ -165,7 +165,8 @@ def test_the_waits_of_the_trial_are_those_of_its_twenty_crashes():
     crashes = [crash for number in range(1, 11) for crash in lines(ROOT / f"results/rented-11/round-{number}/rounds.jsonl")]
     assert len(crashes) == 20 and not any(crash["reasons"] for crash in crashes)
     asks, listens = (max(crash[name] for crash in crashes) for name in ("silent_ms", "listener_silent_ms"))
-    assert f"in that trial for up to {asks:,} ms" in (ROOT / "README.md").read_text(encoding="utf-8")
+    least = min(crash[name] for crash in crashes for name in ("silent_ms", "listener_silent_ms"))
+    assert f"callers waited {least / 1000:.1f} to {asks / 1000:.1f} seconds" in (ROOT / "README.md").read_text(encoding="utf-8")
     limits = (ROOT / "docs/LIMITS.md").read_text(encoding="utf-8")
     assert f"waited for up to {asks:,} ms in the 20 crashes of [its trial]" in limits and f"only listens for up to {listens:,} ms" in limits
     texts = [(ROOT / f"results/rented-11/round-{number}/second-linux.txt").read_text(encoding="utf-8") for number in range(1, 11)]
