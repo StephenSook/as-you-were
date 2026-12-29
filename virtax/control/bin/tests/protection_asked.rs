@@ -241,7 +241,7 @@ async fn tells(control: Ipv4Addr, at: Ipv4Addr) -> Result<Protection, tonic::Cod
     };
     let said = asked.protection(request).await.map_err(|no| no.code())?;
     let said = said.into_inner().protection.expect("there is something");
-    Ok(prost::Message::decode(said.as_slice()).expect("it reads"))
+    Ok(<Protection as prost::Message>::decode(said.as_slice()).expect("it reads"))
 }
 
 /// The word of a server that is ready and has no machine, which follows the

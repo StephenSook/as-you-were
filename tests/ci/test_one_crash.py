@@ -99,7 +99,7 @@ class TheBuild(unittest.TestCase):
         self.assertTrue(whole.startswith(short) and git("merge-base", "--is-ancestor", whole, "HEAD").returncode == 0)
         changed = git("diff", "--name-only", whole, "HEAD", "--", "virtax", "raise").stdout.decode().splitlines()
         self.assertIn(f"but for {len(changed)} files of tests and examples.", page)
-        self.assertEqual([path for path in changed if not re.match(r"raise/\w+/(tests|examples)/", path)], [])
+        self.assertEqual([path for path in changed if not re.match(r"(raise/\w+|virtax/control/bin)/(tests|examples)/", path)], [])
         # Both builds of that table by the ids that the result pages have.
         before = re.search(r"^\| The earlier build, \[`([0-9a-f]{12})`\]", page, re.M)[1]
         pairs = re.search(r"The result pages use lab ids: `([0-9a-f]{12})` = `([0-9a-f]{12})` and `([0-9a-f]{12})` = `([0-9a-f]{12})`, \[the same trees\]", page)
