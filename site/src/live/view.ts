@@ -1,0 +1,46 @@
+// What the live page shows at one moment: the same news and the same time always give the same words. Every crash of the plan has its row.
+import { end, slots, type News } from './data.ts'
+import * as words from './words.ts'
+
+const FRESH = 20 * 60_000 // ms. Older news is not called live, and does not say any more that a round is played now.
+
+export type Row = { word: string; numbers: string }
+
+export function view(news: News | undefined, clock: number) {
+  // The clock of the reader can be wrong. It is at least as late as the news says.
+  const now = Math.max(clock, news?.at ?? 0)
+  const fresh = news !== undefined && now - news.at < FRESH
+  const over = now >= end || news?.state === 'ended'
+  const status = over ? words.ended : !news ? words.none : !fresh ? words.stale(news.at) : news.state === 'paused' ? words.paused : words.live(news.at)
+
+  const rounds = [...(news?.rounds ?? [])]
+  const numbers = (slot: number): string => {
+    const one = news?.rounds.get(slot)
+    return one && one.result !== 'NOT BEGUN' ? [words.wait(one.silence), words.open(one.open, one.total), words.lacking(one.missing)].join(', ') : ''
+  }
+  const word = (slot: number): string => {
+    const one = news?.rounds.get(slot)
+    if (one) return one.result
+    if (news && slot === news.playing) return fresh ? words.playing : words.unheard
+    // After a stop no crash is ordered any more, so the times that are still to come have no result either.
+    if (news?.state === 'ended') return words.missing
+    if (slot > now) return words.planned
+    // News from before this crash cannot know of it.
+    return !news || slot > news.at ? words.unheard : words.missing
+  }
+
+  const crashed = rounds.filter(([, { result }]) => result !== 'NOT BEGUN')
+  const of = (word: string): number => crashed.filter(([, { result }]) => result === word).length
+  const [slot, last] = crashed.at(-1) ?? []
+  const next = news && !over ? slots.find((slot) => slot > now) : undefined
+  return {
+    status,
+    stopped: news?.stopped ? words.stopped(news.stopped) : '',
+    paused: status === words.paused ? words.whyPaused : '',
+    when: next ? words.utc(next) : '',
+    countdown: next ? words.countdown(Math.ceil((next - now) / 1000)) : '',
+    tally: news && crashed.length > 0 ? words.tally(crashed.length, of('HELD'), of('NOT HELD'), news.lost) : '',
+    latest: slot && last ? { which: words.which(slot, last.result), numbers: numbers(slot), console: last.console.join('\n'), files: words.files(last.files) } : null,
+    rows: slots.map((slot): Row => ({ word: word(slot), numbers: numbers(slot) })),
+  }
+}

@@ -12,8 +12,8 @@ function pages(dir: string, under = ''): string[] {
 }
 
 test('every number on every page comes from a run file, with and without scripts', async ({ page, browser, baseURL }) => {
-  // The page that counts has numbers of another source. tests/count.spec.ts looks at them.
-  const paths = pages(dist).filter((path) => path !== '/count/')
+  // The page that counts and the live page have numbers of other sources. tests/count.spec.ts and tests/live.spec.ts look at them.
+  const paths = pages(dist).filter((path) => path !== '/count/' && path !== '/live/')
   expect(paths.length).toBeGreaterThan(0)
   const plain = await browser.newContext({ javaScriptEnabled: false, baseURL })
   let checked = 0
