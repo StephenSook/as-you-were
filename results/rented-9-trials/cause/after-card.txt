@@ -1,0 +1,43 @@
+== after crash 1
+[    0.257091] pci 0000:01:00.0: [8086:159b] type 00 class 0x020000 PCIe Endpoint
+[    0.257116] pci 0000:01:00.0: BAR 0 [mem 0xf2000000-0xf3ffffff 64bit pref]
+[    0.257118] pci 0000:01:00.0: BAR 3 [mem 0xf4210000-0xf421ffff 64bit pref]
+[    0.257120] pci 0000:01:00.0: ROM [mem 0xf4100000-0xf41fffff pref]
+[    0.257260] pci 0000:01:00.0: 63.012 Gb/s available PCIe bandwidth, limited by 16.0 GT/s PCIe x4 link at 0000:00:01.1 (capable of 126.024 Gb/s with 16.0 GT/s PCIe x8 link)
+[    0.257317] pci 0000:01:00.1: [8086:159b] type 00 class 0x020000 PCIe Endpoint
+[    0.257342] pci 0000:01:00.1: BAR 0 [mem 0xf0000000-0xf1ffffff 64bit pref]
+[    0.257344] pci 0000:01:00.1: BAR 3 [mem 0xf4200000-0xf420ffff 64bit pref]
+[    0.257346] pci 0000:01:00.1: ROM [mem 0xf4000000-0xf40fffff pref]
+[    0.308809] pci 0000:01:00.0: Adding to iommu group 14
+[    0.308816] pci 0000:01:00.1: Adding to iommu group 15
+[    1.354511] ice: Intel(R) Ethernet Connection E800 Series Linux Driver
+[    1.354512] ice: Copyright (c) 2018, Intel Corporation.
+[    1.589066] ice 0000:01:00.0: DDP package already present on device: ICE OS Default Package version (address)
+[    1.630577] ice 0000:01:00.1: DDP package already present on device: ICE OS Default Package version (address)
+[    1.660327] ice 0000:01:00.1: 63.012 Gb/s available PCIe bandwidth, limited by 16.0 GT/s PCIe x4 link at 0000:00:01.1 (capable of 126.024 Gb/s with 16.0 GT/s PCIe x8 link)
+[    1.661535] ice 0000:01:00.0: 63.012 Gb/s available PCIe bandwidth, limited by 16.0 GT/s PCIe x4 link at 0000:00:01.1 (capable of 126.024 Gb/s with 16.0 GT/s PCIe x8 link)
+[    1.662739] ice 0000:01:00.1: PTP unavailable: no controlling PF
+[    1.662740] ice 0000:01:00.1: PTP failed -95
+[    1.665878] ice 0000:01:00.0: PTP init successful
+[    1.682693] ice 0000:01:00.0 raise0: renamed from eth1
+[    1.682755] ice 0000:01:00.1 raise1: renamed from eth0
+[    1.682784] ice 0000:01:00.0 enp1s0f0np0: renamed from raise0
+[    1.682844] ice 0000:01:00.1 enp1s0f1np1: renamed from raise1
+[    1.686639] ice 0000:01:00.1: DCB is enabled in the hardware, max number of TCs supported on this port are 8
+[    1.686642] ice 0000:01:00.1: FW LLDP is disabled, DCBx/LLDP in SW mode.
+[    1.686675] ice 0000:01:00.1: Commit DCB Configuration to the hardware
+[    1.688717] ice 0000:01:00.1: Failed to add generic LLDP Rx filter on VSI 7 error: -5, falling back to specialized AQ control
+[    1.707147] ice 0000:01:00.0: DCB is enabled in the hardware, max number of TCs supported on this port are 8
+[    1.707150] ice 0000:01:00.0: FW LLDP is disabled, DCBx/LLDP in SW mode.
+[    1.707183] ice 0000:01:00.0: Commit DCB Configuration to the hardware
+[    1.709675] ice 0000:01:00.0: Failed to add generic LLDP Rx filter on VSI 6 error: -5, falling back to specialized AQ control
+[    1.878219] ice 0000:01:00.0 enp1s0f0np0: NIC Link is up 25 Gbps Full Duplex, Requested FEC: RS-FEC, Negotiated FEC: RS-FEC, Autoneg Advertised: On, Autoneg Negotiated: True, Flow Control: None
+[    1.886697] ice 0000:01:00.1 enp1s0f1np1: NIC Link is up 25 Gbps Full Duplex, Requested FEC: RS-FEC, Negotiated FEC: RS-FEC, Autoneg Advertised: On, Autoneg Negotiated: True, Flow Control: None
+[    3.648229] raise-look: irq 43: 8 on 1 | IR-PCI-MSIX-0000:01:00.0 0-edge ice-0000:01:00.0:misc
+[    3.648301] raise-look: irq 44: never | IR-PCI-MSIX-0000:01:00.0 1-edge ice-0000:01:00.0:ll_ts
+[    3.648373] raise-look: irq 45: 81 on 0 | IR-PCI-MSIX-0000:01:00.0 2-edge ice-enp1s0f0np0-TxRx-0
+[    3.648444] raise-look: irq 46: 1 on 3 | IR-PCI-MSIX-0000:01:00.1 0-edge ice-0000:01:00.1:misc
+[    3.648514] raise-look: irq 47: never | IR-PCI-MSIX-0000:01:00.1 1-edge ice-0000:01:00.1:ll_ts
+[    3.648583] raise-look: irq 48: 3 on 0 | IR-PCI-MSIX-0000:01:00.1 2-edge ice-enp1s0f1np1-TxRx-0
+[    3.648655] raise-look: irq 49: never | IR-PCI-MSIX-0000:01:00.1 3-edge ice-0000:01:00.1:ctrl-TxRx-0
+[    3.648720] raise-look: irq 50: never | IR-PCI-MSIX-0000:01:00.0 3-edge ice-0000:01:00.0:ctrl-TxRx-0
