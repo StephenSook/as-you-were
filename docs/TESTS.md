@@ -6,7 +6,7 @@
 
 I rented a server and made its Linux panic, while a caller on another server talked to a machine on it.
 
-I published the [plan](../results/rented-2/before.md) before I ordered any crash. I used the same three seeds for my build and for virtax alone. The judges followed one machine. They looked for the same memory, open connections and writes confirmed before the panic. <!-- not a result: test setup -->
+I published the [plan](../results/rented-2/before.md) before I ordered any crash. I used the same three seeds for my build and for virtax alone. The judges followed one machine. They checked its memory, its open connections and the writes confirmed before the panic. <!-- not a result: test setup -->
 
 | What ran | Machine went on | What changed |
 | --- | --- | --- |

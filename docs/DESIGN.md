@@ -10,7 +10,7 @@ A failed server check forces a restart. A power cut loses the memory.
 
 ## When Linux panics
 
-When the Linux of a virtax server panics, the machines on it can carry on where they were, with the same memory and the same open connections. A second Linux waits in memory of its own and takes over.
+When the Linux of a virtax server panics, the machines on it can carry on where they were, with their memory and their open connections. A second Linux waits in memory of its own and takes over.
 
 For a server that fails, [virtax's own runbook](https://docs.virtax.dev/setup/worker-failure) says: "you bring the worker back, and it starts its machines again." After a panic this spares them that start.
 
