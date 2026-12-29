@@ -18,6 +18,7 @@ CLUSTER = "rounds/cluster_judge.py"
 STOCK = "rounds/stock_judge.py"
 K3S = "rounds/k3s_judge.py"
 COMMIT = "commit/commit_judge.py"
+SUITE = "virtax-suite/judge.py"
 GO = "rounds/recheck.go"
 STILL = "rounds/still/count.py"
 SECOND = "second-count/count.py"
@@ -40,6 +41,7 @@ FILES = {
     STOCK: "orders.jsonl",
     K3S: "orders.jsonl",
     COMMIT: "series.json",
+    SUITE: "run.txt viewed.txt panics.txt",
     "rounds/cpu/count.py": "round.json console.txt far.txt tap.txt apart.txt arm.txt wake.jsonl vectors.txt",
     STILL: (
         "round.json console.txt wake.jsonl segfaults.txt mounts.txt watchdogs.txt counters.txt "
@@ -253,6 +255,10 @@ def command(program, case, work, replay):
             else:
                 empty_files(root, FILES[program])
     args = [] if case == "no-arg" else [root.name]
+    if program == SUITE and args:
+        # It holds two runs against each other and against a list of tests. Two empty runs are the same, and that must not be enough.
+        (work / "tests.tsv").write_text("virtax-a\tlib\ta\tone\n")
+        args = [root.name, root.name, "--tests", "tests.tsv", "--crashes", "0"]
     if program == GO:
         return [replay, *args]
     if case == "no-archive":
@@ -314,7 +320,7 @@ def test_nothing(tmp_path):
             played.add((program, case))
             if problem:
                 failures.append(f"{program} [{case}] {problem}")
-    # 17 x 4 basic cases, 7 pairs of plans, 3 disk runs, 2 empty order lists, 1 default series, 2 folders without an archive.
-    if len(played) < 90:
-        failures.append(f"only {len(played)} of at least 90 distinct cases reached a reader")
+    # 18 x 4 basic cases, 7 pairs of plans, 3 disk runs, 2 empty order lists, 1 default series, 2 folders without an archive.
+    if len(played) < 94:
+        failures.append(f"only {len(played)} of at least 94 distinct cases reached a reader")
     assert not (failures or blocked), "\n" + "\n".join(failures + blocked)

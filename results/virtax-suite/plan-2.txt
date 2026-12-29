@@ -1,0 +1,51 @@
+A second pair of runs: virtax's own tests in a machine while its server crashes five times, and once more without a crash. A plan of its
+own, written on 28 December 2026 after the first pair and before the first run of this one. Times in UTC.
+
+WHY THERE IS A SECOND PAIR
+The first pair (plan.txt, SHA-256 afd3a38ef7b528351610c6d4b2a93b2d9665b095b92e96454a812e097db63527) came out NOT THE SAME. With five panics
+of the server 4,703 of 4,703 tests passed. In the run WITHOUT a crash 4,702 of 4,703 passed. The one that failed there is
+a_follower_that_stops_answering_while_the_leader_waits_is_brought_up_to_date_once_back (virtax-cluster, tests/answering.rs), at 14:26:45 on
+28 December. It wants to see a node fall behind, looks every 20 ms, and stops looking when the leader has said that the node does not
+follow. When the leader says that before the first look, the test has seen nothing and fails. It had passed in eight runs before, three of
+them with five panics. Other work ran on the same computer in those minutes, by an oversight of mine. Whether that was the reason I do not
+know.
+So the question of the first plan has an answer, and it stays: no, not the same. It stands at the top of the page, in the same size as
+whatever comes here. A reader should know that this is a second try at the comparison, and that I would not have made it if the first had
+come out as I hoped.
+
+WHAT IS THE SAME AS IN plan.txt, word for word
+- the tests and the list (tests.tsv, 4,703 tests). The test that failed stays on it;
+- the rule for a test with a time limit;
+- the build under test, the server, the machine and its disk, and what is changed from a machine as virtax starts it;
+- what is watched, and what "THE SAME" means. A test that fails in either run makes it not the same, whichever run it is;
+- what this cannot show;
+- the programs, with the sums that stand there. None of them was changed.
+
+THE RUNS, in this order, each once
+  4. crashes-2  Five panics, as run 1 there: pauses of 240 to 420 s, and one of 4 processors, taken from as many as the server has then.
+  5. plain-2    The same with no crash.
+The control is not played again. It is run 3 of the first plan.
+
+WHO PICKS THE MOMENTS
+The public beacon drand again, quicknet, as in plan.txt, with a new round: 35239612, due at 05:30:00 UTC on 29 December 2026. That is
+after this text is public and before run 4. seed.py makes the seed, and `seed.py moments <seed> 5 240 420 4` prints the moments. If drand
+has no answer for that round one hour after it was due, nothing runs until a new text is public.
+
+WHAT IS DIFFERENT
+- The computer has nothing else to do that I know of. The crashes of 24 hours in a row are over by then, and nothing else is started
+  before both runs have ended. What ran all the same is named on the page. It is no reason to play a run again, and none to leave one out.
+- The rule that I end a run when the computer has little memory left is gone, because the 24 hours were its reason.
+
+WHAT ENDS IT
+- As in plan.txt: a run counts from the moment its machine is ordered, none is played again and none is replaced. The one exception is a run
+  that ended before its first test program began and before any panic.
+- If the machine or its tests are lost in run 4, that is the result, and run 5 is played all the same.
+- Each run has at most 56 minutes. One that is not over then is ended, and counts as not the same.
+- Run 4 begins after 29 December 2026, 06:00, and before 30 December 2026, 12:00. If it does not, none of this is played, and the page
+  says so.
+- THERE IS NO THIRD PAIR. Whatever comes here is the last word on the comparison.
+
+WHAT I EXPECT
+- The machine and its tests go on through five of five panics, as in the first pair and twice in practice.
+- That both runs come out with all 4,703 is likely and not sure. Three whole runs have had this list: two with five panics, where none
+  failed, and one with no crash, where one did.
