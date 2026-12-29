@@ -179,7 +179,7 @@ What came of them is in one file, `now.json`, which [`tests/live/now.py`](../tes
 | `src/live/main.ts` | asks, and writes what it got into the page, as text and never as HTML |
 
 When a file cannot be read or does not come, the page says so and keeps the last good one, with its time.
-A round whose time has come and that has no word yet stands in `playing` of `now.json`. The page says "being played" as long as that news is less than 20 minutes old.
+A round whose time has come and that has no word yet stands in `playing` of `now.json`. The page says "being played" as long as that news is less than 20 minutes old. Once all has ended nothing is played: the round that is still counted then stands in `judging`, and `playing` is null.
 
 ## Drawings
 

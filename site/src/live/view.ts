@@ -2,7 +2,7 @@
 import { end, slots, type News } from './data.ts'
 import * as words from './words.ts'
 
-const FRESH = 20 * 60_000 // ms. Older news is not called live, and does not say any more that a round is played now.
+const FRESH = 20 * 60_000 // ms. Older news is not called live, and does not say any more what happens now.
 
 export type Row = { word: string; numbers: string }
 
@@ -14,6 +14,8 @@ export function view(news: News | undefined, clock: number) {
   const status = over ? words.ended : !news ? words.none : !fresh ? words.stale(news.at) : news.state === 'paused' ? words.paused : words.live(news.at)
 
   const rounds = [...(news?.rounds ?? [])]
+  // The last crash that the news tell of. After a stop none of the later ones is played.
+  const told = Math.max(0, ...rounds.map(([slot]) => slot), news?.judging ?? 0)
   const numbers = (slot: number): string => {
     const one = news?.rounds.get(slot)
     return one && one.result !== 'NOT BEGUN' ? [words.wait(one.silence), words.open(one.open, one.total), words.lacking(one.missing)].join(', ') : ''
@@ -21,9 +23,8 @@ export function view(news: News | undefined, clock: number) {
   const word = (slot: number): string => {
     const one = news?.rounds.get(slot)
     if (one) return one.result
-    if (news && slot === news.playing) return fresh ? words.playing : words.unheard
-    // After a stop no crash is ordered any more, so the times that are still to come have no result either.
-    if (news?.state === 'ended') return words.missing
+    if (news && (slot === news.playing || slot === news.judging)) return !fresh ? words.unheard : over ? words.judging : words.playing
+    if (news?.stopped && slot > told) return slot > now ? words.willNotBePlayed : words.notPlayed
     if (slot > now) return words.planned
     // News from before this crash cannot know of it.
     return !news || slot > news.at ? words.unheard : words.missing

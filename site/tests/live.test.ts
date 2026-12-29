@@ -1,10 +1,11 @@
-// What the live page reads and what it says of it, without a browser. live-example.json is made by tests/live/now.py, and tests/live/test_now.py
-// holds the two together: so both sides speak of the same file.
+// What the live page reads and what it says of it, without a browser. live-example.json and live-stopped.json are made by tests/live/now.py, and
+// tests/live/test_now.py holds them together: so both sides speak of the same file.
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { newsURL, readNews, slots } from '../src/live/data.ts'
 import { view } from '../src/live/view.ts'
 import example from './live-example.json' with { type: 'json' }
+import halted from './live-stopped.json' with { type: 'json' }
 
 type Its = Record<string, unknown> & { rounds: Record<string, unknown>[] }
 const its = (more: object = {}): Its => ({ ...structuredClone(example), ...more })
@@ -52,10 +53,22 @@ test('old news are not called live, and do not say that a round is played now', 
 test('a pause and a stop say why', () => {
   expect(said(its({ state: 'paused' }))).toMatchObject({ status: 'Paused', stopped: '', when: '2027-01-01 22:00 UTC' })
   expect(said(its({ state: 'paused' })).paused).toContain('My own computer does not answer.')
-  // The round that ended them can still be judged at that time. No other one comes, so nothing is called planned.
-  const stop = said(its({ state: 'ended', stopped: 'two rounds in a row were lost' }))
+  const stop = said(halted as Its, Date.parse(halted.at_utc) + MINUTE)
   expect(stop).toMatchObject({ status: 'Ended', stopped: 'I stopped the crashes: two rounds in a row were lost.', paused: '', when: '', countdown: '' })
-  expect(stop.rows.map(({ word }) => word)).toEqual(['HELD', 'LOST', 'NOT HELD', 'NOT BEGUN', 'being played', ...Array(28).fill('no result')])
+  expect(stop.tally).toBe('Crashes so far: 3. HELD: 1. NOT HELD: 0. LOST: 2.')
+  // The time of the fourth one has gone by since. It was not played, and none after it will be.
+  expect(stop.rows.map(({ word }) => word)).toEqual(['HELD', 'LOST', 'LOST', 'not played: I stopped', ...Array(29).fill('will not be played: I stopped')])
+})
+
+test('once it has ended nothing is being played: the round without a word is being judged, and a slot missed before it has no result', () => {
+  const stop = { state: 'ended', stopped: "a safety check failed: the server's hardware reported a fault", playing: null, judging: example.playing }
+  expect(words(its(stop))).toEqual(['HELD', 'LOST', 'NOT HELD', 'NOT BEGUN', 'being judged', ...Array(28).fill('will not be played: I stopped')])
+  expect(words(its({ ...stop, rounds: example.rounds.slice(0, 3) }))[3]).toBe('no result')
+  // A day later the word is still missing, because no news came any more.
+  expect(words(its(stop), at + 24 * 60 * MINUTE)[4]).toBe('no news')
+  // Also when the reading of the file had let it through, and when only the clock says that all is over.
+  for (const [more, clock] of [[{ state: 'ended', stopped: 'x' }, at], [{}, Date.parse('2027-01-04T06:00:00Z')]] as const)
+    expect(view({ ...readNews(its()), ...more, at: clock }, clock).rows.map(({ word }) => word)).not.toContain('being played')
 })
 
 test('at the end of the plan it has ended, whatever the last news say, and without news it says so', () => {
@@ -77,7 +90,7 @@ test('a file that says something else than now.py can say is refused as a whole'
   const [one, two] = [example.rounds[0]!, example.rounds[1]!]
   const round = (more: object): object => ({ rounds: [{ ...one, ...more }, ...example.rounds.slice(1)] })
   const wrong: Record<string, unknown> = {
-    'no object': 'x', 'null': null, 'a list': [its()], 'one field more': its({ note: 1 }), 'one field less': (({ playing, ...rest }) => rest)(its()),
+    'no object': 'x', 'null': null, 'a list': [its()], 'one field more': its({ note: 1 }), 'one field less': (({ playing, ...rest }) => rest)(its()), 'no word of what is judged': (({ judging, ...rest }) => rest)(its()),
     'another schema': its({ schema: 2 }), 'an unknown state': its({ state: 'ok' }), 'no time': its({ at_utc: 'now' }), 'a day that is none': its({ at_utc: '2027-02-30T18:10:00Z' }),
     'a time with a zone': its({ at_utc: '2027-01-01T20:10:00+00:00' }), 'an empty reason': its({ state: 'ended', stopped: ' ' }), 'stopped and still live': its({ stopped: 'x' }),
     'a hidden loss': its({ lost: 0 }), 'a loss too many': its({ lost: 2 }), 'a loss as text': its({ lost: '1' }), 'rounds that are no list': its({ rounds: {} }), 'a round that is null': its({ rounds: [null], lost: 0 }),
@@ -87,7 +100,8 @@ test('a file that says something else than now.py can say is refused as a whole'
     'a console that is text': its(round({ console: 'x' })), 'a line that is a number': its(round({ console: [1] })), 'files elsewhere': its(round({ files: 'https://example.org/' })),
     'held with a number missing': its(round({ confirmed_missing: 1 })), 'held with a connection closed': its(round({ connections_open: 2 })), 'held without its wait': its(round({ longest_silence_ms: null })),
     'not begun with numbers': its({ rounds: [{ ...one, result: 'NOT BEGUN' }], lost: 0 }), 'played and judged': its({ playing: one.slot_utc }), 'played before its time': its({ playing: '2027-01-01T22:00:00Z' }),
-    'played at no slot': its({ playing: '2027-01-01T20:00:01Z' }), 'played as a word': its({ playing: true }),
+    'played at no slot': its({ playing: '2027-01-01T20:00:01Z' }), 'played after the end': its({ state: 'ended', stopped: 'x' }), 'judged and still live': its({ playing: null, judging: example.playing }),
+    'judged twice': its({ state: 'ended', stopped: 'x', playing: null, judging: one.slot_utc }), 'played as a word': its({ playing: true }),
   }
   for (const [what, value] of Object.entries(wrong)) expect(() => readNews(value), what).toThrow()
 })

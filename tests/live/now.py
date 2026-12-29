@@ -28,7 +28,7 @@ import news  # noqa: E402
 import plan  # noqa: E402
 import private  # noqa: E402
 
-KEYS = ("schema", "at_utc", "state", "stopped", "lost", "playing", "rounds")
+KEYS = ("schema", "at_utc", "state", "stopped", "lost", "playing", "judging", "rounds")
 STATES = ("live", "paused", "ended")
 SIGNS, AHEAD = 120, 60  # s. The clocks of the two computers may differ by so much.
 OVER = 6000  # s after a slot. A round that has no entry by then gets none any more: its program has ended long before.
@@ -100,9 +100,9 @@ def rounds(live, its_plan, at):
     return every
 
 
-def playing(live, its_plan, at, told):
-    """The slot whose time has come and whose round has no word yet, or None. The page says of it that it is being played. It is made out of the
-    rounds that are told, so a round is always one of the two, also when its entry is written at this very moment."""
+def without_a_word(live, its_plan, at, told):
+    """The slot whose time has come and whose round has no word yet, or None. It is made out of the rounds that are told, so a round is always one of
+    the two, also when its entry is written at this very moment."""
     return next((slot for number, slot in enumerate(its_plan["slots"], 1)
                  if (live / f"rounds/round-{number}.begun").exists() and plan.seconds(slot) <= at and all(one["slot_utc"] != slot for one in told)), None)
 
@@ -112,8 +112,10 @@ def build(live, its_plan, at):
     why = stopped(every, live)
     every = [one for one in every if plan.seconds(one["slot_utc"]) <= at]  # One that broke off before its moment is told from that moment on. A stop is told at once.
     over = why or at >= plan.seconds(its_plan["ends_utc"]) or every and every[-1]["slot_utc"] == its_plan["slots"][-1]
+    left = without_a_word(live, its_plan, at, every)
+    # Once all has ended nothing is played any more. But a stop is told at once, and the round that brought it is still counted then.
     return dict(schema=1, at_utc=plan.utc(at), state="ended" if over else "live" if signs(live, at) else "paused", stopped=why,
-                lost=sum(one["result"] == "LOST" for one in every), playing=playing(live, its_plan, at, every), rounds=every)
+                lost=sum(one["result"] == "LOST" for one in every), playing=None if over else left, judging=left if over else None, rounds=every)
 
 
 def check(its, old=None):
@@ -138,15 +140,19 @@ def check(its, old=None):
         if number <= before or one["slot_utc"] != slots[number - 1] or plan.seconds(one["slot_utc"]) > at:
             raise news.Refused("a round is not at its place in the plan, or its time is not there yet")
         before = number
-    if its["playing"] is not None and (its["playing"] not in slots[before:] or plan.seconds(its["playing"]) > at):
-        raise news.Refused("the round that is played is none of the plan after the ones that have a word, or its time is not there yet")
+    if its["playing" if its["state"] == "ended" else "judging"] is not None:
+        raise news.Refused("a round is played after the end, or one is only judged before it")
+    left = its["playing"] if its["judging"] is None else its["judging"]
+    if left is not None and (left not in slots[before:] or plan.seconds(left) > at):
+        raise news.Refused("the round without a word is none of the plan after the ones that have one, or its time is not there yet")
     if type(its["lost"]) is not int or its["lost"] != sum(one["result"] == "LOST" for one in its["rounds"]):
         raise news.Refused("lost is not the number of the lost rounds")
     if old is not None:
         check(old)
     if old is not None and (its["at_utc"] < old["at_utc"] or any(one not in its["rounds"] for one in old["rounds"]) or old["stopped"] not in (None, its["stopped"])):
         raise news.Refused("something that is public would be taken back")
-    if old is not None and old["playing"] not in (None, its["playing"], *(one["slot_utc"] for one in its["rounds"])):
+    told = {its["playing"], its["judging"], *(one["slot_utc"] for one in its["rounds"])}
+    if old is not None and {old["playing"], old["judging"]} - {None} - told:
         raise news.Refused("a crash that was public would go away without a word")
 
 

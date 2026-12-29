@@ -27,8 +27,11 @@ export const page = {
 export const results = ['HELD', 'NOT HELD', 'LOST', 'NOT BEGUN'] as const
 export const planned = 'planned'
 export const playing = 'being played'
+export const judging = 'being judged'
 export const unheard = 'no news'
 export const missing = 'no result'
+export const notPlayed = 'not played: I stopped'
+export const willNotBePlayed = 'will not be played: I stopped'
 
 export const date = (ms: number) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ')
 export const utc = (ms: number) => `${date(ms)} UTC`

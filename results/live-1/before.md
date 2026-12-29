@@ -35,8 +35,10 @@ A row without one of these words says:
 
 - **planned:** its time is still to come.
 - **being played:** its time has come, and the round has no word yet. `now.json` names that round itself, so the page does not guess it.
-- **no news:** its time has come, and the last news are from before it, or too old to say that it is played now.
-- **no result:** its time has come and no round was begun, or the crashes were stopped before it.
+- **no news:** its time has come, and the last news are from before it, or too old to say what happens now.
+- **being judged:** the crashes were stopped, and the round that was played then has no word yet. `now.json` names this one too.
+- **no result:** its time has come and no round was begun.
+- **will not be played,** and after its time **not played:** the crashes were stopped before it.
 
 The page itself says one of these:
 
@@ -57,9 +59,9 @@ The page itself says one of these:
   - one of my programs broke off in a round
   - a word that may not go out was on the console or in the file for the page. It is not sent
 
-After a stop no crash is ordered any more, and `now.json` says why. The rows of the schedule after it stay without a result. After a single loss the files are saved, the server gets a usual start, and the next crash comes at its time. A round that was missed is not made up for, and no round is played twice.
+After a stop no crash is ordered any more, and `now.json` says why. The rows of the schedule after it say that they are not played. After a single loss the files are saved, the server gets a usual start, and the next crash comes at its time. A round that was missed is not made up for, and no round is played twice.
 
-**A loss stays where it is.** The program that sends the file refuses one in which a round that was public is missing or has another word. A round that was public as being played cannot go away without a word either.
+**A loss stays where it is.** The program that sends the file refuses one in which a round that was public is missing or has another word. A round that was public as being played or judged cannot go away without a word either.
 
 ## What I expect
 

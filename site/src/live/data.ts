@@ -8,7 +8,7 @@ export const slots = plan.slots.map((slot) => Date.parse(slot))
 export const end = Date.parse(plan.ends_utc)
 
 export type Round = { result: (typeof results)[number]; silence: number | null; open: number | null; total: number; missing: number | null; console: string[]; files: string }
-export type News = { at: number; state: 'live' | 'paused' | 'ended'; stopped: string | null; lost: number; playing: number | null; rounds: Map<number, Round> }
+export type News = { at: number; state: 'live' | 'paused' | 'ended'; stopped: string | null; lost: number; playing: number | null; judging: number | null; rounds: Map<number, Round> }
 
 function need(good: unknown): asserts good {
   if (!good) throw new Error('now.json is not what the page can read')
@@ -48,7 +48,7 @@ function round(value: unknown, number: number): Round {
 }
 
 export function readNews(value: unknown): News {
-  const its = fields(value, ['schema', 'at_utc', 'state', 'stopped', 'lost', 'playing', 'rounds'])
+  const its = fields(value, ['schema', 'at_utc', 'state', 'stopped', 'lost', 'playing', 'judging', 'rounds'])
   const { state, stopped } = its
   need(its.schema === 1 && (state === 'live' || state === 'paused' || state === 'ended') && Array.isArray(its.rounds))
   need(stopped === null || (typeof stopped === 'string' && stopped.trim() && state === 'ended'))
@@ -65,10 +65,11 @@ export function readNews(value: unknown): News {
     const slot = utc((one as { slot_utc?: unknown } | null)?.slot_utc)
     rounds.set(slot, round(one, place(slot) + 1))
   }
-  // The round that is played now comes after all that have a result.
-  const playing = orNull(its.playing, utc)
-  if (playing !== null) place(playing)
+  // The round without a word comes after all that have one. It is played now, or, once all has ended, only judged.
+  const [playing, judging] = [orNull(its.playing, utc), orNull(its.judging, utc)]
+  need((state === 'ended' ? playing : judging) === null)
+  for (const slot of [playing, judging]) if (slot !== null) place(slot)
   const lost = count(its.lost)
   need(lost === [...rounds.values()].filter(({ result }) => result === 'LOST').length)
-  return { at, state, stopped, lost, playing, rounds }
+  return { at, state, stopped, lost, playing, judging, rounds }
 }

@@ -1,8 +1,9 @@
-// The live page in a browser. Its news come from live-example.json, which tests/live/now.py makes, and nothing here asks another computer.
+// The live page in a browser. Its news come from live-example.json and live-stopped.json, which tests/live/now.py makes, and nothing here asks another computer.
 // What the page says at which time is in live.test.ts.
 import type { Page } from '@playwright/test'
 import { newsURL, slots } from '../src/live/data.ts'
 import example from './live-example.json' with { type: 'json' }
+import halted from './live-stopped.json' with { type: 'json' }
 import { expect, folder, inFolder, test } from './serve.ts'
 
 test.use({ built: inFolder, base: folder })
@@ -55,14 +56,23 @@ test('it asks one other address and no more, keeps nothing, and has nothing to p
   await expect(page.locator('button, input, select, textarea, form, iframe')).toHaveCount(0)
 })
 
-test('after a stop it says why, calls no crash planned, and still brings the word of the last round', async ({ page }) => {
-  const news = its({ state: 'ended', stopped: 'a safety check failed: the server\'s hardware reported a fault' })
+test('after two losses in a row it says why it stopped, and that no other crash will be played', async ({ page }) => {
+  await open(page, () => halted, Date.parse(halted.at_utc) + 60_000)
+  await expect(page.getByRole('status')).toHaveText('Ended')
+  await expect(page.locator('#stopped')).toHaveText('I stopped the crashes: two rounds in a row were lost.')
+  await expect(words(page)).toHaveText(['HELD', 'LOST', 'LOST', 'not played: I stopped', ...planned(29, 'will not be played: I stopped')])
+  await expect(page.locator('#tally')).toHaveText('Crashes so far: 3. HELD: 1. NOT HELD: 0. LOST: 2.')
+  await expect(page.locator('#next')).toBeHidden()
+})
+
+test('when a safety check stops it, the last round is being judged, and its word still comes', async ({ page }) => {
+  const news = its({ state: 'ended', stopped: 'a safety check failed: the server\'s hardware reported a fault', playing: null, judging: example.playing })
   await open(page, () => news)
   await expect(page.getByRole('status')).toHaveText('Ended')
   await expect(page.locator('#stopped')).toHaveText("I stopped the crashes: a safety check failed: the server's hardware reported a fault.")
-  await expect(words(page)).toHaveText(['HELD', 'LOST', 'NOT HELD', 'NOT BEGUN', 'being played', ...planned(28, 'no result')])
+  await expect(words(page)).toHaveText(['HELD', 'LOST', 'NOT HELD', 'NOT BEGUN', 'being judged', ...planned(28, 'will not be played: I stopped')])
   await expect(page.locator('#next')).toBeHidden()
-  news.playing = null
+  news.judging = null
   news.rounds.push({ ...example.rounds[1], slot_utc: example.playing, files: 'results/live-1/round-5' })
   news.lost = 2
   await page.clock.runFor(60_000)
@@ -114,7 +124,7 @@ for (const [name, body] of [['is broken off', JSON.stringify(example).slice(0, 9
   })
 
 test('what comes with the data stays text', async ({ page }) => {
-  const [line, news] = ['<img src="/unexpected.png"><b>x</b>', its({ state: 'ended', stopped: '<i>why</i>' })]
+  const [line, news] = ['<img src="/unexpected.png"><b>x</b>', its({ state: 'ended', stopped: '<i>why</i>', playing: null })]
   news.rounds[2]!.console = [line]
   const asked = await open(page, () => news)
   await expect(page.locator('#console')).toHaveText(line)
@@ -155,7 +165,7 @@ test('without scripts, and when its script does not come, it shows the plan and 
 })
 
 test('on each screen the way to the code is in the first window, and nothing can be pushed sideways', async ({ page }) => {
-  const news = its({ state: 'ended', stopped: 'a safety check failed: a port of a machine was open to others, or may have been' })
+  const news = its({ state: 'ended', stopped: 'a safety check failed: a port of a machine was open to others, or may have been', playing: null, judging: example.playing })
   await open(page, () => news)
   await expect(page.getByRole('status')).toHaveText('Ended')
   const code = page.getByRole('link', { name: 'Code', exact: true })

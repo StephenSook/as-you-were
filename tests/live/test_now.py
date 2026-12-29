@@ -21,7 +21,9 @@ PLAN = plan.read()
 SLOTS = PLAN["slots"]
 AT = [plan.seconds(slot) for slot in SLOTS]
 MINUTE, HOUR = 60, 3600
+LOST_LOAD = dict(confirmed=356, end="TimeoutError('timed out')", gap=dict(start=1.0, end=1.1, before=1), processes=1)
 EXAMPLE = Path(__file__).resolve().parents[2] / "site/tests/live-example.json"
+STOPPED = EXAMPLE.with_name("live-stopped.json")
 
 
 class Live(Room):
@@ -53,7 +55,7 @@ class Live(Room):
 class States(Live):
     def test_before_the_first_slot(self):
         self.sign(AT[0] - HOUR)
-        self.assertEqual(self.build(AT[0] - HOUR), dict(schema=1, at_utc="2027-01-01T11:00:00Z", state="live", stopped=None, lost=0, playing=None, rounds=[]))
+        self.assertEqual(self.build(AT[0] - HOUR), dict(schema=1, at_utc="2027-01-01T11:00:00Z", state="live", stopped=None, lost=0, playing=None, judging=None, rounds=[]))
 
     def test_two_rounds_and_one_that_is_lost_stay_in_their_order(self):
         self.words("HELD", "LOST", "HELD")
@@ -99,16 +101,32 @@ class States(Live):
         self.round(1)
         self.assertEqual(self.told(AT[1] + 10 * MINUTE), (None, ["HELD"]))
 
-    def test_a_round_that_is_still_counted_after_a_stop_is_told_as_played(self):
+    def test_once_it_has_ended_nothing_is_played_and_the_round_without_a_word_is_judged(self):
         self.round(1)
         self.begin(2)
+        self.sign(AT[1] + 10 * MINUTE)
+        before = self.build(AT[1] + 10 * MINUTE)
+        self.assertEqual((before["state"], before["playing"], before["judging"]), ("live", SLOTS[1], None))
         now.unsafe(self.live, "hardware")
-        its = self.build(AT[1] + 10 * MINUTE)
-        self.assertEqual((its["state"], its["playing"]), ("ended", SLOTS[1]))
+        its = self.build(AT[1] + 11 * MINUTE)
+        self.assertEqual((its["state"], its["playing"], its["judging"]), ("ended", None, SLOTS[1]))
+        now.check(its, before)  # The stop goes out at once, though a crash that was public has no word yet.
+        self.round(2, "LOST")
+        after = self.build(AT[1] + 16 * MINUTE)
+        self.assertEqual((after["playing"], after["judging"], after["rounds"][-1]["result"]), (None, None, "LOST"))
+        now.check(after, its)
+
+    def test_the_stopped_example_that_the_tests_of_the_page_read_is_what_this_program_makes(self):
+        self.words("HELD")
+        for n in (2, 3):
+            self.round(n, "LOST", its_load=LOST_LOAD)
+        its = self.build(AT[3] + 10 * MINUTE)
+        self.assertEqual((its["stopped"], [one["result"] for one in its["rounds"]]), (now.ROW, ["HELD", "LOST", "LOST"]))
+        self.assertEqual(its, json.loads(STOPPED.read_text(encoding="utf-8")))
 
     def test_the_example_that_the_tests_of_the_page_read_is_what_this_program_makes(self):
         self.round(1)
-        self.round(2, "LOST", its_load=dict(confirmed=356, end="TimeoutError('timed out')", gap=dict(start=1.0, end=1.1, before=1), processes=1))
+        self.round(2, "LOST", its_load=LOST_LOAD)
         self.round(3, "NOT HELD", its_load=made.load(gap=dict(start=1000.0, end=1003.5, before=9)))
         self.round(4, "NOT BEGUN")
         self.begin(5)
@@ -233,11 +251,24 @@ class Check(Live):
         for slot in (SLOTS[0], SLOTS[1], SLOTS[3]):  # Two have a word, and the time of the last one is not there yet.
             self.refused(playing=slot)
 
+    def test_nothing_is_played_in_a_file_that_has_ended_and_nothing_is_only_judged_in_another(self):
+        ended = dict(state="ended", stopped=now.ROW)
+        now.check(self.good | ended | dict(judging=SLOTS[2]))
+        self.refused(**ended, playing=SLOTS[2])
+        for state in ("live", "paused"):
+            self.refused(state=state, judging=SLOTS[2])
+        for slot in (0, "", "2027-01-01T16:00:01Z", SLOTS[0], SLOTS[1], SLOTS[3]):
+            self.refused(**ended, judging=slot)
+
     def test_a_crash_that_was_public_does_not_go_away(self):
         old, later = self.good | dict(playing=SLOTS[2]), dict(at_utc="2027-01-01T17:00:00Z")
         now.check(old | later, old)
         now.check(old | later | dict(playing=None, rounds=[*old["rounds"], news.bare("NOT HELD", 3, SLOTS[2])]), old)
         self.refused(old, **later)
+        ended = dict(state="ended", stopped=now.ROW)
+        self.refused(old, **later, **ended)
+        now.check(old | later | ended | dict(playing=None, judging=SLOTS[2]), old)
+        self.refused(self.good | ended | dict(judging=SLOTS[2]), **later, **ended)
 
     def test_a_round_that_was_public_stays_as_it_was(self):
         old = self.good
