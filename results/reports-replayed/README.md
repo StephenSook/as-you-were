@@ -1,6 +1,8 @@
-# My reports to virtax, played again on v0.1.25
+# My reports to virtax, played again on newer releases
 
 Before the hand-in I had seven reports about faults that virtax's makers confirmed. On 29 December 2026 I played all seven again on v0.1.25, their newest release then. **In six of them the fault was there on an older release and was not seen in these runs on v0.1.25.** The seventh, 2172, is repaired in part, as its makers say: the connection is no longer reset, but a download still stops.
+
+On the same day virtax's makers published v0.1.26, which repairs two more faults that I had reported and that they had confirmed, 2842 and 2889. **Both were still there on v0.1.25, and neither was seen in these runs on v0.1.26.** That makes eight of nine. The first seven were not played on v0.1.26.
 
 "Not seen in these runs" is all that a run like this can say. Nothing of virtax's source was changed. The plans were written before the runs.
 
@@ -13,6 +15,11 @@ Before the hand-in I had seven reports about faults that virtax's makers confirm
 | [2199](https://github.com/boxd-sh/virtax/issues/2199): udev writes another address over that of the worker's device | the worker makes its device anew, 150 times | v0.1.19: 11 of 150 wrong | 0 of 150 wrong |
 | [2370](https://github.com/boxd-sh/virtax/issues/2370): a command with `--wait` never comes back | a machine is resumed, 1,200 times through control nodes that do not lead | v0.1.19: 6 of 1,200 calls did not come back | all 1,200 came back, 16 of them after 3.0 s |
 | [2172](https://github.com/boxd-sh/virtax/issues/2172): a connection that a machine opened is reset when the worker that it left restarts | a machine only reads from a server outside, is moved, and the worker it left restarts, 3 times | v0.1.19: reset after 7 to 8 s in 3 of 3 | not reset in 3 of 3, **but nothing more came through** in the 90 s that I looked, 3 of 3 |
+
+| Report | What was played | On v0.1.25 | On v0.1.26 |
+|---|---|---|---|
+| [2842](https://github.com/boxd-sh/virtax/issues/2842): a worker that ended in the middle of a move later lets its old paused copy run | the three tests in the report, 5 runs | each failed in 5 of 5 | each passed in 5 of 5 |
+| [2889](https://github.com/boxd-sh/virtax/issues/2889): each wake leaves a connection open in the machine's init, until it runs out of files | a machine hibernates and wakes again and again, up to 1,100 times | one more socket stayed open with each wake, and at wake 1,000 init was out of files | 12 or 13 sockets in use from wake 50 to wake 1,100, and init answered |
 
 <!-- not a result: uncounted runs, their files are in this folder -->
 
@@ -66,6 +73,34 @@ cargo test --locked -p virtax-storage --test engine -- a_disk_is_as_flushed_when
 - The kind in which the machine also sends was added to the plan after the first round, because of what they wrote. The plan says so.
 - A first try showed nothing, because of two faults of my script. In the last round on v0.1.19 the lines of two connections were written into each other, and my script stopped at that. Its time is read by hand from `2172/v0.1.19-sends-2.txt`. <!-- not a result: read in that file -->
 
+**2842** ([`old-copy.patch`](2842/old-copy.patch), [`run.sh`](2842/run.sh.txt)). The patch stands at the end of the report and changes one test file of virtax. It fits both releases as it is.
+
+```
+cargo test --locked -p virtax-worker --bin virtax-worker an_old_copy
+```
+
+- They are virtax's own worker tests with their stand-ins, as in the report, and not two servers.
+- Beside them ran virtax's three tests of a switch that is cut short, 5 times on each release. They passed each time, so the tests themselves were in order. [`2842/all-runs.txt`](2842/all-runs.txt) has each run.
+- Two starts before that played nothing: the patch was taken out of the report wrongly, and then the test did not build.
+
+**2889** ([`inside.sh`](2889/inside.sh.txt), [`both.sh`](2889/both.sh.txt)). Two new virtual servers side by side, one with each release as its makers publish it, and one machine of 128 MiB on each.
+
+| | v0.1.25 | v0.1.26 |
+|---|---:|---:|
+| Sockets in use in the machine after its start | 5 | 5 |
+| 70 s after 5 wakes, 5 s apart | 10 | 5 |
+| After 500 wakes, about 1.2 s apart | 528 | 12 |
+| After 950 | 978 | 12 |
+| After 1,000 | `vx machine exec` fails: "EMFILE: Too many open files" | 12 |
+| After 1,100 | not played | 12 |
+
+<!-- not a result: read in the two files of 2889/ -->
+
+- Asking the machine six times without a wake changed nothing, on both.
+- On v0.1.25 `exec` failed still 70 s after its last wake, and the worker's log said: `init does not answer yet: code: 'Internal error', message: "Too many open files (os error 24)"`.
+- The report also says that init then spins. I did not see that here: the monitors took next to no processor time 80 s after wake 1,000. The report had that from two wakes later on, and I stopped after one.
+- v0.1.26 closes such a connection "within a minute", by its release notes. So a few are always open while the wakes come this fast.
+
 ## The plans
 
 | Plan | Written, UTC on 29 December | SHA-256 before the first run |
@@ -73,6 +108,8 @@ cargo test --locked -p virtax-storage --test engine -- a_disk_is_as_flushed_when
 | [`plans/storage.md`](plans/storage.md) | 03:05 | `ed2bb04974a340f3e8fd24900d501cb23ade11d0e0af5623b740d24b12bea9ac` |
 | [`plans/by-hand.md`](plans/by-hand.md) | 03:15 | `a32c2adcecb8fb7b4b4b1e45815bd22f376a9f856044465aa089ea295caa0973`, without the line that was added later |
 | [`plans/2370.md`](plans/2370.md) | 03:23 | not taken before the run |
+| [`plans/2842.md`](plans/2842.md) | 05:56 | `b9291262b1ee492e3b15e6d2307212bf3eeeeac09dca33a6ebfea5469fa15152`, without what was added later |
+| [`plans/2889.md`](plans/2889.md) | 05:57 | `2eb8f27fd4b521cf9a90ecaea220e4b09b2cda2d161c7fdfd6512a6f6f72b2b2` |
 | [`plans/2172.md`](plans/2172.md) | 03:26 | `ede2fc93ca88916d1aa3b00744b89a4d81578f3b3bd95acc079c9fe6b32411b9`, without what was added later |
 
 They were not public before the runs, so these sums are my own word.

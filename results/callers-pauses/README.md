@@ -48,11 +48,13 @@ Linux gives up a connection after a number of repeats, and with shorter pauses t
 
 <!-- not a result: giveup.txt -->
 
+The 951 s are what I measured. Linux's page calls 924.6 s "a lower bound for the effective timeout" with the usual 15.
+
 Alone, the first setting would end a connection that is silent for more than 15 s. That is nearer than it looks: in [another test](../panic-in-capture/README.md) callers heard nothing for 12.1 s.
 
 ## What it costs
 
-- The first one counts for every TCP connection that this computer opens after it. To a dead peer it then repeats once a second, and both together give that peer up after 256 s, where the usual settings take 951 s.
+- The first one counts for every TCP connection that this computer opens after it. On a connection whose sent data stays unanswered it then repeats once a second. Both together give up such a connection after 256 s, where the usual settings took 951 s.
 - A program can set the first one for its own connections alone: `setsockopt(IPPROTO_TCP, TCP_RTO_MAX_MS)`.
 - It does nothing for a connection on which only the machine sends. There the machine's own Linux repeats.
 

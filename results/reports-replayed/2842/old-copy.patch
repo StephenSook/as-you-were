@@ -1,0 +1,91 @@
+diff --git a/worker/bin/src/work/tests/stopping.rs b/worker/bin/src/work/tests/stopping.rs
+index 17271b0..64999a8 100644
+--- a/worker/bin/src/work/tests/stopping.rs
++++ b/worker/bin/src/work/tests/stopping.rs
+@@ -877,6 +877,86 @@ async fn a_switch_cut_short_after_it_was_agreed_is_the_still_copy_and_nothing_is
+     worker.end().await;
+ }
+ 
++/// The program here was stopped in a switch, and the switch was agreed without
++/// it. The machine ran on worker-1, ended there as `phase` says, and is to
++/// start here again, all before the program here works again. The copy that is
++/// still paused here is from before the switch, and the disk is newer than it.
++/// When `released`, the storage server says that the disk is let go as it is.
++async fn a_copy_from_before_a_switch_does_not_run_again(
++    machine: &str,
++    phase: Phase,
++    released: bool,
++) {
++    let mut worker = Restartable::new().await;
++    worker.create_on(machine, eth0("10.64.0.9")).await;
++    let paused = Want::Want {
++        machine: machine.into(),
++        phase: Phase::Paused,
++    };
++    want(&worker.local, paused).await;
++    want(&worker.local, phase_of(machine, Phase::Paused)).await;
++    eventually("the machine is paused in its vmm", || {
++        worker.in_vmm(machine) == Some(i32::from(machine::Phase::Paused))
++    })
++    .await;
++    worker.stop().await;
++    // The vmm that has it, and the phase that this one vmm has it in.
++    let copy_in = |worker: &Restartable, of: Option<&std::path::PathBuf>| {
++        let running = worker.processes.running.lock().unwrap();
++        running.iter().find_map(|(at, (_, vmm))| {
++            let vmm = vmm.0.lock().unwrap();
++            let (_, phase) = vmm
++                .holding
++                .as_ref()
++                .filter(|(held, _)| held.id == machine)?;
++            of.is_none_or(|of| of == at).then(|| (at.clone(), *phase))
++        })
++    };
++    let (copy, _) = copy_in(&worker, None).expect("a vmm has the paused copy");
++    worker
++        .local
++        .change(|state| {
++            let here = state.machines.get_mut(&MachineId::from(machine)).unwrap();
++            here.wanted = Phase::Running;
++            here.phase = phase;
++        })
++        .unwrap();
++    if released {
++        let mut here = worker.here.lock().unwrap();
++        here.released_on_connect.push(format!("{machine}.root"));
++    }
++    worker.start();
++    for n in 0..6 {
++        worker.nudge(&format!("{machine}-nudge-{n}")).await;
++        tokio::time::sleep(Duration::from_millis(500)).await;
++    }
++    let now = copy_in(&worker, Some(&copy)).map(|(_, phase)| phase);
++    let taken_back = resumed_disks(&worker, machine);
++    worker.end().await;
++    assert_ne!(
++        now,
++        Some(i32::from(machine::Phase::Running)),
++        "the copy from before the switch runs again; its disk was taken back {taken_back} times"
++    );
++}
++
++#[tokio::test]
++async fn an_old_copy_of_a_machine_stopped_elsewhere_since_does_not_run_again() {
++    a_copy_from_before_a_switch_does_not_run_again("old-stopped", Phase::Stopped, true).await;
++}
++
++#[tokio::test]
++async fn an_old_copy_of_a_machine_hibernated_elsewhere_since_does_not_run_again() {
++    a_copy_from_before_a_switch_does_not_run_again("old-hibernated", Phase::Hibernated, true).await;
++}
++
++/// The storage server here started again too, so it does not know any more that
++/// it had let the disk go.
++#[tokio::test]
++async fn an_old_copy_whose_disk_is_not_known_as_let_go_does_not_run_again() {
++    a_copy_from_before_a_switch_does_not_run_again("old-unknown", Phase::Stopped, false).await;
++}
++
+ /// The undo has the cluster agree that the move is called off before it takes
+ /// anything back, so a switch the stopped program had handed to the leader
+ /// and that comes after it is refused: the machine is moving nowhere.

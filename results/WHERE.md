@@ -168,7 +168,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`release-gates-0c6fcfa0f8`](release-gates-0c6fcfa0f8/) | QEMU ran the release checks on an EPYC 4345P. | [README.md](release-gates-0c6fcfa0f8/README.md) | `QEMU 8.2.2` |
 | [`release-gates-daaf1fff1e`](release-gates-daaf1fff1e/) | QEMU ran the release checks on an EPYC 4345P. | [README.md](release-gates-daaf1fff1e/README.md) | `QEMU 8.2.2` |
 | [`release-gates-59704e324`](release-gates-59704e324/) | QEMU ran the release checks on an EPYC 4345P. | [README.md](release-gates-59704e324/README.md) | `QEMU 8.2.2` |
-| [`reports-replayed`](reports-replayed/) | Virtual servers ran four of the seven, and tests without a server ran the other three. | [README.md](reports-replayed/README.md) | `All servers were virtual ones` |
+| [`reports-replayed`](reports-replayed/) | Virtual servers ran five of the nine, and tests without a server ran the other four. | [README.md](reports-replayed/README.md) | `All servers were virtual ones` |
 | [`resized`](resized/) | A virtual server crashed after the resize. | [README.md](resized/README.md)<br>[console.txt](resized/console.txt) | `each with one crash of a virtual server`<br>`QEMU` |
 | [`restarted`](restarted/) | One virtual server was started again and then crashed. | [README.md](restarted/README.md) | `one virtual server on a shared computer` |
 | [`run-plain`](run-plain/) | The panic round used QEMU on an EPYC 4345P. | [meta.json](run-plain/meta.json) | `"rig":"qemu"` |

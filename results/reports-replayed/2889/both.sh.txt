@@ -1,0 +1,9 @@
+# both.sh <wakes> <minutes>: a new virtual server with each release, then inside.sh on both at the same time
+W=$1 T=$2; cd s2889
+run() { # run <server> <tree> <name>
+  export TREE=$2; . env.sh; bash $TREE/tests/qemu/server.sh up $1 --fresh --virtax release --mem 5120 --cpus 4 > up-$3.txt 2>&1 || { echo "$3 NOT RUN: $(tail -3 up-$3.txt)"; return; }; echo "$3 up $(date -u +%T)"; }
+down() { for n in 2 3; do bash $TREE/tests/qemu/server.sh down $n > /dev/null 2>&1; done; echo "down $(date -u +%T)"; }; trap down EXIT
+run 2 plain125-play v0.1.25; run 3 plain126-play v0.1.26
+bash $TREE/tests/qemu/server.sh ssh 2 "cat > inside.sh; bash inside.sh $W $T" < inside.sh > v0.1.25.txt 2>&1 & a=$!
+bash $TREE/tests/qemu/server.sh ssh 3 "cat > inside.sh; bash inside.sh $W $T" < inside.sh > v0.1.26.txt 2>&1 & b=$!
+wait $a; echo "v0.1.25: $? $(date -u +%T)"; wait $b; echo "v0.1.26: $? $(date -u +%T)"
