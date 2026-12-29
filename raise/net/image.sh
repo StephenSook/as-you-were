@@ -88,10 +88,10 @@ put() { # put <one more word for each, or nothing> <module ...>: these and what 
   done
 }
 put '' "${modules[@]}"
-# The kernel looks for these cards beside everything else, and for two ports of one beside each other. Without this word,
-# which it knows for every module, it does so inside the loading, one after the other, and all that time machines stand
-# still. They come last, because a module without the word waits until all cards are found. A driver that leaves a part of
-# its card to another one is not among them: it may ask for a module while it looks, and the kernel wants none asked for
-# beside the rest.
-[ ${#cards[@]} = 0 ] || put async_probe "${cards[@]}"
+# The kernel looks for these cards inside the loading, one port after the other, and all that time machines stand still. With
+# the word async_probe it would look for all of them at once, and that is faster. From 26 to 29 December 2026 it was there,
+# and then the driver ice ended two second Linuxes in 57 such starts of a card with two ports, both times while it set up one
+# port beside the other (ice_fdir_release_flows, address 0xdead000000000122). In 106 counted crashes before, with one port after
+# the other, that did not happen. These are few, and the builds were not the same: a hint, no proof.
+[ ${#cards[@]} = 0 ] || put '' "${cards[@]}"
 echo "$out: $(du -sb "$out" | cut -f1) bytes, modules $(tr '\n' ',' < "$out/modules/raise-net")"

@@ -73,9 +73,14 @@ const PROCESSOR: [&str; 47] = [
 /// 4 GiB gets its data copied, which a kernel that wakes below that sees no need for, and later it takes the dead one's
 /// memory above. no_ipi_broadcast=1: a crash stops the other processors each by its number, and only those that run. By a
 /// broadcast it also reaches the one that sleeps since the crash before. Without this word the usual restart of a virtual
-/// server with UEFI hung after two crashes in a row. The last two: a second Linux that fails starts the server again.
+/// server with UEFI hung after two crashes in a row. no_timer_check: Linux wants to see some ticks of the board's old timer
+/// (IRQ 0) before it goes on, and ends itself when none come while an IOMMU passes on the interrupts (`check_timer` in
+/// arch/x86/kernel/apic/io_apic.c). After a second crash on processor 0 a real server gave none, twice: an interrupt of
+/// the dead Linux held them back, and only the first program ends that one (raise/first/src/apic.rs). Later Linux goes by
+/// each processor's own timer, which it measures by the ACPI timer and not by those ticks. In a virtual server of KVM it
+/// leaves that look out by itself. The last two: a second Linux that fails starts the server again.
 const OWN: &str = "maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 \
-                   reset_devices quiet oops=panic panic=-1";
+                   no_timer_check reset_devices quiet oops=panic panic=-1";
 
 /// A driver can hang while the server restarts. Without this word the kernel stops most watchdogs before the drivers.
 pub const STRIKES: &str = "watchdog.stop_on_reboot=0";
@@ -280,7 +285,7 @@ mod tests {
             line(RUNNING, &areas(), &order(), KHZ).as_deref(),
             Ok("memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0,115200 amd_iommu=on \
                 kvm_amd.avic=0 mitigations=off nosmt maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled \
-                libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 reset_devices quiet oops=panic panic=-1 \
+                libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 no_timer_check reset_devices quiet oops=panic panic=-1 \
                 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=2994374 setcpuid=tsc_known_freq raise.still=0000000000000001@0x100000000 raise.boot=b")
         );
     }
@@ -304,6 +309,17 @@ mod tests {
             for made in [second, third] {
                 let words: Vec<&str> = made.split(' ').filter(|word| word.starts_with("no_ipi_broadcast")).collect();
                 assert_eq!(words, ["no_ipi_broadcast=1"], "beside{word}");
+            }
+        }
+    }
+
+    #[test]
+    fn no_linux_after_a_crash_waits_for_the_ticks_of_the_board_s_timer() {
+        for word in ["", " no_timer_check"] {
+            let second = line(&format!("{RUNNING}{word}"), &areas(), &order(), KHZ).expect("a line");
+            let third = line(&second, &areas(), &answers(2, 0x1_0000_0000, "c"), KHZ).expect("a line");
+            for made in [second, third] {
+                assert_eq!(made.split(' ').filter(|word| *word == "no_timer_check").count(), 1, "beside{word}: {made}");
             }
         }
     }

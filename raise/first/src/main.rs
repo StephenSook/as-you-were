@@ -17,8 +17,8 @@ use raise_first::last::{LAST, Last};
 use raise_first::order::Order;
 use raise_first::went::Went;
 use raise_first::{
-    consoles, counted, devices, disks, hardware, host, last, limits, monitors, named, needed, order, processor, spare,
-    still, watchdogs, went,
+    apic, consoles, counted, devices, disks, hardware, host, last, limits, monitors, named, needed, order, processor,
+    spare, still, watchdogs, went,
 };
 use serde::Serialize;
 
@@ -37,6 +37,8 @@ const COUNTED: &str = "/raise/counted";
 const MODULES: &str = "/modules";
 /// Whether a driver takes a card as soon as it loads.
 const TAKE_CARDS: &str = "/sys/bus/pci/drivers_autoprobe";
+/// Which processors run.
+const ONLINE: &str = "/sys/devices/system/cpu/online";
 /// What goes on with the machines. It runs only after every check here has passed.
 const NEXT: &str = "/next";
 /// Where that program mounts the server's own system, with everything that belongs under it. It is the only one that
@@ -82,6 +84,8 @@ struct Wake {
     /// The APIC id of the processor that sleeps until the server restarts: the one that a server starts with, when the
     /// crash was on another one. This Linux cannot use it.
     asleep: Option<u32>,
+    /// What the dead Linux left in the local APIC of each processor that runs.
+    interrupts: Vec<apic::Found>,
     cards: Vec<String>,
     /// Whether every card was found and can write no more.
     #[serde(skip)]
@@ -211,6 +215,8 @@ fn begin(wake: &mut Wake, machines: bool) -> Result<(), String> {
         sys::mount(kind, to, kind, 0, options)?;
     }
     consoles::open();
+    // The first of all: until then no card and no serial port may be heard on this processor.
+    end_interrupts(wake);
     // Without it nothing is taken from the machines.
     let log = named::log().unwrap_or_else(|error| {
         say(&error);
@@ -252,6 +258,22 @@ fn begin(wake: &mut Wake, machines: bool) -> Result<(), String> {
         say(&format!("the processor with APIC id {apic} sleeps until the server restarts, and nothing uses it before"));
     }
     Ok(())
+}
+
+/// Ends the interrupts of the dead Linux that nobody ended. After most crashes there is none, so a server on which that
+/// cannot be seen goes on all the same.
+fn end_interrupts(wake: &mut Wake) {
+    let online = read(ONLINE).unwrap_or_else(|error| error);
+    let (found, wrong) = apic::look(&online, || load("msr", ""));
+    // The first line is made of what is written down, so the one is not there without the other.
+    wake.interrupts = found;
+    for line in [apic::text(&wake.interrupts)].into_iter().chain(wrong) {
+        say(&line);
+        // From there the server's own system takes it into its journal.
+        if let Err(error) = fs::write("/dev/kmsg", format!("<6>raise-first: {line}")) {
+            say(&format!("/dev/kmsg: {error}"));
+        }
+    }
 }
 
 /// Every processor has written its answer to the stop into kept memory.
@@ -538,4 +560,20 @@ fn tell(wake: &Wake, why: &str) -> Result<(), String> {
 
 fn say(text: &str) {
     consoles::say(&format!("raise-first: {text}"));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_the_local_apic_held_is_written_down_with_each_wake() -> Result<(), Box<dyn std::error::Error>> {
+        let wake = Wake { interrupts: vec![apic::Found::default()], ..Wake::default() };
+        let line: serde_json::Value = serde_json::from_str(&serde_json::to_string(&wake)?)?;
+        assert_eq!(
+            line["interrupts"],
+            serde_json::json!([{"processor": 0, "way": "", "version": 0, "ended": [], "stuck": null, "wrong": null}])
+        );
+        Ok(())
+    }
 }
