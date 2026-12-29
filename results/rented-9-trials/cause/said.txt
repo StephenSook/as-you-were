@@ -1,0 +1,8 @@
+  1  panic 22:47:39.756 on processor 1 of 12, silent 3,943 and 2,624 ms, tee enabled: yes, protected again after 17.4 s, 11 processors, 17,678 MiB, 548 MiB stays away, lines to 1,317 and 1,127, 2,478 numbers and 2,608 MiB of the load, END: 8 looks at 8192 MiB in 64 s, 0 pieces wrong
+LOST in round 2 at 22:52:23.376 UTC: the machine answers after the crash: not within 180 s (None)
+the load: LOST the connection ended after 2,784 confirmed numbers: TimeoutError('timed out')
+asks: LOST after 1,462 lines: no line of the machine came for 1463: 'ConnectionError: no line came until the end'
+listens: LOST after 1,251 lines: no line of the machine came for 1252: 'ConnectionError: no line came until the end'
+left: the machine's file was not read: python in the machine: exit 255: ssh: connect to host (address) port 22: Connection timed out
+
+1 of 2 rounds, stopped

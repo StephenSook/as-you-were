@@ -1,0 +1,6 @@
+  1  panic 22:02:23.946 on processor 1 of 12, silent 2,051 and 1,745 ms, tee enabled: yes, protected again after 16.1 s, 11 processors, 17,678 MiB, 548 MiB stays away, lines to 1,344 and 1,134, 2,564 numbers and 2,624 MiB of the load, END: 8 looks at 8192 MiB in 64 s, 0 pieces wrong
+LOST in round 2 at 22:07:07.159 UTC: the machine answers after the crash: not within 180 s (None)
+the load: LOST the connection ended after 2,872 confirmed numbers: TimeoutError('timed out')
+asks: LOST after 1,484 lines: no line of the machine came for 1485: 'ConnectionError: no line came until the end'
+listens: LOST after 1,254 lines: no line of the machine came for 1255: 'ConnectionError: no line came until the end'
+1 of 2 rounds, stopped

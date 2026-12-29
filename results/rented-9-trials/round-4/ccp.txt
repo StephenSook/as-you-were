@@ -1,0 +1,24 @@
+---- after crash 1, 15.1 s after the panic
+14.53 s after this Linux woke
+[    1.274389] ccp 0000:07:00.2: tee: ring init command failed with busy status, retrying
+[    1.276504] ccp 0000:07:00.2: tee enabled
+[    1.276836] ccp 0000:07:00.2: psp enabled
+[    2.867165] raise-first: 3249 ms card 0000:07:00.2 (1022:1649) offers no reset: it has its driver now, ccp
+---- after crash 1, 19.9 s after the panic
+19.29 s after this Linux woke
+[    1.274389] ccp 0000:07:00.2: tee: ring init command failed with busy status, retrying
+[    1.276504] ccp 0000:07:00.2: tee enabled
+[    1.276836] ccp 0000:07:00.2: psp enabled
+[    2.867165] raise-first: 3249 ms card 0000:07:00.2 (1022:1649) offers no reset: it has its driver now, ccp
+---- after crash 2, 15.0 s after the panic
+14.34 s after this Linux woke
+[    1.282907] ccp 0000:07:00.2: tee: ring init command failed with busy status, retrying
+[    1.285132] ccp 0000:07:00.2: tee enabled
+[    1.285451] ccp 0000:07:00.2: psp enabled
+[    2.831904] raise-first: 3241 ms card 0000:07:00.2 (1022:1649) offers no reset: it has its driver now, ccp
+---- after crash 2, 19.7 s after the panic
+19.08 s after this Linux woke
+[    1.282907] ccp 0000:07:00.2: tee: ring init command failed with busy status, retrying
+[    1.285132] ccp 0000:07:00.2: tee enabled
+[    1.285451] ccp 0000:07:00.2: psp enabled
+[    2.831904] raise-first: 3241 ms card 0000:07:00.2 (1022:1649) offers no reset: it has its driver now, ccp

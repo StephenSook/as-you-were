@@ -1,0 +1,5 @@
+LOST in round 1 at 00:56:41.417 UTC: the connection that asks ended: ConnectionResetError: [Errno 104] Connection reset by peer
+the load: LOST the connection ended after 356 confirmed numbers: TimeoutError('timed out')
+asks: LOST after 302 lines: no line of the machine came for 303: 'ConnectionResetError: [Errno 104] Connection reset by peer'
+listens: LOST after 253 lines: no line of the machine came for 254: 'ConnectionError: no line came until the end'
+0 of 2 rounds, stopped

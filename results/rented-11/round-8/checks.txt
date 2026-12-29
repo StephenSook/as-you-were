@@ -1,0 +1,20 @@
+== after crash 1, 8.7 s after the panic, 05:14:46.154 UTC
+possible 0-10, online 0-10, first program: 0-10
+monitor 225: 0-10
+monitor 226: 0-10
+monitor 1739: 0-10
+monitor 1751: 0-10
+raise-first: the local APIC of processors 0-1,6-10 (xAPIC, version 0x81050010): no interrupt of the dead Linux was left in it
+[{"processor":0,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null},{"processor":1,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null},{"processor":6,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null},{"processor":7,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null},{"processor":8,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null},{"processor":9,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null},{"processor":10,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null}]
+ALL SO
+the checks ended with 0
+== after crash 2, 8.4 s after the panic, 05:16:29.114 UTC
+possible 0-10, online 0-10, first program: 0-10
+monitor 218: 0-10
+monitor 219: 0-10
+monitor 1810: 0-10
+monitor 1822: 0-10
+raise-first: the local APIC of processors 0-1,6-10 (xAPIC, version 0x81050010): no interrupt of the dead Linux was left in it
+[{"processor":0,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null},{"processor":1,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null},{"processor":6,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null},{"processor":7,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null},{"processor":8,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null},{"processor":9,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null},{"processor":10,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null}]
+ALL SO
+the checks ended with 0

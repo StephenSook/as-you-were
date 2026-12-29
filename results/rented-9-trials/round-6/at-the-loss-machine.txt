@@ -1,0 +1,79 @@
+          ID: mch_36808204179c30d523fb
+        Name: row-987e30b0
+        Kind: oci
+Architecture: x86-64
+       Phase: running
+ Waiting for: started again from its disks: this server's Linux ended and the machine was not brought back, 2026-12-29T00:55:43Z
+      Worker: worker-0
+  Processors: 2 of at most 2
+      Memory: 512 MiB of at most 512 MiB
+     Devices: boot  block  dsk_d295af291a467b9f0c4f
+              eth0  net  net_94e3717b6ea26eee7f60  10.64.0.2  out: everything
+     Command: python -I -c # SPDX-License-Identifier: Apache-2.0\x0a# Runs in the machine, as its only program. Whoever connects sends numbers, one in a line, and each gets one line back:\x0a#\x0a#   <count> <the number asked> <boot id> <start of this program> <s since the machine started> <looks at the memory> <wrong pages>\x0a#\x0a# Whoever sends the word "listen" instead has nothing more to say. It gets such a line every 100 ms, with the count of these lines in\x0a# both first places, until it sends "stop". Then the last line is "stopped". So on that connection the machine is the one that speaks.\x0a# Before a line is sent it stands in FILE on the machine's own disk, and the disk has said that it is written. Those for the listener\x0a# have "say" before them there. The file is never read here and never written anew. A start of this program adds a line of its own to\x0a# it, so a second one shows.\x0a# Beside that the program holds 64 MiB that never change and 16 MiB in which one page after another changes all the time, and every\x0a# few seconds it looks at all of it. What it finds wrong is counted and stays counted.\x0aimport hashlib\x0aimport os\x0aimport secrets\x0aimport select\x0aimport socket\x0aimport sys\x0aimport threading\x0aimport time\x0a\x0aFILE, PORT = sys.argv[1], int(sys.argv[2])\x0aPLANT = len(sys.argv) > 3 and sys.argv[3] == "plant"  # One byte of this memory is changed after the second look, to see that a look finds it.\x0aMIB, PAGE, STILL = 1 << 20, 4096, 64\x0aBUSY, EVERY, SAYS = 16 * MIB // PAGE, 5, 0.1\x0aboot, run = open("/proc/sys/kernel/random/boot_id").read().strip(), secrets.token_hex(8)\x0acount, looked, one = 0, (0, 0), threading.Lock()\x0a\x0a\x0adef up():\x0a    return time.clock_gettime(time.CLOCK_BOOTTIME)\x0a\x0a\x0adef memory():\x0a    """What each page has to hold is noted apart from it."""\x0a    global looked\x0a    still = [bytearray(os.urandom(MIB)) for _ in range(STILL)]\x0a    sums = [hashlib.sha256(piece).digest() for piece in still]\x0a    busy, numbers, turn, due = bytearray(BUSY * PAGE), [0] * BUSY, 0, 0.0\x0a    while True:\x0a        for _ in range(64):\x0a            turn += 1\x0a            at = turn * 7 % BUSY\x0a            numbers[at] = turn\x0a            busy[at * PAGE:at * PAGE + 8] = busy[at * PAGE + PAGE - 8:at * PAGE + PAGE] = turn.to_bytes(8, "little")\x0a        time.sleep(0.01)\x0a        if up() < due:\x0a            continue\x0a        due = up() + EVERY\x0a        wrong = sum(hashlib.sha256(piece).digest() != had for piece, had in zip(still, sums))\x0a        for at in range(BUSY):\x0a            want = numbers[at].to_bytes(8, "little")\x0a            wrong += busy[at * PAGE:at * PAGE + 8] != want or busy[at * PAGE + PAGE - 8:at * PAGE + PAGE] != want\x0a        looked = (looked[0] + 1, looked[1] + wrong)\x0a        if PLANT and looked[0] == 2:\x0a            still[7][4711] ^= 1\x0a\x0a\x0adef talk(connection):\x0a    global count\x0a    connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)\x0a    with connection, connection.makefile("rb") as asks:\x0a        for ask in asks:\x0a            if ask == b"listen\n":\x0a                return speak(connection)\x0a            with one:\x0a                count += 1\x0a                line = f"{count} {int(ask)} {boot} {run} {up():.3f} {looked[0]} {looked[1]}\n".encode()\x0a                os.write(file, line)\x0a                os.fdatasync(file)\x0a                connection.sendall(line)\x0a\x0a\x0adef speak(connection):\x0a    said = 0\x0a    while not select.select([connection], [], [], SAYS)[0]:\x0a        said += 1\x0a        line = f"{said} {said} {boot} {run} {up():.3f} {looked[0]} {looked[1]}\n".encode()\x0a        with one:\x0a            os.write(file, b"say " + line)\x0a            os.fdatasync(file)\x0a        connection.sendall(line)\x0a    if connection.recv(64) == b"stop\n":\x0a        connection.sendall(b"stopped\n")\x0a        connection.recv(64)  # The caller closes it.\x0a\x0a\x0afile = os.open(FILE, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)\x0aos.write(file, f"start {boot} {run} {os.getpid()}\n".encode())\x0aos.fsync(file)\x0aos.sync()\x0athreading.Thread(target=memory, daemon=True).start()\x0adoor = socket.create_server(("0.0.0.0", PORT))\x0awhile True:\x0a    threading.Thread(target=talk, args=(door.accept()[0],), daemon=True).start()\x0a /numbers 8080
+     Workdir: /
+   Variables: GPG_KEY=(id)
+              LANG=C.UTF-8
+              PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+              PYTHON_SHA256=b5796915dc45ff745cfb4e990a7e7c93d6f546328a102ce31448d69ebc37575c
+              PYTHON_VERSION=3.12.16
+
+{
+  "id": "mch_36808204179c30d523fb",
+  "inside": {
+    "args": [
+      "python",
+      "-I",
+      "-c",
+      "# SPDX-License-Identifier: Apache-2.0\n# Runs in the machine, as its only program. Whoever connects sends numbers, one in a line, and each gets one line back:\n#\n#   <count> <the number asked> <boot id> <start of this program> <s since the machine started> <looks at the memory> <wrong pages>\n#\n# Whoever sends the word \"listen\" instead has nothing more to say. It gets such a line every 100 ms, with the count of these lines in\n# both first places, until it sends \"stop\". Then the last line is \"stopped\". So on that connection the machine is the one that speaks.\n# Before a line is sent it stands in FILE on the machine's own disk, and the disk has said that it is written. Those for the listener\n# have \"say\" before them there. The file is never read here and never written anew. A start of this program adds a line of its own to\n# it, so a second one shows.\n# Beside that the program holds 64 MiB that never change and 16 MiB in which one page after another changes all the time, and every\n# few seconds it looks at all of it. What it finds wrong is counted and stays counted.\nimport hashlib\nimport os\nimport secrets\nimport select\nimport socket\nimport sys\nimport threading\nimport time\n\nFILE, PORT = sys.argv[1], int(sys.argv[2])\nPLANT = len(sys.argv) > 3 and sys.argv[3] == \"plant\"  # One byte of this memory is changed after the second look, to see that a look finds it.\nMIB, PAGE, STILL = 1 << 20, 4096, 64\nBUSY, EVERY, SAYS = 16 * MIB // PAGE, 5, 0.1\nboot, run = open(\"/proc/sys/kernel/random/boot_id\").read().strip(), secrets.token_hex(8)\ncount, looked, one = 0, (0, 0), threading.Lock()\n\n\ndef up():\n    return time.clock_gettime(time.CLOCK_BOOTTIME)\n\n\ndef memory():\n    \"\"\"What each page has to hold is noted apart from it.\"\"\"\n    global looked\n    still = [bytearray(os.urandom(MIB)) for _ in range(STILL)]\n    sums = [hashlib.sha256(piece).digest() for piece in still]\n    busy, numbers, turn, due = bytearray(BUSY * PAGE), [0] * BUSY, 0, 0.0\n    while True:\n        for _ in range(64):\n            turn += 1\n            at = turn * 7 % BUSY\n            numbers[at] = turn\n            busy[at * PAGE:at * PAGE + 8] = busy[at * PAGE + PAGE - 8:at * PAGE + PAGE] = turn.to_bytes(8, \"little\")\n        time.sleep(0.01)\n        if up() < due:\n            continue\n        due = up() + EVERY\n        wrong = sum(hashlib.sha256(piece).digest() != had for piece, had in zip(still, sums))\n        for at in range(BUSY):\n            want = numbers[at].to_bytes(8, \"little\")\n            wrong += busy[at * PAGE:at * PAGE + 8] != want or busy[at * PAGE + PAGE - 8:at * PAGE + PAGE] != want\n        looked = (looked[0] + 1, looked[1] + wrong)\n        if PLANT and looked[0] == 2:\n            still[7][4711] ^= 1\n\n\ndef talk(connection):\n    global count\n    connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)\n    with connection, connection.makefile(\"rb\") as asks:\n        for ask in asks:\n            if ask == b\"listen\\n\":\n                return speak(connection)\n            with one:\n                count += 1\n                line = f\"{count} {int(ask)} {boot} {run} {up():.3f} {looked[0]} {looked[1]}\\n\".encode()\n                os.write(file, line)\n                os.fdatasync(file)\n                connection.sendall(line)\n\n\ndef speak(connection):\n    said = 0\n    while not select.select([connection], [], [], SAYS)[0]:\n        said += 1\n        line = f\"{said} {said} {boot} {run} {up():.3f} {looked[0]} {looked[1]}\\n\".encode()\n        with one:\n            os.write(file, b\"say \" + line)\n            os.fdatasync(file)\n        connection.sendall(line)\n    if connection.recv(64) == b\"stop\\n\":\n        connection.sendall(b\"stopped\\n\")\n        connection.recv(64)  # The caller closes it.\n\n\nfile = os.open(FILE, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)\nos.write(file, f\"start {boot} {run} {os.getpid()}\\n\".encode())\nos.fsync(file)\nos.sync()\nthreading.Thread(target=memory, daemon=True).start()\ndoor = socket.create_server((\"0.0.0.0\", PORT))\nwhile True:\n    threading.Thread(target=talk, args=(door.accept()[0],), daemon=True).start()\n",
+      "/numbers",
+      "8080"
+    ],
+    "command": [],
+    "env": {
+      "GPG_KEY": "(id)",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+      "PYTHON_SHA256": "b5796915dc45ff745cfb4e990a7e7c93d6f546328a102ce31448d69ebc37575c",
+      "PYTHON_VERSION": "3.12.16"
+    },
+    "envFrom": [],
+    "files": [],
+    "services": [],
+    "workdir": "/"
+  },
+  "labels": {},
+  "made": "2026-12-29T00:54:10.101617774Z",
+  "name": "row-987e30b0",
+  "needs": {
+    "architecture": "x86-64"
+  },
+  "on": "worker-0",
+  "phase": "running",
+  "shape": {
+    "cpus": 2,
+    "devices": [
+      {
+        "disk": "dsk_d295af291a467b9f0c4f",
+        "kind": "block",
+        "name": "boot"
+      },
+      {
+        "address": "10.64.0.2",
+        "egress": true,
+        "kind": "net",
+        "name": "eth0",
+        "names": [],
+        "network": "net_94e3717b6ea26eee7f60"
+      }
+    ],
+    "kind": "oci",
+    "memory": 536870912,
+    "most": {
+      "cpus": 2,
+      "memory": 536870912
+    }
+  },
+  "tags": [],
+  "waiting": "started again from its disks: this server's Linux ended and the machine was not brought back, 2026-12-29T00:55:43Z",
+  "wanted": "running"
+}
