@@ -66,7 +66,7 @@ The picture shows [an older build](docs/EARLIER-BUILDS.md), `59704e324c85`: its 
 
 ## Limits
 
-- **A second crash with no restart in between can be lost, on a real server.** Two of four runs of the earlier build lost the machines [there](results/rented-9/README.md). This build has a fix for one cause that I showed: [an interrupt that waited when Linux died, and that the next Linux took and never ended](results/left-interrupt/README.md). Two planted: 0 of 5 without the fix, 15 of 15 with it, on virtual servers whose SATA drive has its driver in a module. One alone did no harm. On the real server the fix was needed once, in [the trial](results/rented-11/README.md), and the machines went on. Whether that cost the lost row [I do not know](results/rented-11/README.md#the-crash-with-the-stuck-interrupt). <!-- fact: left-interrupt-planted-went-on, left-interrupt-planted-without-went-on -->
+- **A second crash with no restart in between can be lost, on a real server.** Two of four runs of the earlier build lost the machines [there](results/rented-9/README.md). This build has a fix for one cause that I showed: [an interrupt that waited when Linux died, and that the next Linux took and never ended](results/left-interrupt/README.md). Two planted: 0 of 5 without the fix, 15 of 15 with it, on virtual servers whose SATA drive has its driver in a module. One alone did no harm. On the real server the fix was needed once, in [the trial](results/rented-11/README.md), and the machines went on. Whether such an interrupt cost the earlier build its row of a hundred [I do not know](results/rented-11/README.md#the-crash-with-the-stuck-interrupt). <!-- fact: left-interrupt-planted-went-on, left-interrupt-planted-without-went-on -->
 - **The network card's driver can end the second Linux.** It did in 2 of 82 comebacks of earlier builds that started both ports of an Intel E800 card at once ([the fault](docs/LIMITS.md#a-fault-in-the-driver-ice)). This build starts them in turn. In its 45 crashes at the top that did not happen, and that proves nothing. <!-- not a result: a count over several folders, held by tests/rounds/test_claimed.py -->
 - **So restart a server soon after a crash.** Without losing the machines: `vx machine hibernate`, restart as usual, `vx machine wake`. On virtual servers with one small machine each, [4 of 5 rounds](results/hibernate-restart-wake/README.md) were held: the machine kept its memory, and the next crash was held too. In the first one my own program stopped before that crash. Two of the four were with the earlier build. Callers may have to connect again. Not tried on a real server. <!-- not a result: uncounted rounds, their files are in that folder -->
 - **A machine's own pages are not checked.** They have no checksum. If the dying kernel wrote into them, the machine goes on with that.
@@ -142,6 +142,8 @@ An older build, `de53afe1b208`, on another rented server, with a restart before 
 [Beside virtax alone, with the times and the writes](docs/EARLIER-BUILDS.md#on-a-real-server)
 
 ## History: the earlier builds
+
+The rented server is the one in the table at the top. The first row is an earlier form of the build that I hand in.
 
 | Build | What was crashed | Held | Lost, or did not pass | Longest silence of a caller |
 | --- | --- | --- | --- | --- |
