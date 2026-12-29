@@ -143,7 +143,8 @@ test('without scripts, and when its script does not come, it shows the plan and 
   const plain = await browser.newContext({ javaScriptEnabled: false, baseURL })
   const still = await plain.newPage()
   await still.goto('./live/')
-  await expect(still.locator('noscript')).toHaveText('With scripts off, this page shows only the schedule.')
+  // The texts of a noscript are left out by every locator that looks for words, so this is what stands on the page.
+  expect(await still.locator('main').innerText()).toContain('With scripts off, this page shows only the schedule.')
   await expect(words(still)).toHaveText(planned(33))
   expect(await still.title()).toBe('A real server crashes every two hours: As You Were, live')
   expect(await still.locator('main').innerHTML()).not.toContain('<!--live')
