@@ -1,0 +1,4 @@
+Each start of these rounds. The line is public before the start, and the end is added afterwards. All times are UTC
+
+start   part                 written                begins at the earliest   ended                  what came of it
+1       the 25 rounds        2026-12-29T06:13:16Z   2026-12-29T06:28:00Z     -                      not known yet
