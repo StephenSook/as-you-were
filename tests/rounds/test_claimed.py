@@ -222,7 +222,8 @@ def test_the_loaded_machine_wrote_as_much_as_the_front_page_says():
         rates.append(sum(mib for mib, _ in steps) / sum(seconds for _, seconds in steps))
     assert len(rates) == 61
     front = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert f"was set to write 25 MiB a second to its disk. By its own count it wrote {min(rates):.1f} to {max(rates):.1f} between the silences." in front
+    assert f"wrote about 25 MiB a second to its disk: [a setting](results/rented-9/programs/loads.py#L36), and {min(rates):.1f} to {max(rates):.1f} by its own count between the silences." in front
+    assert (RESULTS / "rented-9/programs/loads.py").read_text(encoding="utf-8").splitlines()[35].startswith("RATE, RING = 25, ")
 
 
 @pytest.mark.parametrize("part", ("row", "cause/1"))

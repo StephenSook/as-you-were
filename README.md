@@ -2,6 +2,10 @@
 
 I made a rented virtax server's own Linux panic, the one under all its machines. **The virtual machine on it kept its memory, and a caller on another server got its next answer on the same TCP connection.** The server's own Ubuntu kernel, loaded a second time with `kexec`, took over and let the machine go on. There is no kernel patch: my code is in virtax's own module. It is for KVM on AMD, and installing it takes a restart.
 
+**Without my build,** in virtax's own words on [a worker that fails](https://docs.virtax.dev/setup/worker-failure): "Its machines can't be started on another worker, so you bring the worker back, and it starts its machines again."
+
+**The price without a crash:** a synced write of 4096 bytes takes 1.8 times as long as with virtax alone, <!-- fact: rented-cost-1-write-bytes, rented-cost-1-write-ratio --> and 13,120 MiB of 32 GiB are set aside. That was measured with an older build, `59704e324c85`, not with the one that I hand in. <!-- not a result: server settings in server.txt -->
+
 **Judging this? One minute:** the table below, and [one crash, replayed](https://stephensook.github.io/as-you-were/). **Three more:** [the limits](#limits), [the code, step by step](docs/DESIGN.md#how-a-comeback-goes), and [one command](#try-it) that counts the crashes of this build again.
 
 **In kernel terms.** The guest's pages lie in RAM that `memmap=` keeps from the server's Linux, so they cross the `kexec` where they are, with the guest's TCP sockets and virtio rings in them. At the panic the other processors save their registers in the NMI that stops them. The one that panicked saves its own and copies into that RAM what KVM holds of each vCPU, such as the VMCB and the local APIC. The state of the devices was written there while the guest ran. The second kernel checks that each processor stopped, and a new monitor puts that state into new vCPUs over the same pages. While it rebuilds the way to the caller, it [lets no TCP reset out](raise/net/src/taps.rs#L454), so the caller's connection stays open.
@@ -14,9 +18,11 @@ I made a rented virtax server's own Linux panic, the one under all its machines.
 | The same, its counted series | That server, dying in five other ways, five times each | [23 of 25](results/rented-12/README.md) | 2 [**did not pass**](results/rented-12/README.md#what-was-not-held), both hangs: one of my three counting programs could not tell | 3,982 ms, and 61,962 ms with a hang <!-- not a result: counted on its own page --> |
 | virtax v0.1.19 alone | That rented server, once, three times | - | [**Lost** in 3 of 3](results/rented-9/README.md#the-control-that-has-to-fail) | For good <!-- not a result: counted on its own page --> |
 
+**Raw lines of its trial,** round 9: [the second panic](results/rented-11/round-9/console-A.txt#L98), [the interrupt that was left, and ended](results/rented-11/round-9/console-A.txt#L142), [both machines went on](results/rented-11/round-9/console-A.txt#L190), and [the count of the caller that asks](results/rented-11/round-9/own-count.txt#L1).
+
 [Eight earlier tests](#history-the-earlier-builds): in one of them all was held. In each of the others something was lost, not held or did not pass.
 
-Each machine on a rented server in this table, and in that of the earlier tests, had 512 MiB of memory. Under load there were two: one was asked, and one was set to write 25 MiB a second to its disk. By its own count it wrote 24.9 to 25.2 between the silences. <!-- not a result: settings of the tests, from their plans and programs, and a rate held by tests/rounds/test_claimed.py -->
+Each machine on a rented server in this table, and in that of the earlier tests, had 512 MiB of memory. Under load there were two: one was asked, and one wrote about 25 MiB a second to its disk: [a setting](results/rented-9/programs/loads.py#L36), and 24.9 to 25.2 by its own count between the silences. <!-- not a result: settings of the tests, from their plans and programs, and a rate held by tests/rounds/test_claimed.py -->
 
 **Held:** the machine went on with its memory and its open connections, and my three counting programs say so. **Counted series:** its plan says before the first crash how many there are and what counts. **Trial:** it has a plan too, and goes into no count.
 
@@ -46,8 +52,6 @@ virtax can ["Move a running VM to another server; its IP addresses and open conn
 
 The picture shows [an older build](docs/EARLIER-BUILDS.md), `59704e324c85`: its caller waited 1,931 ms. With the build that I hand in the one who asks waited 1,988 to 3,972 ms in [the trial](results/rented-11/README.md#the-rounds). <!-- not a result: read from the files of both, held by tests/pictures/moving.py and tests/rounds/test_readme.py -->
 
-[The website](https://stephensook.github.io/as-you-were/) replays one such crash at real speed, from its recording.
-
 **The first crash of that trial,** in ms from the NMI that stops the other processors ([its steps](results/rented-11/round-1/second-linux.txt)): 904 the second kernel is up and virtax's worker knows of the machine, 1,218 the drives are there, 1,759 the network card, 1,789 the machine runs in its new monitor. The caller had its next answer 2,094 ms after the last one. <!-- not a result: one crash, held to its files by tests/rounds/test_readme.py -->
 
 **Three more words on this page**
@@ -72,7 +76,7 @@ The picture shows [an older build](docs/EARLIER-BUILDS.md), `59704e324c85`: its 
 - **A machine's own pages are not checked.** They have no checksum. If the dying kernel wrote into them, the machine goes on with that.
 - **I triggered every crash myself.** On real servers with `echo c > /proc/sysrq-trigger`, the cleanest kind, but for 50 that died in five other ways, [25 with this build](results/rented-12/README.md) and [25 with the earlier one](results/rented-10/README.md). <!-- not a result: how the crashes were made -->
 - **Nothing goes on after a fatal hardware error,** lost power or a hard reset: the machines start from their disks.
-- **The caller waits.** In the trial callers waited 1.9 to 4.0 seconds. A processor that hangs costs more, because Linux's watchdog needs about half a minute to see it: [in five hangs](results/rented-12/README.md#what-a-client-felt) the longest wait was 37.5 to 62.0 seconds. A client with a shorter time limit gives up before. <!-- not a result: the shortest and the longest of 20 crashes and of 5, counted on their own pages -->
+- **The caller waits.** In the trial callers waited 1.9 to 4.0 seconds: the one who asks 1,988 to 3,972 ms, the one who only listens 1,930 to 2,399 ms. A processor that hangs costs more, because Linux's watchdog needs about half a minute to see it: [in five hangs](results/rented-12/README.md#what-a-client-felt) the longest wait was 37.5 to 62.0 seconds. A client with a shorter time limit gives up before. <!-- not a result: the shortest and the longest of 20 crashes and of 5, counted on their own pages -->
 - **A machine can run twice** just after `vx machine back --silent`, until its server hears from the cluster.
 - **Only AMD, and three kernel builds** of Ubuntu 24.04. Secure Boot, encrypted machines, crash dump tools and AVIC have to be off. virtax's installer switches AVIC on. What that costs I have not measured. <!-- not a result: what raise status asks for -->
 - **The memory for kept machines has a fixed size,** set at the installation, which takes a restart. When it is full, a machine that needs one more page stands still, and [is shown as running](docs/LIMITS.md#what-to-know-first).
@@ -109,7 +113,7 @@ virtax's guest kernel and first program are unchanged. [My changes](docs/HOOKS.m
 - **Its kernel module** takes [a machine's pages](virtax/worker/kernel/c/page.c) from kept memory and writes down [each processor's state](virtax/worker/kernel/c/crash.c) at the panic.
 - **Its monitor** keeps [a record](virtax/worker/vmm/src/keep/record.rs) of each device, and a [new one](virtax/worker/vmm/src/vm/mod.rs) goes on from it.
 - **Its storage server** has [each write of the log](virtax/worker/storage/src/engine/store.rs) on the drive before its answer, where disks are kept, and its [open requests](virtax/worker/storage/src/vhost/inflight.rs) survive.
-- **Its worker** [takes back](virtax/worker/bin/src/work/raised.rs) the machines that went on. It [checks whose memory a region holds](virtax/worker/bin/src/work.rs#L641) before it uses it. With an older build, `35828c8be2ca`, on a virtual server, [each machine kept regions of its own](results/restarted/README.md) after an ordinary restart and then a crash, in 3 of 3 rounds. With only this check taken out it was 1 of 3, and 0 of 3 with a build from before it. A capture after a restart was not tested. In virtax's own code the same reuse of names is [2966](#faults-i-found-in-virtax). <!-- not a result: counted on its own page --> [`raise-net`](raise/net/src/taps.rs) calls virtax's own `tap` and `carry` for the network.
+- **Its worker** [takes back](virtax/worker/bin/src/work/raised.rs) the machines that went on. It [checks whose memory a region holds](virtax/worker/bin/src/work.rs#L641) before it uses it. After ordinary restarts and then a crash, 3 of 3 rounds were right with it and [1 of 3 without](docs/MORE-TESTS.md#without-this-part-this-happens), on a virtual server with an older build. A capture after a restart was not tested. In virtax's own code the same reuse of names is [2966](#faults-i-found-in-virtax). <!-- not a result: counted on its own page --> [`raise-net`](raise/net/src/taps.rs) calls virtax's own `tap` and `carry` for the network.
 
 [What virtax gives in each, and what I built on it](docs/VIRTAX-CALLS.md#what-virtax-gives-and-what-i-add). Of [six proposed hooks](docs/HOOKS.md) I built [two](docs/hooks). The monitor's record [cannot become a hook](docs/HOOKS.md#what-cannot-become-a-hook) and would have to go into virtax.
 
@@ -135,11 +139,7 @@ An older build, `de53afe1b208`, on another rented server, with a restart before 
 
 **Kubernetes,** on virtual servers and with that older build. A server crashed under a small Kubernetes in two of its machines. In [3 of 3 rounds](results/k3s/README.md) its open sessions went on, and it saw no change of a node or a pod. <!-- fact: k3s-went-on-ours, k3s-kubernetes-saw-nothing-ours --> With virtax alone it was 0 of 3. <!-- fact: k3s-went-on-plain, k3s-kubernetes-saw-nothing-plain --> A driver for volumes must not move anything when a server goes silent, because its machines may still run. Here they do run on.
 
-[A database's COMMIT, a cluster, a row of a hundred](docs/MORE-TESTS.md) | [All tests](docs/TESTS.md) | [All pictures](docs/pictures/README.md) | [Claims with their evidence](CLAIMS.md)
-
-## On a real server
-
-[Beside virtax alone, with the times and the writes](docs/EARLIER-BUILDS.md#on-a-real-server)
+[A database's COMMIT, a cluster, a row of a hundred](docs/MORE-TESTS.md) | [A real server beside virtax alone](docs/EARLIER-BUILDS.md#on-a-real-server) | [All tests](docs/TESTS.md) | [All pictures](docs/pictures/README.md) | [Claims with their evidence](CLAIMS.md)
 
 ## History: the earlier builds
 
@@ -162,11 +162,11 @@ The machines with virtax's own tests had 7 GiB of memory. <!-- not a result: set
 
 ## How it was tested
 
-[Plans, two counting programs, controls and planted faults](docs/MORE-TESTS.md#how-it-was-tested)
+[Plans, two counting programs, controls and planted faults](docs/MORE-TESTS.md#how-it-was-tested) | [Take one part out, and this happens](docs/MORE-TESTS.md#without-this-part-this-happens)
 
 ## On a day without a crash
 
-With an older build, `59704e324c85`, synced writes of 4096 bytes took **1.8 times as long** as with virtax alone, 258 and 228 microseconds against 130. <!-- fact: rented-cost-1-write-bytes, rented-cost-1-write-ratio, rented-cost-1-write-before-us, rented-cost-1-write-after-us, rented-cost-1-write-makers-us --> I reserved 13,120 MiB of 32 GiB at boot. <!-- not a result: server settings in server.txt --> [All costs](docs/NUMBERS.md#on-a-day-without-a-crash)
+With `59704e324c85` a synced write of 4096 bytes took 258 and 228 microseconds, against 130 with virtax alone. <!-- fact: rented-cost-1-write-bytes, rented-cost-1-write-before-us, rented-cost-1-write-after-us, rented-cost-1-write-makers-us --> [All costs](docs/NUMBERS.md#on-a-day-without-a-crash)
 
 ## Try it
 

@@ -173,7 +173,9 @@ def test_the_waits_of_the_trial_are_those_of_its_twenty_crashes():
     asks, listens = (max(crash[name] for crash in crashes) for name in ("silent_ms", "listener_silent_ms"))
     least = min(crash[name] for crash in crashes for name in ("silent_ms", "listener_silent_ms"))
     front = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert f"callers waited {least / 1000:.1f} to {asks / 1000:.1f} seconds" in front
+    first, other = (min(crash[name] for crash in crashes) for name in ("silent_ms", "listener_silent_ms"))
+    assert (f"callers waited {least / 1000:.1f} to {asks / 1000:.1f} seconds: the one who asks {first:,} to {asks:,} ms, "
+            f"the one who only listens {other:,} to {listens:,} ms.") in front
     assert f"the one who asks waited {min(crash['silent_ms'] for crash in crashes):,} to {asks:,} ms in [the trial]" in front
     row, = (line for line in front.splitlines() if line.startswith("| **The one that I hand in**"))
     assert f"| {asks:,} ms <!--" in row
@@ -185,6 +187,17 @@ def test_the_waits_of_the_trial_are_those_of_its_twenty_crashes():
     for name in ("network", "goes", "own", "modules"):
         each = [found[name] for found in steps]
         assert len(each) == 20 and f"| {min(each):,} to {max(each):,} ms <!-- not a result:" in numbers, name
+
+
+def test_the_raw_lines_that_the_front_page_opens_are_the_right_ones():
+    line, = (line for line in (ROOT / "README.md").read_text(encoding="utf-8").splitlines() if line.startswith("**Raw lines of its trial,**"))
+    opened = [(ROOT / path).read_text(encoding="utf-8").splitlines()[int(number) - 1] for path, number in re.findall(r"\((results/rented-11/round-9/[^)#]+)#L(\d+)\)", line)]
+    panic, left, on, count = opened
+    whole = (ROOT / "results/rented-11/round-9/console-A.txt").read_text(encoding="utf-8")
+    assert panic.endswith("Kernel panic - not syncing: sysrq triggered crash") and whole.count("Kernel panic - not syncing") == 2 and panic in whole.split("Kernel panic - not syncing", 1)[1]
+    assert left.endswith("interrupts of the dead Linux were left in it and are ended now: 0x31 on processor 0")
+    assert on == "raise-first: it went on in a second Linux with 2 of 2 machines" and whole.splitlines().index(left) < 189
+    assert count.startswith("asks: HELD: ")
 
 
 def test_the_hooks_that_the_front_page_counts_are_those_of_the_module():

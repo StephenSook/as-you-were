@@ -51,4 +51,18 @@ I left out the kept disk once and the processor record once. `raise status` warn
 
 I planted 50 kinds of faults. In 26 of them a check missed one at least once, and [the table](PLANTED.md) begins with those. <!-- not a result: the rows of that table, held to it by tests/rounds/test_planted_faults.py -->
 
+### Without this part, this happens
+
+Each time one part was left out, or a fault was planted that this part is there for. Then the server's Linux was crashed. All rows but the one of the interrupts are of earlier builds. The first is from a rented server, the others from virtual ones.
+
+| Without | What happened | With it |
+| --- | --- | --- |
+| The kept disk, or the record of the processors | `raise status` said no before the crash. The machine went on in [0 of 2](../results/rented-controls-2/README.md) <!-- fact: rented-controls-2-went-on-metal-59704e32-59704e32 --> | 3 of 3 <!-- fact: rented-2-went-on-metal-59704e32-59704e32 --> |
+| The second Linux | The machine [started anew](../results/hundred/README.md), in the one crash <!-- not a result: one crash before the series --> | It went on after 100 of 100 <!-- fact: hundred-held --> |
+| The list of the network's state | The machine went on, and one of its two connections [was lost](../results/hundred/README.md), in the one crash <!-- not a result: one crash before the series --> | Both went on after 100 of 100 <!-- fact: hundred-held --> |
+| The check for a processor that stops late | The machine [went on as if all were well](../results/late-stop/README.md) in 4 of 4, and in one its own Linux broke <!-- not a result: uncounted rounds, the tables of that page --> | Refused in 8 of 8, as it must be. In one of them an older check had the reason <!-- not a result: uncounted rounds, the tables of that page --> |
+| The list of the open disk writes | Requests stayed without an answer in [1 of 4](../results/disk-list-thrown-away/verdicts), then in [8 of 10](../results/disk-list-thrown-away-2/verdicts), and in [8 of 10](../results/disk-kept-59704e324/README.md) with a later build. When none was open, nothing showed <!-- not a result: controls, the last line of each file "verdicts" --> | Nothing lost, unanswered or written twice in 22 of 22 rounds, 10 of them such storms of writes <!-- not a result: the table of that page --> |
+| The end of an interrupt that was left, with two of them planted | The machine went on after [0 of 5](../results/left-interrupt/README.md) <!-- fact: left-interrupt-planted-without-went-on --> | 15 of 15, with the build that I hand in <!-- fact: left-interrupt-planted-went-on --> |
+| The worker's check whose memory a region holds, after ordinary restarts | Right in [1 of 3](../results/restarted/README.md) with only this check taken out of `35828c8be2ca`, and in 0 of 3 with a build from before it <!-- not a result: uncounted rounds, their files are in that folder --> | 3 of 3 <!-- not a result: uncounted rounds, their files are in that folder --> |
+
 [Plan and independent count](TESTS.md#how-i-counted-the-crashes) | [A lost connection](EARLIER-BUILDS.md#on-virtual-servers) | [Evidence for the main claims](../CLAIMS.md)
