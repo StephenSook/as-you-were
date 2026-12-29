@@ -1,0 +1,5 @@
+[   87.403644] Kernel panic - not syncing: sysrq triggered crash
+[   57.620767] Kernel panic - not syncing: sysrq triggered crash
+[   63.202608] Kernel panic - not syncing: sysrq triggered crash
+[   51.171017] Kernel panic - not syncing: sysrq triggered crash
+[   71.137763] Kernel panic - not syncing: sysrq triggered crash

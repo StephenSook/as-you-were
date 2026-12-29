@@ -1,0 +1,14 @@
+ 21:31:49 up 0 min,  1 user,  load average: 0.08, 0.02, 0.01
+BOOT_IMAGE=/vmlinuz-7.0.0-56-generic root=UUID=49f4dbbd-3903-43fd-a853-f3182dc12f52 ro memmap=1024M$0x100000000 memmap=1024M!0x140000000 crashkernel=1824M panic=10 kho=off console=tty1 console=ttyS0 nousershstk no_timer_check
+  0:          6          0          0          0 IR-IO-APIC   0-edge      timer
+  1:          9          0          0          0 IR-IO-APIC   1-edge      i8042
+  4:          0          0        590          0 IR-IO-APIC   4-edge      ttyS0
+  8:          0          1          0          0 IR-IO-APIC   8-edge      rtc0
+  9:          0          0          0          0 IR-IO-APIC   9-fasteoi   acpi
+ 12:          0          0          0        144 IR-IO-APIC  12-edge      i8042
+ 16:          0          0          0          0 IR-IO-APIC  16-fasteoi   i801_smbus
+LOC:       7590       6869       8837       6578   Local timer interrupts
+[    0.000000] ACPI: HP nx6115 laptop detected: Ignoring BIOS IRQ0 override
+[    0.000000] ACPI: BIOS IRQ0 override ignored.
+[    0.006000] ..TIMER: vector=0x30 apic1=0 pin1=0 apic2=-1 pin2=-1
+[    0.398640] AMD-Vi: Interrupt remapping enabled

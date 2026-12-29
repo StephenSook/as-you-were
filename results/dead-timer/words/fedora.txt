@@ -1,0 +1,23 @@
+[    0.003000] Kernel panic - not syncing: timer doesn't work through Interrupt-remapped IO-APIC
+[    0.003000] CPU: 0 UID: 0 PID: 0 Comm: swapper/0 Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[    0.003000] Hardware name: QEMU Standard PC (Q35 + ICH9, 2009), BIOS 1.16.3-debian-1.16.3-2 04/01/2014
+[    0.003000] Call Trace:
+[    0.003000]  <TASK>
+[    0.003000]  dump_stack_lvl+0x27/0xa0
+[    0.003000]  dump_stack+0x10/0x20
+[    0.003000]  vpanic+0x38c/0x450
+[    0.003000]  panic+0x5f/0x60
+[    0.003000]  ? timer_irq_works+0x84/0x140
+[    0.003000]  panic_if_irq_remap+0x21/0x30
+[    0.003000]  check_timer+0x4bd/0x590
+[    0.003000]  setup_IO_APIC+0x2cf/0x380
+[    0.003000]  ? __cpuhp_setup_state+0x6a/0x100
+[    0.003000]  apic_intr_mode_init+0x64/0x110
+[    0.003000]  x86_late_time_init+0x2d/0x50
+[    0.003000]  start_kernel+0x375/0x510
+[    0.003000]  x86_64_start_reservations+0x18/0x30
+[    0.003000]  x86_64_start_kernel+0x106/0x150
+[    0.003000]  ? soft_restart_cpu+0x14/0x14
+[    0.003000]  common_startup_64+0x13e/0x141
+[    0.003000]  </TASK>
+[    0.003000] Rebooting in 10 seconds..

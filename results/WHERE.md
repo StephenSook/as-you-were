@@ -6,7 +6,7 @@ This page says of each folder here whether its server was a real one or a virtua
 | --- | ---: |
 | [A real server](#a-real-server) | 15 |
 | [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 19 |
-| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 128 |
+| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 130 |
 | [No server at all](#no-server-at-all) | 12 |
 | [The files do not say](#the-files-do-not-say) | 10 |
 
@@ -86,6 +86,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`crash-busy-1`](crash-busy-1/) | Linux reports a QEMU PC on an EPYC 4345P. | [console.txt](crash-busy-1/2-busy-1/console.txt) | `Hardware name: QEMU` |
 | [`crash-card-1`](crash-card-1/) | Linux reports a QEMU PC on an EPYC 4345P. | [console.txt](crash-card-1/1-busy-kvmclock-1/console.txt) | `Hardware name: QEMU` |
 | [`crash-controls-1`](crash-controls-1/) | Linux reports a QEMU PC on an EPYC 4345P. | [console.txt](crash-controls-1/2-busy-1/console.txt) | `Hardware name: QEMU` |
+| [`dead-timer`](dead-timer/) | QEMU ran each server, and its firmware's table planted the fault. | [qemu-dead](dead-timer/qemu-dead) | `qemu-system-x86_64` |
 | [`disk-control-answer-once`](disk-control-answer-once/) | The disk server ran in QEMU on an EPYC 4345P. | [1-frozen/1](disk-control-answer-once/1-frozen/1)<br>[meta](disk-control-answer-once/meta) | `Hardware name: QEMU`<br>`EPYC 4345P` |
 | [`disk-control-cached-writes`](disk-control-cached-writes/) | The disk server ran in QEMU on an EPYC 4345P. | [1-written/1](disk-control-cached-writes/1-written/1)<br>[meta](disk-control-cached-writes/meta) | `Hardware name: QEMU`<br>`EPYC 4345P` |
 | [`disk-control-pool-made-anew`](disk-control-pool-made-anew/) | The disk server ran in QEMU on an EPYC 4345P. | [1-no-pool/1](disk-control-pool-made-anew/1-no-pool/1)<br>[meta](disk-control-pool-made-anew/meta) | `Hardware name: QEMU`<br>`EPYC 4345P` |
@@ -124,6 +125,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`last-words`](last-words/) | QEMU ran the server whose Linux crashed. | [said.txt](last-words/said.txt) | `Hardware name: QEMU Standard PC` |
 | [`late-stop`](late-stop/) | The crash console shows QEMU and an EPYC 4345P. | [console.txt](late-stop/after/2-busy-late-1/console.txt) | `QEMU` |
 | [`left`](left/) | One virtual test server hosted the machines at an unnamed site. | [README.md](left/README.md) | `virtual test server` |
+| [`left-interrupt`](left-interrupt/) | QEMU ran each server, and a module of mine planted the fault. The file in `lab-3/` is from a real server. | [qemu-sata](left-interrupt/qemu-sata) | `qemu-system-x86_64` |
 | [`machine-check`](machine-check/) | QEMU reported the fault to one of three virtual servers. | [README.md](machine-check/README.md) | `QEMU` |
 | [`machines-refused`](machines-refused/) | QEMU ran the two plays on an EPYC 4345P. | [README.md](machines-refused/README.md) | `QEMU 8.2.2` |
 | [`missed-freeze`](missed-freeze/) | One computer hosted the virtual servers of each round. | [README.md](missed-freeze/README.md) | `on virtual servers` |

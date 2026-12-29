@@ -1,0 +1,5 @@
+before: 6399 MiB with the place of the second Linux, 4 processors
+crash 1: whole again; 352 MiB less than at the start, 94.5 % are there, 3 processors; 223 MiB: this Linux woke in a part of it; 128 MiB: Reserved is in it; vda had [4, 256] and has [3, 64]; vdb had [4, 256] and has [3, 64]
+crash 2: whole again; 256 MiB less than at the start, 96.0 % are there, 3 processors; 127 MiB: this Linux woke in a part of it; 128 MiB: Reserved is in it; vda had [4, 256] and has [3, 64]; vdb had [4, 256] and has [3, 64]
+crash 3: whole again; 256 MiB less than at the start, 96.0 % are there, 3 processors; 127 MiB: this Linux woke in a part of it; 128 MiB: Reserved is in it; vda had [4, 256] and has [3, 64]; vdb had [4, 256] and has [3, 64]
+whole again after 3 of 3 crashes in a row

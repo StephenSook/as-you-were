@@ -1,0 +1,22 @@
+elfcorehdr=0x218000000 memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 no_timer_check reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=4434bc60354fd9fd@0x101000000 
+two                    12288  0
+Dec 29 00:55:04 ayw94-6 kernel: x2apic: enabled by BIOS, switching to x2apic ops
+Dec 29 00:55:04 ayw94-6 kernel: APIC: Switched APIC routing to: cluster x2apic
+Dec 29 00:55:04 ayw94-6 kernel: Spurious LAPIC timer interrupt on cpu 0
+Dec 29 00:55:04 ayw94-6 kernel: spurious 8259A interrupt: IRQ1.
+Dec 29 00:55:04 ayw94-6 kernel: APIC: Switched APIC routing to: physical x2apic
+Dec 29 00:55:04 ayw94-6 kernel: No irq handler for 0.34
+Dec 29 00:55:04 ayw94-6 kernel: ..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
+  0:         29          0          0  IO-APIC   2-edge      timer
+ 24:          0          0          0 PCI-MSIX-0000:00:01.0   0-edge      virtio0-config
+ 25:        758          0          0 PCI-MSIX-0000:00:01.0   1-edge      virtio0-input.0
+ 26:        609          0          0 PCI-MSIX-0000:00:01.0   2-edge      virtio0-output.0
+ 27:          0          0          0 PCI-MSIX-0000:00:02.0   0-edge      virtio1-config
+ 28:          4          0          0 PCI-MSIX-0000:00:02.0   1-edge      virtio1-input.0
+ 29:         12          0          0 PCI-MSIX-0000:00:02.0   2-edge      virtio1-output.0
+ 30:          0      18689          0 PCI-MSI-0000:00:1f.2   0-edge      ahci[0000:00:1f.2]
+{"boot":"2247a049-05fb-4831-b2ae-87484c68d92c","utc":1798505468,"keeps":"machines","after_ms":1146,"processors":4,"asleep":0,"cards":["0000:00:01.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:02.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:1f.2 off the bus, until then it could write anywhere","0000:00:1f.3 never had the bus: no
+{"boot":"000e8ae0-959f-4561-86d8-4ba11a2caba7","utc":1798505521,"keeps":"machines","after_ms":603,"processors":3,"asleep":0,"cards":["0000:00:01.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:02.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:1f.2 off the bus, until then it could write anywhere","0000:00:1f.3 never had the bus: not
+{"boot":"2920cd3b-2839-413c-b594-7cef9a82c9f0","utc":1798505572,"keeps":"machines","after_ms":579,"processors":3,"asleep":0,"cards":["0000:00:01.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:02.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:1f.2 off the bus, until then it could write anywhere","0000:00:1f.3 never had the bus: not
+{"boot":"b23dd71e-c204-4d3b-9bcc-1c60928ff2fd","utc":1798505627,"keeps":"machines","after_ms":510,"processors":3,"asleep":0,"cards":["0000:00:01.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:02.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:1f.2 off the bus, until then it could write anywhere","0000:00:1f.3 never had the bus: not
+{"boot":"253f6173-430f-402f-aa76-c1e42e147368","utc":1798505701,"keeps":"machines","after_ms":513,"processors":3,"asleep":0,"cards":["0000:00:01.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:02.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:1f.2 off the bus, until then it could write anywhere","0000:00:1f.3 never had the bus: not

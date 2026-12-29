@@ -1,0 +1,20 @@
+[    0.001000] Kernel panic - not syncing: IO-APIC + timer doesn't work!  Boot with apic=debug and send a report.  Then try booting with the 'noapic' option.
+[    0.001000] CPU: 0 UID: 0 PID: 0 Comm: swapper/0 Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[    0.001000] Hardware name: QEMU Standard PC (Q35 + ICH9, 2009), BIOS 1.16.3-debian-1.16.3-2 04/01/2014
+[    0.001000] Call Trace:
+[    0.001000]  <TASK>
+[    0.001000]  dump_stack_lvl+0x27/0xa0
+[    0.001000]  dump_stack+0x10/0x20
+[    0.001000]  vpanic+0x38c/0x450
+[    0.001000]  panic+0x5f/0x60
+[    0.001000]  check_timer+0x54c/0x590
+[    0.001000]  setup_IO_APIC+0x2cf/0x380
+[    0.001000]  ? enable_IO_APIC+0x1ab/0x2c0
+[    0.001000]  apic_intr_mode_init+0x64/0x110
+[    0.001000]  x86_late_time_init+0x2d/0x50
+[    0.001000]  start_kernel+0x375/0x510
+[    0.001000]  x86_64_start_reservations+0x18/0x30
+[    0.001000]  x86_64_start_kernel+0x106/0x150
+[    0.001000]  ? soft_restart_cpu+0x14/0x14
+[    0.001000]  common_startup_64+0x13e/0x141
+[    0.001000]  </TASK>

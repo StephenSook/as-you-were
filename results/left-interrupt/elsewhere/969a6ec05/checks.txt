@@ -1,0 +1,6 @@
+possible 0-2, online 0-2, first program: 0-2
+monitor 1353: 0-2
+monitor 1376: 0-2
+no line
+NOT SO: the look is not in the log of the kernel
+[{"processor":0,"way":"xAPIC","version":327700,"ended":[49],"stuck":null,"wrong":null}]

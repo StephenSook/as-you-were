@@ -1,0 +1,13 @@
+ 21:46:39 up 0 min,  1 user,  load average: 0.13, 0.03, 0.01
+elfcorehdr=0x218000000 memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 no_timer_check reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792864 setcpuid=tsc_known_freq raise.still=a610eadac96322f9@0x101000000 raise.boot=feeb7859-8323-485e-b804-06ffaf63726a
+  0:        129          0          0 IR-IO-APIC   2-edge      timer
+  1:          9          0          0 IR-IO-APIC   1-edge      i8042
+  4:        152          0          0 IR-IO-APIC   4-edge      ttyS0
+  8:          1          0          0 IR-IO-APIC   8-edge      rtc0
+  9:          0          0          0 IR-IO-APIC   9-fasteoi   acpi
+ 12:        144          0          0 IR-IO-APIC  12-edge      i8042
+ 16:          0          0          0 IR-IO-APIC  16-fasteoi   i801_smbus
+LOC:      13273      13186      13176   Local timer interrupts
+[    0.241254] Spurious LAPIC timer interrupt on cpu 0
+[    0.253289] ..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
+[    0.465223] AMD-Vi: Interrupt remapping enabled

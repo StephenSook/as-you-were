@@ -1,0 +1,9 @@
+[   85.336857] two: 2 interrupts wait on processor 1, irqs off 1
+[    0.000000] setcpuid: force-enabling CPU feature flag: tsc_known_freq
+[    0.000000] !!! setcpuid=/clearcpuid= in use, this is for TESTING ONLY, may break things horribly. Tainting kernel.
+[    0.000000] [Firmware Bug]: TSC doesn't count with P0 frequency!
+[    0.003515] CPU topo: Boot CPU APIC ID not the first enumerated APIC ID: 1 != 0
+[    0.003517] CPU topo: Crash kernel detected. Disabling real BSP to prevent machine INIT
+[    0.053721] Spurious LAPIC timer interrupt on cpu 0
+[    0.063618] APIC: Stale ISR: 00000000,00000000,00000000,00000000,00000000,00000000,00020000,00000000
+[    0.065187] APIC: Stale IRR: 00000000,00000000,00000000,00000000,00000000,00000000,00000008,00000000

@@ -1,0 +1,24 @@
+[   82.367884] two: 2 interrupts wait on processor 1, irqs off 1
+[    0.353495] Kernel panic - not syncing: timer doesn't work through Interrupt-remapped IO-APIC
+[    0.354814] CPU: 0 UID: 0 PID: 0 Comm: swapper/0 Tainted: G S                  7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[    0.356586] Tainted: [S]=CPU_OUT_OF_SPEC
+[    0.357200] Hardware name: QEMU Standard PC (Q35 + ICH9, 2009), BIOS 1.16.3-debian-1.16.3-2 04/01/2014
+[    0.358609] Call Trace:
+[    0.359003]  <TASK>
+[    0.359334]  dump_stack_lvl+0x27/0xa0
+[    0.359908]  dump_stack+0x10/0x20
+[    0.360427]  vpanic+0x38c/0x450
+[    0.360922]  panic+0x5f/0x60
+[    0.361376]  ? timer_irq_works+0x84/0x140
+[    0.362007]  panic_if_irq_remap+0x21/0x30
+[    0.362623]  check_timer+0x4bd/0x590
+[    0.363188]  setup_IO_APIC+0x2cf/0x380
+[    0.363774]  ? __cpuhp_setup_state+0x6a/0x100
+[    0.364450]  apic_intr_mode_init+0x64/0x110
+[    0.365108]  x86_late_time_init+0x2d/0x50
+[    0.365734]  start_kernel+0x375/0x510
+[    0.366309]  x86_64_start_reservations+0x18/0x30
+[    0.367041]  x86_64_start_kernel+0x106/0x150
+[    0.367698]  ? soft_restart_cpu+0x14/0x14
+[    0.368330]  common_startup_64+0x13e/0x141
+[    0.368973]  </TASK>

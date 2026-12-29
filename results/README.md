@@ -70,7 +70,9 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 | [`stock`](stock/) | Open sessions of `psql`, `redis-cli` and `curl` through a crash: 3 of 3, and 0 of 3 with virtax v0.1.19 alone | 35828c8be2ca | counted |
 | [`restarted`](restarted/) | An ordinary restart, and then a crash: 3 of 3. Two other builds beside it for comparison | 35828c8be2ca | counted |
 | [`new-worker`](new-worker/) | A crash right after virtax's worker was started again | 35828c8be2ca | not counted |
+| [`dead-timer`](dead-timer/) | A second Linux on a server whose old timer (IRQ 0) gives no tick, planted: the build before loses the machine, and one with `no_timer_check` on the second Linux's line keeps it, 6 of 6 | 16489dd1d84f, b7be05f6d0e3, lab commits | not counted |
 | [`last-words`](last-words/) | The end of the dead Linux's log, read by one command while the machine runs on: the whole call trace of the panic | 16489dd1d84f, a lab commit | not counted |
+| [`left-interrupt`](left-interrupt/) | An interrupt that the dead Linux left waiting and the next one never ended, seen on a real server and planted on virtual ones: the build before the repair loses the machine 5 of 5 times, the one with it keeps it through 15 of 15 crashes | 969a6ec05115, b52297dfcc85, b7be05f6d0e3, 16489dd1d84f and others, lab commits | not counted |
 | [`worker-restarts`](worker-restarts/) | The worker started again three times, and two crashes with four kinds of machines | b4b3af32e | not counted |
 | [`late-monitor`](late-monitor/) | A monitor that listens late, planted: the older build loses the machine, the newer one does not | 22907e04d, 00354d0e3820 | not counted |
 | [`signal`](signal/) | A crash between two steps of handing a packet to a machine, at five places | ee9d613b0 | not counted |

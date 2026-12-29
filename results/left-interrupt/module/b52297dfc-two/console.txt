@@ -1,0 +1,15 @@
+[   81.826379] Kernel panic - not syncing: sysrq triggered crash
+[   81.854080] two: 2 interrupts wait on processor 1, irqs off 1
+raise-first: the local APIC (x2APIC, version 0x50014): interrupts of the dead Linux were left in it and are ended now: 0x31
+[   56.827366] Kernel panic - not syncing: sysrq triggered crash
+[   56.855477] two: 2 interrupts wait on processor 0, irqs off 1
+raise-first: the local APIC (x2APIC, version 0x50014): interrupts of the dead Linux were left in it and are ended now: 0x31
+[   47.164304] Kernel panic - not syncing: sysrq triggered crash
+[   47.183455] two: 2 interrupts wait on processor 0, irqs off 1
+raise-first: the local APIC (x2APIC, version 0x50014): interrupts of the dead Linux were left in it and are ended now: 0x31
+[   56.308275] Kernel panic - not syncing: sysrq triggered crash
+[   56.330294] two: 2 interrupts wait on processor 0, irqs off 1
+raise-first: the local APIC (x2APIC, version 0x50014): interrupts of the dead Linux were left in it and are ended now: 0x31
+[   74.343044] Kernel panic - not syncing: sysrq triggered crash
+[   74.367913] two: 2 interrupts wait on processor 1, irqs off 1
+raise-first: the local APIC (x2APIC, version 0x50014): interrupts of the dead Linux were left in it and are ended now: 0x31
