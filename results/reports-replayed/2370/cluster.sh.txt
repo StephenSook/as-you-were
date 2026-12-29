@@ -1,0 +1,9 @@
+# cluster.sh <tree> <name>: three servers with virtax as published in the release of that tree, then waits.py on the fourth, and all down again
+export TREE=$1; name=$2; . env.sh; export AYW_NET=96 AYW_STATE=state-$name; mkdir -p -m 700 $AYW_STATE; c=$TREE/tests/qemu/cluster.sh
+trap 'bash $c down > down-$name.txt 2>&1; echo "down $(date -u +%T)"' EXIT
+bash $c up 3 --virtax release > cluster-$name.txt 2>&1 || { echo "NOT RUN: $(tail -4 cluster-$name.txt)"; exit 2; }
+echo "up $(date -u +%T)"; bash $c check > check-$name.txt 2>&1; w=$AYW_STATE/cluster-$AYW_NET/status; lead=$(awk '$1 == "leader" {print $2; exit}' $w); [[ $lead =~ ^ctl-[123]$ ]] || { echo "NOT RUN: no leader: $(cat $w | head -5)"; exit 2; }
+at() { echo "192.168.$AYW_NET.$(($1 + 119))"; }; others=; for i in 1 2 3; do [ ctl-$i = $lead ] || others+=${others:+,}$(at $i); done; echo "$name: leader $lead at $(at ${lead#ctl-}), others $others"
+. image.inc.sh; image || exit 2
+bash $SERVER ssh 63 "cat > waits.py; vx node list; python3 -u waits.py $(at ${lead#ctl-}) $others ${3:-}" < waits.py; echo "waits.py: $?"
+bash $SERVER ssh 63 'vx node list --json | head -c 400' < /dev/null

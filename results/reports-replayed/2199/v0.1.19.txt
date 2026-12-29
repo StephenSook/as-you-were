@@ -1,0 +1,40 @@
+worker: 9c13e66d560c5b95, udev 255
+2199 round 27: fe:60:b7:67:1e:7f
+2199 round 37: fe:60:b7:67:1e:7f
+2199 round 52: fe:60:b7:67:1e:7f
+2199 round 56: fe:60:b7:67:1e:7f
+2199 round 62: fe:60:b7:67:1e:7f
+2199 round 75: fe:60:b7:67:1e:7f
+2199 round 79: fe:60:b7:67:1e:7f
+2199 round 106: fe:60:b7:67:1e:7f
+2199 round 130: fe:60:b7:67:1e:7f
+2199 round 141: fe:60:b7:67:1e:7f
+2199 round 148: fe:60:b7:67:1e:7f
+2199: wrong address in 11 of 150
+│ Waiting for the disk dsk_fb08e11ea2377fb21c78…
+{"failure":"exhausted","reason":"no worker has room for the machine"}
+2164: machine  on disk dsk_fb08e11ea2377fb21c78
+{"failure":"invalid","field":"machine","reason":"the request leaves out a field"}
+2164 held-1: monitor 1120 virtax-vmm, phase 
+   before: --config names the node's configuration 
+   after:  --config names the node's configuration 
+{"failure":"invalid","field":"machine","reason":"the request leaves out a field"}
+2164 held-2: monitor 1120 virtax-vmm, phase 
+   before: --config names the node's configuration 
+   after:  --config names the node's configuration 
+{"failure":"invalid","field":"machine","reason":"the request leaves out a field"}
+2164 held-3: monitor 1120 virtax-vmm, phase 
+   before: --config names the node's configuration 
+   after:  --config names the node's configuration 
+{"failure":"invalid","field":"machine","reason":"the request leaves out a field"}
+2164 control-1: monitor 1120 virtax-vmm, phase 
+   before: --config names the node's configuration 
+   after:  --config names the node's configuration 
+   2026-12-29T03:18:57.319023Z  WARN virtax_worker::work: the machine has no vmm known here while a vmm here does not say what it holds: nothing is done for it until that
+   2026-12-29T03:18:57.319033Z  INFO virtax_worker::work: no machine here uses this warm volume; it is dropped volume=dsk_ed6e997509259b98f0cd
+{"failure":"invalid","field":"machine","reason":"the request leaves out a field"}
+2164 control-2: monitor 1120 virtax-vmm, phase 
+   before: --config names the node's configuration 
+   after:  --config names the node's configuration 
+   2026-12-29T03:19:32.440229Z  WARN virtax_worker::work: the machine has no vmm known here while a vmm here does not say what it holds: nothing is done for it until that
+   2026-12-29T03:19:32.440242Z  INFO virtax_worker::work: no machine here uses this warm volume; it is dropped volume=dsk_ed6e997509259b98f0cd

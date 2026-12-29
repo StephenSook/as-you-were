@@ -1,0 +1,31 @@
+memory free at the start: 45 GB
+2
+NAME       KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-1      control  x86-64        (address)                                 14b855de77d891b0  5-13
+ctl-2      control  x86-64        (address)                                 14b855de77d891b0  5-13
+ctl-3      control  x86-64        (address)                                 14b855de77d891b0  5-13
+ingress-1  ingress  x86-64        (address)   serving                alive   14b855de77d891b0  5-13
+worker-2   worker   x86-64        (address)   serving     included   alive   14b855de77d891b0  5-13
+worker-3   worker   x86-64        (address)   serving     included   alive   14b855de77d891b0  5-13
+workers: worker-2 worker-3
+  move 0
+  worker-2 running
+  1798517854.596 46146 sent 251500 left 0
+round 1: mch_56e569dcf3e7f2a1524f left worker-3 (server 62) for worker-2, port 46146; restart of worker-3 at 04:17:34
+  no reset in 90 s; not taken at the end: 109880 bytes ; more than 20 kB waited from 2.7 to 90.2 s
+  move 0
+  worker-3 running
+  1798517968.828 41974 sent 311860 left 0
+round 2: mch_176f037a33b1914f13fe left worker-2 (server 61) for worker-3, port 41974; restart of worker-2 at 04:19:28
+  no reset in 90 s; not taken at the end: 109880 bytes ; more than 20 kB waited from 2.4 to 90.4 s
+  move 0
+  worker-2 running
+  1798518080.149 58680 sent 251500 left 0
+round 3: mch_22d561fecb1cbcb77bd1 left worker-3 (server 62) for worker-2, port 58680; restart of worker-3 at 04:21:20
+  no reset in 90 s; not taken at the end: 109880 bytes ; more than 20 kB waited from 2.7 to 90.8 s
+  move 0
+  worker-3 running
+  1798518191.363 38110 sent 251500 left 0
+round control: mch_8404eb99375343a52c75 left worker-2 for worker-3, port 38110; no restart
+  no reset in 90 s; not taken at the end: 0 bytes ; nothing waited for long
+down 04:24:49

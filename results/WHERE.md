@@ -6,7 +6,7 @@ This page says of each folder here whether its server was a real one or a virtua
 | --- | ---: |
 | [A real server](#a-real-server) | 17 |
 | [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 19 |
-| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 131 |
+| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 133 |
 | [No server at all](#no-server-at-all) | 12 |
 | [The files do not say](#the-files-do-not-say) | 10 |
 
@@ -116,6 +116,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`full-region`](full-region/) | QEMU hosted the memory test on an EPYC 4345P. | [README.md](full-region/README.md) | `QEMU 8.2.2` |
 | [`full-region-59704e324`](full-region-59704e324/) | A virtual server on an EPYC 4345P ran the memory test. | [README.md](full-region-59704e324/README.md) | `virtual server` |
 | [`hardware-refusal`](hardware-refusal/) | QEMU reported the fault to one server of a virtual cluster. | [README.md](hardware-refusal/README.md) | `rounds on virtual servers` |
+| [`hibernate-restart-wake`](hibernate-restart-wake/) | QEMU ran each server, and it was restarted between two crashes. | [README.md](hibernate-restart-wake/README.md) | `These are virtual servers` |
 | [`hooks`](hooks/) | QEMU hosted the kernel hooks on an EPYC 4345P. | [README.md](hooks/README.md) | `QEMU 8.2.2` |
 | [`hundred`](hundred/) | The two virtual servers shared one computer. | [README.md](hundred/README.md) | `two virtual servers` |
 | [`idle`](idle/) | QEMU ran the idle servers on an EPYC 4345P. | [README.md](idle/README.md) | `QEMU 8.2.2` |
@@ -161,6 +162,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`release-gates-0c6fcfa0f8`](release-gates-0c6fcfa0f8/) | QEMU ran the release checks on an EPYC 4345P. | [README.md](release-gates-0c6fcfa0f8/README.md) | `QEMU 8.2.2` |
 | [`release-gates-daaf1fff1e`](release-gates-daaf1fff1e/) | QEMU ran the release checks on an EPYC 4345P. | [README.md](release-gates-daaf1fff1e/README.md) | `QEMU 8.2.2` |
 | [`release-gates-59704e324`](release-gates-59704e324/) | QEMU ran the release checks on an EPYC 4345P. | [README.md](release-gates-59704e324/README.md) | `QEMU 8.2.2` |
+| [`reports-replayed`](reports-replayed/) | Virtual servers ran four of the seven, and tests without a server ran the other three. | [README.md](reports-replayed/README.md) | `All servers were virtual ones` |
 | [`resized`](resized/) | A virtual server crashed after the resize. | [README.md](resized/README.md)<br>[console.txt](resized/console.txt) | `each with one crash of a virtual server`<br>`QEMU` |
 | [`restarted`](restarted/) | One virtual server was started again and then crashed. | [README.md](restarted/README.md) | `one virtual server on a shared computer` |
 | [`run-plain`](run-plain/) | The panic round used QEMU on an EPYC 4345P. | [meta.json](run-plain/meta.json) | `"rig":"qemu"` |

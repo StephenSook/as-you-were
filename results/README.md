@@ -71,6 +71,7 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 | [`vx`](vx/) | The five crashes in the table on the front page: 5 of 5 went on. `orders.txt` lists the trials before them | 00354d0e3820 | counted |
 | [`stock`](stock/) | Open sessions of `psql`, `redis-cli` and `curl` through a crash: 3 of 3, and 0 of 3 with virtax v0.1.19 alone | 35828c8be2ca | counted |
 | [`restarted`](restarted/) | An ordinary restart, and then a crash: 3 of 3. Two other builds beside it for comparison | 35828c8be2ca | counted |
+| [`hibernate-restart-wake`](hibernate-restart-wake/) | Out of the second Linux without losing the machine, with virtax's own commands: hibernate, restart the server, wake. The machine kept its memory and the next crash was held, 4 of 4. Old connections are not kept for certain | 969a6ec05115, 16489dd1d84f, lab commits | not counted |
 | [`new-worker`](new-worker/) | A crash right after virtax's worker was started again | 35828c8be2ca | not counted |
 | [`dead-timer`](dead-timer/) | A second Linux on a server whose old timer (IRQ 0) gives no tick, planted: the build before loses the machine, and one with `no_timer_check` on the second Linux's line keeps it, 6 of 6 | 16489dd1d84f, b7be05f6d0e3, lab commits | not counted |
 | [`last-words`](last-words/) | The end of the dead Linux's log, read by one command while the machine runs on: the whole call trace of the panic | 16489dd1d84f, a lab commit | not counted |
@@ -161,6 +162,7 @@ These five are public and not in this folder yet. Each has its page, its plan an
 | [`disk-replugged`](disk-replugged/) | A disk is plugged in again while virtax is still letting it go ([issue 2062](https://github.com/boxd-sh/virtax/issues/2062)), with virtax v0.1.20 and v0.1.21 alone and with a build of mine | f8ffffaf5 | not counted |
 | [`silent-monitor-1`](silent-monitor-1/) | virtax's worker is started again while the monitor of a running machine is slow to answer, and lets the machine's disk go ([issue 2164](https://github.com/boxd-sh/virtax/issues/2164)) | virtax v0.1.19 alone | not counted |
 | [`silent-monitor-2`](silent-monitor-2/) | The same test before and after virtax's own repair of it: the disk was let go in 5 of 5 turns before, and in none of 5 after | virtax's main branch alone | counted |
+| [`reports-replayed`](reports-replayed/) | My seven reports to virtax that its makers confirmed before the hand-in, played again on v0.1.25. Six of the faults were not seen there again. In the seventh a connection is no longer reset, but a download still stops | virtax v0.1.19, v0.1.20, v0.1.21 and v0.1.25 alone | not counted |
 
 In the next folders one thing of mine is broken on purpose, and the test has to see it. The names of the patches are in [`tests/rounds/disk-broken`](../tests/rounds/disk-broken/).
 

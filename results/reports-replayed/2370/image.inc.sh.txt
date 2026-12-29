@@ -1,0 +1,9 @@
+# image.inc.sh: the disk that the machines are copied from, once for each cluster, from the image that tests/qemu/server.sh takes
+image() { bash $SERVER ssh 63 'bash -s' <<'SH'
+[ -s python.disk ] && vx disk get "$(cat python.disk)" > /dev/null 2>&1 && exit 0
+for place in docker.io public.ecr.aws/docker mirror.gcr.io; do
+  d=$(vx disk from-image "$place/library/python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc" --name python --json | jq -r .id)
+  timeout 200 vx disk wait "$d" > /dev/null && { echo "$d" > python.disk; echo "image from $place"; exit 0; }; vx disk remove "$d" > /dev/null
+done; echo 'NOT RUN: no image'; exit 2
+SH
+}
