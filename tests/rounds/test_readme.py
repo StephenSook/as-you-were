@@ -210,6 +210,17 @@ def test_the_planted_mistake_of_the_front_page_is_found_and_the_round_itself_is_
     assert ran[3].stdout.splitlines()[-1] == "LOST" and "\nLOST: the connection that asks\n" in ran[3].stdout and "line 1000 has the count 1001 and not 1000" in ran[3].stdout
 
 
+def test_the_45_crashes_of_the_build_that_is_handed_in_are_counted():
+    all_three, two = 0, 0
+    for folder in [ROOT / f"results/rented-11/round-{number}" for number in range(1, 11)] + sorted(path.parent for path in (ROOT / "results/rented-12").glob("*/word.txt")):
+        crashes = 2 if folder.parent.name == "rented-11" else 1
+        assert (folder / "word.txt").read_text(encoding="utf-8").strip() in ("HELD", "HELD, THIS WAY"), folder  # the loop's word and that of tests/hundred/count.py
+        third = (folder / "third-count.txt").read_text(encoding="utf-8").splitlines()[-1]
+        assert third == f"HELD through {crashes}" or third.startswith("NOT KNOWN"), folder
+        all_three, two = all_three + crashes * third.startswith("HELD"), two + crashes * third.startswith("NOT KNOWN")
+    assert f"met {all_three + two} crashes, and both machines went on in each:** in {all_three} by all three of my counting programs, in {two} by two of them." in (ROOT / "README.md").read_text(encoding="utf-8")
+
+
 def test_the_hooks_that_the_front_page_counts_are_those_of_the_module():
     code = {name: (ROOT / "virtax/worker/kernel/c" / name).read_text(encoding="utf-8") for name in ("still.c", "crash.c")}
     still = re.findall(r'"([^"]+)"', re.search(r"names\[\] = \{([^}]*)\}", code["still.c"])[1])
