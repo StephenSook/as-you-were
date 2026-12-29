@@ -1,0 +1,343 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""One crash of a real server at a moment that was public before. It runs on the server that asks, and the programs of the round are those of
+results/rented-13, unchanged. frozen.txt has their sums.
+
+  slot.py play <slot>    plays the round of this slot of site/live-plan.json, for example 2027-01-01T12:00:00Z
+  slot.py all            plays each slot that is still to come, one after the other, until the last one or until a stop
+
+What it needs:
+  LIVE         the folder of now.py. What a round leaves goes into rounds/round-<n> there, and each refusal into refused.jsonl
+  PROGRAMS     the folder of round.py, with server.json filled in, and with RAISE and TREE
+  AYW_STATE    the folder of tests/metal/server.sh, whose server 2 is the one that crashes
+  READY        a script that gives the server a usual start, takes the machines of the round before away, and ends with 0 when both are done
+  PRIVATE      the list of the words that may stand nowhere
+
+Before a crash is ordered all of this has to be so. If not, nothing is crashed:
+  - The slot is in the plan, it is between LEAD and LATEST seconds before it, and the page has not come to its end.
+  - This slot was not begun before. It is never begun twice, whatever became of it.
+  - No stop rule holds (now.py).
+  - My computer, which signs the logins on the server's console, has answered within the last two minutes. It is asked again right before the
+    round. Without the console nobody could see what the server says while it dies.
+  - The programs have the sums of frozen.txt, and the server says that it is protected. When one of these two is not so, that is a safety check
+    that failed, and no slot after it is played either.
+
+After it all three counters count, and `word` gives the word by the rules of word.sh of results/rented-13, with one crash in the place of two.
+Exit code: 0 HELD, 1 NOT HELD or LOST, 3 NOT BEGUN, 4 refused, 5 my computer does not sign, 6 stopped."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import signal
+import subprocess
+import sys
+import time
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import news  # noqa: E402
+import now  # noqa: E402
+import plan  # noqa: E402
+
+FROZEN = HERE / "frozen.txt"
+clock, sleep = time.time, time.sleep
+BASH = "bash"
+# In seconds. Before the slot: when its round is made ready at the earliest and at the latest, and when round.py begins, which needs about 30 s
+# for its machines. After it: the last moment for the order.
+LEAD, LATEST, BEGIN, LATE = 1200, 600, 150, 1200
+# So long the usual start, the server's yes, the round and each counter may take. All of them together end before now.OVER.
+START, YES_IN, LONGEST, COUNTS = 600, 240, 3600, 300
+STATUS, YES = 'raise status 2>&1; echo "status $?"', "protected against a crash of this server's Linux: yes"
+
+
+class No(Exception):
+    """This slot is not played, and nothing was begun."""
+    code = 4
+
+
+class Paused(No):
+    code = 5
+
+
+class Stopped(No):
+    code = 6
+
+
+class NotBegun(Exception):
+    """The round broke off before its crash was ordered."""
+
+
+class Unsafe(Exception):
+    """A safety check failed. Its word is the name of one of now.SAFETY."""
+
+
+def wait(until):
+    while (left := until - clock()) > 0:
+        sleep(min(left, 30))
+
+
+def run(words, folder, seconds, to=None, **more):
+    """Runs a program there and ends it, with all that it started, when it takes too long. Its code, 124 then, and what it said."""
+    with (to or Path(os.devnull)).open("wb") as out:
+        program = subprocess.Popen(list(map(str, words)), cwd=folder, stdin=subprocess.DEVNULL, stdout=out if to else subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True, **more)
+        try:
+            said = program.communicate(timeout=seconds)[0]
+            return program.returncode, (said or b"").decode(errors="replace")
+        except subprocess.TimeoutExpired:
+            return 124, ""
+        finally:
+            if program.poll() is None:
+                os.killpg(program.pid, signal.SIGKILL) if hasattr(os, "killpg") else program.kill()
+                program.wait()
+
+
+# ---- What has to be so before a crash.
+
+def may(slot, live, its_plan):
+    """The number of this slot when its round may begin now."""
+    if slot not in its_plan["slots"]:
+        raise No("this moment is not in the plan")
+    number, at, before = its_plan["slots"].index(slot) + 1, clock(), plan.seconds(slot) - clock()
+    if why := now.stopped(now.rounds(live, its_plan, at), live):
+        raise Stopped(f"the crashes have ended: {why}")
+    if at >= plan.seconds(its_plan["ends_utc"]) or not LATEST <= before <= LEAD:
+        raise No("it is not the time to begin this slot")
+    if (live / f"rounds/round-{number}.begun").exists() or (live / f"rounds/round-{number}").exists():
+        raise No("this slot was begun before")
+    if not now.signs(live, at):
+        raise Paused("my computer does not sign the logins on the console now")
+    return number
+
+
+def unchanged(programs):
+    rows = [line.split("  ", 1) for line in FROZEN.read_text(encoding="utf-8").splitlines()]
+    try:
+        same = bool(rows) and all(hashlib.sha256((programs / name).read_bytes()).hexdigest() == its_sum for its_sum, name in rows)
+    except OSError:
+        same = False
+    if not same:
+        raise Unsafe("programs")
+
+
+def usual_start(programs, to):
+    code, _ = run([BASH, os.environ["READY"]], programs, START, to)
+    if code:
+        raise NotBegun(f"the server did not come back from its usual start: {code}")
+
+
+def protected(programs):
+    end = clock() + YES_IN
+    while True:
+        lines = run([BASH, "tests/metal/server.sh", "ssh", "2", STATUS], programs, 60)[1].splitlines()
+        if YES in lines and lines[-1] == "status 0":
+            return
+        if clock() > end:
+            raise Unsafe("protected")
+        sleep(5)
+
+
+def drawn(slot, programs):
+    """The processor that the public beacon says for this slot, and what order.py said of it. The beacon's round was named with the plan."""
+    number = plan.beacon(slot)
+    wait(plan.seconds(slot) - plan.DRAWN + 5)
+    while True:
+        code, said = run([sys.executable, "-B", "order.py", number], programs, 60)
+        rows = said.splitlines()
+        if code == 0 and len(rows) > 1 and rows[0].startswith(f"# round {number}, ") and (first := re.fullmatch(r" *1 (\d+) 0", rows[1])):
+            return int(first[1]), "\n".join(rows[:2]) + "\n"
+        if clock() > plan.seconds(slot) - BEGIN:
+            raise NotBegun("the beacon does not answer")
+        sleep(10)
+
+
+# ---- The round, as pair.sh of results/rented-13 plays it, with one crash.
+
+def settings(live, programs, its_plan):
+    """server.json as it was filled in for results/rented-13, with the last moments and the number of crashes of this plan."""
+    last = plan.seconds(its_plan["slots"][-1])
+    its = json.loads((programs / "server.json").read_text(encoding="utf-8")) | dict(last_begin=last + LATE // 2, last_order=last + LATE, most_crashes=len(its_plan["slots"]))
+    (live / "server.json").write_text(json.dumps(its, indent=2) + "\n", encoding="utf-8")
+
+
+def loop(out, slot, caller, env, programs):
+    """The program that crashes the server. Its code, and what it said is in said.txt."""
+    return run([sys.executable, "-B", HERE / "one.py", "row", out, "--server", "2", "--caller", caller, "--last", plan.seconds(slot) + LATE, "--beacon", f"{out}.beacon", "--crashes", "1"],
+               programs, LONGEST, Path(f"{out}.said"), env=env)[0]
+
+
+def crash(out, slot, first, live, programs, its_plan):
+    """Plays it. Gives the word, and the code of the loop."""
+    console = Path(os.environ["AYW_STATE"]) / "metal-2/console.txt"
+    if not console.is_file():
+        raise NotBegun("no console is recorded")
+    settings(live, programs, its_plan)
+    env = os.environ | dict(PROGRAMS=str(programs), SERVER_JSON=str(live / "server.json"), ORDERS=str(live / "orders.txt"), ORDER=str(first), CRASH_AT=str(plan.seconds(slot)))
+    if run([sys.executable, "-B", HERE / "one.py", "may-begin"], programs, 60, env=env)[0]:
+        raise NotBegun("the programs say that no round begins now")
+    caller = re.search(r"^listener_address=(\S+)$", run([BASH, "tests/metal/server.sh", "show", "2"], programs, 60)[1], re.M)
+    if not caller:
+        raise NotBegun("the server does not say from where it is asked")
+    begin, seen, beacon = console.stat().st_size, Path(f"{out}.panics"), Path(f"{out}.beacon")
+    looks = subprocess.Popen([sys.executable, "-I", "tests/hundred/panics.py", str(seen), f"A={console}"], cwd=programs, stdin=subprocess.DEVNULL)
+    beacon.mkdir()  # real.py wants its folder. No moment is drawn here, so nothing is asked of the beacon.
+    try:
+        for _ in range(100):
+            if seen.exists():
+                break
+            time.sleep(0.1)
+        else:
+            raise NotBegun("the look at the console did not begin")
+        code = loop(out, slot, caller[1], env, programs)
+    finally:
+        looks.kill()
+        looks.wait()
+        beacon.rmdir()
+    if not out.exists():  # The loop makes it before it asks the server for anything.
+        out.mkdir()
+        (out / "stopped.txt").write_text("NOT BEGUN the program ended before it asked the server for anything\n", encoding="utf-8")
+    seen.replace(out / "panics.txt")
+    Path(f"{out}.said").replace(out / "said.txt")
+    if not (out / "console-A.txt").exists():  # The loop writes it at its end, and it may not have come to that.
+        with console.open("rb") as file:
+            file.seek(begin)
+            (out / "console-A.txt").write_bytes(file.read())
+    return counted(out, code, programs), code
+
+
+def counted(out, code, programs):
+    """Each counter counts, and its words are kept with the round."""
+    def count(name, *words):
+        return run([sys.executable, "-I", *words], programs, COUNTS, out / name)[0]
+    panics = len((out / "panics.txt").read_text(encoding="utf-8").splitlines())
+    second = count("second-count.txt", "tests/hundred/count.py", out)
+    its = count("whole.txt", "tests/rounds/next/whole.py", "judge", out / "looks", panics)
+    count("third-count.txt", "third.py", out)
+    count("third-count-repaired.txt", "third-repaired.py", out)  # Printed beside it. It decides nothing.
+    third = (out / "third-count.txt").read_text(encoding="utf-8", errors="replace").splitlines()[-1:]
+    load = (out / "load/word.txt").read_text(encoding="utf-8").split()[:1] if (out / "load/word.txt").exists() else []
+    return word(out, code, second, its, "".join(load) or "without a word", "".join(third)[:120] or "no word")
+
+
+def word(out, code, second, its, load, third):
+    """word.sh of results/rented-13, for a round of one crash. The first that fits, from above."""
+    each = f"the loop {code}, the second counter {second}, the third counter: {third}, the server {its}, the load {load}"
+    ordered = (out / "panics.txt").read_text(encoding="utf-8").strip()
+    ended = (out / "stopped.txt").read_text(encoding="utf-8").splitlines()[:1] if (out / "stopped.txt").exists() else []
+    said = (out / "second-count.txt").read_text(encoding="utf-8", errors="replace").splitlines()
+    if (code, second, its, load, third) == (0, 0, 0, "HELD", "HELD through 1"):
+        return "HELD"
+    if not ordered and ended and ended[0].startswith("NOT BEGUN "):
+        return f"NOT BEGUN: {ended[0].removeprefix('NOT BEGUN ')}"
+    if third.startswith("LOST") or load == "LOST" or any(line.startswith("LOST") for line in said):
+        return f"LOST: {each}"
+    return f"NOT HELD: {each}"
+
+
+def finish(out, number, slot, its_word):
+    """Writes the word and the entry for the page. HELD stands there only when the raw files say it too."""
+    out.mkdir(exist_ok=True)
+
+    def entry():
+        (out / "word.txt").write_text(its_word + "\n", encoding="utf-8")
+        return news.entry(out, number, slot)
+    try:
+        one = entry()
+    except news.Refused as no:
+        its_word = f"NOT HELD: the counters say HELD, but {no}" if its_word == "HELD" else its_word
+        try:
+            one = entry()
+        except news.Refused:
+            one = news.bare(its_word.split(":")[0], number, slot)
+    new = out / "entry.json.new"
+    new.write_text(json.dumps(one, indent=1) + "\n", encoding="utf-8")
+    os.replace(new, out / "entry.json")
+    return one["result"]
+
+
+def play(slot, live, programs, its_plan):
+    number = may(slot, live, its_plan)
+    (live / "rounds").mkdir(exist_ok=True)
+    out = live / f"rounds/round-{number}"
+    try:
+        with Path(f"{out}.begun").open("x", encoding="utf-8") as file:
+            file.write(plan.utc(clock()) + "\n")
+    except FileExistsError:
+        raise No("this slot was begun before") from None
+    code, draw, began = None, "", False
+    try:
+        unchanged(programs)
+        usual_start(programs, Path(f"{out}.ready.txt"))
+        protected(programs)
+        first, draw = drawn(slot, programs)
+        wait(plan.seconds(slot) - BEGIN)
+        if not now.signs(live, clock()):
+            raise NotBegun("my computer does not sign the logins on the console any more")
+        unchanged(programs)
+        began = True
+        its_word, code = crash(out, slot, first, live, programs, its_plan)
+    except NotBegun as no:
+        its_word = f"NOT BEGUN: {no}"
+    except Unsafe as no:
+        now.unsafe(live, str(no))
+        its_word = f"NOT BEGUN: {now.SAFETY[str(no)]}"
+    except Exception as error:  # Whatever broke here: the round gets a word, and it is not HELD.
+        its_word = f"NOT {'HELD' if began else 'BEGUN'}: slot.py broke off: {type(error).__name__}"
+    result = finish(out, number, slot, its_word)
+    if draw:
+        (out / "draw.txt").write_text(draw, encoding="utf-8")
+    if code == 3:  # The loop ends so when the console has errors of the hardware.
+        now.unsafe(live, "hardware")
+    if (out / "said.txt").exists() and "IS STILL OPEN TO OTHERS" in (out / "said.txt").read_text(encoding="utf-8", errors="replace"):
+        now.unsafe(live, "port")
+    print(f"{plan.utc(clock())} slot {slot}: {result}", flush=True)
+    return dict(zip(news.RESULTS, (0, 1, 1, 3)))[result]
+
+
+def note(live, slot, no):
+    with (live / "refused.jsonl").open("a", encoding="utf-8") as file:
+        file.write(json.dumps(dict(at_utc=plan.utc(clock()), slot=slot, why=str(no))) + "\n")
+    print(f"{plan.utc(clock())} slot {slot} is not played: {no}", flush=True)
+    return no.code
+
+
+def every(live, programs, its_plan):
+    for slot in its_plan["slots"]:
+        latest = plan.seconds(slot) - LATEST
+        if clock() > latest:
+            continue
+        wait(plan.seconds(slot) - LEAD)
+        while True:
+            try:
+                play(slot, live, programs, its_plan)
+                break
+            except Stopped as no:
+                return note(live, slot, no)
+            except Paused as no:  # It may come back in time.
+                if clock() + 30 > latest:
+                    note(live, slot, no)
+                    break
+                sleep(30)
+            except No as no:
+                note(live, slot, no)
+                break
+    return 0
+
+
+def main(words):
+    for name in ("LIVE", "PROGRAMS", "AYW_STATE", "READY", "PRIVATE"):
+        if not os.environ.get(name):
+            sys.exit(f"{name} is not set, see the top of slot.py")
+    live, programs, its_plan = Path(os.environ["LIVE"]).resolve(), Path(os.environ["PROGRAMS"]).resolve(), plan.read()
+    if words == ["all"]:
+        return every(live, programs, its_plan)
+    if len(words) != 2 or words[0] != "play":
+        sys.exit(__doc__)
+    try:
+        return play(words[1], live, programs, its_plan)
+    except No as no:
+        return note(live, words[1], no)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
