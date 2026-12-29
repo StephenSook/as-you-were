@@ -45,7 +45,7 @@ The picture is of [a build before those two](docs/EARLIER-BUILDS.md). [The websi
 - **A machine can run twice** just after `vx machine back --silent`, until its server hears from the cluster.
 - **Only AMD, and three kernel builds** of Ubuntu 24.04. Secure Boot, encrypted machines, crash dump tools and AVIC have to be off. virtax's installer switches AVIC on. What that costs I have not measured. <!-- not a result: what raise status asks for -->
 - **The memory for kept machines has a fixed size,** set at the installation, which takes a restart. When it is full, a machine that needs one more page stands still.
-- **It is virtax v0.1.19,** with [known faults of it](docs/LIMITS.md#faults-of-virtax-v0119-in-this-tree). Six releases came after it.
+- **It is virtax v0.1.19,** with [known faults of it](docs/LIMITS.md#faults-of-virtax-v0119-in-this-tree). Seven releases came after it, and most of their repairs are not here.
 
 [All limits](docs/LIMITS.md), also [when `raise status` says yes and should say no](docs/LIMITS.md#where-raise-status-says-yes-and-should-say-no).
 
@@ -83,7 +83,7 @@ virtax's engineers confirmed all nine. I've seen them only in tests. On this one
 | --- | --- | --- |
 | [2024](https://github.com/boxd-sh/virtax/issues/2024) | When small writes to one disk wait for pool space, an older write can overwrite a newer confirmed one. | v0.1.21, [#2035](https://github.com/boxd-sh/virtax/pull/2035). I have [my own fix](virtax/worker/storage/src/engine/layer.rs#L1705). |
 
-[All nine, with their repairs](docs/FAULTS.md). Six are repaired in virtax's releases, and I did not see [those six](results/reports-replayed/README.md) again on v0.1.25. <!-- not a result: uncounted runs, their files are in that folder -->
+[All nine, with their repairs](docs/FAULTS.md). Eight are repaired in virtax's releases, the last two in [v0.1.26](https://github.com/boxd-sh/virtax/releases/tag/v0.1.26) of 29 December, and the ninth in part. I played the first seven again on v0.1.25 and [did not see six of them](results/reports-replayed/README.md). <!-- not a result: uncounted runs, their files are in that folder -->
 
 ## The final test: the build that I hand in
 
