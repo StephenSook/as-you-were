@@ -12,7 +12,8 @@ SPDX-License-Identifier = "Apache-2.0"
 # These print a machine's own program back, with the first line of its source in the middle of a line.
 [[annotations]]
 path = ["results/vx/**/exec*.txt", "results/late-monitor/**/exec*.txt", "results/superseded/vx-*/exec.txt",
-        "results/rented-7/control/at-the-loss-machine.txt",
+        "results/rented-7/control/at-the-loss-machine.txt", "results/rented-8/control/at-the-loss-machine.txt",
+        "results/rented-9/**/at-the-loss-machine.txt",
         "results/again/guilty/*/*.json"]
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Stephen Sookra"

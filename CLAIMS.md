@@ -9,6 +9,16 @@ What this project says it does, and how far each sentence is shown. Of the sente
 
 `python3 tests/claims.py` checks all tables on every pull request and on every push to `main`, and each measured number in a PROVEN sentence against `results/facts.json`, which `python3 tests/facts.py` makes from the result files. The same holds for a measured number in `README.md`, in `docs/` or in the page. Each sentence names the kind of server and how many rounds there were. The headings and the sentences say which build it was.
 
+## Shown on a real server, with 16489dd1d84f, the build that I hand in
+
+A lab commit, not public under this id ([its id here](docs/COMMITS.md)). The same build also lost: a longer row of the same server was lost at its second crash ([`rented-9`](results/rented-9/README.md)), and one server of a cluster lost its machines ([what is known of both](docs/LIMITS.md#what-to-know-first)).
+
+| id | sentence <img width="560" height="1" alt=""> | file | marker | test | result file | state |
+|----|----------|------|--------|------|-------------|-------|
+| S41 | The build that I hand in runs a virtax machine on after eight crashes in a row of a rented real server's Linux, with no restart in between: 8 of 8. The machine kept its memory and both connections. <!-- fact: rented-8-row-held --> | raise/arm/src/grow.rs | fn grow( | tests/rounds/test_claimed.py::test_the_build_of_the_hand_in_held_eight_crashes_in_a_row | results/rented-8/counted.txt | PROVEN |
+| S42 | In these crashes the server was ready for the next one by itself, 8.6 s after the panic at the longest. <!-- fact: rented-8-row-protected --> | raise/arm/src/grow.rs | fn grow( | tests/rounds/test_claimed.py::test_the_build_of_the_hand_in_held_eight_crashes_in_a_row | results/rented-8/counted.txt | PROVEN |
+| S43 | In these crashes a caller heard nothing for 3,392 ms at the longest. <!-- fact: rented-8-row-silent --> | raise/net/src/ground.rs | fn ask_often | tests/rounds/test_claimed.py::test_the_build_of_the_hand_in_held_eight_crashes_in_a_row | results/rented-8/counted.txt | PROVEN |
+
 ## Shown on a real server, with de53afe1b208, the release
 
 | id | sentence <img width="560" height="1" alt=""> | file | marker | test | result file | state |

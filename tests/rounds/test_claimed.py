@@ -118,3 +118,21 @@ def test_each_access_was_made_once_with_the_release_too():
 
 def test_the_costs_are_reckoned_again():
     assert said(RESULTS / "rented-cost-1/facts.py").splitlines() == lines(RESULTS / "rented-cost-1/facts.txt")
+
+
+def test_the_build_of_the_hand_in_held_eight_crashes_in_a_row():
+    """counted.py asks the second counter, which reads the raw files alone, and makes no number of a row that was not held."""
+    folder = RESULTS / "rented-8"
+    assert said(folder / "counted.py") == (folder / "counted.txt").read_text(encoding="utf-8")
+    assert lines(folder / "counted.txt")[-1].endswith("THE CONTROL FAILED AS IT HAS TO (the server whole again: no, see whole.txt)")
+    panics = {json.loads(line)["panic_utc"] for line in lines(folder / "row/rounds.jsonl")}
+    assert len(panics) == 8
+
+
+@pytest.mark.parametrize("part", ("row", "cause/1"))
+def test_the_same_build_lost_two_second_crashes_of_that_server(part):
+    """The page of the lost row tells of both. The second counter has to call each lost, and the console has the panic of the next Linux."""
+    folder = RESULTS / "rented-9" / part
+    text = said("-I", ROOT / "tests/hundred/count.py", folder, code=1)
+    assert text == (folder / "second-count.txt").read_text(encoding="utf-8") and text.splitlines()[-1] == "LOST"
+    assert (folder / "console-A.txt").read_text(encoding="utf-8").count("timer doesn't work through Interrupt-remapped IO-APIC") >= 1

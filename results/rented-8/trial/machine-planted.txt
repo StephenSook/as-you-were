@@ -1,0 +1,4 @@
+NOT BEGUN in round 1 at 13:14:18.659 UTC: the connection that asks: 1 pages of the machine's memory were wrong when it answered 203
+asks: LOST after 202 lines: 1 pages of the machine's memory were wrong when it answered 203
+listens: LOST after 101 lines: 1 pages of the machine's memory were wrong when it answered 102
+0 of 1 rounds, stopped
