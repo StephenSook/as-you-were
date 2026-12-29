@@ -98,7 +98,7 @@ class TheBuild(unittest.TestCase):
         short, whole = re.search(r"^\| \*\*The one that I hand in\*\*, \[`([0-9a-f]{12})`\]\(https://github\.com/StephenSook/as-you-were/commit/([0-9a-f]{40})\) \|", page, re.M).groups()
         self.assertTrue(whole.startswith(short) and git("merge-base", "--is-ancestor", whole, "HEAD").returncode == 0)
         changed = git("diff", "--name-only", whole, "HEAD", "--", "virtax", "raise").stdout.decode().splitlines()
-        self.assertIn(f"but for {len(changed)} files of tests and examples.", page)
+        self.assertIn(f"but for [{len(changed)} files of tests and examples](docs/COMMITS.md#where-this-tree-is-not-the-build-that-i-hand-in).", page)
         self.assertEqual([path for path in changed if not re.match(r"(raise/\w+|virtax/control/bin)/(tests|examples)/", path)], [])
         # Both builds of that table by the ids that the result pages have.
         before = re.search(r"^\| The earlier build, \[`([0-9a-f]{12})`\]", page, re.M)[1]
@@ -106,6 +106,8 @@ class TheBuild(unittest.TestCase):
         lab, twin, lab_before, twin_before = pairs.groups()
         self.assertEqual((twin, twin_before), (short, before))
         listed = (ROOT / "docs/COMMITS.md").read_text(encoding="utf-8")
+        # That page names each of them, and no other one.
+        self.assertEqual(sorted(re.findall(r"^- `((?:virtax|raise)/[^`]+)`: ", listed, re.M)), sorted(changed))
         for first, public in ((lab, short), (lab_before, before)):
             tree = git("rev-parse", f"{public}^{{tree}}").stdout.decode()[:12]
             self.assertIn(f"| `{first}` | `{public}` | same files, tree `{tree}` |", listed)

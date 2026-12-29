@@ -55,4 +55,16 @@ These ids changed when I prepared this history for publishing, because some word
 | `16489dd1d84f` | `4f9ad36f5f32` | same files, tree `4db86fce816f` |
 | `969a6ec05115` | `fb0fea232ff3` | same files, tree `92ec98fa6e14` |
 
+## Where this tree is not the build that I hand in
+
+`virtax/` and `raise/` here are those of `fb0fea232ff3`, but for these files. None of them is in a program: they are tests and an example. Look yourself: `git diff --stat fb0fea232 HEAD -- virtax raise`.
+
+- `virtax/control/bin/tests/protection_asked.rs`: one line did not name the type that it reads. A test of virtax's own, `only_the_state_layer_reads_bytes_into_the_generated_agreed_state`, forbids that. In `fb0fea232ff3` the line is as it was, so there that test fails.
+- `raise/state/examples/against_virtax/main.rs`: it took its random numbers from a few lines of its own. They are in the next file now.
+- `raise/state/examples/against_virtax/random.rs`: the same random numbers, written anew from the public reference of SplitMix64.
+- `raise/state/tests/against_virtax.rs`: it takes in that file, so that its test runs.
+- `raise/state/tests/random.txt`: what the lines before gave. The new ones have to give the same.
+
+## Commits that are not here
+
 The pages also name these. They are lab commits, kept in my private repository: `0e7856e9cb80`, `34a659318243`, `36b201882492`, `3ab04ec26798`, `408a4359f532`, `4da4afcd46aa`, `5bbd5e8cdafc`, `715996087c4f`, `7ebfe7feb296`, `83b699b963e2`, `ae8c32e9dd61`, `b424c7bf20a6`, `b43d04cb8220`, `b52297dfcc85`, `b7be05f6d0e3`, `c4fbc6947656`, `d496c7166b8f`, `e3ee651fca6a`, `e713605ff50c`.
