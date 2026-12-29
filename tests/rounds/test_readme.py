@@ -108,15 +108,19 @@ def test_the_table_of_the_real_server_compares_the_same_two_times():
     assert old[0] == "Reset" and re.match(r"Kept, and silent for \[{:,}, {:,} and {:,} ms\]\(".format(*silences), old[1])
 
 
-def test_the_two_commands_that_count_say_which_crashes_they_count():
+def test_the_three_commands_that_count_say_which_crashes_they_count():
     section = (ROOT / "README.md").read_text(encoding="utf-8").split("## Try it")[1].split("\n## ")[0]
     told = dict((command, words) for words, command in re.findall(r"([^`]*(?:`[^`]+`[^`]*)*)\n```sh\n(python3 [^\n]+)\n```", section))
+    handed = "python3 tests/hundred/count.py results/rented-8/row"
     hundred, eight = "python3 results/rented-4/count.py", "python3 tests/second-count/count.py --table"
-    assert list(told) == [hundred, eight]
+    assert list(told) == [handed, hundred, eight]
     ran = {command: subprocess.run([sys.executable, "-B", *command.split()[1:]], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
            for command in told}
-    assert [run.returncode for run in ran.values()] == [0, 0]
-    assert "\nafter 100: 100 of 100 went on, " in ran[hundred].stdout and "the 100 crashes of the rented server with the release" in told[hundred]
+    assert [run.returncode for run in ran.values()] == [0, 0, 0]
+    # The command that counts the build of the hand-in says so with its last word, and its files name that build.
+    assert "the build that I hand in and its eight crashes in a row" in told[handed] and "ends with `HELD`" in told[handed]
+    assert ran[handed].stdout.split()[-1].strip(".") == "HELD"
+    assert "\nafter 100: 100 of 100 went on, " in ran[hundred].stdout and "the 100 crashes of the rented server" in told[hundred]
     shown = re.findall(r"^\| `(.+?)` \| ", section, re.M)  # the table under the first one tells three lines that it prints
     assert len(shown) == 3 and set(shown) <= set(ran[hundred].stdout.splitlines())
     rounds = re.findall(r"^\| ([bd]-[\w-]+) \|", ran[eight].stdout, re.M)
@@ -125,7 +129,7 @@ def test_the_two_commands_that_count_say_which_crashes_they_count():
         meta, = (ROOT / "results" / ("rented-2" if name[0] == "b" else "rented-controls-2") / name / "judged").glob("*-panic/meta.json")
         builds.setdefault(json.loads(meta.read_text(encoding="utf-8"))["virtax"].split(",")[0], []).append(name)
     assert {build: len(names) for build, names in builds.items()} == {"vx 0.1.19": 3, "vx 0.1.19+ayw.59704e324c85": 5}
-    assert "eight rounds from before the release" in told[eight] and "`59704e324c85`" in told[eight]
+    assert "eight earlier rounds" in told[eight] and "`59704e324c85`" in told[eight]
 
 
 def test_the_line_of_the_builds_names_the_build_of_each_first_number():
@@ -134,6 +138,6 @@ def test_the_line_of_the_builds_names_the_build_of_each_first_number():
     of = {name: facts[name]["commit"][:12] for name in ("rented-4-went-on-after-100", "rented-2-went-on-metal-59704e32-59704e32", "hundred-held", "rented-commit-1-went-on")}
     release, before, row, commit = of.values()
     line, = (line for line in (ROOT / "README.md").read_text(encoding="utf-8").splitlines() if line.startswith("**Which build.** "))
-    assert (f"The 100 crashes of the rented server and the Kubernetes test: the release, `{release}`. The moving picture, the comparison with virtax alone "
+    assert (f"The 100 crashes of the rented server and the Kubernetes test: the 100-round build, `{release}`. The moving picture, the comparison with virtax alone "
             f"and the Postgres test on that server: `{before}`, a build from before it. The 100 crashes in a row: `{row}`, also from before it.") in line
     assert (kubernetes, commit) == (release, before)
