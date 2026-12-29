@@ -1,0 +1,1 @@
+THE SAME CONNECTION, THE SAME TRANSACTION: {'line': 'before the crash', 'xmin': '732', 'pid': '56', 'connected': '05:49:01', 'port': '49178', 'postgres_since': '05:48:37'}

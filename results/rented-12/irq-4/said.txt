@@ -1,0 +1,6 @@
+  1  panic 08:14:01.009 on processor 11 of 12, silent 2,216 and 2,230 ms, tee enabled: yes, protected again after 9.3 s, 11 processors, 17,678 MiB, 548 MiB stays away, lines to 1,617 and 1,375, 3,153 numbers and 3,256 MiB of the load, END: 8 looks at 8192 MiB in 63 s, 0 pieces wrong
+the load: HELD 3,159 numbers confirmed over one connection by one start of the program, all on the disk and none wrong, beside 3,264 MiB written
+THIS WAY: irq
+asks: HELD: 1,623 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+listens: HELD: 1,381 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+1 of 1 rounds, ended as planned

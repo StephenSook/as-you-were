@@ -1,0 +1,11 @@
+The connection that asks: 1,679 lines, the last with the count 1679, and 5,059 packets. The machine sent 125,720 bytes, and 1 packets of it a second time.
+  1 silences at a panic, from 37,413 to 37,413 ms, the middle 37,413. The longest other one: 129 ms, and 0 of them were over 600 ms. By the packets the longest was 37,413 ms.
+The connection that listens: 1,437 lines, the last with the count 1437, and 2,885 packets. The machine sent 107,292 bytes, and 2 packets of it a second time.
+  1 silences at a panic, from 37,470 to 37,470 ms, the middle 37,470. The longest other one: 140 ms, and 0 of them were over 600 ms. By the packets the longest was 37,470 ms.
+The machine's file has 1 start, 1,679 lines for the one and 1,437 for the other.
+The machine was up for 1 s at the first line and for 183 s at the last, and looked at its memory 32 times.
+The servers panicked 1 times: A 1.
+HELD: the machine
+HELD: the connection that asks
+HELD: the connection that listens
+HELD

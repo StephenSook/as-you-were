@@ -1,0 +1,13 @@
+{"utc": "2026-12-29T06:06:37.638846+00:00", "monotonic": 531936.775706058, "what": "answered", "text": "psql (16.16 (Ubuntu 16.16-0ubuntu0.24.04.1))\r\nType \"help\" for help.\r\n\r\npostgres=# "}
+{"utc": "2026-12-29T06:06:39.212735+00:00", "monotonic": 531938.349588251, "what": "typed", "words": "BEGIN;"}
+{"utc": "2026-12-29T06:06:39.252943+00:00", "monotonic": 531938.389789027, "what": "answered", "text": "\r\nBEGIN\r\npostgres=*# "}
+{"utc": "2026-12-29T06:06:40.395922+00:00", "monotonic": 531939.532774376, "what": "typed", "words": "INSERT INTO note VALUES ('before the crash');"}
+{"utc": "2026-12-29T06:06:40.436102+00:00", "monotonic": 531939.572946238, "what": "answered", "text": "\r\nINSERT 0 1\r\npostgres=*# "}
+{"utc": "2026-12-29T06:06:42.615769+00:00", "monotonic": 531941.752621555, "what": "typed", "words": "SELECT line, xmin, pid, connected, inet_client_port() AS port, pg_postmaster_start_time()::time(0) AS postgres_since FROM note, me;"}
+{"utc": "2026-12-29T06:06:42.656033+00:00", "monotonic": 531941.792885761, "what": "answered", "text": "\r\n       line       | xmin | pid | connected | port  | postgres_since \r\n------------------+------+-----+-----------+-------+----------------\r\n before the crash |  732 |  56 | 06:06:37  | 36944 | 06:06:17\r\n(1 row)\r\n\r\npostgres=*# "}
+{"utc": "2026-12-29T06:06:45.258614+00:00", "monotonic": 531944.3954682, "what": "ordered"}
+{"utc": "2026-12-29T06:06:46.344179+00:00", "monotonic": 531945.481035384, "what": "typed", "words": "COMMIT;"}
+{"utc": "2026-12-29T06:06:48.590553+00:00", "monotonic": 531947.727405477, "what": "answered", "text": "\r\nCOMMIT\r\npostgres=# "}
+{"utc": "2026-12-29T06:06:51.171821+00:00", "monotonic": 531950.3086742, "what": "typed", "words": "SELECT line, xmin, pid, connected, inet_client_port() AS port, pg_postmaster_start_time()::time(0) AS postgres_since FROM note, me;"}
+{"utc": "2026-12-29T06:06:51.212079+00:00", "monotonic": 531950.348932534, "what": "answered", "text": "\r\n       line       | xmin | pid | connected | port  | postgres_since \r\n------------------+------+-----+-----------+-------+----------------\r\n before the crash |  732 |  56 | 06:06:37  | 36944 | 06:06:17\r\n(1 row)\r\n\r\npostgres=# "}
+{"utc": "2026-12-29T06:07:03.218526+00:00", "monotonic": 531962.355382106, "what": "over", "crash": true}
