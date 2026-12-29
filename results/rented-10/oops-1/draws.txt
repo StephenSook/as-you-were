@@ -1,0 +1,2 @@
+   1  round 35235125, named 11.1 s before it was due, pause 14 s, processor 7
+1 draws, 0 wrong

@@ -6380,6 +6380,156 @@
     "value": 3,
     "worst": null
   },
+  "rented-10-irq-held": {
+    "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38",
+    "n": 5,
+    "run": "python3 results/rented-10/counted.py",
+    "source_line": "results/rented-10/counted.txt:29",
+    "source_sha256": "8b810e88100ecc6301c06c3c609a2930186f98b49ffd65bcb49d688ccee695df",
+    "unit": "crashes of a real server by the way irq after which both machines and their three connections went on",
+    "value": 5,
+    "worst": null
+  },
+  "rented-10-irq-protected": {
+    "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38",
+    "n": 5,
+    "run": "python3 results/rented-10/counted.py",
+    "source_line": "results/rented-10/counted.txt:31",
+    "source_sha256": "8b810e88100ecc6301c06c3c609a2930186f98b49ffd65bcb49d688ccee695df",
+    "unit": "s from the crash until raise status said yes again, the longest, worst: the shortest",
+    "value": 9.2,
+    "worst": 9.0
+  },
+  "rented-10-irq-silent": {
+    "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38",
+    "n": 5,
+    "run": "python3 results/rented-10/counted.py",
+    "source_line": "results/rented-10/counted.txt:30",
+    "source_sha256": "8b810e88100ecc6301c06c3c609a2930186f98b49ffd65bcb49d688ccee695df",
+    "unit": "ms that one of the two callers heard nothing at a held crash, the longest, worst: the shortest",
+    "value": 2204,
+    "worst": 2012
+  },
+  "rented-10-lockup-held": {
+    "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38",
+    "n": 5,
+    "run": "python3 results/rented-10/counted.py",
+    "source_line": "results/rented-10/counted.txt:35",
+    "source_sha256": "8b810e88100ecc6301c06c3c609a2930186f98b49ffd65bcb49d688ccee695df",
+    "unit": "crashes of a real server by the way lockup after which both machines and their three connections went on",
+    "value": 5,
+    "worst": null
+  },
+  "rented-10-lockup-protected": {
+    "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38",
+    "n": 5,
+    "run": "python3 results/rented-10/counted.py",
+    "source_line": "results/rented-10/counted.txt:37",
+    "source_sha256": "8b810e88100ecc6301c06c3c609a2930186f98b49ffd65bcb49d688ccee695df",
+    "unit": "s from the crash until raise status said yes again, the longest, worst: the shortest",
+    "value": 9.0,
+    "worst": 8.8
+  },
+  "rented-10-lockup-silent": {
+    "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38",
+    "n": 5,
+    "run": "python3 results/rented-10/counted.py",
+    "source_line": "results/rented-10/counted.txt:36",
+    "source_sha256": "8b810e88100ecc6301c06c3c609a2930186f98b49ffd65bcb49d688ccee695df",
+    "unit": "ms that one of the two callers heard nothing at a held crash, the longest, worst: the shortest",
+    "value": 40528,
+    "worst": 22405
+  },
+  "rented-10-oops-held": {
+    "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38",
+    "n": 5,
+    "run": "python3 results/rented-10/counted.py",
+    "source_line": "results/rented-10/counted.txt:26",
+    "source_sha256": "8b810e88100ecc6301c06c3c609a2930186f98b49ffd65bcb49d688ccee695df",
+    "unit": "crashes of a real server by the way oops after which both machines and their three connections went on",
+    "value": 5,
+    "worst": null
+  },
+  "rented-10-oops-protected": {
+    "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38",
+    "n": 5,
+    "run": "python3 results/rented-10/counted.py",
+    "source_line": "results/rented-10/counted.txt:28",
+    "source_sha256": "8b810e88100ecc6301c06c3c609a2930186f98b49ffd65bcb49d688ccee695df",
+    "unit": "s from the crash until raise status said yes again, the longest, worst: the shortest",
+    "value": 10.1,
+    "worst": 9.1
+  },
+  "rented-10-oops-silent": {
+    "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38",
+    "n": 5,
+    "run": "python3 results/rented-10/counted.py",
+    "source_line": "results/rented-10/counted.txt:27",
+    "source_sha256": "8b810e88100ecc6301c06c3c609a2930186f98b49ffd65bcb49d688ccee695df",
+    "unit": "ms that one of the two callers heard nothing at a held crash, the longest, worst: the shortest",
+    "value": 3923,
+    "worst": 1982
+  },
+  "rented-10-vcpu-held": {
+    "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38",
+    "n": 5,
+    "run": "python3 results/rented-10/counted.py",
+    "source_line": "results/rented-10/counted.txt:32",
+    "source_sha256": "8b810e88100ecc6301c06c3c609a2930186f98b49ffd65bcb49d688ccee695df",
+    "unit": "crashes of a real server by the way vcpu after which both machines and their three connections went on",
+    "value": 5,
+    "worst": null
+  },
+  "rented-10-vcpu-protected": {
+    "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38",
+    "n": 5,
+    "run": "python3 results/rented-10/counted.py",
+    "source_line": "results/rented-10/counted.txt:34",
+    "source_sha256": "8b810e88100ecc6301c06c3c609a2930186f98b49ffd65bcb49d688ccee695df",
+    "unit": "s from the crash until raise status said yes again, the longest, worst: the shortest",
+    "value": 10.0,
+    "worst": 8.8
+  },
+  "rented-10-vcpu-silent": {
+    "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38",
+    "n": 5,
+    "run": "python3 results/rented-10/counted.py",
+    "source_line": "results/rented-10/counted.txt:33",
+    "source_sha256": "8b810e88100ecc6301c06c3c609a2930186f98b49ffd65bcb49d688ccee695df",
+    "unit": "ms that one of the two callers heard nothing at a held crash, the longest, worst: the shortest",
+    "value": 2368,
+    "worst": 2009
+  },
+  "rented-10-write-held": {
+    "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38",
+    "n": 5,
+    "run": "python3 results/rented-10/counted.py",
+    "source_line": "results/rented-10/counted.txt:38",
+    "source_sha256": "8b810e88100ecc6301c06c3c609a2930186f98b49ffd65bcb49d688ccee695df",
+    "unit": "crashes of a real server by the way write after which both machines and their three connections went on",
+    "value": 4,
+    "worst": null
+  },
+  "rented-10-write-protected": {
+    "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38",
+    "n": 4,
+    "run": "python3 results/rented-10/counted.py",
+    "source_line": "results/rented-10/counted.txt:40",
+    "source_sha256": "8b810e88100ecc6301c06c3c609a2930186f98b49ffd65bcb49d688ccee695df",
+    "unit": "s from the crash until raise status said yes again, the longest, worst: the shortest",
+    "value": 9.5,
+    "worst": 8.9
+  },
+  "rented-10-write-silent": {
+    "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38",
+    "n": 4,
+    "run": "python3 results/rented-10/counted.py",
+    "source_line": "results/rented-10/counted.txt:39",
+    "source_sha256": "8b810e88100ecc6301c06c3c609a2930186f98b49ffd65bcb49d688ccee695df",
+    "unit": "ms that one of the two callers heard nothing at a held crash, the longest, worst: the shortest",
+    "value": 2183,
+    "worst": 2045
+  },
   "rented-2-b-1-within-answer": {
     "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
     "n": 1,

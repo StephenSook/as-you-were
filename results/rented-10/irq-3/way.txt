@@ -1,0 +1,50 @@
+03:05:39.927 UTC, the order: taskset -c 10 insmod /root/ayw-die/die.ko way=irq
+[  109.998981] die: irq: on processor 10, in insmod (5142)
+[  110.019004] die: irq: in the hard interrupt of a timer: yes, over swapper/10 (0)
+[  110.019031] ------------[ cut here ]------------
+[  110.019032] kernel BUG at die.c:43!
+[  110.019046] Oops: invalid opcode: 0000 [#1] SMP NOPTI
+[  110.042221] CPU: 10 UID: 0 PID: 0 Comm: swapper/10 Kdump: loaded Tainted: G           OE       7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[  110.056895] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[  110.062890] Hardware name: Supermicro AS -3015MR-H10TNR/H13SRE-F, BIOS 2.6.V1 04/02/2026
+[  110.072014] RIP: 0010:in_interrupt_of_a_timer+0x47/0xe00 [die]
+[  110.078597] Code: c7 c7 58 91 c3 c2 8b 8a f0 0a 00 00 48 81 c2 10 0d 00 00 65 f7 05 f5 9d 05 f8 00 00 0f 00 48 0f 45 f0 48 89 e5 e8 49 ef 07 f5 <0f> 0b e8 92 d8 2b f6 fa 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+[  110.099708] RSP: 0018:ffffd2e64045cf00 EFLAGS: 00010046
+[  110.105599] RAX: 0000000000000044 RBX: ffffffffc2c37060 RCX: 0000000000000000
+[  110.113642] RDX: 0000000000000000 RSI: 0000000000000000 RDI: 0000000000000000
+[  110.121681] RBP: ffffd2e64045cf00 R08: 0000000000000000 R09: 0000000000000000
+[  110.129724] R10: 0000000000000000 R11: 0000000000000000 R12: ffffffffc0fe4200
+[  110.137764] R13: ffff89fafdd21a80 R14: ffff89fafdd21a80 R15: ffff89fafdd21ac0
+[  110.145802] FS:  0000000000000000(0000) GS:ffff89fb44cda000(0000) knlGS:0000000000000000
+[  110.154912] CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+[  110.161382] CR2: 000058df4cf67fa8 CR3: 0000000387893000 CR4: 0000000000f50ef0
+[  110.169426] PKRU: 55555554
+[  110.172493] Call Trace:
+[  110.175264]  <IRQ>
+[  110.177550]  __hrtimer_run_queues+0x107/0x270
+[  110.182472]  hrtimer_interrupt+0x104/0x260
+[  110.187098]  __sysvec_apic_timer_interrupt+0x56/0x160
+[  110.192804]  sysvec_apic_timer_interrupt+0x9b/0xc0
+[  110.198211]  </IRQ>
+[  110.200583]  <TASK>
+[  110.202956]  asm_sysvec_apic_timer_interrupt+0x1b/0x20
+[  110.208758] RIP: 0010:mwait_idle+0x42/0x80
+[  110.213385] Code: 8a ff 15 00 f0 41 80 08 40 49 8b 00 a8 10 75 20 4c 89 c0 0f 1f 00 31 c9 89 ca 0f 01 c8 49 8b 00 a8 10 75 0c 89 c8 fb 0f 01 c9 <fa> 0f 1f 44 00 00 f0 41 80 20 bf 5d 31 c0 31 d2 31 c9 31 f6 31 ff
+[  110.234494] RSP: 0018:ffffd2e640247e60 EFLAGS: 00000246
+[  110.240385] RAX: 0000000000000000 RBX: 0000000000000000 RCX: 0000000000000000
+[  110.248423] RDX: 0000000000000000 RSI: 0000000000000000 RDI: 0000000000000000
+[  110.256461] RBP: ffffd2e640247e60 R08: ffff89f640d5b100 R09: 0000000000000000
+[  110.264502] R10: 0000000000000000 R11: 0000000000000000 R12: ffff89f640d5b100
+[  110.272544] R13: 0000000000000000 R14: 0000000000000000 R15: 0000000000000000
+[  110.280582]  arch_cpu_idle+0x9/0x10
+[  110.284528]  default_idle_call+0x33/0x120
+[  110.289177]  cpuidle_idle_call+0x117/0x200
+[  110.293896]  do_idle+0x90/0xf0
+[  110.297444]  cpu_startup_entry+0x29/0x30
+[  110.301966]  start_secondary+0x128/0x170
+[  110.306485]  common_startup_64+0x13e/0x141
+[  110.311207]  </TASK>
+[  110.313772] Modules linked in: die(OE+) vhost_net vhost vhost_iotlb tap dummy geneve ip6_udp_tunnel udp_tunnel nft_masq qrtr nft_chain_nat nf_nat veth cfg80211 8021q garp mrp stp llc ip6t_REJECT nf_reject_ipv6 xt_hl ip6t_rt ipt_REJECT nf_reject_ipv4 xt_LOG nf_log_syslog nft_limit xt_limit xt_addrtype xt_tcpudp tcp_bbr xt_conntrack sch_fq nf_conntrack nf_defrag_ipv6 nf_defrag_ipv4 nft_compat nf_tables binfmt_misc amdgpu intel_rapl_msr nls_iso8859_1 virtax_host(OE) intel_rapl_common amd_atl amd64_edac edac_mce_amd mlx5_core amdxcp drm_panel_backlight_quirks gpu_sched drm_buddy mlxfw drm_ttm_helper psample tls ttm pci_hyperv_intf drm_exec kvm_amd drm_suballoc_helper ixgbe drm_display_helper spd5118 xfrm_algo kvm mdio cec irqbypass joydev dca i2c_piix4 input_leds ast rc_core rapl mac_hid ccp k10temp i2c_algo_bit i2c_smbus dm_multipath msr nfnetlink dmi_sysfs ip_tables x_tables autofs4 btrfs libblake2b raid10 raid456 async_raid6_recov async_memcpy async_pq async_xor async_tx xor raid6_pq raid0 linear xhci_pci_renesas
+[  110.313815]  mpt3sas raid_class scsi_transport_sas bnxt_en raid1 ice nvme libeth_xdp nvme_core gnss hid_generic nvme_keyring libeth usbhid nd_pmem nvme_auth libie ahci video hid libie_adminq ghash_clmulni_intel hkdf nd_btt dax_pmem wmi libahci libie_fwlog aesni_intel [last unloaded: sp5100_tco]
+
+[    0.000000] 

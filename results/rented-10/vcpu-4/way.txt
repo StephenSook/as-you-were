@@ -1,0 +1,73 @@
+03:34:28.336 UTC, the order: insmod /root/ayw-die/die.ko way=vcpu pid=4436
+[   91.055017] die: vcpu: on processor 1, in insmod (5257)
+[   91.067564] die: vcpu: an interrupt took processor 3 out of a machine, in its thread virtax-cpu-0 (4436)
+[   91.067579] Kernel panic - not syncing: die: in the thread of a machine
+[   91.085701] CPU: 3 UID: 0 PID: 4436 Comm: virtax-cpu-0 Kdump: loaded Tainted: G           OE       7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   91.100760] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[   91.106746] Hardware name: Supermicro AS -3015MR-H10TNR/H13SRE-F, BIOS 2.6.V1 04/02/2026
+[   91.115855] Call Trace:
+[   91.118630]  <IRQ>
+[   91.120919]  dump_stack_lvl+0x27/0xa0
+[   91.125056]  dump_stack+0x10/0x20
+[   91.128802]  vpanic+0x38c/0x450
+[   91.132357]  panic+0x5f/0x60
+[   91.135619]  out_of_a_machine+0x54/0x60 [die]
+[   91.140537]  __flush_smp_call_function_queue+0x9c/0x4a0
+[   91.146433]  generic_smp_call_function_single_interrupt+0x13/0x20
+[   91.153304]  __sysvec_call_function_single+0x1d/0xe0
+[   91.158912]  sysvec_call_function_single+0x9b/0xc0
+[   91.164316]  </IRQ>
+[   91.166692]  <TASK>
+[   91.169071]  asm_sysvec_call_function_single+0x1b/0x20
+[   91.174867] RIP: 0010:vcpu_enter_guest+0x5c6/0x1100 [kvm]
+[   91.180990] Code: 0b 00 48 83 bb 00 08 00 00 00 0f 85 bf 05 00 00 eb 0b cc cc cc 65 c6 05 4f 1a e0 e6 01 c6 83 c2 0a 00 00 01 fb 0f 1f 44 00 00 <48> 83 83 38 19 00 00 01 fa 0f 1f 44 00 00 c6 83 c2 0a 00 00 00 0f
+[   91.202093] RSP: 0018:ffffd1a28b16f980 EFLAGS: 00000246
+[   91.207987] RAX: 0000000000000000 RBX: ffff8c2bee7fd808 RCX: 0000000000000000
+[   91.216012] RDX: 0000000000000000 RSI: 0000000000000000 RDI: 0000000000000000
+[   91.224049] RBP: ffffd1a28b16fa10 R08: 0000000000000000 R09: 0000000000000000
+[   91.232086] R10: 0000000000000000 R11: 0000000000000000 R12: 0000000000000000
+[   91.240125] R13: 0000000000000000 R14: ffff8c2b86aab100 R15: 0000000000000000
+[   91.248170]  ? kvm_apic_has_interrupt+0x52/0x130 [kvm]
+[   91.253993]  ? kvm_cpu_has_interrupt+0x57/0x90 [kvm]
+[   91.259618]  vcpu_run+0x46/0x2b0 [kvm]
+[   91.263864]  kvm_arch_vcpu_ioctl_run+0x31e/0x570 [kvm]
+[   91.269678]  ? kvm_arch_vcpu_ioctl_run+0x5/0x570 [kvm]
+[   91.275489]  ? __memcg_slab_free_hook+0x116/0x170
+[   91.280798]  kvm_vcpu_ioctl+0x303/0x9b0 [kvm]
+[   91.285744]  ? kfree+0x2f4/0x3a0
+[   91.289393]  ? __pfx_wakeme_after_rcu+0x10/0x10
+[   91.294508]  __x64_sys_ioctl+0xa5/0x100
+[   91.298844]  x64_sys_call+0x1250/0x26e0
+[   91.303182]  do_syscall_64+0xd9/0x5a0
+[   91.307324]  ? emulator_writeback_register_cache+0x5e/0xc0 [kvm]
+[   91.314115]  ? restore_fpregs_from_fpstate+0x3d/0xc0
+[   91.319716]  ? kvm_arch_vcpu_put+0x1ab/0x210 [kvm]
+[   91.325146]  ? vcpu_put+0x22/0x60 [kvm]
+[   91.329508]  ? kvm_arch_vcpu_ioctl_run+0x285/0x570 [kvm]
+[   91.335508]  ? restore_fpregs_from_fpstate+0x3d/0xc0
+[   91.341113]  ? switch_fpu_return+0x62/0x110
+[   91.345836]  ? arch_exit_to_user_mode_prepare.isra.0+0xc3/0xe0
+[   91.352414]  ? do_syscall_64+0x116/0x5a0
+[   91.356845]  ? kvm_on_user_return+0x5e/0xc0 [kvm]
+[   91.362176]  ? fire_user_return_notifiers+0x37/0x70
+[   91.367678]  ? arch_exit_to_user_mode_prepare.isra.0+0xcd/0xe0
+[   91.374250]  ? do_syscall_64+0x116/0x5a0
+[   91.378681]  ? arch_exit_to_user_mode_prepare.isra.0+0xcd/0xe0
+[   91.385255]  ? do_syscall_64+0x116/0x5a0
+[   91.389685]  ? kvm_on_user_return+0x5e/0xc0 [kvm]
+[   91.394999]  ? fire_user_return_notifiers+0x37/0x70
+[   91.400492]  ? arch_exit_to_user_mode_prepare.isra.0+0xcd/0xe0
+[   91.407070]  ? do_syscall_64+0x116/0x5a0
+[   91.411502]  ? do_syscall_64+0x116/0x5a0
+[   91.415938]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   91.421639] RIP: 0033:0x7bab24724cfd
+[   91.425687] Code: 04 25 28 00 00 00 48 89 45 c8 31 c0 48 8d 45 10 c7 45 b0 10 00 00 00 48 89 45 b8 48 8d 45 d0 48 89 45 c0 b8 10 00 00 00 0f 05 <89> c2 3d 00 f0 ff ff 77 1a 48 8b 45 c8 64 48 2b 04 25 28 00 00 00
+[   91.446791] RSP: 002b:00007bab226ee800 EFLAGS: 00000246 ORIG_RAX: 0000000000000010
+[   91.455318] RAX: ffffffffffffffda RBX: 00007bab226ee9d8 RCX: 00007bab24724cfd
+[   91.463357] RDX: 0000000000000000 RSI: 000000000000ae80 RDI: 000000000000003e
+[   91.471397] RBP: 00007bab226ee850 R08: 00007baab80008e0 R09: 0000000000000007
+[   91.479429] R10: 00007baab8000db0 R11: 0000000000000246 R12: 00007bab226ee958
+[   91.487464] R13: 00007bab2462a6e0 R14: 00007bab248ab000 R15: 0000000000000000
+[   91.495501]  </TASK>
+
+[    0.000000] 

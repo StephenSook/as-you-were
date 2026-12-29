@@ -1,4 +1,4 @@
 Each start of these rounds. The line is public before the start, and the end is added afterwards. All times are UTC
 
 start   part                 written                begins at the earliest   ended                  what came of it
-1       the 25 rounds 2026-12-29T01:36:08Z   2026-12-29T01:39:00Z     -                      not known yet
+1       the 25 rounds 2026-12-29T01:36:08Z   2026-12-29T01:39:00Z     2026-12-29T03:51:21Z   24 of 25 held. Round 7 is not held: my own test judged it too early
