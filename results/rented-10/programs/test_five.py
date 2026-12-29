@@ -5,6 +5,7 @@ from pathlib import Path
 sys.argv = ["five.py"]
 import five as ways
 import as_way
+from replay import MS, judged
 
 END = ways.USUAL + ": "
 SAID = dict(
@@ -31,7 +32,7 @@ def crash(way, text, login=0, goes=True):
     """The seconds of a crash, with this console"""
     it = ways.Way.__new__(ways.Way); it.args, it.told, it.meta, it.folder = types.SimpleNamespace(way=way), f"way={way}", {}, Path(tempfile.mkdtemp())
     it.ends = lambda n: 0; it.console = lambda n, begin: text.encode() if time.monotonic() > since + 0.2 else b""
-    it.goes_on = lambda n: goes; ways.real.ORDERS = it.folder / "orders.txt"
+    it.goes_on = lambda n: goes; ways.real.ORDERS = it.folder / "orders.txt"; it.noticed = lambda panic: None
     since, ways.reach, was, ways.DIES = time.monotonic(), lambda n, order: ["sh", "-c", f"exit {login}"], ways.DIES, 7 if login else 1
     try: it.crash("2", 3); said = it.meta["died"]["line"]
     except ways.Loss as error: said = f"Loss: {error}"
@@ -52,6 +53,13 @@ def goes_on(boot="b1", lines=True, asks=None, more=1):
     return it.goes_on("2")
 
 
+beat = lambda first, last, every: list(range(first * MS, last * MS, every * MS))
+later = lambda moments, every: [round(m * MS) for m in moments] + beat(3400, 60000, every)
+# In ms from the first line of the death: the answers of the one connection and the lines of the other, as round 7 and round 6 have them in asks.txt and listens.txt
+SEVEN = later((-828.09, -743.32, -656.71, -571.75, -486.85, -402.07, -316.82, -231.91, -146.85, -61.95, 22.86, 107.54, 192.17, 276.81, 361.42, 446.02, 2475.34, 2560.41), 85), later((-867.49, -766.84, -666.05, -564.53, -464.87, -364.25, -263.61, -162.91, -62.1, 38.57, 139.12, 239.6, 340.07, 440.49, 2258.04, 2258.12, 2330.9, 2431.48, 2531.97, 2632.75), 100)
+QUICK = later((-839.25, -753.29, -667.26, -581.19, -494.89, -405.45, -319.44, -233.66, -147.8, -62.07, 23.79, 2225.48, 2314.16, 2399.86, 2485.54, 2571.31, 2657, 2742.78, 2828.48, 2914.21, 2999.96, 3085.61, 3172.48, 3258.27), 85), later((-882.51, -781.87, -681.17, -580.75, -480.05, -379.45, -278.92, -178.25, -77.53, 23.14, 2224.48, 2253.25, 2357.21, 2457.71, 2558.34, 2658.75, 2759.28, 2860.16, 2960.82, 3061.59, 3162.23, 3262.76), 100)
+NEVER = (beat(-3000, 60, 85) + beat(170, 60000, 85), beat(-3000, 60, 100) + beat(180, 60000, 100))  # The order came to nothing. Both go on all the time, and no pause is longer than 140 ms.
+
 four = "10 virtax-vmm\n11 cpu 0\n12 cpu 1\n20 virtax-vmm\n21 cpu 0\n22 cpu 1\n"
 cases += [("the order of an oops", order("oops", ""), lambda o: o == "taskset -c 9 insmod /root/ayw-die/die.ko way=oops"),
           ("the order of a write names how many others there have to be", order("write", ""), lambda o: o.endswith("way=write least=16")),
@@ -69,6 +77,11 @@ cases += [("the order of an oops", order("oops", ""), lambda o: o == "taskset -c
           ("all goes on", goes_on(), lambda g: g is True), ("another Linux runs", goes_on("b2"), lambda g: g is False), ("the server gives no answer", goes_on(None), lambda g: g is False),
           ("a connection of the asked machine gives no new line", goes_on(lines=False), lambda g: g is False), ("the load has ended", goes_on(asks=0), lambda g: g is False),
           ("the load confirms nothing more", goes_on(more=0), lambda g: g is False),
+          ("RED before: round 7 as the loop judged it", judged(SEVEN, False), lambda j: str(j[0]).startswith("Loss: a crash that the callers did not notice: they waited 85 and 101 ms") and j[1] < 1.5),
+          ("GREEN now: round 7 with the wait for a silence", judged(SEVEN, True), lambda j: j[0] == [2029, 1818] and j[1] < 4),
+          ("a crash that was noticed at once: the same word and the same numbers as before", [judged(QUICK, new)[0] for new in (False, True)], lambda j: isinstance(j[0], list) and j[0] == j[1]),
+          ("a crash that nobody noticed is still told so, after 20 s", judged(NEVER, True), lambda j: str(j[0]).startswith("Loss: a crash that the callers did not notice") and 20 <= j[1] < 22),
+          ("a connection that has ended is not waited for", judged((SEVEN[0][:12], SEVEN[1]), True, "ConnectionResetError"), lambda j: str(j[0]).startswith("Loss: the connection that asks ended") and j[1] < 4),
           ("three threads are not four", order("vcpu", four.replace("22 cpu 1\n", "")), lambda o: o.startswith("Incomplete: four threads"))]
 hundred = Path("tests/hundred")
 for way in SAID:

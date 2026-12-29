@@ -42,6 +42,7 @@ WAYS = dict(
     write=(": die: right before a write", (r"die: write: \d+ bytes go to \S+ at sector \d+ next, and \d+ other writes are under way", r"handed_over"), ()))
 OTHER = re.compile(rf"(?:(?<!end ){USUAL}|Oops: |kernel BUG at ).*(?=\r?\n)")
 MOST, DIES = 25, 90  # crashes by this plan, and s until it has to be dead
+UNNOTICED = 20  # s that the loop waits for a silence. Added after round 8, see before-round-9.md
 
 
 class Way(real.Real):
@@ -114,7 +115,16 @@ class Way(real.Real):
                                  after_the_modules_line_s=still and round((panic - still) / 1e9, 1))
         if not re.fullmatch(want, found[0]):
             self.notes("way.txt", f"ANOTHER END: {found[0].strip()}")
+        self.noticed(panic)
         return panic, begin
+
+    def noticed(self, panic):
+        """The loop takes the longest silence that it has seen one second after the first line of the death. But a dying Linux can still
+        answer for half a second after that line, while it writes the rest, and then the silence has only begun. So the loop judges only
+        when each connection has had one of 600 ms or more, or has ended, or after 20 s without one."""
+        end = now() + UNNOTICED * 10**9
+        while now() < end and any(one.longest(panic, now())[0] < hundred.NOTICED and not one.ended for one in (self.caller, self.listener)):
+            time.sleep(0.05)
 
     def end(self, lost):
         faults = super().end(lost)
