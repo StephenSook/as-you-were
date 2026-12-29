@@ -512,13 +512,13 @@ test('every link to a file leads to lines that git holds, and they hold what the
     })))
     expect(links.length).toBeGreaterThan(2)
     for (const { href, text, anew } of links) {
-      const [, commit, file, from, to] = /\/blob\/([0-9a-f]{40})\/([^#]+)(?:#L(\d+)(?:-L(\d+))?)?(?:#[a-z-]+)?$/.exec(href)!
+      const [, commit, file, from, to] = /\/blob\/([0-9a-f]{40})\/([^#]+)(?:#L(\d+)(?:-L(\d+))?)?(?:#[a-z][a-z0-9-]*)?$/.exec(href)!
       // The whole text of a session, and what the page of limits names, are whole files and no line.
       if (!from) {
         expect(held(commit!, file!).join('').trim(), href).not.toBe('')
         whole.push(file!)
         // A part of a file has the words of a heading for its name.
-        const part = /#([a-z-]+)$/.exec(href)?.[1]
+        const part = /#([a-z][a-z0-9-]*)$/.exec(href)?.[1]
         const heads = held(commit!, file!).flatMap((line) => /^#+ (.*)$/.exec(line)?.[1]!.toLowerCase().replace(/[^\w -]/g, '').replaceAll(' ', '-') ?? [])
         if (part) expect(heads, href).toContain(part)
         continue
