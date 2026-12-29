@@ -210,6 +210,7 @@ jobs:
       - run: python3 -B tests/ci/test_watch.py
       - run: python3 -B tests/ci/test_watch_workflow.py
       - run: python3 -B tests/ci/test_seen_ok.py
+      - run: bash tests/ci/test_trap_quotes.sh
       - run: bash tests/ci/selftest.sh papers
 
   rust:

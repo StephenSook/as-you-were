@@ -254,7 +254,7 @@ class Server:
         if self.lock:
             return
         path = STATE / f"{self.name}.session"
-        self.lock = open(path, "a+")
+        self.lock = open(path, "a+", opener=lambda name, flags: os.open(name, flags | os.O_NOFOLLOW))
         try:
             fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
@@ -659,9 +659,13 @@ def take(numbers, server=None):
     return servers
 
 
+asked_sudo = False
+
+
 def prepare(yes, memory, numbers):
     """The computer is fit when this returns, and the servers that come back are ours until the end. All questions are asked
     here, before anything is made."""
+    global asked_sudo
     asks = sys.stdin.isatty()
     own_folder(STATE)
     servers = take(numbers)
@@ -683,6 +687,7 @@ def prepare(yes, memory, numbers):
         print("\nroot is needed for the server's network cable, and for the line above if there is one. It is asked for once.")
         if subprocess.run(["sudo", "-v"]).returncode:
             sys.exit(2)
+        asked_sudo = True
         now = doctor.Report()
         doctor.cable(now, asked=True)
         if now.missing:
@@ -713,17 +718,19 @@ def prepare(yes, memory, numbers):
         # The group was given after this login began. sg starts this once more as a member, so no new login is needed.
         if "AYW_JOINED" in os.environ:
             stop(f"started again as a member of the group {doctor.GROUP}, and /dev/kvm still does not open: log out and in, then try again")
-        os.environ["AYW_JOINED"] = "1"
+        # The new process must end the same sudo session.
+        os.environ["AYW_JOINED"] = "sudo" if asked_sudo else "1"
         words = [sys.executable, "-I", str(HERE / "try.py"), *sys.argv[1:]]
         sys.stdout.flush()
         os.execvp("sg", ["sg", doctor.GROUP, "-c", shlex.join(words)])
     return servers
 
 
-def awake():
+def awake(done):
     """sudo forgets the password after a quarter of an hour."""
     while subprocess.run(["sudo", "-n", "-v"], stdin=subprocess.DEVNULL, capture_output=True).returncode == 0:
-        time.sleep(60)
+        if done.wait(60):
+            break
 
 
 def alone_took(folder):
@@ -894,6 +901,18 @@ def forget():
             print(f"{server.name}: taking it away ended with {code}. Still there: {', '.join(left) or 'nothing'}")
         if not left:
             print(f"{server.name} and its disk are gone. What it was made from is still in {CACHE}.")
+    # Server.made() sees only the chosen network. The keys serve all of them.
+    files = sorted(STATE.iterdir()) if STATE.exists() else []
+    if not worst and not any(re.fullmatch(r"aywt?[0-9]+-[0-9]+", path.name) and stat.S_ISDIR(path.lstat().st_mode) for path in files):
+        kept = []
+        for path in files:
+            if (path.name in ("key", "key.pub") or path.name.endswith(".session")) and stat.S_ISREG(path.lstat().st_mode):
+                path.unlink()
+            else:
+                kept.append(path.name)
+        print(f"Still in {STATE}: {', '.join(kept) or 'nothing'}.")
+        print("To remove the rest and the cache:")
+        print("  " + shlex.join(["rm", "-rf", "--", str(STATE), str(CACHE)]))
     if stays:
         print("./try also changed this computer so that it could run. To take that back too, if nothing else needs it by now:")
         print(*(f"  {shlex.join(command)}" for command in stays), sep="\n")
@@ -901,6 +920,17 @@ def forget():
 
 
 def main(words):
+    global asked_sudo
+    asked_sudo = os.environ.get("AYW_JOINED") == "sudo"
+    try:
+        return run(words)
+    finally:
+        if asked_sudo:
+            asked_sudo = False
+            subprocess.run(["sudo", "-k"])
+
+
+def run(words):
     yes, step, memory, build, ask = False, False, MEMORY, "release" if BUILD.exists() else None, 0
     if words == ["doctor"]:
         why = build and doctor.not_kept()
@@ -959,9 +989,14 @@ def main(words):
               "took two to three times as long to its first answer as one of virtax alone, and with an AMD EPYC 7763 it was mostly not in time "
               "(docs/LIMITS.md). On boxd machines it was in time in each of our practice starts. If it is not here, ./try says so and takes its servers "
               "down. ./try plain runs the half with virtax alone.")
-    if os.getuid():
-        threading.Thread(target=awake, daemon=True).start()
-    code = rounds(memory, servers, step, build, ask)
+    with contextlib.ExitStack() as cleanup:
+        if os.getuid():
+            done = threading.Event()
+            thread = threading.Thread(target=awake, args=(done,), daemon=True)
+            thread.start()
+            cleanup.callback(thread.join)
+            cleanup.callback(done.set)
+        code = rounds(memory, servers, step, build, ask)
     if not wanted and len(numbers) == 1:
         print(f"This was the control alone: {why or 'our build, on which a machine goes on, is not published yet'}.")
     return code

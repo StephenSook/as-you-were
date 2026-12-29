@@ -149,7 +149,7 @@ run() {
   server down "$n"
   start=$(server console "$n" --size 2> /dev/null || echo 0)
   # shellcheck disable=SC2064 # these very values
-  trap "early $n '$out' $start" EXIT
+  trap "$(printf '%q ' early "$n" "$out" "$start")" EXIT
   why='the server was not made, or virtax did not start on it'
   if [ -n "$build" ]; then
     next 'A server starts, a virtual computer with Linux 7.0 and with our build of virtax. It sets memory aside, and has a second Linux ready in it'
