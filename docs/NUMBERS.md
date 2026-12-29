@@ -9,8 +9,9 @@ The build of a release is made once. Rounds were played while I built, so the nu
 | The picture of the two sessions of `psql` | 59704e324c85 | v0.1.19 | `results/psql-pair` |
 | The session of `psql`, and those of `redis-cli` and `curl` | 35828c8be2ca | v0.1.19 | `results/stock` |
 | The small Kubernetes | de53afe1b208 | v0.1.19 | `results/k3s` |
-| The 100 crashes of the real server with the release, at the top | de53afe1b208 | - | `results/rented-4` | <!-- not a result: a row that names a folder -->
-| The real server with the release, and with eight machines on it | de53afe1b208 | - | `results/rented-3`, `results/rented-traps-2` |
+| The build that I hand in: eight crashes of a real server in a row, and the row that was lost | 16489dd1d84f, a lab commit | v0.1.19, beside the lost row | `results/rented-8`, `results/rented-9` | <!-- not a result: a row that names two folders -->
+| The 100 crashes of the real server, at the top | de53afe1b208 | - | `results/rented-4` | <!-- not a result: a row that names a folder -->
+| The real server with the same build, and with eight machines on it | de53afe1b208 | - | `results/rented-3`, `results/rented-traps-2` |
 | The real server beside virtax alone, and the picture at the top | 59704e324c85 | v0.1.19 | `results/rented-2`, `results/rented-controls-2` |
 | That server with eight machines on it, before that | 59704e324c85 | - | `results/rented-traps-1` |
 | One COMMIT on that server | 59704e324c85 | - | `results/rented-commit-1` |
@@ -79,7 +80,7 @@ The same server crashed three more times with de53afe1b208 (`results/rented-3`).
 | The caller of the judged machine | 3,367 ms | 2,036 ms | 1,860 ms <!-- fact: rented-3-silence-e-1, rented-3-silence-e-2, rented-3-silence-e-3 --> |
 | The caller of the third machine | 3,430 ms | 3,450 ms | 3,401 ms <!-- fact: rented-3-old-wait-e-1, rented-3-old-wait-e-2, rented-3-old-wait-e-3 --> |
 
-With the build before the release (`results/rented-2`) the caller of the third machine waited just as long: 3,418, 3,447 and 3,441 ms. <!-- fact: rented-2-old-wait-b-1, rented-2-old-wait-b-2, rented-2-old-wait-b-3 --> The caller of the judged machine waited 1,931, 2,029 and 2,019 ms there. <!-- fact: rented-2-silence-b-1, rented-2-silence-b-2, rented-2-silence-b-3 -->
+With the build before it (`results/rented-2`) the caller of the third machine waited just as long: 3,418, 3,447 and 3,441 ms. <!-- fact: rented-2-old-wait-b-1, rented-2-old-wait-b-2, rented-2-old-wait-b-3 --> The caller of the judged machine waited 1,931, 2,029 and 2,019 ms there. <!-- fact: rented-2-silence-b-1, rented-2-silence-b-2, rented-2-silence-b-3 -->
 
 The first line of the table taken apart, by the same program as above:
 
@@ -95,12 +96,12 @@ The first line of the table taken apart, by the same program as above:
 - **TCP makes the long waits.** It repeats a lost question after pauses that double. In e-1 the caller repeated its question 0.21, 0.42, 0.84 and 1.68 s after the last answer, and all four came to a server that was not back yet. Its next repeat, at 3.35 s, was answered. The third machine's caller has one question open at a time. I think that its waits ended in the same way, but its packets were not recorded. <!-- not a result: read out of packets.pcap of e-1 -->
 - **Before the stop.** In e-1 and e-2 the caller got no more answers for a tenth or two of a second before the processors were told to stop. I read from the times that this was most likely the processor that crashed. It first writes its last words to the serial console, and what it had to do for the machine's packets waits. I did not look for it in the server. <!-- not a result: read from the times of packets and pings -->
 
-**Over the 100 crashes** of the same server with the release (`results/rented-4`) the caller of the judged machine heard nothing for 1,842 to 3,535 ms, and in half of them for 2,121.5 ms or less. <!-- fact: rented-4-went-on-after-100, rented-4-silent-after-100, rented-4-silent-half-after-100 -->
+**Over the 100 crashes** of the same server (`results/rented-4`) the caller of the judged machine heard nothing for 1,842 to 3,535 ms, and in half of them for 2,121.5 ms or less. <!-- fact: rented-4-went-on-after-100, rented-4-silent-after-100, rented-4-silent-half-after-100 -->
 In 10 of 100 it was more than three seconds. <!-- fact: rented-4-over-three --> The machine was not away for longer in those: by the packets it was sending again after 1.84 to 2.43 s in all of them. <!-- fact: rented-4-again --> What took longer was TCP, as in e-1: an open question had not reached the machine before the crash. The caller's TCP sent it five times in vain, and the sixth time only after 3.1 to 3.5 s. <!-- not a result: read out of the packets, repeats.txt of that folder --> Repeats that come too early are not the reason by themselves, because 51 of the 90 other rounds have them too: there the machine already had the question, and answered it as soon as it was back. <!-- not a result: read out of the packets, repeats.txt of that folder --> [Its page](../results/rented-4/README.md#why-ten-rounds-were-silent-for-longer) has all three kinds, and what is not known.
 
 ## The same steps with newer builds
 
-The release loaded the driver of each network card and waited until the driver had found its card. Since commit 8d8d5e18c Linux looks for the cards beside everything else. Two rows of crashes on rented servers of the same kind show what that gives: [`results/rented-7`](../results/rented-7/README.md) with the build daaf1fff1e64, and [eight crashes](https://github.com/StephenSook/as-you-were/blob/suite/rented-8/results/rented-8/README.md) with 16489dd1d84f, the build that I hand in. Both are lab commits, not public under these ids ([their ids here](COMMITS.md)). The times count from when the crash path told the other processors to stop. Each cell has the least and the most. <!-- not a result: how many crashes that page has, which counts them itself -->
+The build of the 100 rounds, `de53afe1b208`, loaded the driver of each network card and waited until the driver had found its card. Since commit 8d8d5e18c Linux looks for the cards beside everything else. Two rows of crashes on rented servers of the same kind show what that gives: [`results/rented-7`](../results/rented-7/README.md) with the build daaf1fff1e64, and [eight crashes](https://github.com/StephenSook/as-you-were/blob/suite/rented-8/results/rented-8/README.md) with 16489dd1d84f, the build that I hand in. Both are lab commits, not public under these ids ([their ids here](COMMITS.md)). The times count from when the crash path told the other processors to stop. Each cell has the least and the most. <!-- not a result: how many crashes that page has, which counts them itself -->
 
 | What happens | 59704e324c85, 3 crashes | de53afe1b208, 3 crashes | daaf1fff1e64, 6 crashes | 16489dd1d84f, 8 crashes <!-- not a result: how many crashes each column has --> |
 | --- | ---: | ---: | ---: | ---: |
@@ -113,7 +114,7 @@ The release loaded the driver of each network card and waited until the driver h
 - **One of the eight was slower.** In seven of them the machine went on after 1,736 ms at most, and in the second one after 2,184 ms. That time was lost before the worker was told of the machine. I don't know why. <!-- not a result: printed by tests/rounds/row_waits.py -->
 - **What the caller's own TCP makes of it.** The packets of both rows show when its Linux sent the waiting question again: about 1.7 s after the last answer, and then at about 3.4 s. In 11 of the 14 crashes the repeat at 1.7 s was answered, 20 to 325 ms later. In the other three the answer came right after the next repeat, so those callers waited 3,361 to 3,401 ms. <!-- not a result: printed by tests/rounds/row_waits.py -->
 - **In two of these three the network came back after the repeat at 1.7 s.** In the third, the first crash of `results/rented-7`, I can't tell. The steps count from the stop of the processors, and the row's files do not say how long after the last answer that was. <!-- not a result: read off the two clocks that row_waits.py prints -->
-- **This does not show that long waits are rarer now.** Here it was 3 of 14, and 10 of 100 with the release, whose callers asked in another way. <!-- not a result: two counts from above that are not compared -->
+- **This does not show that long waits are rarer now.** Here it was 3 of 14, and 10 of 100 with the build of the 100 rounds, whose callers asked in another way. <!-- not a result: two counts from above that are not compared -->
 
 `python3 tests/rounds/row_waits.py results/rented-7/row` prints this for the six crashes. The files of the eight are on the branch `suite/rented-8`, in `results/rented-8/row`. <!-- not a result: where the files are -->
 
