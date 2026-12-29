@@ -42,9 +42,14 @@ The page itself says one of these:
 
 - **After two losses in a row.** Only a round that is HELD ends a row of losses.
 - **After three losses in all.**
-- **When a safety check fails:** a program is not the one that is named here, the server does not say that it is protected before a crash, its hardware reports a fault, or a port of a machine was open to others.
+- **When a safety check fails.** One failure is enough, and every doubt counts as one:
+  - a program is not the one that is named here
+  - the server does not say that it is protected before a crash
+  - its hardware reports a fault
+  - a port of a machine was open to others, or it is not known whether it was. A round that took too long and had to be ended counts here too
+  - one of my programs broke off in a round
 
-After a stop no crash is ordered any more, and the page says why. After a single loss the files are saved, the server gets a usual start, and the next crash comes at its time. A round that was missed is not made up for, and no round is played twice.
+After a stop no crash is ordered any more, and the page says why. Then the schedule's rows after it stay without a result. After a single loss the files are saved, the server gets a usual start, and the next crash comes at its time. A round that was missed is not made up for, and no round is played twice.
 
 **A loss stays where it is.** The program that sends the file refuses one in which a round that was public is missing or has another word.
 

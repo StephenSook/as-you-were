@@ -60,7 +60,7 @@ commit=$(its -c user.name='As You Were, live' -c user.email=live@as-you-were.inv
 [ "$(its diff --name-only "$public" "$commit")" = now.json ] || die 'something else than now.json would be sent'
 if [ -n "$dry" ]; then
   its push -q --dry-run "$repo" "$commit:refs/heads/main" 2> "$work/said" || die 'the repository would not take it'
-  echo "push.sh: a dry run, nothing was sent. It would be now.json alone, $(wc -c < "$work/now.json" | tr -d ' ') bytes: $said"
+  echo "push.sh: nothing was sent. It would be now.json alone, $(wc -c < "$work/now.json" | tr -d ' ') bytes: $said"
   exit 0
 fi
 its push -q "$repo" "$commit:refs/heads/main" 2> "$work/said" || die 'the repository did not take it'

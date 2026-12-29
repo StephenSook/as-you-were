@@ -15,6 +15,8 @@ These programs crash a rented server at the moments of [the plan](../../results/
 
     python3 -B -m unittest discover -s tests/live
 
+Every doubt ends the crashes. The reason is in `$LIVE/safety.txt` then, `now.json` says it, and only a person can take it back.
+
 ## On the server that asks
 
 Two programs run beside each other, each with the variables that its top names. The first one plays, the second one sends the news every five minutes:
@@ -25,4 +27,4 @@ Two programs run beside each other, each with the variables that its top names. 
 Two things come from outside and are not in this folder:
 
 - **The signer.** The program on my own computer that signs the logins on the console touches `$LIVE/signer` every 30 seconds while it can sign. After two minutes without that nothing is crashed, and the page says "Paused".
-- **`$READY`,** a script. It gives the server a usual start, takes the machines of the round before away, and ends with 0 when both are done. It has ten minutes.
+- **`$READY`,** a script. It gives the server a usual start, takes the machines of the round before away, and ends with 0 when both are done. It has 15 minutes.
