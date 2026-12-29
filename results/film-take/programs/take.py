@@ -90,7 +90,8 @@ def session(folder, kind):
     it.read(2)
     order = None
     if kind == "crash":
-        order = subprocess.Popen(["timeout", "30", "ssh", "-F", str(Path(env["AYW_STATE"]) / "metal-2/ssh.conf"), "-o", "BatchMode=yes", "server", CRASH],
+        at = Path(env["AYW_STATE"]) / "metal-2"
+        order = subprocess.Popen(["timeout", "30", "ssh", "-F", str(at / "ssh.conf"), "-o", f"UserKnownHostsFile={at / 'known_hosts'}", "-o", "BatchMode=yes", "server", CRASH],
                                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     it.mark("ordered" if order else "dry, nothing is ordered")
     it.read(1)
@@ -100,7 +101,7 @@ def session(folder, kind):
     it.type(QUESTION)
     it.answer(IDLE, most=60)
     it.read(12)
-    it.mark("over")
+    it.mark("over", crash=kind == "crash")
     if order:
         order.terminate()
         order.wait()
@@ -139,6 +140,13 @@ def check(folder):
     wrong = [] if len(both) == 2 else [f"{len(both)} answers to the question, and there have to be two"]
     if len(both) == 2:
         wrong += [f"{name} was {both[0][name]} and is {both[1][name]}" for name in both[0] if both[0][name] != both[1].get(name)]
+    # Two answers that are the same show nothing when no server crashed between them.
+    shown, crash = (folder / "console.out").read_text(errors="replace"), next((event["crash"] for event in events if "crash" in event), True)
+    panics, on = shown.count("Kernel panic - not syncing"), re.findall(r"it went on in a second Linux with (\d+) of (\d+) machines", shown)
+    if crash and (panics != 1 or on != [("1", "1")]):
+        wrong.append(f"THE SERVER DID NOT CRASH AND GO ON: {panics} lines of a panic on its console, and it went on with {on or 'nothing'}")
+    if not crash and (panics or on):
+        wrong.append("the server crashed in a take without a crash")
     if not committed:
         wrong.append("COMMIT did not answer with COMMIT")
     if re.search(r"server closed|connection to server was lost|could not|reset|FATAL|ERROR|WARNING", said, re.I):
