@@ -212,16 +212,32 @@ export async function emptiest(page: Page, path: string, size: { width: number; 
   })
 }
 
-// How many dots of two pictures of the same size differ by more than the edge of a letter does when it is drawn anew.
-export const differs = (page: Page, one: Buffer, other: Buffer) =>
-  page.evaluate(async (pictures) => {
+export type Clip = { x: number; y: number; width: number; height: number }
+
+// What the window shows. A screenshot of WebKit is painted anew and without depth, unlike its screen: there a word lies beside the place
+// that its box names, and what stands before what cannot be seen. A frame of the screencast is the screen itself, as a JPEG of its size.
+export async function screen(page: Page): Promise<Buffer> {
+  // What was changed just now has to be on it.
+  await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))))
+  let shown: (frame: Buffer) => void
+  const frame = new Promise<Buffer>((done) => (shown = done))
+  await page.screencast.start({ size: page.viewportSize()!, quality: 100, onFrame: ({ data }) => shown(data) })
+  const first = await frame
+  await page.screencast.stop()
+  return first
+}
+
+// How many dots of two pictures of the same size differ by more than the edge of a letter does when it is drawn anew. With a clip only those in it.
+export const differs = (page: Page, one: Buffer, other: Buffer, clip?: Clip) =>
+  page.evaluate(async ({ pictures, clip }) => {
     const [a, b] = await Promise.all(pictures.map(async (text) => {
       const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${text}`)).blob())
-      const pen = new OffscreenCanvas(picture.width, picture.height).getContext('2d')!
-      pen.drawImage(picture, 0, 0)
-      return pen.getImageData(0, 0, picture.width, picture.height).data
+      const { x, y, width, height } = clip ?? { x: 0, y: 0, width: picture.width, height: picture.height }
+      const pen = new OffscreenCanvas(Math.ceil(width), Math.ceil(height)).getContext('2d')!
+      pen.drawImage(picture, -Math.floor(x), -Math.floor(y))
+      return pen.getImageData(0, 0, Math.ceil(width), Math.ceil(height)).data
     }))
     let dots = 0
     for (let i = 0; i < a!.length; i += 4) if ([0, 1, 2].some((c) => Math.abs(a![i + c]! - b![i + c]!) > 16)) dots++
     return dots
-  }, [one, other].map((picture) => picture.toString('base64')))
+  }, { pictures: [one, other].map((picture) => picture.toString('base64')), clip })
