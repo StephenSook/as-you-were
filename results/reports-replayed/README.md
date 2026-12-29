@@ -25,7 +25,7 @@ On the same day virtax's makers published v0.1.26, which repairs two more faults
 
 ## How each was played
 
-**The three storage tests** ([`storage.sh`](storage.sh.txt), [`tests/`](tests/)). A program copied them out of the reports as they stand on GitHub. `overwritten.rs` is a file of its own in `worker/storage/tests`, and the other two go to the end of `worker/storage/tests/engine.rs`:
+**The three storage tests** ([`storage.sh`](storage.sh.txt), [`tests/`](tests/)). A program copied them out of the reports as they stand on GitHub. Here their names end with `.txt`, because they belong to a crate of virtax and to none of this repository. `overwritten.rs` is a file of its own in `worker/storage/tests`, and the other two go to the end of `worker/storage/tests/engine.rs`:
 
 ```
 cargo test --locked -p virtax-storage --test overwritten -- --nocapture
