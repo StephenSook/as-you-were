@@ -88,7 +88,7 @@ test('a recorded run says when it was, on what, and that the crash was on purpos
   expect(label(run({ servers: 1, real: true, cpu: 'Intel(R) Xeon(R)', machine: one }))).toBe('Recorded run, 20 December 2026, 1 real server on Intel. I crashed it on purpose. Shown: the first counted run of build 0123456789ab.')
   const caller = { text: 'in the same data centre', path: 'results/x/README.md', line: 9, kept: 'c' }
   expect(label(run({ servers: 1, real: true, machine: one, caller }))).toBe('Recorded run, 20 December 2026, 1 real server on AMD. I crashed it on purpose. The caller was another server in the same data centre. Shown: the first counted run of build 0123456789ab.')
-  // A build from before the 100-round build is not shown without saying so.
+  // A build from before the one that is handed in is not shown without saying so.
   expect(label(run({ earlier: true }))).toMatch(/ Shown: first counted run of an earlier build, 0123456789ab, machine 1\.$/)
   // The plan of the round on virtax alone says that only the build is another one there, so the caller is the same.
   const plain = { cpu: run({}).cpu, date_utc: '2026-12-20', same: { text: 'on the server only the build is another one' } } as Run['plain']
@@ -167,6 +167,8 @@ test('the result is a count over all rounds, says how many rounds that were, and
   // One machine of each crash was judged there, so the crashes are counted.
   expect(outcome(single)).toBe('The work went on in 5 of 5 crashes.')
   expect(outcome({ ...single, ...{ went_on: counted(0), of: counted(1) } })).toBe('The work went on in 0 of 1 crash.')
+  // Of a build from before the one that is handed in the result says so itself.
+  expect(outcome({ ...single, earlier: true })).toBe('An earlier build: 5 of 5 went on.')
   // One that was lost is not hidden by the words.
   expect(outcome({ machine: { n: 1, of: 8 }, ...good, went_on: counted(23) })).toBe('23 of 24 machines went on, in 3 runs.')
   expect(alone({ version: 'vx 0.1.19', ...lost })).toBe('virtax v0.1.19 alone: 0 of 24.')

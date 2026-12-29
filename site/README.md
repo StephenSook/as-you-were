@@ -33,7 +33,7 @@ Each page names its title, its sentence and one picture for a link in a chat, at
 
 | Id | Address | What crashed |
 |---|---|---|
-| `real-hundred` | the first page, and `/evidence/` begins with it | one real server a hundred times, under four loads. The film is its first round |
+| `real-hundred` | the first page, and `/evidence/` has it after the build that is handed in | one real server a hundred times, under four loads, with an earlier build. The film is its first round |
 | `three` | `?run=three` | three virtual servers together |
 | `real` | `?run=real` | one real server, with an earlier build |
 | `one` | `?run=one` | one virtual server |

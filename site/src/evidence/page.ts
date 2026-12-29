@@ -1,6 +1,7 @@
 // The evidence page as HTML text, written by the build.
 import { type Kernel, kernelLimit } from '../data/kernels.ts'
 import { escape, lineOf, linesOf } from '../data/link.ts'
+import type { HandedIn } from '../data/handed.ts'
 import { buildIn, releaseIn } from '../data/release.ts'
 import { type Control, isLong, isRun, type Run, type Said, type Session, type Tally, type Watched } from '../data/run.ts'
 import { apart, buildOf, crashOf, dayOf, fourth, label, mark, near, plainOf, shown, wentOn } from '../stage/render.ts'
@@ -66,6 +67,8 @@ function blocks(lines: string[], file?: FileLink): string[] {
 
 export type Evidence = {
   series: (Run | Tally)[]
+  // How the build that is handed in did. The sample has none.
+  handed?: HandedIn | null
   // The open transaction, when one is recorded.
   session: Session | null
   repo: string
@@ -132,11 +135,22 @@ function jobsHtml({ jobs, of, plain }: Tally, repo: string): string {
   return said.length > 0 ? `<p>On the computers of GitHub: ${said.join(' ')}</p>\n` : ''
 }
 
-// The round that is shown is of a build from before the 100-round build. Its reader has to know how the same crash went with that one, or
+// The build that is handed in comes first. No page plays a crash of it.
+function handedHtml({ lab, twin, rounds, ways }: HandedIn): string {
+  const share = ({ value, n, href }: HandedIn['rounds']): string => `<a href="${escape(href)}">${shown(value)} of ${shown(n)}</a>`
+  return `<section id="handed-in">
+<h2>The build that I hand in</h2>
+<p>I crashed one real server twice in a row under load, ten times. ${share(rounds)} rounds were held: its machines went on, with their memory and their open connections. That was a trial, and no counted series.</p>
+<p>Then the server died in five other ways, five times each. ${share(ways)} crashes were held. The others were hangs. The machines went on there too, by two of my three counting programs, and the third could not tell.</p>
+<p>This is build ${lab}, public as ${twin}. The crashes that this page plays and counts below are of earlier builds, each named by its commit.</p>
+</section>`
+}
+
+// The round that is shown can be of a build from before the 100-round build. Its reader has to know how the same crash went with that one, or
 // that it was not counted.
 function again(run: Run, { series, limits }: Evidence): string {
   const release = releaseIn(limits)
-  if (!run.earlier || !release) return ''
+  if (!run.earlier || !release || buildIn(run).startsWith(release)) return ''
   const released = series.filter((one) => buildIn(one).startsWith(release))
   // The long series is this crash too, when it is of as many servers of the same kind.
   const later = released.find((one) => (isLong(one) ? one.real === run.real && one.servers === run.servers : !isRun(one) && one.like === run.id))
@@ -198,13 +212,13 @@ ${sample ? '<p class="sample-flag">Sample data. Not a run.</p>' : ''}
 <a href="${escape(e.repo)}">Code</a>
 </nav>
 </header>
-<h1>${long ? `${wentOn(long).join(' ')}.` : e.session ? 'An open Postgres transaction committed after the panic.' : 'The proof'}</h1>
+<h1>${e.handed ? `The build I hand in held ${shown(e.handed.rounds.value)} of ${shown(e.handed.rounds.n)} rounds and ${shown(e.handed.ways.value)} of ${shown(e.handed.ways.n)} crashes.` : long ? `${wentOn(long).join(' ')}.` : e.session ? 'An open Postgres transaction committed after the panic.' : 'The proof'}</h1>
 ${long && isRun(long) ? besideHtml(long.plain, e.repo) : ''}<p class="lead">Each number in a table is a link. It leads to the line of the raw file that holds it.</p>
-${long ? `\n${loadsHtml(long, e.repo, releaseIn(e.limits) ?? 'none')}\n` : ''}${e.session ? `\n${sessionHtml(e.session, e.repo)}\n` : ''}${e.watched ? `\n${kubernetesHtml(e.watched, e.kubernetes, e.repo)}\n` : ''}
+${e.handed ? `\n${handedHtml(e.handed)}\n` : ''}${long ? `\n${loadsHtml(long, e.repo, releaseIn(e.limits) ?? 'none', e.handed)}\n` : ''}${e.session ? `\n${sessionHtml(e.session, e.repo)}\n` : ''}${e.watched ? `\n${kubernetesHtml(e.watched, e.kubernetes, e.repo)}\n` : ''}
 <section>
 <h2 id="counts">What I counted</h2>
 <p>I crashed servers on purpose. Then I did the same to virtax as its makers publish it. There the machines must be lost, or my own rounds prove nothing. ${failed}</p>
-${buildsIn(e.series).size > 1 ? '<p>My rounds are from more than one build. The table has the name of the build over its rows.</p>\n' : ''}${countsHtml(e.series, e.repo, releaseIn(e.limits) ?? 'none')}
+${buildsIn(e.series).size > 1 ? `<p>My rounds are from more than one build. The table has the name of the build over its rows.${e.handed ? ' All of them are earlier than the one that I hand in.' : ''}</p>\n` : ''}${countsHtml(e.series, e.repo, releaseIn(e.limits) ?? 'none')}
 ${part ? `<p>Where ${crashOf(part).toLowerCase()}, only its own machines are counted.</p>\n` : ''}${second.length > 0 ? `<p>In the short series on the real server the longest wait was the one of a second caller, who asked the third machine: ${second.join(', and ')}. That machine is not counted.</p>\n` : ''}${alone ? `<p class="anew">There virtax alone lost the caller's connection, and a new one had an answer after ${alone.least.ms === alone.most.ms ? '' : `${wait(alone.least)} to `}${wait(alone.most)}.</p>\n` : ''}${e.series.map((one) => (isRun(one) ? '' : jobsHtml(one, e.repo))).join('')}<p>The lost writes are no fault of virtax. It is built that way: ${design} The writes of a round span a few seconds, so a 0 says how short the round was. <a href="${escape(e.file('../results/rented-controls-2/README.md'))}">Older writes survived</a> in a longer test.</p>
 ${e.series.some((one) => one.real) ? '' : '<p>All of this ran on virtual servers. A crash of a real one is not counted here yet.</p>\n'}<p>One machine went through a hundred crashes of two virtual servers. <a href="../count/">Count the lines in your own browser</a></p>
 </section>
