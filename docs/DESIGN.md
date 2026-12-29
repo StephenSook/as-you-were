@@ -52,7 +52,7 @@ If a server check fails or none of its machines can resume, the server restarts.
 7. **Make the server whole again.** The second Linux woke in the small piece that was set aside for it, and that piece is used up. `raise/arm/src/grow.rs::grow` takes the dead Linux' memory and loads the next second Linux. See [Whole again](#whole-again).
 8. **Start the server's own system.** [`raise/first/src/main.rs::go_on`](../raise/first/src/main.rs#L415) switches to `/sbin/init` beside the running machines. The worker takes them back through `virtax/worker/bin/src/work/raised.rs::take_back`.
 
-**When replies resume.** The [caller](../README.md#on-a-real-server) saw gaps of **1,931, 2,029 and 2,019 ms** on the open connection. <!-- not a result: rented-2-silence-b-1 to b-3 -->
+**When replies resume.** The [caller](EARLIER-BUILDS.md#on-a-real-server) saw gaps of **1,931, 2,029 and 2,019 ms** on the open connection. <!-- not a result: rented-2-silence-b-1 to b-3 -->
 
 ![Starting the second Linux took longest, then the wait for the network.](pictures/two-seconds.svg)
 
@@ -279,4 +279,4 @@ Both judges reported success for the five counted virtual server crashes and for
 
 </details>
 
-[How it works and what was hard](../README.md#how-it-works) | [Changes to virtax](../README.md#built-on-virtax) | [Nine faults I found in it](../README.md#faults-i-found-in-virtax) | [More tests](../README.md#more-tests) | [How I tested](../README.md#how-it-was-tested) | [Cost](../README.md#on-a-day-without-a-crash) | [Limits](../README.md#limits) | [Try it](../README.md#try-it)
+[How it works and what was hard](../README.md#how-it-works) | [Changes to virtax](../README.md#built-on-virtax) | [Nine faults I found in it](FAULTS.md) | [More tests](MORE-TESTS.md) | [How I tested](MORE-TESTS.md#how-it-was-tested) | [Cost](../README.md#on-a-day-without-a-crash) | [Limits](../README.md#limits) | [Try it](../README.md#try-it)

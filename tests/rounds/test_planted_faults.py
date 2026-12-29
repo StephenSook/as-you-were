@@ -83,11 +83,11 @@ def test_what_the_page_says_of_a_dying_linux_stands_on_its_console(tmp_path):
                 assert "Machine check: Processor Context Corrupt" in (run / "last-words.txt").read_text()
 
 
-def test_the_readme_counts_the_rows_of_the_table_of_planted_faults():
+def test_the_page_of_the_tests_counts_the_rows_of_the_table_of_planted_faults():
     root = RECORDED.parents[1]
     table = (root / "docs/PLANTED.md").read_text(encoding="utf-8").split("\n| --- |")[1].split("\n\n")[0].splitlines()[1:]
     # The rows that begin with a bold word are those in which a check missed the fault at least once, and they come first.
     bold = [row.startswith("| **") for row in table]
     assert bold == sorted(bold, reverse=True) and 0 < sum(bold) < len(bold)
-    said = f"I planted {len(bold)} kinds of faults. In {sum(bold)} of them a check missed one at least once, and [the table](docs/PLANTED.md) begins with those."
-    assert said in (root / "README.md").read_text(encoding="utf-8")
+    said = f"I planted {len(bold)} kinds of faults. In {sum(bold)} of them a check missed one at least once, and [the table](PLANTED.md) begins with those."
+    assert said in (root / "docs/MORE-TESTS.md").read_text(encoding="utf-8")

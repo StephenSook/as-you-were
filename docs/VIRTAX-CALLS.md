@@ -160,3 +160,16 @@ The crash and the kept memory:
 - `raise/next/src/machines.rs`, `living`: asks each monitor in `/run/virtax/vmm` with virtax's `Vmm.Holding` (`virtax/worker/vmm/proto/virtax/vmm/vmm.proto`) whether its machine runs, when the program that brings the machines back has ended in the middle. Without it the server started again although a machine had just gone on.
 - `raise/next/src/machines.rs`, `unprotected`: asks each monitor the same on the running server, and with my `virtax.vmm.kept.Keeping.Protection` what its machine lacks, for `raise status`. A monitor without that call, as the makers' own, is named as one that does not say it.
 - `raise/next/src/main.rs`, `region`: asks `/dev/virtax-control` on the running server for what the kept region has left (request 17) and for each region with its size and the pages it has (request 16, `Control::regions`), for `raise status`. A module without them is a note there.
+
+## What virtax gives and what I add
+
+| Part | virtax gives | I add |
+| --- | --- | --- |
+| Kernel module | A machine's pages, out of the server's ordinary memory | [Pages](../virtax/worker/kernel/c/page.c) from kept memory, and [each processor's state](../virtax/worker/kernel/c/crash.c) at the panic. It hooks KVM's `kvm_entry` and `kvm_exit`. |
+| Monitor | A machine's devices, and a way to go on from a state that was saved while Linux worked | [A record](../virtax/worker/vmm/src/keep/record.rs) of each change to a device, so that a [new monitor](../virtax/worker/vmm/src/vm/mod.rs) goes on where the old one stopped |
+| Storage | The disk. A flush can return before the write is on a drive | With `/keep`, it [waits for the local drive](../virtax/worker/storage/src/engine/store.rs), and the [list of open requests](../virtax/worker/storage/src/vhost/inflight.rs) survives the panic |
+| Network | [`Network::tap`](../virtax/worker/network/src/network.rs#L948) gives the machine its card, and `Network::carry_for` carries connections in a move | [`raise-net`](../raise/net/src/taps.rs) calls `tap` and `carry`, the short form of `carry_for`, after a panic |
+| Worker | It finds machines that still run when it is started again | It [takes back](../virtax/worker/bin/src/work/raised.rs) machines that came back from a panic, and starts none of them again |
+| [`vx`](../virtax/cli/src/machine.rs) | `vx machine back --silent` takes a machine back from a server that is down | It [asks the cluster](LIMITS.md#what-to-know-first) first |
+
+**What virtax would have to take in.** What the monitor writes down of each device, and two smaller parts, [cannot become a hook](HOOKS.md#what-cannot-become-a-hook) and would have to go into virtax itself. The second Linux, its installer and `raise` stay outside. My code reads KVM's own structs. It finds each field [by its name](../raise/state/src/btf.rs) in the kernel's type information (BTF), and [refuses](../raise/state/src/kernels.rs) a build of the kernel, `kvm` or `kvm_amd` that it was not tried with: [three](LIMITS.md#what-to-know-first) were. <!-- not a result: the list in raise/state/src/kernels.rs -->

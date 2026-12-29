@@ -686,7 +686,7 @@ test('two answers in one millisecond, a slow caller and one that rests are taken
   expect(load(out, 'three')).toMatchObject({ silences: [[4000, 5200], [5200, 5900]], pause_ms: 1200, then_ms: 700 })
 })
 
-// How often a machine went on stands in the README, in docs/TESTS.md, where its other tests are, and on the page. Each such count of
+// How often a machine went on stands in the README, in the pages of docs/ with its other tests, and on the page. Each such count of
 // the two is on the page too, or here with the reason why not. And all of them say what results/facts.json says.
 const elsewhere: Record<string, string> = {
   'ways-to-die-ours-hang-went-on': 'the server hung, and the page has only panics',
@@ -755,7 +755,7 @@ test('the README and the page say the same of how often a machine went on', () =
   const out = temp('data')
   expect(build('--out', out).stderr).toBe('')
   const text = readFileSync(join(repo, 'results', 'facts.json'), 'utf8')
-  const [readme, facts, own] = [['README.md', 'docs/TESTS.md'].map((name) => readFileSync(join(repo, name), 'utf8')).join('\n'), JSON.parse(text) as Facts, text.split('\n')]
+  const [readme, facts, own] = [['README.md', 'docs/EARLIER-BUILDS.md', 'docs/MORE-TESTS.md', 'docs/TESTS.md'].map((name) => readFileSync(join(repo, name), 'utf8')).join('\n'), JSON.parse(text) as Facts, text.split('\n')]
   const series = Object.keys(rounds).map((id) => load(out, id) as Series)
   expect(differences(readme, facts, series, own)).toEqual([])
   expect(series.length).toBeGreaterThan(5)

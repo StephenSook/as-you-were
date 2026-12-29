@@ -232,10 +232,11 @@ Again, `./try check`.
         hundred, count, theirs = 'python3 results/rented-4/count.py', 'python3 tests/second-count/count.py --table', 'python3 tests/ci/theirs.py'
         waits, handed = 'python3 tests/rounds/row_waits.py results/rented-7/row', 'python3 tests/hundred/count.py results/rented-8/row'
         for options, typed in (((), [
-                ('README.md', stranger.START), ('README.md', theirs), ('README.md', handed), ('README.md', hundred), ('README.md', count),
-                ('docs/NUMBERS.md', waits), ('docs/NUMBERS.md', './try plain'), ('docs/NUMBERS.md', './try forget'),
-                ('docs/TESTS.md', stranger.CHECK)]), (
-                ('--no-kvm',), [('docs/TESTS.md', stranger.CHECK), ('README.md', theirs), ('README.md', handed), ('README.md', hundred), ('README.md', count), ('docs/NUMBERS.md', waits)])):
+                ('README.md', stranger.START), ('README.md', handed), ('docs/NUMBERS.md', waits), ('docs/NUMBERS.md', './try plain'),
+                ('docs/NUMBERS.md', './try forget'), ('docs/NUMBERS.md', hundred), ('docs/NUMBERS.md', count),
+                ('docs/TESTS.md', stranger.CHECK), ('docs/TESTS.md', theirs)]), (
+                ('--no-kvm',), [('docs/TESTS.md', stranger.CHECK), ('README.md', handed), ('docs/NUMBERS.md', waits), ('docs/NUMBERS.md', hundred),
+                                ('docs/NUMBERS.md', count), ('docs/TESTS.md', theirs)])):
             code, said = self.real(*options)
             self.assertEqual(code, 0, said)
             rows = [row.split('\t') for row in said.splitlines()]

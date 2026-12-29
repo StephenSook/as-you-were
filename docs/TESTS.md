@@ -19,7 +19,7 @@ I published the [plan](../results/rented-2/before.md) before I ordered any crash
 
 My script stopped the [initial control](../results/rented-controls-2/README.md) before the order to crash. I ran it again with the same seed. The log shows both starts. My plan says of a control that ends because of my own script that it is not replaced. That page says why I played this one all the same: no order to crash had been written yet.
 
-The [front page](../README.md#on-a-real-server) counts the writes that were confirmed when the panic showed on the server's console. The [independent count](../tests/second-count/README.md) compares the final file length with the blocks expected for the whole round. The counts agree on which machines went on.
+The [table of that server](EARLIER-BUILDS.md#on-a-real-server) counts the writes that were confirmed when the panic showed on the server's console. The [independent count](../tests/second-count/README.md) compares the final file length with the blocks expected for the whole round. The counts agree on which machines went on.
 
 On a machine beside the judged one, an old connection [kept answering for ten minutes](../results/rented-2/README.md) after the crash in all three runs. It did so again in [the three runs](../results/rented-3/README.md) with the 100-round build. I did not count that machine. <!-- not a result: old.txt of the rounds in results/rented-2 and results/rented-3 -->
 
@@ -65,7 +65,7 @@ In the last of the four runs I left out four writes in one machine on purpose. T
 
 ### A cluster of three
 
-A fourth server held the shared storage and stayed up. The [runs on the build before release](../results/three-59704e324/README.md) used a different computer from the earlier runs and their controls. Each of my builds had three runs of each kind. The table counts machines on the servers that panicked. <!-- not a result: cluster test setup -->
+A fourth server held the shared storage and stayed up. The [runs with the build 59704e324c85](../results/three-59704e324/README.md) used a different computer from the earlier runs and their controls. Each of my builds had three runs of each kind. The table counts machines on the servers that panicked. <!-- not a result: cluster test setup -->
 
 | What crashed | Build 59704e324c85 | Earlier build 00354d0e3820 | virtax v0.1.19 alone |
 | --- | --- | --- | --- |
@@ -230,7 +230,7 @@ I also spoilt things on purpose, to see whether my own checks notice it: parts o
 
 ## Tests I kept from virtax
 
-Of virtax's own 5,270 Rust tests, 5,225 stand unchanged in this tree. I changed 45 and removed none. In the 100-round build, `de53afe1b208`, 5,239 were unchanged and 31 changed. Count them in a clone with `python3 tests/ci/theirs.py`, for another build with its commit behind it. <!-- not a result: what tests/ci/theirs.py prints --> In the public CI run of that build 4,975 of the 5,270 ran on my build, and none failed. [`ran.txt`](../tests/ci/ran.txt) names the other 295, each with its reason, and [`ran.py`](../tests/ci/ran.py) made it from the logs of the 25 `suite` jobs. <!-- not a result: what tests/ci/ran.py read in the logs of that run -->
+Of virtax's own 5,270 Rust tests, 5,225 stand unchanged in this tree. I changed 45 and removed none. In the 100-round build, `de53afe1b208`, 5,239 were unchanged and 31 changed. Count them in a clone with `python3 tests/ci/theirs.py`, for another build with its commit behind it. <!-- not a result: what tests/ci/theirs.py prints --> In the [public CI run](https://github.com/StephenSook/as-you-were/actions/runs/51874273681) of the 100-round build the `suite` jobs ran 4,975 of the 5,270 on my build, and none failed. [The other 295](../tests/ci/ran.txt) did not run there: virtax itself marks 234 as ignored, 58 were not in that build, and I left out 3 that need a quiet computer. <!-- not a result: what tests/ci/ran.py read in the logs of that run --> [`ran.py`](../tests/ci/ran.py) made that list from the logs of the 25 `suite` jobs. <!-- not a result: how many jobs that run had --> The run [through five crashes](../results/virtax-suite/README.md) counts in another way: its 4,703 tests are 4,677 of the 5,270, some of them in two programs. <!-- not a result: what that page counts -->
 
 **Which 45 they are, and why.** `python3 tests/ci/theirs.py` names each one, and git has each difference between [the import](VIRTAX-IMPORT.md) and this tree. The 31 of the 100-round build are among them. I sorted them by reading the differences: <!-- not a result: read in the differences, held against what tests/ci/theirs.py prints -->
 

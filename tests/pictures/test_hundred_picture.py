@@ -351,7 +351,7 @@ def test_strip_shows_every_wait_from_zero(samples, played, name, reason):
 
 
 def test_the_published_strip_has_the_scale_of_the_real_server():
-    """Both hundreds on the front page: the same numbers on the axis, and the same height for them."""
+    """Both hundreds on the two pages behind the front page: the same numbers on the axis, and the same height for them."""
     for end in ("", "-narrow"):
         found = []
         for name in ("hundred-strip", "hundred-real"):

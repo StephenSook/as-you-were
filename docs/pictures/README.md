@@ -10,7 +10,7 @@ The answers of one machine to a caller on another server. With virtax alone they
 
 On the left the caller waited 68,465 ms on the open connection. Then a new connection met another boot ID, so the machine had started again, and the old connection was reset. The judges' words for it are `guest_restarted`, `wrong_word`, `connection_reset`, `disk_lost_writes`, and the plan of the round expected `guest_restarted` before the crash. <!-- not a result: from judged/rounds.jsonl, one crash of virtax alone -->
 
-The new start found its file of numbers empty. That virtax alone loses writes there is its documented design, as the [front page](../../README.md) says.
+The new start found its file of numbers empty. That virtax alone loses writes there is its documented design, as [EARLIER-BUILDS.md](../EARLIER-BUILDS.md#on-a-real-server) says.
 
 Each half has the time of its own round, and its panic stands where the console showed it in that round.
 
@@ -22,7 +22,7 @@ From `results/rented-controls-2/d-makers-1/judged/1-panic` and `results/rented-2
 
 Two sessions of psql in which the same is typed while the Linux of the machine's server panics. With virtax v0.1.19 alone COMMIT gets no answer: the connection is lost 7.49 s after the panic, and psql says that it is not connected to a database. With As You Were COMMIT is answered 1.14 s after the panic, and the row is there, with the same transaction, 732, and the same process, 55. <!-- not a result: two sessions, read from their recordings -->
 
-One session of each kind, each on a virtual server of its own. They show what somebody at `psql` sees, and are no measurement: how often a machine went on stands in the tables of the front page. A program typed the words, and the key that crashes the server is in [`tests/rounds/psql.sh`](../../tests/rounds/psql.sh). On a real server the connection of virtax alone was lost much later: `contrast` shows it.
+One session of each kind, each on a virtual server of its own. They show what somebody at `psql` sees, and are no measurement: how often a machine went on stands in the tables of [EARLIER-BUILDS.md](../EARLIER-BUILDS.md). A program typed the words, and the key that crashes the server is in [`tests/rounds/psql.sh`](../../tests/rounds/psql.sh). On a real server the connection of virtax alone was lost much later: `contrast` shows it.
 
 From `results/psql-pair/plain` and `results/psql-pair/ours` (`psql.cast`, `console.cast`, asciicast v2: each line has its second), with `about.json`. The console is kept to the end of the panic's line.
 
@@ -32,9 +32,9 @@ From `results/psql-pair/plain` and `results/psql-pair/ours` (`psql.cast`, `conso
 
 How long nothing came over each open connection when its server's Linux panicked. With virtax alone 35 lines, 31 of 6,667 to 14,816 ms and 4 of 65,461 to 68,867 ms, each lost. With As You Were 83 lines of 1,253 to 5,554 ms, and each went on. <!-- not a result: counted from the raw files -->
 
-These are the crashes in the tables of the front page for which one program, the witness of [`tests/rounds`](../../tests/rounds/README.md), wrote down every question and answer. With As You Were a line goes from the last answer before the silence to the next one on the same connection. With virtax alone it ends when the caller's connection broke, or when a new connection met a machine that had started again. That moment comes from how the caller asks, so it is not the time that a start takes.
+These are the crashes in the tables of [EARLIER-BUILDS.md](../EARLIER-BUILDS.md) and [MORE-TESTS.md](../MORE-TESTS.md) for which one program, the witness of [`tests/rounds`](../../tests/rounds/README.md), wrote down every question and answer. With As You Were a line goes from the last answer before the silence to the next one on the same connection. With virtax alone it ends when the caller's connection broke, or when a new connection met a machine that had started again. That moment comes from how the caller asks, so it is not the time that a start takes.
 
-What is not in it: the three rounds of virtax alone in the left column of the table of virtual servers, because another program with files of another form made them; the six with `psql`, `redis-cli` and `curl`, because no judge wrote down a silence there to hold the raw files against; the hung servers of `results/ways-to-die`, because there the old connection was not asked while the server hung; the four crashes of `results/rented-traps-1` and the one of `results/rented-commit-1`, because there no caller asked all the time; and the six other runs in which three servers with virtax alone crashed ([`docs/CLUSTER-TEST.md`](../CLUSTER-TEST.md)), because the table of the front page does not have them. No machine went on in those six. <!-- not a result: which crashes are not in the picture -->
+What is not in it: the three rounds of virtax alone in the left column of the table of virtual servers, because another program with files of another form made them; the six with `psql`, `redis-cli` and `curl`, because no judge wrote down a silence there to hold the raw files against; the hung servers of `results/ways-to-die`, because there the old connection was not asked while the server hung; the four crashes of `results/rented-traps-1` and the one of `results/rented-commit-1`, because there no caller asked all the time; and the six other runs in which three servers with virtax alone crashed ([`docs/CLUSTER-TEST.md`](../CLUSTER-TEST.md)), because the tables of those two pages do not have them. No machine went on in those six. <!-- not a result: which crashes are not in the picture -->
 
 Also not in it, with As You Were:
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the pictures of docs/pictures/ from the files of one series of crashes, and puts them into README.md.
+"""Draws the pictures of docs/pictures/ from the files of one series of crashes, and puts them into README.md and docs/EARLIER-BUILDS.md.
 
 usage: draw.py <folder of a series, such as results/rented-2> [--plain <folder>] [--round <name>] [--to <folder>] [--no-png]
 
@@ -7,7 +7,7 @@ It takes the round of the kind "ours" that stands topmost in the series' order.t
 topmost one of the kind "plain", virtax alone, from the same order.txt or from that of the series that --plain names. Every
 number and every line of a console comes from the files. When a file or a field is missing, when two files disagree, or when
 a round did not end as the picture tells it, it says so, ends with 1 and writes nothing.
---to writes into another folder and leaves README.md alone. --no-png leaves out the pictures for posts, which need
+--to writes into another folder and leaves the two pages alone. --no-png leaves out the pictures for posts, which need
 Chrome, Chromium or Edge on this computer ($BROWSER names another one).
 """
 import argparse
@@ -32,7 +32,7 @@ from xml.sax.saxutils import escape
 ROOT = Path(__file__).resolve().parents[2]
 FONTS = Path(__file__).with_name("fonts")
 W, H, EDGE = 1600, 1000, 64
-# The four pictures of the front page are drawn a second time for a narrow screen, with what stands side by side one below the other.
+# The four pictures of the front page and of docs/EARLIER-BUILDS.md are drawn a second time for a narrow screen, with what stands side by side one below the other.
 NARROW, SIDE = 720, 36
 
 # The colours of the project's page.
@@ -52,7 +52,7 @@ FACES = {
 MOST_ANSWERS, STEP_ANSWERS = 1600, 400
 MOST_S, STEP_S = 16, 2
 
-# The picture of all silences: the crashes of virtual servers in the tables of the front page, ours and those of virtax alone.
+# The picture of all silences: the crashes of virtual servers in the tables of docs/EARLIER-BUILDS.md, ours and those of virtax alone.
 # Each folder and archive holds the raw files of its crashes, with rounds.jsonl of both judges.
 COUNTED = [
     ("one virtual server crashes", ["vx/h-*"], ["witness-checks"]),
@@ -961,18 +961,19 @@ SUMMED = "<!-- not a result: counted from the raw files -->"
 READ = "<!-- not a result: two sessions, read from their recordings -->"
 
 
-def readme_parts(r, alts, shown):
-    """What stands in the four places of the front page, from top to bottom. A narrow screen gets the narrow drawing."""
-    def place(name, mark, *below):
-        image = f'<img alt="{escape(alts[name], {QUOTE: "&quot;"})}" src="docs/pictures/{name}.svg"> {mark}'.rstrip()
-        source = f'<source media="(max-width: 640px)" srcset="docs/pictures/{name}-narrow.svg">'
+def page_parts(r, alts, shown):
+    """What stands in the places of each page, from top to bottom. A narrow screen gets the narrow drawing."""
+    def place(name, mark, *below, at="pictures"):
+        image = f'<img alt="{escape(alts[name], {QUOTE: "&quot;"})}" src="{at}/{name}.svg"> {mark}'.rstrip()
+        source = f'<source media="(max-width: 640px)" srcset="{at}/{name}-narrow.svg">'
         return "\n".join([MARKS[0], "", "<picture>", source, image, "</picture>", "", *(line for words in below for line in (words, "")), MARKS[1]])
-    return [place("contrast", f"<!-- fact: {r.fact} -->"), place("commit", READ), place("how", ""), place("silences", SUMMED, shown)]
+    return {"README.md": [place("how", "", at="docs/pictures")],
+            "docs/EARLIER-BUILDS.md": [place("contrast", f"<!-- fact: {r.fact} -->"), place("commit", READ), place("silences", SUMMED, shown)]}
 
 
-def put(readme, parts):
-    pieces = re.split(f"({re.escape(MARKS[0])}.*?{re.escape(MARKS[1])})", readme, flags=re.S)
-    need(len(pieces) == 2 * len(parts) + 1, f"README.md has {len(pieces) // 2} places for the pictures, and not {len(parts)}")
+def put(text, parts, name="README.md"):
+    pieces = re.split(f"({re.escape(MARKS[0])}.*?{re.escape(MARKS[1])})", text, flags=re.S)
+    need(len(pieces) == 2 * len(parts) + 1, f"{name} has {len(pieces) // 2} places for the pictures, and not {len(parts)}")
     pieces[1::2] = parts
     return "".join(pieces)
 
@@ -997,8 +998,8 @@ def page(r, p, alts, elsewhere):
         pace = (f"The {slow} line is lower than the {fast} one before the crash too. That comes from the test: the seed of a round says who speaks next, and in "
                 "the lower one the machine spoke every second time of itself, after a wait that the caller asked for "
                 "([`tests/rounds/witness.py`](../../tests/rounds/witness.py), `talk`). So the heights say nothing about the speed of virtax or of my build.\n\n")
-    empty = ("The new start found its file of numbers empty. That virtax alone loses writes there is its documented design, as the "
-             "[front page](../../README.md) says.\n\n") if p.empty else ""
+    empty = ("The new start found its file of numbers empty. That virtax alone loses writes there is its documented design, as "
+             "[EARLIER-BUILDS.md](../EARLIER-BUILDS.md#on-a-real-server) says.\n\n") if p.empty else ""
     files = "`caller.jsonl`, `guest.jsonl`, `tcp.jsonl`, `events.jsonl`, `meta.json`"
     return f"""# Pictures
 
@@ -1022,7 +1023,7 @@ From `{p.raw()}` and `{r.raw()}` ({files}), with `judged/rounds.jsonl` of both r
 
 {alts['commit']} {READ}
 
-One session of each kind, each on a virtual server of its own. They show what somebody at `psql` sees, and are no measurement: how often a machine went on stands in the tables of the front page. A program typed the words, and the key that crashes the server is in [`tests/rounds/psql.sh`](../../tests/rounds/psql.sh). On a real server the connection of virtax alone was lost much later: `contrast` shows it.
+One session of each kind, each on a virtual server of its own. They show what somebody at `psql` sees, and are no measurement: how often a machine went on stands in the tables of [EARLIER-BUILDS.md](../EARLIER-BUILDS.md). A program typed the words, and the key that crashes the server is in [`tests/rounds/psql.sh`](../../tests/rounds/psql.sh). On a real server the connection of virtax alone was lost much later: `contrast` shows it.
 
 From `{PAIR}/plain` and `{PAIR}/ours` (`psql.cast`, `console.cast`, asciicast v2: each line has its second), with `about.json`. The console is kept to the end of the panic's line.
 
@@ -1032,9 +1033,9 @@ From `{PAIR}/plain` and `{PAIR}/ours` (`psql.cast`, `console.cast`, asciicast v2
 
 {alts['silences']} {SUMMED}
 
-These are the crashes in the tables of the front page for which one program, the witness of [`tests/rounds`](../../tests/rounds/README.md), wrote down every question and answer. With As You Were a line goes from the last answer before the silence to the next one on the same connection. With virtax alone it ends when the caller's connection broke, or when a new connection met a machine that had started again. That moment comes from how the caller asks, so it is not the time that a start takes.
+These are the crashes in the tables of [EARLIER-BUILDS.md](../EARLIER-BUILDS.md) and [MORE-TESTS.md](../MORE-TESTS.md) for which one program, the witness of [`tests/rounds`](../../tests/rounds/README.md), wrote down every question and answer. With As You Were a line goes from the last answer before the silence to the next one on the same connection. With virtax alone it ends when the caller's connection broke, or when a new connection met a machine that had started again. That moment comes from how the caller asks, so it is not the time that a start takes.
 
-What is not in it: the three rounds of virtax alone in the left column of the table of virtual servers, because another program with files of another form made them; the six with `psql`, `redis-cli` and `curl`, because no judge wrote down a silence there to hold the raw files against; the hung servers of `results/ways-to-die`, because there the old connection was not asked while the server hung; the four crashes of `results/rented-traps-1` and the one of `results/rented-commit-1`, because there no caller asked all the time; and the six other runs in which three servers with virtax alone crashed ([`docs/CLUSTER-TEST.md`](../CLUSTER-TEST.md)), because the table of the front page does not have them. No machine went on in those six. <!-- not a result: which crashes are not in the picture -->
+What is not in it: the three rounds of virtax alone in the left column of the table of virtual servers, because another program with files of another form made them; the six with `psql`, `redis-cli` and `curl`, because no judge wrote down a silence there to hold the raw files against; the hung servers of `results/ways-to-die`, because there the old connection was not asked while the server hung; the four crashes of `results/rented-traps-1` and the one of `results/rented-commit-1`, because there no caller asked all the time; and the six other runs in which three servers with virtax alone crashed ([`docs/CLUSTER-TEST.md`](../CLUSTER-TEST.md)), because the tables of those two pages do not have them. No machine went on in those six. <!-- not a result: which crashes are not in the picture -->
 
 Also not in it, with As You Were:
 
@@ -1158,7 +1159,7 @@ def make(series, name=None, plain=None, pngs=True, root=ROOT):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as room:
             out |= {f"{name}.png": png(picture, program, Path(room)) for name, (picture, *_) in drawn.items()}
     out["README.md"] = page(r, p, alts, crashes_elsewhere(root)).encode()
-    return out, readme_parts(r, alts, film(r, groups))
+    return out, page_parts(r, alts, film(r, groups))
 
 
 def main(args=None):
@@ -1171,7 +1172,7 @@ def main(args=None):
     args = p.parse_args(args)
     try:
         out, parts = make(args.series.resolve(), args.round, args.plain and args.plain.resolve(), not args.no_png)
-        readme = None if args.to else put(read(ROOT / "README.md"), parts)
+        pages = {} if args.to else {name: put(read(ROOT / name), places, name) for name, places in parts.items()}
     except Refused as why:
         print(f"no picture: {why}")
         return 1
@@ -1182,9 +1183,9 @@ def main(args=None):
     target.mkdir(parents=True, exist_ok=True)
     for name, data in out.items():
         (target / name).write_bytes(data)
-    if readme is not None:
-        (ROOT / "README.md").write_text(readme, encoding="utf-8", newline="\n")
-    print(f"{len(out)} files in {target.name}/" + ("" if args.to else ", and their places in README.md"))
+    for name, text in pages.items():
+        (ROOT / name).write_text(text, encoding="utf-8", newline="\n")
+    print(f"{len(out)} files in {target.name}/" + ("" if args.to else f", and their places in {' and '.join(pages)}"))
     return 0
 
 

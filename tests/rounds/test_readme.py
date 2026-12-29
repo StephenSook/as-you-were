@@ -1,4 +1,4 @@
-"""What README.md shows of the real server is what the raw files say."""
+"""What README.md and the pages behind it show of the real server is what the raw files say."""
 import json
 import re
 import subprocess
@@ -59,20 +59,22 @@ def test_the_writes_of_the_hundred_crashes_are_counted_up_to_the_panic():
     assert early == fact["value"] == fact["n"] < every
     # Each text says until when it counts, and the page of the series has the other number too.
     until = "when the panic showed on the server's console"
-    for page in ("README.md", "CLAIMS.md", "docs/TESTS.md", "results/rented-4/README.md"):
+    for page in ("README.md", "docs/EARLIER-BUILDS.md", "CLAIMS.md", "docs/TESTS.md", "results/rented-4/README.md"):
         text = (ROOT / page).read_text(encoding="utf-8")
         assert [until in line for line in text.splitlines() if f"{early:,}" in line] == [True], page
     assert f"Over the whole rounds it confirmed {every:,}" in text
 
 
-def test_the_top_has_the_third_count_beside_the_hundred_and_the_two_hundreds_apart():
+def test_the_third_count_stands_beside_the_hundred_and_the_two_hundreds_apart():
     table = (ROOT / "results/rented-4/second-count.txt").read_text(encoding="utf-8")
     said = re.findall(r"^\| (\d+)-panic \|.*\| ([A-Z ]+) \|$", table, re.M)
     assert [int(n) for n, _ in said] == list(range(1, 101)) and {word for _, word in said} == {"WENT ON", "NOT KNOWN"}
     went = sum(word == "WENT ON" for _, word in said)
-    top = (ROOT / "README.md").read_text(encoding="utf-8").split("<picture>")[0].splitlines()
-    rented, = (line for line in top if "(results/rented-4/README.md)" in line)
-    virtual, = (line for line in top if "(results/hundred/README.md)" in line)
+    page = (ROOT / "docs/EARLIER-BUILDS.md").read_text(encoding="utf-8").splitlines()
+    rented, = (line for line in page if "[100 more times](../results/rented-4/README.md)" in line)
+    virtual, = (line for line in page if "(../results/hundred/README.md)" in line)
+    front, = (line for line in (ROOT / "README.md").read_text(encoding="utf-8").splitlines() if "(results/rented-4/README.md)" in line)
+    assert f"of the same rounds says so of {went} and leaves {100 - went} undecided" in front
     assert rented.startswith("**100 of 100 on the rented server.**") and virtual.startswith("**Another test, on virtual servers: 100 crashes in a row.**")
     assert f"of the same rounds says so of {went} and leaves {100 - went} undecided" in rented
 
@@ -91,7 +93,7 @@ def test_the_bound_stands_nowhere_without_what_it_assumes():
 
 def test_the_table_of_the_real_server_compares_the_same_two_times():
     """A new connection from the order to crash to its first answer, on both sides. The silence is that of the old one."""
-    page = (ROOT / "README.md").read_text(encoding="utf-8")
+    page = (ROOT / "docs/EARLIER-BUILDS.md").read_text(encoding="utf-8")
     table = re.sub(r"<!--.*?-->", "", page.split("## On a real server")[1].split("\n\n")[1])
     cells = {row[1].strip(): [cell.strip() for cell in row[2:4]] for row in (line.split("|") for line in table.splitlines())}
     old, new = cells["The open connection"], cells["A new connection: from the order to crash to its first answer"]
@@ -109,8 +111,10 @@ def test_the_table_of_the_real_server_compares_the_same_two_times():
 
 
 def test_the_three_commands_that_count_say_which_crashes_they_count():
-    section = (ROOT / "README.md").read_text(encoding="utf-8").split("## Try it")[1].split("\n## ")[0]
-    told = dict((command, words) for words, command in re.findall(r"([^`]*(?:`[^`]+`[^`]*)*)\n```sh\n(python3 [^\n]+)\n```", section))
+    front = (ROOT / "README.md").read_text(encoding="utf-8").split("## Try it")[1].split("\n## ")[0]
+    section = (ROOT / "docs/NUMBERS.md").read_text(encoding="utf-8").split("## Count the crashes again")[1].split("\n## ")[0]
+    told = dict((command, words) for text in (front, section) for words, command in
+                re.findall(r"([^`]*(?:`[^`]+`[^`]*)*)\n```sh\n(python3 [^\n]+)\n```", text))
     handed = "python3 tests/hundred/count.py results/rented-8/row"
     hundred, eight = "python3 results/rented-4/count.py", "python3 tests/second-count/count.py --table"
     assert list(told) == [handed, hundred, eight]
@@ -118,7 +122,7 @@ def test_the_three_commands_that_count_say_which_crashes_they_count():
            for command in told}
     assert [run.returncode for run in ran.values()] == [0, 0, 0]
     # The command that counts the build of the hand-in says so with its last word, and its files name that build.
-    assert "the build that I hand in and its eight crashes in a row" in told[handed] and "ends with `HELD`" in told[handed]
+    assert "the eight crashes of the build that I hand in" in told[handed] and "ends with `HELD`" in told[handed]
     assert ran[handed].stdout.split()[-1].strip(".") == "HELD"
     assert "\nafter 100: 100 of 100 went on, " in ran[hundred].stdout and "the 100 crashes of the rented server" in told[hundred]
     shown = re.findall(r"^\| `(.+?)` \| ", section, re.M)  # the table under the first one tells three lines that it prints
@@ -137,7 +141,31 @@ def test_the_line_of_the_builds_names_the_build_of_each_first_number():
     kubernetes = re.search(r"ayw\.(\w{12})\)$", facts["k3s-went-on-ours"]["unit"])[1]
     of = {name: facts[name]["commit"][:12] for name in ("rented-4-went-on-after-100", "rented-2-went-on-metal-59704e32-59704e32", "hundred-held", "rented-commit-1-went-on")}
     release, before, row, commit = of.values()
-    line, = (line for line in (ROOT / "README.md").read_text(encoding="utf-8").splitlines() if line.startswith("**Which build.** "))
+    line, = (line for line in (ROOT / "docs/EARLIER-BUILDS.md").read_text(encoding="utf-8").splitlines() if line.startswith("**Which build.** "))
     assert (f"The 100 crashes of the rented server and the Kubernetes test: the 100-round build, `{release}`. The moving picture, the comparison with virtax alone "
             f"and the Postgres test on that server: `{before}`, a build from before it. The 100 crashes in a row: `{row}`, also from before it.") in line
     assert (kubernetes, commit) == (release, before)
+
+
+def test_the_steps_of_one_crash_on_the_front_page_are_those_of_its_files():
+    row = ROOT / "results/rented-8/row"
+    first = (row / "second-linux.txt").read_text(encoding="utf-8").split("---- round 1,")[1].split("---- round 2,")[0]
+    at = lambda words: int(re.search(rf"steps\.txt: +(\d+) ms {words}$", first, re.M)[1])
+    told, drives, card, goes = (at(words) for words in (r"the worker is told of 1 machines", "the server's own drives are there", "the network is there", r"machine \S+ goes on"))
+    crash = lines(row / "rounds.jsonl")[0]
+    assert crash["crash"] == 1 and crash["goes_on_ms"] == goes
+    said, = (line for line in (ROOT / "README.md").read_text(encoding="utf-8").splitlines() if line.startswith("**The first of the eight crashes,**"))
+    assert f"{told:,} the second kernel is up and virtax's worker knows of the machine, {drives:,} the drives are there, {card:,} the network card, {goes:,} the machine runs in its new monitor." in said
+    assert f"The caller had its next answer {crash['silent_ms']:,} ms after the last one." in said
+
+
+def test_the_hooks_that_the_front_page_counts_are_those_of_the_module():
+    code = {name: (ROOT / "virtax/worker/kernel/c" / name).read_text(encoding="utf-8") for name in ("still.c", "crash.c")}
+    still = re.findall(r'"([^"]+)"', re.search(r"names\[\] = \{([^}]*)\}", code["still.c"])[1])
+    crash = re.findall(r'\{ &\w+, "([^"]+)" \}', code["crash.c"])
+    points = re.findall(r'\{ "(\w+)", virtax_crash_\w+ \}', code["crash.c"])
+    in_kvm = [name for name in still + crash if name.startswith(("kvm:", "kvm_amd:"))]
+    assert sum(text.count("static struct ftrace_ops ") for text in code.values()) == len(still + crash)
+    assert (len(still + crash), len(still + crash) - len(in_kvm), len(in_kvm), points) == (10, 3, 7, ["kvm_entry", "kvm_exit"])
+    said = "It sets ten `ftrace` hooks, three in the crash path and seven in KVM"
+    assert said in (ROOT / "README.md").read_text(encoding="utf-8")

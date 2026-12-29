@@ -96,7 +96,7 @@ With `plain` it also reads `counted.txt` of a series of jobs with virtax alone.
 
 For the same crash with another build (`"like"`) it reads only `summary.txt`: the name of the build, a line for each machine, and how many servers crashed in each run.
 
-`tests/build-run.test.ts` compares the page with the `README.md` of the repository and with `docs/TESTS.md`. A count of machines that went on in one of these has to be on the page, with the same number, or in the list of the test with the reason why not.
+`tests/build-run.test.ts` compares the page with the `README.md` of the repository and with `docs/EARLIER-BUILDS.md`, `docs/MORE-TESTS.md` and `docs/TESTS.md`. A count of machines that went on in one of these has to be on the page, with the same number, or in the list of the test with the reason why not.
 
 For a long series under several loads it reads each of its rounds. Their large files are packed, so its own program [`raw.py`](../results/rented-4/raw.py) unpacks the series into a new folder first, and holds each file against `raw.txt`. The folder goes when the build ends.
 From `counted.txt` the build takes the load and the wait of each round. The wait has to be the one that the judges wrote into `judged/rounds.jsonl`, the load the one of the plan (`order.txt`), and the word of the round itself `WHOLE` (`word.txt`). The words for each load, and how sure the count is, are those of the `README.md` of the series.

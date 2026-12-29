@@ -80,11 +80,11 @@ def test_each_number_is_a_fact(drawn):
     assert "virtual" not in words + drawn.findtext("desc")
 
 
-def test_the_front_page_has_it_below_the_moving_picture():
-    page = (ROOT / "README.md").read_text(encoding="utf-8")
-    said, moving, place, strip = (page.index(words) for words in ("**100 of 100 on the rented server.**", *(f'src="docs/pictures/{name}.svg"' for name in ("moving", "hundred-real", "hundred-strip"))))
-    assert said < moving < place < strip and page.count("hundred-real") == 2
-    assert '<source media="(max-width: 640px)" srcset="docs/pictures/hundred-real-narrow.svg">\n<img alt="' in page
+def test_the_page_of_the_earlier_builds_has_it_below_its_words():
+    page = (ROOT / "docs/EARLIER-BUILDS.md").read_text(encoding="utf-8")
+    assert page.index("**100 of 100 on the rented server.**") < page.index('src="pictures/hundred-real.svg"') and page.count("hundred-real") == 2
+    assert '<source media="(max-width: 640px)" srcset="pictures/hundred-real-narrow.svg">\n<img alt="' in page
+    assert 'src="pictures/hundred-strip.svg"' in (ROOT / "docs/MORE-TESTS.md").read_text(encoding="utf-8")
     assert "](hundred-real.svg)" in (PICTURES / "README.md").read_text(encoding="utf-8")
 
 

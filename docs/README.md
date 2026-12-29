@@ -2,7 +2,14 @@
 
 Begin with [DESIGN.md](DESIGN.md), which says how it works and where the code of each step is. Then read [LIMITS.md](LIMITS.md), what it does not do. [INSTALL.md](INSTALL.md) is for a server of your own.
 
-- **What was shown:** [TESTS.md](TESTS.md) has the tables of all tests with their controls, [NUMBERS.md](NUMBERS.md) has the build and the raw files behind the numbers of the front page, [CLUSTER-TEST.md](CLUSTER-TEST.md) the crash of a whole cluster. [`CLAIMS.md`](../CLAIMS.md) holds my main claims, each with its code, its test and its result file, and [`results/README.md`](../results/README.md) names each folder of raw files.
+| If you have | Look at |
+| --- | --- |
+| a minute | The lines at the top of [the front page](../README.md), and [its limits](../README.md#limits) <!-- not a result: a reading time --> |
+| five minutes | [How it works](../README.md#how-it-works), with its drawing, and [the hard parts](DESIGN.md#the-hard-parts) <!-- not a result: a reading time --> |
+| a quarter of an hour | [How I tested](MORE-TESTS.md#how-it-was-tested) and [the limits to know first](LIMITS.md#what-to-know-first) <!-- not a result: a reading time --> |
+| no server | [Count the crashes again](NUMBERS.md#count-the-crashes-again) from their saved files, on any computer with Python |
+
+- **What was shown:** [MORE-TESTS.md](MORE-TESTS.md) tells the tests beside those of the front page, [EARLIER-BUILDS.md](EARLIER-BUILDS.md) the crashes of the builds before it, [FAULTS.md](FAULTS.md) the nine faults that I found in virtax. [TESTS.md](TESTS.md) has the tables of all tests with their controls, [NUMBERS.md](NUMBERS.md) has the build and the raw files behind their numbers, [CLUSTER-TEST.md](CLUSTER-TEST.md) the crash of a whole cluster. [`CLAIMS.md`](../CLAIMS.md) holds my main claims, each with its code, its test and its result file, and [`results/README.md`](../results/README.md) names each folder of raw files.
 - **The code:** [RAISE-PARTS.md](RAISE-PARTS.md) says what each folder in `raise/` is for, in the order in which they work.
 - **Commits:** [COMMITS.md](COMMITS.md) gives the id in this repository of each commit that a page or a program names by an earlier id. [SMALL-REPAIRS.md](SMALL-REPAIRS.md) says which small repairs are in this build.
 - **How it sits in virtax:** [VIRTAX-IMPORT.md](VIRTAX-IMPORT.md) says where `virtax/` comes from, [VIRTAX-CALLS.md](VIRTAX-CALLS.md) what I call and change in it. [HOOKS.md](HOOKS.md) proposes what could leave the tree again, and [`hooks/`](hooks/) holds two of its hooks as patches for virtax v0.1.19.

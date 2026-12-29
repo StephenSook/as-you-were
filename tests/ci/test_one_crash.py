@@ -1,5 +1,5 @@
-"""The README lets a reader check one crash in four clicks. Each link names a line of a file in a commit, so the line cannot move.
-Here each of these lines is read from its commit and has to hold what the README says of it.
+"""docs/EARLIER-BUILDS.md lets a reader check one crash in four clicks. Each link names a line of a file in a commit, so the line cannot move.
+Here each of these lines is read from its commit and has to hold what the page says of it.
 
 The last answer is the last one before the silence, not before the panic: the crashing processor writes its trace first, and until it
 stops the others the machine still answers. In this round the panic line was seen at 8,953 ms and the last answer came at 9,116 ms.
@@ -29,7 +29,7 @@ def file_of(commit, path):
 
 def check(readme):
     lines = [line for line in readme.splitlines() if line.startswith(START)]
-    assert len(lines) == 1, "the README has no such line, or more than one"
+    assert len(lines) == 1, "the page has no such line, or more than one"
     found = LINK.findall(lines[0])
     assert len(found) == lines[0].count("](") == 4, "not four links to lines of this repository"
     commits = {commit for _, commit, _, _ in found}
@@ -72,7 +72,7 @@ WRONG = [
 
 class OneCrash(unittest.TestCase):
     def setUp(self):
-        self.page = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.page = (ROOT / "docs/EARLIER-BUILDS.md").read_text(encoding="utf-8")
 
     def test_each_link_holds_what_it_names(self):
         check(self.page)
@@ -88,6 +88,20 @@ class OneCrash(unittest.TestCase):
     def test_two_answers_in_a_row_elsewhere_are_not_the_silence(self):
         with self.assertRaises(AssertionError):
             check(self.page.replace("guest.jsonl#L318)", "guest.jsonl#L400)").replace("guest.jsonl#L319)", "guest.jsonl#L401)"))
+
+
+class TheBuild(unittest.TestCase):
+    """The front page names the build that is handed in by its commit here, and says how far this tree is that build."""
+
+    def test_the_tree_is_the_build_that_the_front_page_names(self):
+        page = (ROOT / "README.md").read_text(encoding="utf-8")
+        short, whole = re.search(r"^\| \[`([0-9a-f]{12})`\]\(https://github\.com/StephenSook/as-you-were/commit/([0-9a-f]{40})\) \|", page, re.M).groups()
+        self.assertTrue(whole.startswith(short) and git("merge-base", "--is-ancestor", whole, "HEAD").returncode == 0)
+        changed = git("diff", "--name-only", whole, "HEAD", "--", "virtax", "raise").stdout.decode().splitlines()
+        self.assertIn(f"but for {len(changed)} files of tests and examples.", page)
+        self.assertEqual([path for path in changed if not re.match(r"raise/\w+/(tests|examples)/", path)], [])
+        first = re.search(r"Most result pages call it `([0-9a-f]{12})`", page)[1]
+        self.assertRegex((ROOT / "docs/COMMITS.md").read_text(encoding="utf-8"), rf"(?m)^\| `{first}` \| `{short}` \| same files, tree ")
 
 
 if __name__ == "__main__":

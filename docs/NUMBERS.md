@@ -1,10 +1,10 @@
-# The numbers on the front page
+# The numbers of the front page and of the pages behind it
 
 ## Which build each one is from
 
-The build of a release is made once. Rounds were played while I built, so the numbers of `README.md` are from several builds of mine. A build is named by its commit ([some have another id in this repository](COMMITS.md)), and each folder has the raw files.
+The build of a release is made once. Rounds were played while I built, so the numbers of `README.md`, [EARLIER-BUILDS.md](EARLIER-BUILDS.md) and [MORE-TESTS.md](MORE-TESTS.md) are from several builds of mine. A build is named by its commit ([some have another id in this repository](COMMITS.md)), and each folder has the raw files.
 
-| What `README.md` shows | My build | virtax beside it | Files |
+| What these pages show | My build | virtax beside it | Files |
 | --- | --- | --- | --- |
 | The picture of the two sessions of `psql` | 59704e324c85 | v0.1.19 | `results/psql-pair` |
 | The session of `psql`, and those of `redis-cli` and `curl` | 35828c8be2ca | v0.1.19 | `results/stock` |
@@ -31,7 +31,7 @@ The build of a release is made once. Rounds were played while I built, so the nu
 
 ## The writes on the real server
 
-[The comparison on the real server](../README.md#on-a-real-server)
+[The comparison on the real server](EARLIER-BUILDS.md#on-a-real-server)
 
 The last row is about writes of a few seconds. In virtax, [by design](https://docs.virtax.dev/internals/storage#writes-and-flushes), a flush can return before the write reaches the drive, and [older writes survived](../results/rented-controls-2/README.md) in one longer test.
 
@@ -47,7 +47,7 @@ I published the [plan](../results/rented-cost-1/before.md) first. On the rented 
 - **Replies** took about 1 percent longer in my test. I can't rule out a slowdown of about 7 percent. <!-- not a result: rounded from results/rented-cost-1/number.txt -->
 - **Memory.** I reserved 13,120 MiB of 32 GiB at boot, including 10 GiB of kept memory and 2,880 MiB for the second Linux. <!-- not a result: server settings in server.txt -->
 
-Waiting for the drive may explain the slower writes. I [didn't measure that wait separately](../results/rented-cost-1/README.md).
+Waiting for the drive may explain the slower writes. I [didn't measure that wait separately](../results/rented-cost-1/README.md). With [a later build](../results/rented-cost-2/README.md) a synced write took 1.716 times as long for a machine that is not kept, and 1.748 times for one that is. <!-- fact: rented-cost-2-write-sync-stock, rented-cost-2-write-keep-stock -->
 
 ## What is in the two seconds of silence
 
@@ -178,7 +178,7 @@ It seems to be the computer and not the build: on the computer of the later one 
 
 Each was `./try --yes` from nothing, with virtax v0.1.18 alone, and each ended with a whole round. <!-- fact: try-public-ended -->
 A job took between 4.2 and 13.3 minutes. The workflow needs no secret and no right but to read. <!-- fact: try-public-shortest, try-public-longest -->
-They recorded the packets and the console besides, to see why some old connections get no word after the crash. So they are not counted in the table of `README.md`.
+They recorded the packets and the console besides, to see why some old connections get no word after the crash. So they are not counted in the table of [EARLIER-BUILDS.md](EARLIER-BUILDS.md#on-virtual-servers).
 
 ## The crashes with my build on computers of GitHub
 
@@ -205,9 +205,31 @@ git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./
 
 Allow 9.4 GB of free memory and 11 GB of disk. For virtax alone, run `./try plain` instead. It asks for 5 GB of memory and 8 GB of disk. <!-- not a result: estimates rounded up -->
 
-`./try` asks before fixing missing requirements. `./try forget` removes the servers and lists [what stays](NUMBERS.md#what-try-forget-leaves).
+If something is missing, `./try` shows one line that installs QEMU and adds you to the group `kvm`, and asks before it runs that line: `Shall I run it now? [Y/n]`. `./try forget` removes the servers and lists [what stays](NUMBERS.md#what-try-forget-leaves).
 
 In a fork, enable **Actions**, choose **try**, then **Run workflow**. I haven't tested that route.
+
+## Count the crashes again
+
+From their saved files, on any computer with Python 3.12, without a server. On my PC each of these counts takes 3 seconds or less. The front page counts [the eight crashes of the build that I hand in](../README.md#try-it). <!-- not a result: times of one PC -->
+
+Here the 100 crashes of the rented server, out of what both counting programs and my other checks wrote down: <!-- not a result: what the command counts -->
+
+```sh
+python3 results/rented-4/count.py
+```
+
+| Look for | It means |
+| --- | --- |
+| `h-001 disk: whole, silent for 1900 ms` | The first crash, while another machine wrote to its disk. The machine went on, everything else that was checked was right too, and its caller heard nothing for 1,900 ms. <!-- fact: rented-4-silence-h-001 --> |
+| `  silent for 1842 to 3535 ms, half of them for 2121.5 ms or less` | The caller heard nothing for 1,842 to 3,535 ms, and in half of the crashes for 2,121.5 ms or less. <!-- fact: rented-4-silent-after-100, rented-4-silent-half-after-100 --> |
+| `  eight: 25 of 25 went on` | In 25 of the crashes eight machines ran at once. The one that is counted went on after each of these. <!-- fact: rented-4-eight-after-100 --> |
+
+Then eight earlier rounds, with a [third count](../tests/second-count/README.md) that reads the saved packets and answers itself. Three are with my build `59704e324c85`, two with that build and a part left out, and three with virtax alone: <!-- not a result: what the command counts -->
+
+```sh
+python3 tests/second-count/count.py --table
+```
 
 ## The other ways to call `./try`
 

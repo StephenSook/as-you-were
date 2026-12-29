@@ -52,7 +52,7 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 | [`away`](away/) | After a comeback the machine is moved to another server and home again: 3 of 3, and 3 of 3 with virtax v0.1.19 alone, where nothing crashed | counted |
 | [`move-crash`](move-crash/) | Servers crash in the middle of a live move, seven rounds: never two copies and no confirmed line missing on the disk. In three the machine went on by itself, in three a person had to start it again from its disk, one round has no result | not counted |
 | [`away-crash`](away-crash/) | A machine is moved away in the middle of a download, and the server that it left crashes: each byte came in 3 of 3, and in 0 of 3 with virtax v0.1.19 alone. Only the outside sends | counted |
-| [`psql-pair`](psql-pair/) | The two recorded sessions of `psql` on the front page, one with virtax v0.1.19 alone | not counted |
+| [`psql-pair`](psql-pair/) | The two recorded sessions of `psql` in [EARLIER-BUILDS.md](../docs/EARLIER-BUILDS.md#on-a-real-server), one with virtax v0.1.19 alone | not counted |
 | [`release-gates-59704e324`](release-gates-59704e324/) | The same for this build | not counted |
 | [`tests-by-hand`](tests-by-hand/) | Four tests that no job can run, run by hand | not counted |
 | [`left`](left/) | What the callers of a machine hear that cannot come back. The first of the two rounds is WRONG and stays | not counted |
@@ -68,7 +68,7 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 | Folder | What it shows | My build | Counts |
 | --- | --- | --- | --- |
 | [`hundred`](hundred/) | One machine on two virtual servers through 100 crashes in a row, moved to the other server after each: 100 of 100 held, with one start and two open connections | 56b716047 | counted |
-| [`vx`](vx/) | The five crashes in the table on the front page: 5 of 5 went on. `orders.txt` lists the trials before them | 00354d0e3820 | counted |
+| [`vx`](vx/) | The five crashes in the table of [EARLIER-BUILDS.md](../docs/EARLIER-BUILDS.md#on-virtual-servers): 5 of 5 went on. `orders.txt` lists the trials before them | 00354d0e3820 | counted |
 | [`stock`](stock/) | Open sessions of `psql`, `redis-cli` and `curl` through a crash: 3 of 3, and 0 of 3 with virtax v0.1.19 alone | 35828c8be2ca | counted |
 | [`restarted`](restarted/) | An ordinary restart, and then a crash: 3 of 3. Two other builds beside it for comparison | 35828c8be2ca | counted |
 | [`hibernate-restart-wake`](hibernate-restart-wake/) | Out of the second Linux without losing the machine, with virtax's own commands: hibernate, restart the server, wake. The machine kept its memory and the next crash was held, 4 of 4. Old connections are not kept for certain | 969a6ec05115, 16489dd1d84f, lab commits | not counted |
@@ -109,7 +109,7 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 | [`missed-freeze`](missed-freeze/) | The cluster misses that the newest part of a machine's disk was closed, and virtax's programs there start again. In the one round of a build without the repair all 957 confirmed lines were lost. With it none is missing in 4 of 4 rounds. Ten rounds before them did not make the fault. Six more are ordinary moves and crashes with the repair, all as expected. Three of a disk that a move had brought do not show what they were for | lab commits: 7aef95a28; the control 592c7376d; two rounds b43d04cb8 | not counted |
 | [`cluster-ours-22907e04d`](cluster-ours-22907e04d/) | All three crash, one run with a build from before. It is never added to the others | 22907e04d | not counted |
 | [`cluster-ours-one-normal`](cluster-ours-one-normal/) | All three crash, and one of them has nothing of mine that waits | 00354d0e3820 | control |
-| [`cluster-plain-old`](cluster-plain-old/) | All three crash with virtax v0.1.19 alone, three runs: 0 of 24. The control on the front page | virtax v0.1.19 alone | control |
+| [`cluster-plain-old`](cluster-plain-old/) | All three crash with virtax v0.1.19 alone, three runs: 0 of 24. The control in [MORE-TESTS.md](../docs/MORE-TESTS.md) | virtax v0.1.19 alone | control |
 | [`cluster-plain-young`](cluster-plain-young/) | The same with machines that are only seconds old: 0 of 24 | virtax v0.1.19 alone | control |
 | [`cluster-plain-young-written`](cluster-plain-young-written/) | The same, and Linux writes changed files out early: 0 of 24, but what they wrote at their start is there | virtax v0.1.19 alone | control |
 | [`node-line`](node-line/) | What `vx node get` says of a server that may crash: ten cases, and one round with a crash and a restart. No answer was a yes that was wrong. The two rounds before them came to no result, by faults of my scripts | d24c16b48 | not counted |
@@ -266,7 +266,7 @@ This part is in work: the tests close the gate, and no worker does yet. [`docs/H
 
 | Folder | What it shows | Which virtax | Counts |
 | --- | --- | --- | --- |
-| [`plain-0.1.19-1`](plain-0.1.19-1/) | The server crashes, and the machine starts anew: the left column of the table on the front page | v0.1.19 | control |
+| [`plain-0.1.19-1`](plain-0.1.19-1/) | The server crashes, and the machine starts anew: the left column of the table in [EARLIER-BUILDS.md](../docs/EARLIER-BUILDS.md#on-virtual-servers) | v0.1.19 | control |
 | [`plain-0.1.19-2`](plain-0.1.19-2/) | The same, played again | v0.1.19 | control |
 | [`plain-0.1.19-3`](plain-0.1.19-3/) | The same, played again | v0.1.19 | control |
 | [`plain-0.1.19-calm`](plain-0.1.19-calm/) | The same round without a crash: the machine kept what it had | v0.1.19 | control |

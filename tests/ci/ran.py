@@ -4,7 +4,7 @@
 The logs are those of the jobs "suite (...)", one file each, as GitHub gives them:
   gh api repos/StephenSook/as-you-were/actions/jobs/<id of the job>/logs > <folder>/<part>.log
 The commit is the one of the run (HEAD without one). A test is looked up as theirs.py does: by its name, in the same crate.
-ran.txt keeps what this said of the run that README.md names."""
+ran.txt keeps what this said of the run that docs/TESTS.md names."""
 import re
 import sys
 from collections import Counter, defaultdict
