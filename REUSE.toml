@@ -14,7 +14,7 @@ SPDX-License-Identifier = "Apache-2.0"
 path = ["results/vx/**/exec*.txt", "results/late-monitor/**/exec*.txt", "results/superseded/vx-*/exec.txt",
         "results/rented-7/control/at-the-loss-machine.txt", "results/rented-8/control/at-the-loss-machine.txt",
         "results/rented-9/**/at-the-loss-machine.txt", "results/rented-9-trials/**/at-the-loss-machine.txt",
-        "results/again/guilty/*/*.json"]
+        "results/again/guilty/*/*.json", "results/panic-in-capture/**/said.txt"]
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Stephen Sookra"
 SPDX-License-Identifier = "Apache-2.0"
