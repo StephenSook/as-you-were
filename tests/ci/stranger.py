@@ -38,6 +38,7 @@ REPAIR = 'Shall I run it now? [Y/n]'
 OURS = ('./', 'python3 ', 'tests/', 'raise/', 'virtax/')  # So begins a command that needs our files.
 RULES = {
     'raise status': 'needs a server with raise installed',
+    'git rev-parse fb0fea232^{tree}': 'asks the history of a clone, and tests/ci/test_one_crash.py holds its answer',
     CHECK: Type(900),
     'python3 results/rented-4/count.py': Type(120),
     'python3 tests/hundred/rounds.py results/rented-11': Type(120),
@@ -48,6 +49,9 @@ RULES = {
     'vx machine hibernate': 'needs a cluster and a machine',
     'vx machine wake': 'needs a cluster and a machine',
     'vx port': 'needs a cluster and a machine',
+    'vx run': 'the text names its connection, which a crash ends',
+    'vx ssh': 'the same',
+    'vx host': 'the same',
     'python3 tests/ci/theirs.py': Type(180),
     'python3 tests/rounds/row_waits.py results/rented-7/row': Type(120),
     START: Type(3600, REPAIR, SERVER),

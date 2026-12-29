@@ -141,6 +141,26 @@ def test_the_same_build_held_crashes_in_five_other_ways():
     assert front.count("[24 of 25](results/rented-10/README.md)") == 1 and "**HELD** in 24 of 25, not in one:" in page
 
 
+def test_the_build_that_i_hand_in_held_ten_rounds_of_two_crashes():
+    """counted.py asks the second counter of the raw files again, and reads what the two others said after each round."""
+    folder = RESULTS / "rented-11"
+    assert said(folder / "counted.py") == (folder / "counted.txt").read_text(encoding="utf-8")
+    rounds = [line for line in lines(folder / "counted.txt") if line.startswith("round-")]
+    assert len(rounds) == 10 and all(re.match(r"round-\d+ +held: ", line) and line.count(" on processor 0 of 11, ") == 1 for line in rounds)
+    assert [line.split()[0] for line in rounds if "an interrupt was left and ended" in line] == ["round-9"]
+
+
+def test_the_planted_interrupts_are_counted_from_their_files(tmp_path):
+    """Fifteen crashes with the repair, five without. A console on which one of them was not ended has to take its whole row out."""
+    folder = RESULTS / "left-interrupt"
+    assert said(folder / "counted.py") == (folder / "counted.txt").read_text(encoding="utf-8")
+    shutil.copytree(folder / "module", tmp_path / "module")
+    console = tmp_path / "module/969a6ec05-two/console.txt"
+    console.write_text(console.read_text(encoding="utf-8").replace("ended now: 0x31", "ended now: 0x32", 1), encoding="utf-8")
+    found = [json.loads(line[5:]) for line in said(folder / "counted.py", tmp_path).splitlines() if line.startswith("FACT ")]
+    assert [(fact["value"], fact["n"]) for fact in found] == [(10, 15), (0, 5)]
+
+
 def test_a_round_of_the_trial_that_is_not_whole_is_not_counted_as_held(tmp_path):
     """rounds.py asks count.py of each round. One round with a line taken out has to turn its last word."""
     for name in ("round-1", "round-9"):

@@ -10,6 +10,11 @@ I published the [plan](../results/rented-2/before.md) before I ordered any crash
 
 | What ran | Machine went on | What changed |
 | --- | --- | --- |
+| [The build that I hand in, a crash and then a second one with no restart in between](../results/rented-11/README.md) | 20 of 20, in 10 of 10 rounds <!-- fact: rented-11-crashes-held, rented-11-rounds-held --> | A trial and no counted series. Two machines, under load. |
+| [The build that I hand in, dying in five other ways](../results/rented-12/README.md) | 23 of 25 <!-- not a result: counted on its own page --> | The two others are hangs. The machines went on, but one of my three counters could not tell. |
+| [The build before it, eight crashes in a row](../results/rented-8/README.md) | 8 of 8 <!-- fact: rented-8-row-held --> | No restart in between. |
+| [The same build, 100 in a row under load](../results/rented-9/README.md) | **LOST** at the second <!-- not a result: counted on its own page --> | The next second Linux stopped in its own start. |
+| [The same build, dying in five other ways](../results/rented-10/README.md) | 24 of 25 <!-- not a result: counted on its own page --> | My own test stopped one round too early. |
 | [The 100-round build, de53afe1b208](../results/rented-3/README.md) | 3 of 3 <!-- fact: rented-3-went-on-metal-de53afe1-de53afe1 --> | The caller kept its connection. Other seeds, one day later. |
 | [The 100-round build again, under four loads](../results/rented-4/README.md) | 100 of 100 <!-- fact: rented-4-went-on-after-100 --> | The caller kept its connection. I restarted the server before each panic. |
 | [As You Were, build 59704e324c85](../results/rented-2/README.md) | 3 of 3 <!-- fact: rented-2-went-on-metal-59704e32-59704e32 --> | The caller kept its connection. |

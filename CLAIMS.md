@@ -11,11 +11,12 @@ What this project says it does, and how far each sentence is shown. Of the sente
 
 ## Shown on a real server, with 969a6ec05115, the build that I hand in
 
-A lab commit, public as `fb0fea232ff3`, the same tree ([both ids](docs/COMMITS.md)). The server was started in the usual way before each of these crashes, so they say nothing of a second crash in a row.
+A lab commit, public as `fb0fea232ff3`, the same tree ([both ids](docs/COMMITS.md)). Before each crash of S45 the server was started in the usual way, so S45 says nothing of a second crash in a row. S46 has ten of those.
 
 | id | sentence <img width="560" height="1" alt=""> | file | marker | test | result file | state |
 |----|----------|------|--------|------|-------------|-------|
 | S45 | The build that I hand in runs two virtax machines on when a rented real server's Linux dies of an oops, of a `BUG` in an interrupt, of a panic in an interrupt that took a processor out of a machine, or right before a write to a drive: 5 of 5 crashes each way, by all three of my counters. When a processor hung until Linux's own watchdog ended the server it was 3 of 5. In the two others one counter could not tell, so by the plan they are not held, and both machines and their three connections went on by the other two. <!-- fact: rented-12-oops-held, rented-12-irq-held, rented-12-vcpu-held, rented-12-write-held, rented-12-lockup-held --> | raise/next/src/machines.rs | pub async fn go_on | tests/rounds/test_claimed.py::test_the_build_that_i_hand_in_held_23_of_25_crashes_in_five_other_ways | results/rented-12/counted.txt | PROVEN |
+| S46 | The build that I hand in runs two virtax machines on when a rented real server's Linux dies under load, and then once more on processor 0 with no restart in between: 10 of 10 rounds of both, by all three of my counters. By its plan that is a trial and no counted series. Both machines kept their memory and their three connections. <!-- fact: rented-11-rounds-held --> | raise/arm/src/grow.rs | fn grow( | tests/rounds/test_claimed.py::test_the_build_that_i_hand_in_held_ten_rounds_of_two_crashes | results/rented-11/counted.txt | PROVEN |
 
 ## Shown on a real server, with 16489dd1d84f, the build before the one that I hand in
 
@@ -58,6 +59,12 @@ A lab commit, not public under this id ([its id here](docs/COMMITS.md)). The sam
 | S27 | In the three crashes of S8 the caller of the machine heard nothing for 1,931, 2,029 and 2,019 ms. Of these, 785 to 813 ms passed until the first program of the second Linux ran, and another 1,037 to 1,062 ms until the drives, the network and the machine were back. <!-- fact: rented-2-went-on-metal-59704e32-59704e32, rented-2-silence-b-1, rented-2-silence-b-2, rented-2-silence-b-3, rented-2-within-linux, rented-2-within-back --> | raise/first/src/main.rs | The first program of the second Linux. | tests/rounds/test_two_seconds.py::test_the_kept_table_is_what_the_files_say | results/rented-2/two-seconds.txt | PROVEN |
 | S39 | A transaction of Postgres that was open when the real server's Linux panicked was committed after it, as the same transaction of the same process. It is one crash. COMMIT was sent 1.0 s after the order to crash, and its answer came 1.781 s later. <!-- fact: rented-commit-1-went-on, rented-commit-1-sent-after-order-s, rented-commit-1-waited-s --> | raise/next/src/machines.rs | pub async fn go_on | tests/rounds/test_claimed.py::test_the_open_transaction_was_committed_after_the_crash | results/rented-commit-1/facts.txt | PROVEN |
 | S15 | It costs something on a day without a crash. On the real server a synced write took 1.8 times as long as with virtax v0.1.19 alone, and the one exit of a processor out of its machine that I timed, for CPUID, 1.06 times. <!-- fact: rented-cost-1-write-ratio, rented-cost-1-exit-ratio --> | virtax/worker/storage/src/engine/store.rs | fn write_through( | tests/rounds/test_claimed.py::test_the_costs_are_reckoned_again | results/rented-cost-1/facts.txt | PROVEN |
+
+## Shown on virtual servers, with 969a6ec05115, the build that I hand in
+
+| id | sentence <img width="560" height="1" alt=""> | file | marker | test | result file | state |
+|----|----------|------|--------|------|-------------|-------|
+| S47 | When Linux dies while two interrupts wait on the crashed processor, the next Linux can be left with one that it never ends. The build that I hand in ends it, and the machine went on after 15 of 15 crashes with that planted. <!-- fact: left-interrupt-planted-went-on --> With a build that does not end it the machine went on after 0 of 5. <!-- fact: left-interrupt-planted-without-went-on --> The drive's driver was a module in all of them. | raise/first/src/apic.rs | fn end_all( | tests/rounds/test_claimed.py::test_the_planted_interrupts_are_counted_from_their_files | results/left-interrupt/counted.txt | PROVEN |
 
 ## Shown on virtual servers, with the 100-round build, de53afe1b208
 

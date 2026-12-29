@@ -111,6 +111,7 @@ All times are UTC on 29 December 2026. "Processors looked at" are those that ran
 
 - [`before.md`](before.md), `what.txt`, `programs/` and the first line of [`starts.txt`](starts.txt) were public before the first crash.
 - Each round has a folder. `rounds.txt` is what the loop says, `second-count.txt` and `third-count.txt` what the other two counters say, and `word.txt` what comes of the three. `timer.txt`, `checks.txt` and `interrupts.txt` have what was asked first after each crash.
+- [`counted.py`](counted.py) was written after the trial, on 29 December 2026. It gives no new verdict: it asks the second counter of the raw files again, reads what the two others said, and [`counted.txt`](counted.txt) has the numbers that other pages name.
 - The large files are packed with xz. In all texts a word in brackets stands in the place of a public address or an id of the server.
 - In round 7 `load/said.txt` has an error, "Connection refused". That was the first try before the crash, when the machine's port was not open yet. The second try got the one connection that then held.
 - For a film the asking server recorded two terminals in each round. They count nothing and are not here.

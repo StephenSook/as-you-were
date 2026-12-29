@@ -4460,6 +4460,26 @@
     "value": 20,
     "worst": 10
   },
+  "left-interrupt-planted-went-on": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 15,
+    "run": "python3 results/left-interrupt/counted.py",
+    "source_line": "results/left-interrupt/counted.txt:9",
+    "source_sha256": "63bbd3030cdbded26f5d378d8625dfd386489ad886297543ff85bd9a1c7a2602",
+    "unit": "crashes of a virtual server with two interrupts left waiting after which the machine and both connections went on",
+    "value": 15,
+    "worst": null
+  },
+  "left-interrupt-planted-without-went-on": {
+    "commit": "b7be05f6d0e3720483d610bb1b4a43db07d6a447",
+    "n": 5,
+    "run": "python3 results/left-interrupt/counted.py",
+    "source_line": "results/left-interrupt/counted.txt:10",
+    "source_sha256": "63bbd3030cdbded26f5d378d8625dfd386489ad886297543ff85bd9a1c7a2602",
+    "unit": "the same with the build b7be05f6d0e3, which does not end what is left",
+    "value": 0,
+    "worst": null
+  },
   "login-again-after-the-ping": {
     "commit": "none, the programs are in results/metal/rig",
     "n": 3,
@@ -8259,6 +8279,56 @@
     "unit": "ms that one of the two callers heard nothing at a held crash, the longest, worst: the shortest",
     "value": 2183,
     "worst": 2045
+  },
+  "rented-11-crashes-held": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 20,
+    "run": "python3 results/rented-11/counted.py",
+    "source_line": "results/rented-11/counted.txt:12",
+    "source_sha256": "f2d2399348c77d227a1f23a0d3a1a938957ba609256a26b87eed148c5d087e61",
+    "unit": "crashes of a real server in those rounds after which both machines and their three connections went on",
+    "value": 20,
+    "worst": null
+  },
+  "rented-11-ended": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 20,
+    "run": "python3 results/rented-11/counted.py",
+    "source_line": "results/rented-11/counted.txt:13",
+    "source_sha256": "f2d2399348c77d227a1f23a0d3a1a938957ba609256a26b87eed148c5d087e61",
+    "unit": "crashes of a real server after which the build found an interrupt that the dead Linux had left, and ended it",
+    "value": 1,
+    "worst": null
+  },
+  "rented-11-protected": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 20,
+    "run": "python3 results/rented-11/counted.py",
+    "source_line": "results/rented-11/counted.txt:15",
+    "source_sha256": "f2d2399348c77d227a1f23a0d3a1a938957ba609256a26b87eed148c5d087e61",
+    "unit": "s from the crash until raise status said yes again, the longest, worst: the shortest. The test asks for other things first",
+    "value": 17.5,
+    "worst": 16.1
+  },
+  "rented-11-rounds-held": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 10,
+    "run": "python3 results/rented-11/counted.py",
+    "source_line": "results/rented-11/counted.txt:11",
+    "source_sha256": "f2d2399348c77d227a1f23a0d3a1a938957ba609256a26b87eed148c5d087e61",
+    "unit": "rounds of two crashes of a real server in a row, under load, that are held by all three counters: both machines and their three connections went on",
+    "value": 10,
+    "worst": null
+  },
+  "rented-11-silent": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 20,
+    "run": "python3 results/rented-11/counted.py",
+    "source_line": "results/rented-11/counted.txt:14",
+    "source_sha256": "f2d2399348c77d227a1f23a0d3a1a938957ba609256a26b87eed148c5d087e61",
+    "unit": "ms that one of the two callers heard nothing at a held crash, the longest, worst: the shortest",
+    "value": 3972,
+    "worst": 1988
   },
   "rented-12-irq-held": {
     "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",

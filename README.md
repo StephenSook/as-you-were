@@ -26,14 +26,16 @@ virtax can ["Move a running VM to another server; its IP addresses and open conn
 
 **This is no restore from a copy.** The same machine goes on from the crash itself, on the same server. When the whole server is lost, it does not help.
 
+<a href="https://stephensook.github.io/as-you-were/">
 <picture>
 <source media="(max-width: 640px)" srcset="docs/pictures/moving-narrow.svg">
 <img alt="Two panics of a real server's Linux, seen by a caller on another server. With virtax v0.1.19 alone the connection is lost: answer 672 is the last, the caller waits 68,465 ms, and a TCP reset comes later. With As You Were, build 59704e324c85, answer 637 comes 1,931 ms after answer 636, on the same TCP connection. The VM keeps running." src="docs/pictures/moving.svg"> <!-- not a result: read from the raw files of the two rounds by tests/pictures/moving.py -->
 </picture>
+</a>
 
 The picture is of [a build before those two](docs/EARLIER-BUILDS.md).
 
-[The website](https://stephensook.github.io/as-you-were/) replays one such crash at real speed, from its recording.
+[The website](https://stephensook.github.io/as-you-were/) replays one such crash at real speed, from its recording. The picture leads there too.
 
 **In kernel terms.** The guest's pages lie in RAM that `memmap=` keeps from the server's Linux, so they cross the `kexec` where they are, with the guest's TCP sockets and virtio rings in them. At the panic the other processors save their registers in the NMI that stops them. The one that panicked saves its own and copies into that RAM what KVM holds of each vCPU, such as the VMCB and the local APIC. The state of the devices was written there while the guest ran. The second kernel checks that each processor stopped, and a new monitor puts that state into new vCPUs over the same pages. The guest keeps its `boot_id`, and its clock steps forward by the pause.
 
@@ -127,7 +129,7 @@ The new build was put to the setup in which the earlier one was lost. Then it di
 
 An older build, `de53afe1b208`, on another rented server, with a restart before each crash: the machine went on after [100 of 100](results/rented-4/README.md), and all 75,860 writes that it had confirmed when the panic showed on the server's console were on its disk. <!-- fact: rented-4-went-on-after-100, rented-4-confirmed-before-on-disk-metal-de53afe1-de53afe1 --> My [third count](results/rented-4/README.md#a-third-count-and-seven-rounds-that-it-does-not-decide) of the same rounds says so of 93 and leaves 7 undecided. <!-- not a result: second-count.txt, a count beside those two programs -->
 
-**Kubernetes,** on virtual servers and with that older build. A server crashed under a small Kubernetes in two of its machines. In [3 of 3 rounds](results/k3s/README.md) its open sessions went on, and it saw no change of a node or a pod. <!-- fact: k3s-went-on-ours, k3s-kubernetes-saw-nothing-ours --> With virtax alone it was 0 of 3. <!-- fact: k3s-went-on-plain, k3s-kubernetes-saw-nothing-plain -->
+**Kubernetes,** on virtual servers and with that older build. A server crashed under a small Kubernetes in two of its machines. In [3 of 3 rounds](results/k3s/README.md) its open sessions went on, and it saw no change of a node or a pod. <!-- fact: k3s-went-on-ours, k3s-kubernetes-saw-nothing-ours --> With virtax alone it was 0 of 3. <!-- fact: k3s-went-on-plain, k3s-kubernetes-saw-nothing-plain --> A driver for volumes must not move anything when a server goes silent, because its machines may still run. Here they do run on.
 
 [A database's COMMIT, a cluster, a row of a hundred](docs/MORE-TESTS.md) | [All tests](docs/TESTS.md) | [All pictures](docs/pictures/README.md) | [Claims with their evidence](CLAIMS.md)
 
@@ -137,7 +139,7 @@ An older build, `de53afe1b208`, on another rented server, with a restart before 
 
 ## History: the earlier builds
 
-[Which build gave which number, and their crashes](docs/EARLIER-BUILDS.md)
+[Which build gave which number, and their crashes](docs/EARLIER-BUILDS.md). **Changed on 29 December 2026:** until then this page led with the 100 crashes of `de53afe1b208`, called that build the release, and named seven faults in virtax. The numbers of that build are the same. <!-- not a result: what the page said before -->
 
 ## How it was tested
 
