@@ -165,6 +165,13 @@ def main(words):
         return 2
 
 
+def once(pairs):
+    """An object of JSON in which no name stands twice. json.loads would show the last one alone, and all of them would go out."""
+    if len(dict(pairs)) != len(pairs):
+        raise ValueError("a name stands there twice")
+    return dict(pairs)
+
+
 def program(words, live):
     if words == ["build"]:
         its = build(live, plan.read(), time.time())
@@ -177,7 +184,7 @@ def program(words, live):
             texts = [Path(path).read_text(encoding="utf-8") for path in words[1:]]
             if private.found(texts[0]):  # As it stands there, and so also in a part that json.loads does not give back.
                 raise news.Private("a private word is in it")
-            its, *old = map(json.loads, texts)
+            its, *old = [json.loads(text, object_pairs_hook=once) for text in texts]
             check(its, *old)
         except news.Private:
             raise

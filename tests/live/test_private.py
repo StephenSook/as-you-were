@@ -21,7 +21,7 @@ EXAMPLE = json.loads((HERE.parents[1] / "site/tests/live-example.json").read_tex
 
 
 def hashed(*words):
-    return "".join(hashlib.sha256(word.encode()).hexdigest() + "\n" for word in words)
+    return "".join(f"{len(word)} {hashlib.sha256(word.encode()).hexdigest()}\n" for word in words)
 
 
 class Room(unittest.TestCase):
@@ -48,12 +48,27 @@ class Found(Room):
             self.assertTrue(private.found(PANIC + text), text)
             self.assertTrue(private.found(f"{text} went on"), text)
 
-    def test_signs_and_digits_beside_a_word_do_not_hide_it(self):
-        for text in ("root@secret-host:22", '"secret-host",', "(blue harbor)", "secret-host01", "x_secret-host_y", "at 198.18.7.9:443", "north pier nine."):
+    def test_a_word_inside_a_longer_one_and_one_between_signs(self):
+        for text in ("mysecret-hostname", "thesecret-hosting", "root@secret-host:22", '"secret-host",', "secret-host01", "x_secret-host_y", "darkblue harbors", "north pier nine."):
             self.assertTrue(private.found(PANIC + text), text)
 
+    def test_an_address_with_four_numbers(self):
+        for text in ("198.18.7.9", "at 198.18.7.9:443", "ip=198.18.7.9::198.18.7.1", "198.18.7.91"):
+            self.assertTrue(private.found(PANIC + text), text)
+        self.assertFalse(private.found(PANIC + "198.18.7.8 198.18.70.9"))
+
+    def test_a_word_that_a_colour_or_another_control_character_splits(self):
+        for split in ("\x1b[31m", "\x1b[0;1;38;5;9m", "\x1b[K", "\x1b(B", "\x1b]0;a title\x07", "\x1b]8;;x\x1b\\", "\x1b=", "\x9b1m", "\x00", "\x08", "\r", "\n", "\t", "\x7f", "\u200b", "\u00ad", "\u202e"):
+            self.assertTrue(private.found(f"{PANIC}sec{split}ret-host"), ascii(split))
+            self.assertTrue(private.found(f"{PANIC}blue {split}harbor"), ascii(split))
+        for room in ("\t", "\r\n", "\u00a0", "\x0b"):
+            self.assertTrue(private.found(f"{PANIC}blue{room}harbor"), ascii(room))
+        # A sequence that has the word in it, or its first letter.
+        for text in ("\x1b]0;secret-host\x07", "\x1bsecret-host", "\x1b]0;secret-host"):
+            self.assertTrue(private.found(PANIC + text), ascii(text))
+
     def test_other_words_are_not_found(self):
-        for text in ("", "secret", "host", "secrethost", "blue", "harbor blue", "blue green harbor", "north pier", "thesecret-hosting", "198.18.7.91"):
+        for text in ("", "secret", "host", "secrethost", "secret host", "blue", "harbor blue", "blue green harbor", "north pier"):
             self.assertFalse(private.found(PANIC + text), text)
 
     def test_a_file_without_them_passes_and_a_phrase_over_two_lines_does_not(self):
@@ -70,7 +85,7 @@ class Found(Room):
 
 class NoList(Room):
     def test_without_a_list_nothing_is_said_to_be_clean(self):
-        for text in (None, "", "\n\n", "secret-host\n", hashed("a") + "secret-host\n", hashed("a").upper(), hashed("a")[:-2] + "\n"):
+        for text in (None, "", "\n\n", "secret-host\n", hashed("a") + "secret-host\n", hashed("a").upper(), hashed("a")[:-2] + "\n", hashed("a")[2:], "0" + hashed("a"), "0" + hashed("a")[1:]):
             self.list(text)
             with self.subTest(text), self.assertRaises(private.NoList) as no:
                 private.found("a clean line")
@@ -126,7 +141,7 @@ class Make(Room):
     def test_it_writes_hashes_and_no_word(self):
         code, said, to = self.make("Secret-Host\tserver-a\n\n  Blue   HARBOR \nsecret-host\n")
         self.assertEqual(code, 0, said)
-        self.assertEqual(to.read_text(encoding="utf-8").splitlines(), sorted(hashed("secret-host", "blue harbor").split()))
+        self.assertEqual(to.read_text(encoding="utf-8").splitlines(), sorted(hashed("secret-host", "blue harbor").splitlines()))
         for word in ("secret", "blue", "server-a"):
             self.assertNotIn(word, said.lower())
         if os.name == "posix":
@@ -135,7 +150,8 @@ class Make(Room):
             self.assertTrue(private.found(PANIC + "at Blue harbor"))
 
     def test_what_it_cannot_look_for_it_refuses_and_names_the_line_alone(self):
-        for bad in ("---", " ".join(["alpha"] * (private.MOST + 1)), "panic", "HELD", "connections_open", "Linux", "reported a fault"):
+        # A short one, or one that a longer number to the base 16 can hold by chance, and what stands in every clean file.
+        for bad in ("---", "x7z", "c0de1", "4711", "panic", "HELD", "connections_open", "nections", "Linux", "reported a fault"):
             code, said, to = self.make(f"secret-host\n{bad}\n")
             self.assertNotEqual(code, 0, bad)
             self.assertIn("line 2", said)

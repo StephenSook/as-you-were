@@ -122,7 +122,7 @@ class Push(Live):
     def test_a_private_word_is_not_sent_and_ends_all_later_crashes(self):
         self.round(1)
         good = now.build(self.live, PLAN, AT[1])
-        for word in ("Secret-Host", "on blue Harbor", "at north pier nine"):
+        for word in ("Secret-Host", "on blue Harbor", "at north pier nine", "mysecret-hostname", "ip=198.18.7.9::"):
             good["rounds"][0]["console"][1] = f"[ 1.0] Kernel panic - not syncing: {word}"
             self.file.write_text(json.dumps(good), encoding="utf-8")
             for words in ([], ["--dry-run"]):

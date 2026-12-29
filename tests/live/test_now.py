@@ -281,7 +281,9 @@ class Program(Live):
         code, said = self.run_it("check", str(self.live / "now.json"))
         self.assertEqual(code, 2)
         self.assertNotIn("secret-host", said)
-        for text in ("", "[", "null", '{"schema": 1, "schema": 1}'):
+        twice = json.dumps(now.build(self.live, PLAN, AT[1])).replace('"lost": 0', '"lost": 7, "lost": 0')
+        self.assertIn("7", twice)
+        for text in ("", "[", "null", '{"schema": 1, "schema": 1}', twice):
             (self.live / "now.json").write_text(text, encoding="utf-8")
             self.assertEqual(self.run_it("check", str(self.live / "now.json"))[0], 2, text)
 
@@ -290,12 +292,12 @@ class Program(Live):
         good = now.build(self.live, PLAN, AT[1])
         line = "[ 1.0] Kernel panic - not syncing: "
         clean = json.dumps(good)
-        planted = [clean.replace(json.dumps(made.SHOWN[1]), json.dumps(line + words)) for words in ("secret-host", "SECRET-host", "the blue harbor", "at North pier nine")]
+        planted = [clean.replace(json.dumps(made.SHOWN[1]), json.dumps(line + words)) for words in ("secret-host", "SECRET-host", "the blue harbor", "at North pier nine", "mysecret-hostname", "ip=198.18.7.9::", "sec\x1b[31mret-host")]
         for text in (*planted, clean[:-1] + ', "secret-host": 1}', "secret-host", '{"schema": "secret-host", ' + clean[1:]):
             (self.live / "now.json").write_text(text, encoding="utf-8")
             code, said = self.run_it("check", str(self.live / "now.json"))
             self.assertEqual(code, 2, said)
-            self.assertNotRegex(said.lower(), "secret|harbor|pier")
+            self.assertNotRegex(said.lower(), "secret|harbor|pier|198")
             self.assertEqual((self.live / "safety.txt").read_text(encoding="utf-8"), "private\n", text[:60])
             self.assertIn(now.SAFETY["private"], now.stopped([], self.live))
             (self.live / "safety.txt").unlink()

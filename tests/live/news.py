@@ -62,7 +62,8 @@ def forbidden(text):
 
 def may(line):
     """Whether the page may show this line of a console."""
-    return type(line) is str and len(line) <= SIGNS and console.shown(line) == [line] and not forbidden(line)
+    # Plain signs alone. A colour or a control character can split an address or a key, so that nothing here would see it.
+    return type(line) is str and len(line) <= SIGNS and line.isascii() and line.isprintable() and console.shown(line) == [line] and not forbidden(line)
 
 
 def number(value, most):

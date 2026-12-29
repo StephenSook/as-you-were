@@ -70,10 +70,10 @@ class Entry(Room):
 
     def test_a_console_line_with_what_may_not_leave_is_left_out(self):
         line = "[ 1.0] Kernel panic - not syncing: no root at "
-        for more in ("192.0.2.7", "2001:db8::7", "db.example.org", "secret-host", "Blue Harbor", "c0000207", "3221225991", "AKIA" + "IOSFODNN7EXAMPLE", "ssh-ed25519 AAAA", "root=UUID=0123abcd-0000", "a" * 200):
+        for number, more in enumerate(("192.0.2.7", "2001:db8::7", "db.example.org", "secret-host", "Blue Harbor", "mysecret-hostname", "a \x1b[31mcolour", "192.0.\x1b[0m2.7", "a\tb", "\u00e9", "c0000207", "3221225991", "AKIA" + "IOSFODNN7EXAMPLE", "ssh-ed25519 AAAA", "root=UUID=0123abcd-0000", "a" * 200)):
             with self.subTest(more):
-                (self.room / more[:5].strip(": ")).mkdir()
-                folder = made.crashed(self.room / more[:5].strip(": ") / "round", console=[*made.CONSOLE, line + more])
+                (self.room / str(number)).mkdir()
+                folder = made.crashed(self.room / str(number) / "round", console=[*made.CONSOLE, line + more])
                 self.assertEqual(news.entry(folder, 1, SLOT)["console"], made.SHOWN)
 
     def test_a_private_word_on_the_console_is_told_and_one_in_a_line_that_is_never_shown_is_not(self):
@@ -141,7 +141,8 @@ class Check(Room):
 
     def test_a_console_line_that_is_none_of_the_shown_ones_is_refused(self):
         for line in (*made.HIDDEN, "", "<b>x</b>", made.SHOWN[0] + "\n", "[ 1.0] Kernel panic - not syncing: at 192.0.2.7", "[ 1.0] Kernel panic - not syncing: at 2001:db8::7",
-                     "[ 1.0] Kernel panic - not syncing: at db.example.org", "[ 1.0] Kernel panic - not syncing: secret-host", "[ 1.0] Kernel panic - not syncing: c0000207"):
+                     "[ 1.0] Kernel panic - not syncing: at db.example.org", "[ 1.0] Kernel panic - not syncing: secret-host", "[ 1.0] Kernel panic - not syncing: c0000207",
+                     "[ 1.0] Kernel panic - not syncing: \x1b[31mred", "[ 1.0] Kernel panic - not syncing: \u200bx"):
             self.refused(console=[*made.SHOWN, line])
 
     def test_a_private_word_anywhere_in_it_is_a_reason_of_its_own(self):
