@@ -2,10 +2,10 @@
 
 During round 5 I logged in to the crashing server by hand once and only read; the plan says I do not; the round counts by the plan's rules.
 
-A row of 100 crashes of this server was lost at its second crash ([`rented-9`](../rented-9/README.md)). Here the same setup was played 10 times with a build that has a repair: a usual start, a crash on any processor under load, and then one on the processor that had crashed before. **10 of 10 rounds are held,** by all three counters. In each held round both machines went on after both crashes, with the same memory and on the same three connections.
+A row of 100 crashes of this server was lost at its second crash ([`rented-9`](../rented-9/README.md)). Here the same setup was played 10 times with a build that has a repair: a usual start, a crash on any processor under load, and then one on the processor that had crashed before. **10 of 10 rounds are held,** by all three counters. In each held round both machines went on after both crashes, on the same three connections, and the checks of their memory found no wrong page.
 
 - **Once the stuck interrupt came up, and the build ended it.** It was the second crash of round 9. The one comeback in which I had seen the same signs in Linux' log was lost. This one is held. [What was seen](#the-crash-with-the-stuck-interrupt). It is one crash of 20, and the other nine rounds say nothing about the repair. So it shows that the repair can work, and not how often.
-- **The driver of the network card did not fail.** The build starts the two ports of the card one after the other again. 20 comebacks without that fault prove nothing: if nothing had changed, 20 in a row without it would still come about every second time.
+- **The fault that had killed a second Linux in the driver of the network card did not come.** A smaller one stands in the log twice for each crash ("Failed to add generic LLDP Rx filter"), and the driver went on without that filter. The build starts the two ports of the card one after the other again. 20 comebacks without that fault prove nothing: if nothing had changed, 20 in a row without it would still come about every second time.
 - **The two ports in turn have a price.** The connection that asks was silent for up to 3,972 ms, and in the trial before for at most 2,173 ms. That trial had an eleventh crash, and it was lost in the driver of the card. [Why the silence is longer](#what-the-ports-in-turn-cost).
 - It is a trial and no counted series. The row of rented-9 stays lost.
 
@@ -27,19 +27,21 @@ Round 9, crash 2, on processor 0, at 05:22:59 UTC. All of this is in `round-9/`:
 - Both machines went on. The connections were silent for 3,899 and 1,930 ms, no line is missing and none came twice.
 - **Only the part for processor 0 had something to do.** On the other six processors that were looked at in five of the rounds, nothing was found.
 
-**When it can come, as far as these files show.** A second Linux often starts with one processor only, although the server has more. [`waited.py`](waited.py) looks at all 72 crashes of `rented-9`, `rented-9-trials`, `rented-10` and this folder after which a second Linux had to go on. [`waited.txt`](waited.txt) is what it says:
+**When it can come, as far as these files show.** A second Linux often starts with one processor only, or with seven, although the server has 12. A few seconds later 11 run. [`waited.py`](waited.py) looks at all 72 crashes of `rented-9`, `rented-9-trials`, `rented-10` and this folder after which a second Linux had to go on, and at which of three messages the next Linux wrote. [`waited.txt`](waited.txt) is what it says:
 
-| The Linux that crashed, and on which processor | Crashes | With a log | IRQ1 had waited | IRQ3 too | One stayed |
+| The Linux that crashed, and on which processor | Crashes | With a log | "spurious 8259A interrupt: IRQ1" | The same of IRQ3 too | "Stale ISR" |
 |---|---|---|---|---|---|
 | the usual Linux | 46 | 44 | 0 | 0 | 0 |
-| a second Linux with one processor, on processor 0 | 14 | 11 | **11** | 2 | 2 |
-| a second Linux with one processor, on another one | 2 | 2 | 0 | 0 | 0 |
-| a second Linux with seven processors, on processor 0 | 8 | 8 | 0 | 0 | 0 |
-| a second Linux with seven processors, on another one | 2 | 2 | 0 | 0 | 0 |
+| a second Linux that had started with one processor, on processor 0 | 14 | 11 | **11** | 2 | 2 |
+| a second Linux that had started with one processor, on another one | 2 | 2 | 0 | 0 | 0 |
+| a second Linux that had started with seven processors, on processor 0 | 8 | 8 | 0 | 0 | 0 |
+| a second Linux that had started with seven processors, on another one | 2 | 2 | 0 | 0 | 0 |
 
-So the stuck interrupt came only in one of these five kinds, and not once at a first crash after a usual start.
+Both stuck interrupts that a log shows came in one of these five kinds. In none of the 44 logs of a first crash after a usual start is there one.
 
-**How often it comes.** Of the 14 crashes of that kind, 6 were without the whole repair, and 4 of those were lost. Only one of the four shows the stuck interrupt. The other three left no log. The other 8 were with the repair, and an interrupt was stuck at 1 of them. The repair ends such an interrupt and does not change how often one comes. If all four losses came from it, 4 of 6 and 1 of 8 should be the same share, and a difference as large comes by chance in about 1 of 16 cases. <!-- calculated: Fisher's exact test, one-sided, 189/3003 = 0.063 --> I found this kind of crash only afterwards, in the files. Whether something else is different too I do not know.
+**How often it comes.** Of the 14 crashes of that kind, 6 were without the whole repair, and 4 of those were lost. Only one of the four shows the stuck interrupt. The other three left no log. The two that were held are from one chain, `rented-9/cause/2`. The other 8 crashes were with the repair, and an interrupt was stuck at 1 of them.
+
+If all four losses came from it, and if the repair does not change how often one comes, 4 of 6 and 1 of 8 should be the same share. Both are assumptions. Then a difference as large, in this direction, comes by chance in about 1 of 16 cases, and in either direction in about 1 of 11. <!-- calculated: Fisher's exact test, one-sided 189/3003 = 0.063, two-sided 0.091 --> I found this kind of crash only afterwards, in the files, so this is a hint and no test. Whether something else is different too I do not know.
 
 An earlier form of this page said "4 of 4" and "1 of 15" here. That count had left out two held crashes of this kind and had seven of another kind in it.
 
@@ -47,15 +49,16 @@ An earlier form of this page said "4 of 4" and "1 of 15" here. That count had le
 
 | Silence | The trial before, both ports at once, 10 crashes | Here, one port after the other, 20 crashes |
 |---|---|---|
-| The connection on which the machine speaks by itself: middle, longest | 1,840 and 1,956 ms | 2,120 and 2,399 ms |
+| The connection on which the machine speaks by itself: middle, longest | 1,840.5 and 1,956 ms | 2,119.5 and 2,399 ms |
 | The connection that asks: middle, longest | 2,038 and 2,173 ms | 3,899 and 3,972 ms |
 | The connection of the load: longest, by round | 2,051 to 2,129 ms | 3,883 to 3,933 ms |
-| By the server's own count since the crash: how long the second Linux took for its network, middle | 108 ms | 502 ms |
-| By the same count: until the first machine went on, middle | 1,590 ms | 1,900 ms |
+| From the crash until the network was there, by the server's own count: middle | 1,560 ms | 1,869.5 ms |
+| Of that, from the start of the storage server until the network was there: middle | 108 ms | 502.5 ms |
+| From the crash until the first machine went on, by the same count: middle | 1,590.5 ms | 1,899.5 ms |
 
-- **The machines come back about 0.3 seconds later.** The last two lines of the table do not depend on who asks.
-- **The one who asks can feel it much more.** Its silences fall into two groups here: 9 crashes with 1,988 to 2,259 ms, and 11 with 3,899 to 3,972 ms. When no answer comes, its server sends the question again after about 0.29, 0.53, 1.0, 2.0 and 3.9 seconds. By the packets a try that came up to about a quarter of a second before the machine was back was still answered. An earlier one was lost, and the next one counted.
-- **At 11 of the 20 crashes the try at 2.0 seconds came too early, and 10 of them were second crashes.** At those 11 the answers had stopped with the first line of the death on the console, and at the others about 0.2 seconds after it. So the clock of the tries had begun earlier. Why it is nearly always the second crash I do not know. It may be that after a first crash the card has one queue, on processor 0, and that is the processor that dies.
+- **The machines come back about 0.3 seconds later.** The last three lines of the table do not depend on who asks.
+- **The one who asks can feel it much more.** Its silences fall into two groups here: 9 crashes with 1,988 to 2,259 ms, and 11 with 3,899 to 3,972 ms. When no answer comes, its server sends the question again after about 0.29, 0.53, 1.0, 2.0 and 3.9 seconds. The recordings are made at the server that asks. They show each try and each answer, and not which try reached the machine. A likely explanation fits all 20: a try that comes up to about a quarter of a second before the machine is back is still answered, an earlier one is lost, and the next one counts.
+- **At 11 of the 20 crashes the connection that asks was silent for more than 3 seconds, and 10 of them were second crashes.** At those 11 the answers had stopped with the first line of the death on the console, and at the others about 0.2 seconds after it. So the clock of the tries had begun earlier, and the try at 2.0 seconds probably came too early. Why it is nearly always the second crash I do not know. It may be that after a first crash the card has one queue, on processor 0, and that is the processor that dies.
 - The server and the load were the same. The builds differ in more than the ports: this one also looks at each processor and not at one. And the two trials were hours apart.
 
 ## The rounds
@@ -85,9 +88,9 @@ All times are UTC on 29 December 2026. "Processors looked at" are those that ran
 | 10 | 1 | 05:27:31 | 10 of 12 | held | 2,197 ms | 2,249 ms | 0-1,6-10 | nothing |
 | 10 | 2 | 05:29:15 | 0 of 11 | held | 3,941 ms | 2,104 ms | 0-1,6-10 | nothing |
 
-- After each crash `checks-116.sh` said that all is so: each program may run on every processor again, the look was made on each processor that ran, and nothing stayed. The kernel's log shows one port of the card through its start before the other one began.
+- After each crash `checks-116.sh` said that all is so: process 1 and each `virtax-vmm` that it found may run on every processor again, the build had made its look, and nothing stayed. That script does not compare the list of processors with anything. I did that apart from it: for all 20 crashes the list is as long as the number of processors that Linux says it had started. In the kernel's log one port of the card has its last line of the setup ("DCB is enabled") before the other one has its first ("DDP package already present").
 - `raise status` said yes again after 16.1 to 17.5 seconds, in the trial before after 16.0 to 16.2. In both the test asks for other things first, for about 6 seconds, and here for the checks as well. On other pages this number is smaller for that reason.
-- Linux' own line "Stale ISR" is in the log of round 9, crash 2, and of no other crash. No order of a drive stood still in any round.
+- Linux' own line "Stale ISR" is in the log of round 9, crash 2, and of no other crash. No kernel log here reports a timeout of a drive.
 - All three counters ran after each round, before the next one was ordered.
 - 50,273 numbers of the load were confirmed in the held rounds, and all are on the disk. At most 612.5 MiB of memory stayed away.
 - **Round 5:** during it I logged in to the crashing server by hand once, about 20 seconds before its second crash, and read three lists: ports, machines and disks. I was writing a script for something else and did not think of the round. Nothing was changed. That is by my own note, and no file here shows it. The plan says that I do not do that, and it has no rule that makes a round not held for it.

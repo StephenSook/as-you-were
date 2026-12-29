@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""At which crashes could an interrupt stay stuck in the processor's own controller? waited.py [<the folder results>]
+"""After which crashes of these folders did the next Linux write one of three messages on interrupts? waited.py [<the folder results>]
 
 It reads the published files of rented-9, rented-9-trials, rented-10 and rented-11 and nothing else. The control of rented-9 is not in it,
 because no second Linux of mine had to go on there.
 
-A second Linux often starts with one processor only, although the server has more (rented-9-trials tells when). For each crash the program
-says how many processors ran in the Linux that crashed, on which one it crashed by its console, and which old numbers the next Linux met
-before it had given any to a device. "spurious 8259A interrupt: IRQ1" is number 0x31, IRQ3 is 0x33, and "No irq handler for 0.36" is number
-36 on processor 0. "Stale ISR" is Linux' own line for a number that stayed. A comeback that was not held left no log, except the one of the
-build that looked for the cause.
+For each crash it says with how many processors the Linux had started that crashed ("Brought up 1 node, ..."; some seconds later 11 run), on
+which one it crashed by its console, whether the loop wrote down a comeback, and which of these messages the next Linux's log has:
+"spurious 8259A interrupt: IRQ<n>" (IRQ1 is number 0x31 and IRQ3 is 0x33), "No irq handler for <processor>.<number>", and "Stale ISR".
 
-It ends with an error when a chain has not as many crashes on its console as were ordered in it."""
+What it does not do: it does not look when a message came, nor from which device the number was. A comeback that the loop wrote down is not
+yet a round that was held: that takes the other counters, and word.txt has it. For rented-9/cause/2 word.txt says NOT HELD TO THE END only
+because its crashes had no number of the beacon. A comeback that was not written down left no log, except the one of the build that looked
+for the cause.
+
+It ends with an error when a chain has not as many crashes on its console as were ordered in it, or when a log is missing or not that of
+its crash."""
 import json
 import lzma
 from pathlib import Path
@@ -41,20 +45,21 @@ def crashed_on(console):
 def crashes(results, chain):
     folder = results / chain
     rows = [json.loads(line) for line in read(folder / "rounds.jsonl").splitlines()]
-    logs = [part for part in re.split(r"(?m)^== after crash \d+.*\n", read(folder / "after-kernel.txt")) if "Linux version" in part]
+    parts = re.split(r"(?m)^== after crash (\d+).*\n", read(folder / "after-kernel.txt"))[1:]
+    logs = {int(number): log for number, log in zip(parts[::2], parts[1::2]) if "Linux version" in log}
     on = crashed_on(read(folder / "console-A.txt"))
     if len(on) != ORDERED[chain] or None in on:
         sys.exit(f"{chain}: {ORDERED[chain]} crashes were ordered, and its console shows {len(on)}, on processors {on}")
-    if len(logs) != len(rows):
-        sys.exit(f"{chain}: {len(rows)} comebacks were held, and there are {len(logs)} kernel logs")
+    if [row["crash"] for row in rows] != list(range(1, len(rows) + 1)) or sorted(logs) != [row["crash"] for row in rows]:
+        sys.exit(f"{chain}: the loop wrote down the crashes {[row['crash'] for row in rows]}, and there are kernel logs of {sorted(logs)}")
     ran = "usual"
     for number, processor in enumerate(on, 1):
-        held = number <= len(rows)
-        if held and chain.split("/")[0] != "rented-10" and rows[number - 1]["processor"] != processor:
+        row = number <= len(rows)
+        if row and chain.split("/")[0] != "rented-10" and rows[number - 1]["processor"] != processor:
             sys.exit(f"{chain}: crash {number} was on processor {processor} by the console and on another one by the loop")
-        log = logs[number - 1] if held else read(folder / "console-crash-2.txt") if number == 2 else ""
+        log = logs[number] if row else read(folder / "console-crash-2.txt") if number == 2 else ""
         met = sorted({a or b for a, b in re.findall(r"spurious 8259A interrupt: (IRQ\d+)|No irq handler for (\d+\.\d+)", log)})
-        yield dict(chain=chain, number=number, on=processor, ran=ran, held=held, log=bool(log), met=met, stayed="Stale ISR" in log)
+        yield dict(chain=chain, number=number, on=processor, ran=ran, row=row, log=bool(log), met=met, stayed="Stale ISR" in log)
         many = re.search(r"Brought up 1 node, (\d+) CPU", log)
         ran = int(many[1]) if many else None
 
@@ -63,21 +68,21 @@ def main(results):
     all_ = [one for chain in ORDERED for one in crashes(results, chain)]
     for one in all_:
         if one["ran"] != "usual":
-            print(f"{one['chain']:26} crash {one['number']} on processor {one['on']} of a second Linux with {one['ran']} running: {'held' if one['held'] else 'NOT HELD'}, "
-                  + (("had waited: " + ", ".join(one["met"]) if one["met"] else "nothing had waited") + (", one stayed" if one["stayed"] else "") if one["log"] else "no log"))
+            print(f"{one['chain']:26} crash {one['number']} on processor {one['on']} of a second Linux that had started with {one['ran']}: {'came back' if one['row'] else 'NO COMEBACK'}, "
+                  + (", ".join(one["met"] + ["Stale ISR"] * one["stayed"]) or "none of the messages" if one["log"] else "no log"))
     kinds = {"the usual Linux": lambda c: c["ran"] == "usual",
-             "a second Linux with one processor, on processor 0": lambda c: c["ran"] == 1 and c["on"] == 0,
-             "a second Linux with one processor, on another one": lambda c: c["ran"] == 1 and c["on"] != 0,
-             "a second Linux with seven processors, on processor 0": lambda c: c["ran"] == 7 and c["on"] == 0,
-             "a second Linux with seven processors, on another one": lambda c: c["ran"] == 7 and c["on"] != 0}
-    print(f"\n{'The Linux that crashed, and where':54} crashes  held  with a log  IRQ1 had waited  IRQ3 too  one stayed  other numbers")
+             "one that had started with one, on processor 0": lambda c: c["ran"] == 1 and c["on"] == 0,
+             "one that had started with one, on another": lambda c: c["ran"] == 1 and c["on"] != 0,
+             "one that had started with seven, on processor 0": lambda c: c["ran"] == 7 and c["on"] == 0,
+             "one that had started with seven, on another": lambda c: c["ran"] == 7 and c["on"] != 0}
+    print(f"\n{'The Linux that crashed, and where':54} crashes  came back  with a log  IRQ1  IRQ3 too  Stale ISR  No irq handler")
     total = 0
     for kind, of in kinds.items():
         its = [c for c in all_ if of(c)]
         logs = [c for c in its if c["log"]]
         total += len(its)
-        print(f"{kind:54} {len(its):7} {sum(c['held'] for c in its):5} {len(logs):11} {sum('IRQ1' in c['met'] for c in logs):16} {sum({'IRQ1', 'IRQ3'} <= set(c['met']) for c in logs):9} "
-              f"{sum(c['stayed'] for c in logs):11} {sum(any(not m.startswith('IRQ') for m in c['met']) for c in logs):14}")
+        print(f"{kind:54} {len(its):7} {sum(c['row'] for c in its):10} {len(logs):11} {sum('IRQ1' in c['met'] for c in logs):5} {sum({'IRQ1', 'IRQ3'} <= set(c['met']) for c in logs):9} "
+              f"{sum(c['stayed'] for c in logs):10} {sum(any(not m.startswith('IRQ') for m in c['met']) for c in logs):14}")
     if total != len(all_) or total != sum(ORDERED.values()):
         sys.exit(f"{total} crashes are in the table, and {sum(ORDERED.values())} were ordered")
     print(f"{'all':54} {total:7}")
