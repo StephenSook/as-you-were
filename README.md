@@ -44,11 +44,19 @@ The picture is of [a build before those two](docs/EARLIER-BUILDS.md).
 - **Point:** virtax's word for a snapshot of a machine.
 - **Held:** the machine went on with its memory and its open connections. My counting programs decide it.
 
-[The hard parts](docs/DESIGN.md#the-hard-parts) | [Nine faults I found in virtax](#faults-i-found-in-virtax) | [Try it](#try-it) | [What to read next](docs/README.md)
+| Question | Where the answer is |
+| --- | --- |
+| Does it work? | [The trial of this build](results/rented-11/README.md) |
+| What was crashed, and what was lost? | [Every plan and its outcome](docs/EARLIER-BUILDS.md) |
+| What does it not do? | [Limits](#limits), and [all of them](docs/LIMITS.md) |
+| How do I run it? | [Try it](#try-it), or [install it](docs/INSTALL.md) |
+| Where is the code? | [Step by step](docs/DESIGN.md#how-a-comeback-goes), and [what I changed in virtax](docs/HOOKS.md#what-i-changed-in-it) |
+| What was hard? | [The hard parts](docs/DESIGN.md#the-hard-parts) |
+| What else is there? | [What to read next](docs/README.md) |
 
 ## Limits
 
-- **The second Linux itself can fail, on a real server.** With the earlier build [2 of 3 tries](results/rented-9/README.md) under load lost the second crash, both times when it came on the processor on which Linux had started. This build has a fix for one cause that I showed: [an interrupt that the dead Linux left unfinished](results/left-interrupt/README.md). With it planted, 15 of 15 crashes of virtual servers were held. On the real one it came up once, in [the trial](results/rented-11/README.md), and was ended. Whether it cost the lost row [I do not know](results/rented-11/README.md#the-crash-with-the-stuck-interrupt). And in 2 of 82 comebacks of earlier builds that started both ports of an Intel E800 card at once, [the card's driver](docs/LIMITS.md#a-fault-in-the-driver-ice) ended it. This build starts them in turn. In its 20 crashes that fatal fault did not appear, and that proves nothing. So restart a server soon after a crash. <!-- not a result: a count over several pages, to be counted again on the day of publishing -->
+- **The second Linux itself can fail, on a real server.** Two of four runs of the earlier build on that server lost the machines [at the second crash](results/rented-9/README.md). This build has a fix for one cause that I showed: [an interrupt that the dead Linux left unfinished](results/left-interrupt/README.md). With it planted, 15 of 15 crashes of virtual servers were held. On the real one the fix was needed once in the ten rounds of [the trial](results/rented-11/README.md), and the machines went on. Whether it cost the lost row [I do not know](https://github.com/StephenSook/as-you-were/blob/2017ba7cfe1ccc79e3d52182eaa6446ec516fcb6/results/rented-11/README.md#the-crash-with-the-stuck-interrupt). And in 2 of 82 comebacks of earlier builds that started both ports of an Intel E800 card at once, [the card's driver](docs/LIMITS.md#a-fault-in-the-driver-ice) ended it. This build starts them in turn. In its 20 crashes that fatal fault did not appear, and that proves nothing. So restart a server soon after a crash. <!-- not a result: a count over several pages, to be counted again on the day of publishing -->
 - **To get a clean server again without losing the machines:** `vx machine hibernate`, restart the server as usual, `vx machine wake`. On virtual servers that kept the machine's memory in [4 of 4 rounds](results/hibernate-restart-wake/README.md), and the next crash was held. Callers may have to connect again. Not tried on a real server. <!-- not a result: uncounted rounds, their files are in that folder -->
 - **A machine's own pages are not checked.** They have no checksum. If the dying kernel wrote into them, the machine goes on with that.
 - **I ordered every crash that the machines had to live through.** On real servers with `echo c > /proc/sysrq-trigger`, the cleanest kind, but for [25 that died in five other ways](results/rented-10/README.md), with the earlier build. <!-- not a result: how the crashes were made -->

@@ -4,7 +4,7 @@
 8	README.md	| 1,082 of 1,083 | [**Lost** after 12 h 41 min](x)	the build is the earlier one now, and the table has other columns
 9	README.md	**100 of 100 on another rented server.**	this build has its own paragraph instead of a row
 10	README.md	| virtax v0.1.19 alone | That rented server, once, three times | - | [**Lost** in 3 of 3](x)	the control beside the last two builds took its place
-43	README.md	[The hard parts](x) | [Nine faults I found in virtax](x) | [Try it](x) | [What to read next](x)	the page is short now and needs fewer ways
+43	README.md	| What was hard? | [The hard parts](x) |	the ways are a table of questions now
 45	README.md	- **The second Linux itself can fail, on a real server.**	the limits stand once on the page, and the build handed in is another one
 49	docs/README.md	| a minute | The lines at the top of [the front page](x), and [its limits](x) |	the table stands on another page now
 50	docs/README.md	| five minutes | [How it works](x), with its drawing, and [the hard parts](x) |	the table stands on another page now

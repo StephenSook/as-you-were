@@ -211,7 +211,7 @@ For virtax alone, run `./try plain` instead. It asks for 5 GB of memory and 8 GB
 
 `./try forget` removes the servers and lists [what stays](NUMBERS.md#what-try-forget-leaves).
 
-In a fork, enable **Actions**, choose **try**, then **Run workflow**. I haven't tested that route.
+In a fork, enable **Actions**, choose **try**, then **Run workflow**. It uses no secrets. I ran it this way on this repository ([run 52361907869](https://github.com/StephenSook/as-you-were/actions/runs/52361907869)), not from a fork.
 
 ## Count the crashes again
 
