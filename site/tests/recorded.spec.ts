@@ -1,7 +1,7 @@
 // The page as it goes out, built from the recorded rounds of this repository.
 import type { Page } from '@playwright/test'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import type { Session, Tally, Watched } from '../src/data/run.ts'
 import { buildIn, releaseIn } from '../src/data/release.ts'
@@ -557,8 +557,14 @@ test('every link to a file leads to lines that git holds, and they hold what the
   await expect(page.locator('figure:has([data-control="one"]) caption')).toContainText('The file has its times in ns. Here they are in ms from the first question on.')
   console.log(`links read from git: ${checked}, files: ${files.size}, times worked out from ns: ${derived}`)
   const talk = run('session') as unknown as Session
-  // The files that the page of limits leads to, in its order.
-  const limits = [...readFileSync(join(site, '..', 'docs', 'LIMITS.md'), 'utf8').matchAll(/\]\((?!https:)([^\s)#]+)(?:#[^\s)]*)?\)/g)].map(([, to]) => posix.join('docs', to!))
+  // The files that the page of limits leads to, in its order: those of this commit, itself for a link to one of its parts, and those that
+  // it names in another commit of this repository. A folder has another kind of link.
+  const limits = [...readFileSync(join(site, '..', 'docs', 'LIMITS.md'), 'utf8').matchAll(/\]\(([^\s)#]*)(?:#[^\s)]*)?\)/g)].flatMap(([, to]) => {
+    const pinned = /^https:\/\/github\.com\/StephenSook\/as-you-were\/blob\/[0-9a-f]{40}\/(.+)$/.exec(to!)?.[1]
+    if (pinned || to!.startsWith('https:')) return pinned ? [pinned] : []
+    const own = to ? posix.join('docs', to) : 'docs/LIMITS.md'
+    return statSync(join(site, '..', own)).isFile() ? [own] : []
+  })
   // Between them the one on the writes that virtax alone kept.
   expect(whole).toEqual([...[talk, talk.plain].map(({ folder, file }) => `${folder}/${file}`), 'results/rented-controls-2/README.md', ...limits])
   const rounds = JSON.parse(readFileSync(join(site, 'rounds.json'), 'utf8')) as object

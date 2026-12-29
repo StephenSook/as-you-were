@@ -746,6 +746,7 @@
   .evidence .counts tbody .build {
     padding: var(--s-8) var(--s-12);
     border: 0;
+    white-space: normal;
   }
 
   .evidence .counts tbody :is(th, td) {
