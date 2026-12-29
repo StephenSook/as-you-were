@@ -92,6 +92,23 @@ class States(Live):
             path.write_text(path.read_text().replace("connections_total", "x"), encoding="utf-8")
             self.assertEqual(self.build(AT[3])["rounds"][-1], news.bare(result, n, SLOTS[n - 1]))
 
+    def test_a_round_that_broke_off_before_its_moment_is_told_from_then_on_and_its_stop_at_once(self):
+        self.round(1, "NOT BEGUN")
+        now.unsafe(self.live, "protected")
+        its = self.build(AT[0] - 5 * MINUTE)
+        self.assertEqual((its["rounds"], its["state"], its["stopped"]), ([], "ended", f"{now.FAILED}: {now.SAFETY['protected']}"))
+        self.assertEqual([one["result"] for one in self.build(AT[0])["rounds"]], ["NOT BEGUN"])
+
+    def test_a_round_without_an_entry_that_can_be_read_ends_all(self):
+        self.round(1)
+        (self.live / "rounds/round-1/entry.json").write_text("{", encoding="utf-8")
+        self.sign(AT[1])
+        self.assertEqual(self.build(AT[1])["stopped"], f"{now.FAILED}: {now.SAFETY['broke']}")
+        for path in (self.live / "rounds/round-1/entry.json", self.live / "safety.txt"):
+            path.unlink()
+        self.assertIsNone(self.build(AT[0] + now.OVER - 1)["stopped"])
+        self.assertEqual(self.build(AT[0] + now.OVER)["stopped"], f"{now.FAILED}: {now.SAFETY['broke']}")
+
     def test_an_entry_for_another_slot_is_not_taken_as_it_is(self):
         self.round(1)
         path = self.live / "rounds/round-1/entry.json"
@@ -203,10 +220,6 @@ class Program(Live):
 
     def test_build_writes_a_file_that_check_takes(self):
         self.words("HELD")
-        with unittest.mock.patch("now.time.time", lambda: AT[0] - HOUR):  # A round before its time: this clock or that folder is wrong.
-            with self.assertRaises(news.Refused):
-                self.run_it("build")
-        self.assertFalse((self.live / "now.json").exists())
         with unittest.mock.patch("now.time.time", lambda: AT[1]):
             self.assertEqual(self.run_it("build")[0], 0)
         its = json.loads((self.live / "now.json").read_text(encoding="utf-8"))

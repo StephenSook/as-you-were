@@ -7,8 +7,11 @@ import io
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
+import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -139,14 +142,178 @@ class One(Played):
         self.assertNotIn("before", (self.live / "rounds/round-1/console-A.txt").read_text())
         self.assertEqual(self.entry()["console"], made.SHOWN)
 
-    def test_a_fault_of_the_hardware_or_an_open_port_ends_all(self):
-        for n, (more, name) in enumerate(((dict(rc=3), "hardware"), (dict(rc=2, said="NOT BEGUN in round 1: THE PORT prt_1 IS STILL OPEN TO OTHERS, release it by hand"), "port")), 1):
-            made.says(self.programs, **more)
-            self.at = AT[n - 1] - slot.LEAD
-            self.sign()
-            self.play(n)
-            self.assertEqual((self.live / "safety.txt").read_text().strip(), name)
-            (self.live / "safety.txt").unlink()
+
+OPEN = "NOT BEGUN in round 1: THE PORT prt_1 IS STILL OPEN TO OTHERS, release it by hand\n0 of 1 rounds, stopped"
+
+
+class After(Played):
+    """Whether another crash may ever come. It is asked as soon as the round's program has ended, and every doubt says no."""
+
+    def stopped(self, name):
+        """The reason is written down, now.json says it, and the next slot is not played."""
+        self.assertEqual((self.live / "safety.txt").read_text(encoding="utf-8").strip(), name)
+        its = now.build(self.live, PLAN, self.at)
+        now.check(its)
+        self.assertEqual((its["state"], its["stopped"]), ("ended", f"{now.FAILED}: {now.SAFETY[name]}"))
+        before = len(self.rounds())
+        self.at = AT[1] - slot.LEAD
+        self.sign()
+        with self.assertRaises(slot.Stopped):
+            self.play(2)
+        self.assertEqual(len(self.rounds()), before)
+
+    def anew(self):
+        shutil.rmtree(self.live / "rounds")
+        (self.live / "safety.txt").unlink()
+        self.at = AT[0] - slot.LEAD
+        self.sign()
+
+    def test_a_held_round_and_a_lost_one_stop_nothing_by_themselves(self):
+        self.play()
+        made.says(self.programs, rc=1, said="LOST in round 1: x\n0 of 1 rounds, stopped", third="LOST panic 1")
+        self.at = AT[1] - slot.LEAD
+        self.sign()
+        self.play(2)
+        self.assertFalse((self.live / "safety.txt").exists())
+
+    def test_a_fault_of_the_hardware(self):
+        made.says(self.programs, rc=3, said="INVALID: a server died of the computer under it")
+        self.play()
+        self.stopped("hardware")
+
+    def test_an_open_port(self):
+        made.says(self.programs, rc=2, said=OPEN)
+        self.play()
+        self.stopped("port")
+
+    def test_a_fault_of_the_hardware_is_seen_when_the_counting_breaks(self):
+        made.says(self.programs, rc=3, said="INVALID: a server died of the computer under it")
+        with mock.patch.object(slot, "counted", side_effect=OSError):
+            self.play()
+        self.stopped("hardware")
+
+    def test_an_open_port_is_seen_when_the_counting_breaks(self):
+        made.says(self.programs, rc=2, said=OPEN)
+        with mock.patch.object(slot, "counted", side_effect=OSError):
+            self.play()
+        self.stopped("port")
+
+    def test_an_open_port_is_seen_when_the_entry_cannot_be_written(self):
+        made.says(self.programs, rc=2, said=OPEN)
+        with mock.patch.object(slot, "finish", side_effect=OSError), self.assertRaises(OSError):
+            self.play()
+        self.stopped("port")
+
+    def test_anything_unexpected_after_the_round_began(self):
+        for name in ("counted", "loop"):
+            with self.subTest(name):
+                with mock.patch.object(slot, name, side_effect=OSError):
+                    self.play()
+                self.assertEqual(self.entry()["result"], "NOT HELD")
+                self.stopped("broke")
+                self.anew()
+
+    def test_an_entry_that_cannot_be_written(self):
+        with mock.patch.object(slot, "finish", side_effect=OSError), self.assertRaises(OSError):
+            self.play()
+        self.stopped("broke")
+
+    def test_a_round_that_was_broken_off_from_outside(self):
+        with mock.patch.object(slot, "counted", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.play()
+        self.stopped("broke")
+
+    def test_a_program_that_takes_too_long(self):
+        made.says(self.programs, breaks="hangs")
+        with mock.patch.object(slot, "LONGEST", 3), mock.patch.object(slot, "GRACE", 20, create=True):
+            self.assertEqual(self.play(), 1)
+        self.stopped("port")
+
+    def test_a_program_that_a_signal_ended(self):
+        for code in (-9, -15, -11, 124):
+            with self.subTest(code):
+                with mock.patch.object(slot, "loop", lambda *words: (slot_loop(*words), code)[1]):
+                    self.play()
+                self.stopped("port")
+                self.anew()
+
+    def test_a_port_of_which_nothing_is_known(self):
+        made.says(self.programs, breaks="port")
+        self.play()
+        self.stopped("port")
+
+    def test_a_program_that_ends_without_its_last_line(self):
+        for breaks in ("before", "after"):
+            with self.subTest(breaks):
+                made.says(self.programs, breaks=breaks)
+                self.play()
+                self.stopped("broke")
+                self.anew()
+
+    def test_a_code_that_the_program_does_not_have(self):
+        made.says(self.programs, rc=7)
+        self.play()
+        self.stopped("broke")
+
+    def test_a_round_that_was_begun_and_has_no_entry(self):
+        (self.live / "rounds").mkdir()
+        (self.live / "rounds/round-1.begun").touch()
+        self.at = AT[1] - slot.LEAD
+        self.sign()
+        with self.assertRaises(slot.Stopped):
+            self.play(2)
+        self.stopped("broke")
+
+
+@unittest.skipUnless(os.name == "posix", "on Windows a program cannot be asked to end")
+class ToldToEnd(Played):
+    """A program that takes too long is asked first, and has time to put away what it made. This runs on Linux, as the server that asks does."""
+
+    def gone(self):
+        """Whether the program that it had started has ended too."""
+        child = int((self.programs / "child.txt").read_text())
+        for _ in range(50):
+            try:
+                if Path(f"/proc/{child}/stat").read_text().rsplit(")", 1)[1].split()[0] == "Z":
+                    return True
+            except OSError:
+                return True
+            time.sleep(0.1)
+        return False
+
+    def test_it_puts_away_what_it_made(self):
+        made.says(self.programs, breaks="hangs")
+        with mock.patch.object(slot, "LONGEST", 3), mock.patch.object(slot, "GRACE", 20, create=True):
+            self.play()
+        self.assertTrue((self.live / "rounds/round-1/put-away.txt").exists())
+        self.assertIn("told to end", (self.live / "rounds/round-1/said.txt").read_text())
+        self.assertTrue(self.gone())
+
+    def test_when_slot_py_itself_is_told_to_end_the_round_ends_and_no_other_one_comes(self):
+        self.addCleanup(signal.signal, signal.SIGTERM, signal.getsignal(signal.SIGTERM))
+        made.says(self.programs, breaks="hangs")
+
+        def later():
+            while not (self.programs / "child.txt").exists():
+                time.sleep(0.1)
+            os.kill(os.getpid(), signal.SIGTERM)
+        threading.Thread(target=later, daemon=True).start()
+        with self.assertRaises(SystemExit):
+            slot.main(["play", SLOTS[0]])
+        self.assertTrue((self.live / "rounds/round-1/put-away.txt").exists())
+        self.assertTrue(self.gone())
+        self.assertTrue((self.live / "safety.txt").exists())
+        self.at = AT[1] - slot.LEAD
+        self.sign()
+        self.assertEqual(slot.main(["play", SLOTS[1]]), 6)
+
+    def test_one_that_does_not_listen_is_ended_after_that_time(self):
+        made.says(self.programs, breaks="deaf")
+        with mock.patch.object(slot, "LONGEST", 3), mock.patch.object(slot, "GRACE", 1, create=True):
+            self.play()
+        self.assertFalse((self.live / "rounds/round-1/put-away.txt").exists())
+        self.assertEqual((self.live / "safety.txt").read_text().strip(), "port")
+        self.assertTrue(self.gone())
 
 
 class Before(Played):
@@ -359,6 +526,18 @@ class Frozen(unittest.TestCase):
             self.assertEqual(rows[name], hashlib.sha256((HERE.parents[1] / name).read_bytes()).hexdigest(), name)
 
 
+class Bounds(unittest.TestCase):
+    def test_a_round_is_over_before_it_is_given_up_and_before_the_next_one_is_made_ready(self):
+        # From the slot on, when each step takes all of its time: the usual start, the server's yes, the beacon, two questions, the look at the console, the round, its end, and the counters.
+        # Each program but the round has 10 seconds for its end.
+        latest = -slot.LATEST + (slot.START + 10) + (slot.YES_IN + 75) + 80 + 140 + 10 + slot.LONGEST + slot.GRACE + 4 * (slot.COUNTS + 10)
+        self.assertLess(latest, now.OVER)
+        self.assertLessEqual(now.OVER, AT[1] - AT[0] - slot.LEAD)
+
+    def test_the_last_order_comes_before_the_end_of_the_page(self):
+        self.assertLess(AT[-1] + slot.LATE, plan.seconds(PLAN["ends_utc"]))
+
+
 class Moment(Played):
     """one.py, which stands between round.py and the slot."""
 
@@ -368,7 +547,6 @@ class Moment(Played):
         return self.rounds()[-1]
 
     def test_the_crash_waits_for_its_moment_and_never_comes_before_five_seconds(self):
-        import time
         its = self.ask(int(time.time()) + 100)
         self.assertTrue(90 < its["due_s"] <= 101, its)
         self.assertEqual((its["processor"], its["orders"]), (7, str(self.live / "orders.txt")))

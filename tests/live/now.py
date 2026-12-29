@@ -14,6 +14,7 @@ $LIVE is a folder on the server that asks. slot.py keeps in it:
 
 A stop holds for good. It comes after two lost rounds in a row, after three in all, or after a safety check that failed. Only a held round ends
 a row of losses: one that is NOT HELD or did not begin is no loss, and no proof of the opposite either.
+Every doubt stops too: a round that was begun and has no entry when it has to be over, or one that cannot be read, is a safety check that failed.
 $PRIVATE names the file with the private words, as for tests/metal/clean.py. Without it nothing is built and nothing is checked."""
 import json
 import os
@@ -31,7 +32,8 @@ SIGNS, AHEAD = 120, 60  # s. The clocks of the two computers may differ by so mu
 OVER = 6000  # s after a slot. A round that has no entry by then gets none any more: its program has ended long before.
 ROW, ALL = "two rounds in a row were lost", "three rounds were lost"
 SAFETY = dict(programs="a program is not the one that the plan names", protected="the server does not say that it is protected",
-              hardware="the server's hardware reported a fault", port="a port of a machine was open to others")
+              hardware="the server's hardware reported a fault", port="a port of a machine was open to others, or may have been",
+              broke="one of my programs broke off in a round")
 FAILED = "a safety check failed"
 WHYS = (ROW, ALL, FAILED, *(f"{FAILED}: {text}" for text in SAFETY.values()))
 
@@ -76,6 +78,7 @@ def judged(folder, number, slot):
             return one
     except (OSError, ValueError):
         pass
+    unsafe(folder.parents[1], "broke")
     try:
         word = news.word(folder)
     except news.Refused:
@@ -84,7 +87,8 @@ def judged(folder, number, slot):
 
 
 def rounds(live, its_plan, at):
-    """Each round that was begun and is over, in the order of the plan. One that is played right now is left out."""
+    """Each round that was begun and is over, in the order of the plan. One that is played right now is left out. A round whose program left no
+    entry behind, or none that can be read, stops all that come after it, so this comes before `stopped`."""
     every = []
     for number, slot in enumerate(its_plan["slots"], 1):
         folder = live / f"rounds/round-{number}"
@@ -96,6 +100,7 @@ def rounds(live, its_plan, at):
 def build(live, its_plan, at):
     every = rounds(live, its_plan, at)
     why = stopped(every, live)
+    every = [one for one in every if plan.seconds(one["slot_utc"]) <= at]  # One that broke off before its moment is told from that moment on. A stop is told at once.
     over = why or at >= plan.seconds(its_plan["ends_utc"]) or every and every[-1]["slot_utc"] == its_plan["slots"][-1]
     return dict(schema=1, at_utc=plan.utc(at), state="ended" if over else "live" if signs(live, at) else "paused", stopped=why,
                 lost=sum(one["result"] == "LOST" for one in every), rounds=every)

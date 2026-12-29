@@ -65,14 +65,20 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 now = time.monotonic_ns
 ORDERS, MOST = HERE / "orders-13.txt", dict(row=0)
-class Real:
+class Loss(Exception):
     pass
+class Real:
+    folder = None
+    def port(self, machine):
+        if json.loads((HERE / "says.json").read_text())["breaks"] == "port":
+            raise RuntimeError("vx on a server: no answer")
+        return "192.0.2.2", 1
 '''
 TRIAL = '''import os
 import real
 ORDER = [int(one) for one in os.environ["ORDER"].split(",")]
 '''
-ROUND = '''import json, os, shutil, sys, time
+ROUND = '''import json, os, shutil, signal, subprocess, sys, time
 from pathlib import Path
 import trial
 from trial import real
@@ -86,12 +92,26 @@ def main():
     due, processor = real.Real.moment(real.Real(), 1, since)
     with (real.HERE / "played.jsonl").open("a") as file:
         file.write(json.dumps(dict(words=sys.argv[1:], due_s=(due - since) / 1e9, processor=processor, most=real.MOST["row"], orders=str(real.ORDERS), its=IS)) + "\\n")
-    print(says["said"], flush=True)
     if says["breaks"] == "before":
         raise SystemExit("no folder was made")
     shutil.copytree(real.HERE / "made", sys.argv[2])
-    if says["breaks"] == "hangs":
-        time.sleep(60)
+    one = real.Real()
+    one.folder = Path(sys.argv[2])
+    try:
+        one.port("mch_1")
+        if says["breaks"] == "deaf":
+            signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        if says["breaks"] in ("hangs", "deaf"):
+            if os.name == "posix":  # On Windows it would not be ended with this one.
+                (real.HERE / "child.txt").write_text(str(subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"]).pid))
+            time.sleep(60)
+        if says["breaks"] == "after":
+            raise SystemExit("it broke off")
+    except (real.Loss, RuntimeError) as error:
+        (one.folder / "put-away.txt").write_text("what it made is put away\\n")
+        print(f"LOST in round 1: {error}\\n0 of 1 rounds, stopped", flush=True)
+        return 1
+    print(says["said"], flush=True)
     return says["rc"]
 '''
 SMALL = {"real.py": REAL, "trial.py": TRIAL, "round.py": ROUND,
