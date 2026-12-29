@@ -1,0 +1,12 @@
+off
+now 2026-12-29T05:40:05Z, this Linux began 2026-12-29 05:38:04 UTC
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 1 now
+Linux 7.0.0-56-generic started 2026-12-29T05:38:04Z, in the usual way
+since then it was 19.9 s without a second Linux
+whole looks of raise-watch since then: 1, the last one because it was the first time since the start
+comebacks written down: 45; the last crash 2026-12-29T05:29:16Z: it went on in a second Linux with 2 of 2 machines. It died of: Kernel panic - not syncing: sysrq triggered crash
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+ID                        NAME      KIND  PHASE    CPUS  MEMORY   WORKER
+mch_344d7b6dbce9a95f8f7d  film-dry  oci   running  1     512 MiB  worker-0
