@@ -188,6 +188,43 @@ def test_the_build_that_i_hand_in_held_23_of_25_crashes_in_five_other_ways():
     assert "[23 of 25](../results/rented-12/README.md)" in limits and "23 of 25 crashes in five other ways" in tests
 
 
+def test_the_card_was_started_both_ports_at_once_82_times():
+    """Each second Linux of these builds started both ports of the card at once (async_probe in raise/net/image.sh). Its first program names
+    itself on the console. Three starts have no such line there: one came up without a network and shows the two ports, and the practice of
+    the cluster is known by its summary. A second Linux that stopped before any driver is in no number."""
+    first = re.compile(r"^.*raise-first: all \d+ processors of the dead Linux stopped", re.M)
+    faults, starts = [], {}
+    for folder in ("rented-5", "rented-6", "rented-7", "rented-8", "rented-9", "rented-9-trials", "rented-10", "rented-cluster"):
+        consoles = [path for path in (RESULTS / folder).rglob("*console*.txt") if path.name != "console-crash-2.txt"]
+        texts = {path: path.read_text(encoding="utf-8", errors="replace") for path in consoles}
+        starts[folder] = sum(len(first.findall(text)) for text in texts.values())
+        faults += [path.relative_to(RESULTS).as_posix() for path, text in texts.items() if "ice_flow_rem_entry" in text]
+    dead = (RESULTS / "rented-9-trials/word-only/console-A.txt").read_text(encoding="utf-8", errors="replace").split("Kernel panic - not syncing")[2]
+    assert not first.search(dead) and all(f"ice 0000:01:00.{port}" in dead.split("Restarting system")[0] for port in (0, 1))
+    starts["rented-9-trials"] += 1
+    practice = (RESULTS / "rented-cluster-practices/summary.txt").read_text(encoding="utf-8").split("run practice-2,")[1]
+    starts["rented-cluster-practices"] = len(re.findall(r"^server \d: crashed after .* came back by second_linux$", practice, re.M))
+    assert starts == {"rented-5": 10, "rented-6": 2, "rented-7": 7, "rented-8": 9, "rented-9": 10, "rented-9-trials": 15, "rented-10": 25,
+                      "rented-cluster": 2, "rented-cluster-practices": 2} and sum(starts.values()) == 82
+    assert faults == ["rented-9-trials/round-6/console-A.txt", "rented-cluster/real-1-server-3-console.txt"]
+    limits, front = ((ROOT / name).read_text(encoding="utf-8") for name in ("docs/LIMITS.md", "README.md"))
+    assert "in 2 of 82 comebacks of earlier builds" in front and "2 of 82 such comebacks" in limits
+    told = limits.split("The 82 are ")[1].split(". The builds")[0]
+    assert [int(number) for number in re.findall(r"(\d+) in ", told)] == list(starts.values())
+
+
+def test_the_loaded_machine_wrote_as_much_as_the_front_page_says():
+    """25 MiB a second is a setting of loads.py. What was written is the machine's own count, once a second, without the waits at a crash."""
+    rates = []
+    for path in [RESULTS / "rented-9/row/load/rows.jsonl", *(path for name in ("rented-10", "rented-11", "rented-12") for path in (RESULTS / name).glob("*/load/rows.jsonl"))]:
+        rows = [json.loads(line) for line in lines(path)]
+        steps = [(after["mib"] - before["mib"], after["at"] - before["at"]) for before, after in zip(rows, rows[1:]) if after["at"] - before["at"] < 1.5]
+        rates.append(sum(mib for mib, _ in steps) / sum(seconds for _, seconds in steps))
+    assert len(rates) == 61
+    front = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert f"was set to write 25 MiB a second to its disk. By its own count it wrote {min(rates):.1f} to {max(rates):.1f} between the silences." in front
+
+
 @pytest.mark.parametrize("part", ("row", "cause/1"))
 def test_the_same_build_lost_two_second_crashes_of_that_server(part):
     """The page of the lost row tells of both. The second counter has to call each lost, and the console has the panic of the next Linux."""

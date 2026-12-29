@@ -26,6 +26,8 @@
 196	docs/MORE-TESTS.md	with both servers on one computer, the machine was silent for 3.057 s at the longest.	the place that it pointed to is on another page now
 225	docs/EARLIER-BUILDS.md	[Which rounds the picture includes](x)	the film shows other scenes, and its line comes with its link
 260	docs/MORE-TESTS.md	I published the [plan](x) before the first panic of [the comparison on the real server](x), and show all eight runs:	the place that it pointed to is on another page now
+272	docs/NUMBERS.md	took **1.06 times as long** as with virtax alone. I timed only that kind of exit.	it says against what now
+275	docs/NUMBERS.md	a synced write took 1.716 times as long as with virtax alone for a machine that is not kept	it says against what now
 277	README.md	[All costs](x)	the page of the numbers would have led to itself
 286	README.md	On virtual servers with one small machine each, [4 of 5 rounds](x) were held	the first round counts too, in which my own program stopped
 297	docs/LIMITS.md	Seven releases came after v0.1.19, and the newest is [v0.1.26](x) of 29 December.	virtax had one more release since

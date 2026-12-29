@@ -132,9 +132,9 @@ S9 goes on from S3. S23 and S24 are two parts of it. The whole would be a server
 | P5 | Confirmed disk writes are there after the crash, for a file system on kept memory, 15 of 15. Not with virtax's storage server. | - | - | - | raw files not published | EARLIER |
 | S1 | A real virtax monitor goes on from kept memory in a second kernel. Virtual servers, 34 of 34 rounds. No worker, cluster, memory module or public port in it. | - | - | - | raw files not published | EARLIER |
 
-### Not in this release
+### Steps with throwaway programs, and what this build does not have
 
-P3 and P4 ran with an earlier build of ours, which grew back in another way. They say nothing of what this one does after a comeback ([`results/again`](results/again/README.md)). A second server that takes over the machines of a dead one out of its memory is not in it either: P6 to P9 and P11 are parts of that.
+P3 and P4 ran with an earlier build of ours, which grew back in another way, and say nothing of what this one does. On a real server S41, S42 and S46 have their place now. A second server that takes over the machines of a dead one out of its memory is in no build here: P6 to P9 and P11 are parts of that.
 
 | id | sentence <img width="560" height="1" alt=""> | file | marker | test | result file | state |
 |----|----------|------|--------|------|-------------|-------|
