@@ -67,10 +67,10 @@ if [ -n "${SMALL:-}" ]; then
     [ ! -e "$card/driver/module" ] || [ -e "${card%/device}/phydev" ] || basename "$(readlink -f "$card/driver/module")"
   done | sort -u' > "$out/cards.txt"
   while read -r driver; do
-    grep -qE "^$driver\.ko( .*)? async_probe$" "$out/modules.txt" || { echo "FAIL the kernel looks for the card of $driver inside its loading"; exit 1; }
+    grep -qE "^$driver\.ko( |$)" "$out/modules.txt" || { echo "FAIL the driver $driver of a card is not loaded"; exit 1; }
   done < "$out/cards.txt"
-  # Any other module after such a driver would wait until its card is found.
-  if sed '0,/ async_probe$/d' "$out/modules.txt" | grep -v ' async_probe$'; then echo 'FAIL these modules wait for a card'; exit 1; fi
+  # With this word the kernel would set up two ports of one card at the same time (raise/net/image.sh).
+  if grep -w async_probe "$out/modules.txt"; then echo 'FAIL the kernel looks for these cards beside each other'; exit 1; fi
   say "drivers of cards that are modules: $(paste -sd' ' "$out/cards.txt")"
 fi
 on "rm -f /root/leave-out.* /root/late-card; ${left_out:+touch /root/leave-out.$left_out;} python3 -I /root/objects.py take > /root/objects.before && raise-net take /root/known.json" > "$out/take.json"
