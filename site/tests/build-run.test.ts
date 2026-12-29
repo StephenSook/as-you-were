@@ -695,6 +695,7 @@ const elsewhere: Record<string, string> = {
   'rented-1-went-on-metal-35828c8b-35828c8b': 'an earlier build on the same server, and the page has the rounds of the two after it',
   'rented-traps-1-went-on': 'eight machines at once, and the page shows one',
   'rented-traps-2-went-on': 'eight machines at once, and the page shows one',
+  'rented-4-old-went-on': 'the connection of another machine in ten of the 100 rounds, and the page shows the one that is judged',
   'rented-commit-1-went-on': 'one crash for one COMMIT, and no series',
   'three-disks-went-on': 'a machine with three disks, and no round of it is on the page',
   'away-ours-59704e324-went-on': 'the machine was moved after the crash',

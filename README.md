@@ -18,7 +18,7 @@ virtax can ["Move a running VM to another server; its IP addresses and open conn
 [The website](https://stephensook.github.io/as-you-were/) replays one such crash at real speed, from its recording.
 
 **100 of 100 on the rented server.** With the 100-round build its Linux then panicked [100 more times](results/rented-4/README.md), under four loads: idle, network traffic, disk writes, and six more machines. I ordered each panic, on a freshly restarted server with new, small machines. In each round two counting programs of mine followed one machine. It went on every time, as both say, and all 75,860 writes that it had confirmed when the panic showed on the server's console were still on its disk. <!-- fact: rented-4-went-on-after-100, rented-4-confirmed-before-on-disk-metal-de53afe1-de53afe1 --> My [third count](results/rented-4/README.md#a-third-count-and-seven-rounds-that-it-does-not-decide) of the same rounds says so of 93 and leaves 7 undecided: there the last answer from before the crash came late, so it cannot compare the machine's clock with the caller's. <!-- not a result: second-count.txt, a count beside those two programs -->
-The caller heard nothing for 1,842 to 3,535 ms. The main crash results come from plans that were public before their runs: [this one](results/rented-4/before.md) [at 21:06 UTC](results/rented-4/README.md#what-was-done) on 26 December 2026, and the first of these crashes came at 21:27. <!-- fact: rented-4-went-on-after-100, rented-4-silent-after-100 -->
+The caller heard nothing for 1,842 to 3,535 ms. The main crash results come from plans that were public before their runs: [this one](results/rented-4/before.md) [at 21:06 UTC](results/rented-4/README.md#what-was-done) on 26 December 2026, and the first of these crashes came at 21:27. <!-- fact: rented-4-silent-after-100 -->
 
 Check the first of these crashes in four clicks: [the panic](https://github.com/StephenSook/as-you-were/blob/f3acbd55de671508f9f10b955ab347f07441e259/results/rented-4/h-001/console.txt#L4), [the machine's last answer before the silence](https://github.com/StephenSook/as-you-were/blob/f3acbd55de671508f9f10b955ab347f07441e259/results/rented-4/open/h-001/guest.jsonl#L318), [its next one 1,900 ms later, with the same `boot`](https://github.com/StephenSook/as-you-were/blob/f3acbd55de671508f9f10b955ab347f07441e259/results/rented-4/open/h-001/guest.jsonl#L319) and [the verdict](https://github.com/StephenSook/as-you-were/blob/f3acbd55de671508f9f10b955ab347f07441e259/results/rented-4/again.txt#L4). <!-- fact: rented-4-silence-h-001 -->
 
@@ -64,7 +64,7 @@ The controls ran beside this build, and none beside the 100-round build. [Three 
 
 With virtax v0.1.24 alone a machine was lost as well, in [4 of 4 judged rounds](results/github-plain-0.1.24/README.md) on virtual servers, <!-- fact: plain-0.1.24-lost --> and with v0.1.25 in [one crash](https://github.com/StephenSook/as-you-were/blob/355b43b9f483222e79af3ac27fbfe2ea2d7b5105/results/lab-plain-0.1.25/README.md).
 
-In ten of the 100 rounds another machine had a connection from before the crash. [10 of 10](results/rented-4/README.md#the-old-connections) still answered ten minutes later. <!-- fact: rented-4-old-went-on, rented-4-went-on-after-100 -->
+In ten rounds of the 100-round build another machine had a connection from before the crash. [10 of 10](results/rented-4/README.md#the-old-connections) still answered ten minutes later. <!-- fact: rented-4-old-went-on -->
 
 <details>
 <summary>Both crashes as a still picture, the right one to its last answer</summary>

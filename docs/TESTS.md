@@ -161,7 +161,7 @@ In plain words, four of the rows below:
 
 | What must not happen | How often it did |
 |---|---|
-| A confirmed block of a disk is gone after a power cut of a virtual server, whose drive forgets what was not flushed | 0 of 328,119 confirmed blocks <!-- fact: forgets-2-blocks-lost, forgets-2-blocks-confirmed --> |
+| A confirmed block of a disk is gone after a power cut of a virtual server, whose drive forgets what was not flushed | Not once in 328,119 confirmed blocks <!-- fact: forgets-2-blocks-lost, forgets-2-blocks-confirmed --> |
 | The storage server is killed while a machine writes, and the disk has wrong bytes then | 0 of 14,500 runs <!-- fact: killed-server-runs-failed --> |
 | A server says that it is not protected while it only runs its machines | 0 of 211 looks <!-- fact: age-not-protected, age-looks --> |
 | A machine went on after a crash, and its connection stopped answering later | **1 of 22** judged crashes on GitHub's servers, with an earlier build <!-- fact: ours-public-lost --> |

@@ -101,7 +101,7 @@ In 10 of 100 it was more than three seconds. <!-- fact: rented-4-over-three --> 
 
 ## The same steps with newer builds
 
-The 100-round build, `de53afe1b208`, loaded the driver of each network card and waited until the driver had found its card. Since commit 8d8d5e18c Linux looks for the cards beside everything else. Two rows of crashes on rented servers of the same kind show what that gives: [`results/rented-7`](../results/rented-7/README.md) with the build daaf1fff1e64, and [eight crashes](https://github.com/StephenSook/as-you-were/blob/suite/rented-8/results/rented-8/README.md) with 16489dd1d84f, the build that I hand in. Both are lab commits, not public under these ids ([their ids here](COMMITS.md)). The times count from when the crash path told the other processors to stop. Each cell has the least and the most. <!-- not a result: how many crashes that page has, which counts them itself -->
+The 100-round build, `de53afe1b208`, loaded the driver of each network card and waited until the driver had found its card. Since commit 8d8d5e18c Linux looks for the cards beside everything else. Two rows of crashes on rented servers of the same kind show what that gives: [`results/rented-7`](../results/rented-7/README.md) with the build daaf1fff1e64, and [eight crashes](../results/rented-8/README.md) with 16489dd1d84f, the build that I hand in. Both are lab commits, not public under these ids ([their ids here](COMMITS.md)). The times count from when the crash path told the other processors to stop. Each cell has the least and the most. <!-- not a result: how many crashes that page has, which counts them itself -->
 
 | What happens | 59704e324c85, 3 crashes | de53afe1b208, 3 crashes | daaf1fff1e64, 6 crashes | 16489dd1d84f, 8 crashes <!-- not a result: how many crashes each column has --> |
 | --- | ---: | ---: | ---: | ---: |
@@ -116,7 +116,7 @@ The 100-round build, `de53afe1b208`, loaded the driver of each network card and 
 - **In two of these three the network came back after the repeat at 1.7 s.** In the third, the first crash of `results/rented-7`, I can't tell. The steps count from the stop of the processors, and the row's files do not say how long after the last answer that was. <!-- not a result: read off the two clocks that row_waits.py prints -->
 - **This does not show that long waits are rarer now.** Here it was 3 of 14, and 10 of 100 with the 100-round build, whose callers asked in another way. <!-- not a result: two counts from above that are not compared -->
 
-`python3 tests/rounds/row_waits.py results/rented-7/row` prints this for the six crashes. The files of the eight are on the branch `suite/rented-8`, in `results/rented-8/row`. <!-- not a result: where the files are -->
+`python3 tests/rounds/row_waits.py results/rented-7/row` prints this for the six crashes, and it reads the eight in `results/rented-8/row` the same way. <!-- not a result: where the files are -->
 
 ## The first crash of a virtual server
 
