@@ -102,8 +102,9 @@ class TheBuild(unittest.TestCase):
         self.assertEqual([path for path in changed if not re.match(r"raise/\w+/(tests|examples)/", path)], [])
         # Both builds of that table by the ids that the result pages have.
         before = re.search(r"^\| The earlier build, \[`([0-9a-f]{12})`\]", page, re.M)[1]
-        lab, twin, lab_before = re.search(r"before I published them, `([0-9a-f]{12})` \(public as `([0-9a-f]{12})`, the same tree\) and `([0-9a-f]{12})`, \[with the same files\]", page).groups()
-        self.assertEqual(twin, short)
+        pairs = re.search(r"The result pages use lab ids: `([0-9a-f]{12})` = `([0-9a-f]{12})` and `([0-9a-f]{12})` = `([0-9a-f]{12})`, \[the same trees\]", page)
+        lab, twin, lab_before, twin_before = pairs.groups()
+        self.assertEqual((twin, twin_before), (short, before))
         listed = (ROOT / "docs/COMMITS.md").read_text(encoding="utf-8")
         for first, public in ((lab, short), (lab_before, before)):
             tree = git("rev-parse", f"{public}^{{tree}}").stdout.decode()[:12]

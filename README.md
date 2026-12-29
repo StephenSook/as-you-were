@@ -1,28 +1,28 @@
 # As You Were
 
-I made a rented virtax server's own Linux panic, the one under all its machines. **The virtual machine on it kept its memory, and a caller on another server got its next answer on the same TCP connection.** A second Linux, which was waiting in that server's own memory, took over and let the machine go on.
+I made a rented virtax server's own Linux panic, the one under all its machines. **The virtual machine on it kept its memory, and a caller on another server got its next answer on the same TCP connection.** The server's own Ubuntu kernel, loaded a second time with `kexec`, took over and let the machine go on. There is no kernel patch: my code is in virtax's own module. It is for KVM on AMD, and installing it takes a restart.
 
 **Judging this? One minute:** the table below, and [one crash, replayed](https://stephensook.github.io/as-you-were/). **Three more:** [the limits](#limits), [the code, step by step](docs/DESIGN.md#how-a-comeback-goes), and [one command](#try-it) that counts the crashes of this build again.
 
+**In kernel terms.** The guest's pages lie in RAM that `memmap=` keeps from the server's Linux, so they cross the `kexec` where they are, with the guest's TCP sockets and virtio rings in them. At the panic the other processors save their registers in the NMI that stops them. The one that panicked saves its own and copies into that RAM what KVM holds of each vCPU, such as the VMCB and the local APIC. The state of the devices was written there while the guest ran. The second kernel checks that each processor stopped, and a new monitor puts that state into new vCPUs over the same pages. While it rebuilds the way to the caller, it [lets no TCP reset out](raise/net/src/taps.rs#L454), so the caller's connection stays open.
+
+**No kernel patch.** The second Linux starts from the server's own kernel file in `/boot`. [virtax's module](virtax/worker/kernel), with my code in it, is out of tree and unsigned, as with virtax alone. It sets ten `ftrace` hooks, three in the crash path and seven in KVM ([`still.c`](virtax/worker/kernel/c/still.c), [`crash.c`](virtax/worker/kernel/c/crash.c)), and probes on the tracepoints `kvm_entry` and `kvm_exit`. It finds KVM's fields [by the kernel's BTF](raise/state/src/btf.rs). <!-- not a result: counted in the two files, held by tests/rounds/test_readme.py -->
+
 | Build | What was crashed | Held | Lost, or did not pass | Longest silence of a caller |
 | --- | --- | --- | --- | --- |
-| **The one that I hand in**, [`fb0fea232ff3`](https://github.com/StephenSook/as-you-were/commit/fb0fea232ff3f43ffaa124975815978608cbe777) | A rented server, twice in a row under load, ten times | [10 of 10](results/rented-11/README.md) rounds. Its plan calls it a trial and no counted series, because it looks at the repair. The counted series of this build is the next row. In round 5 I logged in by hand once and only read, against the plan | None | 3,972 ms <!-- not a result: counted on its own page --> |
-| The same, its counted series | That server, dying in five other ways, five times each | [23 of 25](results/rented-12/README.md) | 2 [**did not pass**](results/rented-12/README.md#what-was-not-held), both hangs: one of my three counters could not tell | 3,982 ms, and 61,962 ms with a hang <!-- not a result: counted on its own page --> |
-| A first form of its repair | One try: a virtual server whose drive's driver is built into the kernel, with two waiting interrupts planted | - | [**Lost**](results/left-interrupt/README.md). The build that I hand in was not tried with such a driver | For good |
-| The earlier build, [`4f9ad36f5f32`](https://github.com/StephenSook/as-you-were/commit/4f9ad36f5f3234b6e8500e0fad0476f4b300f45c) | That rented server, eight times in a row | [8 of 8](results/rented-8/README.md) | None | 3,392 ms <!-- fact: rented-8-row-held, rented-8-row-silent --> |
-| The same | It died in five other ways | [24 of 25](results/rented-10/README.md) | 1 not held: my own test broke it off | 3,923 ms, and 40,528 ms with a hang <!-- not a result: counted on its own page --> |
-| The same | 100 times in a row, under load | The first crash | [**Lost** at the second](results/rented-9/README.md) | 2.0 s at the first <!-- not a result: counted on its own page --> |
-| The same | Two servers of a cluster at once | The machines of one server | [**Did not pass**](results/rented-cluster/README.md): those of the other were lost | 2.0 s on the one <!-- not a result: counted on its own page --> |
-| The same | A virtual server, for 24 hours | 1,082 of 1,083 | [**Lost** after 12 h 41 min](https://github.com/StephenSook/as-you-were/blob/340fbf28f82296d096cf3edfad43b393eb2d9d64/results/again/beacon/day/README.md) | 7,527 ms at a held crash <!-- not a result: counted on its own page --> |
-| The same | A virtual server, five times under virtax's own tests, played twice | The tests, [4,703 of 4,703](results/virtax-suite/README.md) both times | The first pair [**did not pass**](results/virtax-suite/README.md#the-test-that-failed-with-no-panic): one test failed in its run with no crash. In a second try both runs were the same | 3,517 ms <!-- not a result: counted on its own page --> |
-| The same | A virtual server, while a language model answered | [Round 2](https://github.com/StephenSook/as-you-were/blob/0002b7961b0e07b51152268a827c807c5779d0b3/results/sentence/ROUND-2.md) | [**Did not pass** in round 1](https://github.com/StephenSook/as-you-were/blob/0002b7961b0e07b51152268a827c807c5779d0b3/results/sentence/README.md) | 6,849 ms <!-- not a result: two rounds, on their own pages --> |
+| **The one that I hand in**, [`fb0fea232ff3`](https://github.com/StephenSook/as-you-were/commit/fb0fea232ff3f43ffaa124975815978608cbe777) | A rented server, twice in a row under load, ten times | [10 of 10](results/rented-11/README.md) rounds of a trial, with one hand login, read only, against its plan | None | 3,972 ms <!-- not a result: counted on its own page --> |
+| The same, its counted series | That server, dying in five other ways, five times each | [23 of 25](results/rented-12/README.md) | 2 [**did not pass**](results/rented-12/README.md#what-was-not-held), both hangs: one of my three counting programs could not tell | 3,982 ms, and 61,962 ms with a hang <!-- not a result: counted on its own page --> |
 | virtax v0.1.19 alone | That rented server, once, three times | - | [**Lost** in 3 of 3](results/rented-9/README.md#the-control-that-has-to-fail) | For good <!-- not a result: counted on its own page --> |
 
-Each machine on a rented server in this table had 512 MiB of memory. Under load there were two: one was asked, and one was set to write 25 MiB a second to its disk. By its own count it wrote 24.9 to 25.2 between the silences. The machines with virtax's own tests had 7 GiB. <!-- not a result: settings of the tests, from their plans and programs, and a rate held by tests/rounds/test_claimed.py -->
+[Eight earlier tests](#history-the-earlier-builds): in one of them all was held. In each of the others something was lost, not held or did not pass.
 
-**Held:** the machine went on with its memory and its open connections, and my counting programs say so. **Counted series:** its plan says before the first crash how many there are and what counts. **Trial:** it has a plan too, and goes into no count. **Point:** virtax's word for a snapshot of a machine. Each build has two ids: a lab id, which the result pages use, and the public id of this repository.
+Each machine on a rented server in this table, and in that of the earlier tests, had 512 MiB of memory. Under load there were two: one was asked, and one was set to write 25 MiB a second to its disk. By its own count it wrote 24.9 to 25.2 between the silences. <!-- not a result: settings of the tests, from their plans and programs, and a rate held by tests/rounds/test_claimed.py -->
 
-**This tree is the build that I hand in:** `virtax/` and `raise/` are the files of that commit, but for 4 files of tests and examples. The result pages call the two by the ids that they had before I published them, `969a6ec05115` (public as `fb0fea232ff3`, the same tree) and `16489dd1d84f`, [with the same files](docs/COMMITS.md). `git rev-parse fb0fea232^{tree}` says `92ec98fa6e149957a961c156c00c8f9c03e33a6b`, the tree that that page has for `969a6ec05115`. The release's `compared.txt` holds the programs built from both ids against each other. Three things are new: it ends interrupts that waited when Linux died and that the next Linux never ended, goes on when an old timer gives no tick, and starts the ports of a network card in turn. <!-- not a result: git diff --name-only of the two, held by tests/ci/test_one_crash.py -->
+**Held:** the machine went on with its memory and its open connections, and my three counting programs say so. **Counted series:** its plan says before the first crash how many there are and what counts. **Trial:** it has a plan too, and goes into no count.
+
+**This tree is the build that I hand in:** `virtax/` and `raise/` are the files of that commit, but for 4 files of tests and examples. The result pages use lab ids: `969a6ec05115` = `fb0fea232ff3` and `16489dd1d84f` = `4f9ad36f5f32`, [the same trees](docs/COMMITS.md). `git rev-parse fb0fea232^{tree}` says `92ec98fa6e149957a961c156c00c8f9c03e33a6b`. The release's `compared.txt` holds the programs built from both ids against each other. <!-- not a result: git diff --name-only of the two, held by tests/ci/test_one_crash.py -->
+
+**New in this build:** it ends interrupts that waited when Linux died and that the next Linux never ended, goes on when an old timer gives no tick, and starts the ports of a network card in turn.
 
 virtax can ["Move a running VM to another server; its IP addresses and open connections move with it."](https://virtax.dev/) That needs a Linux that works under the VM. My build keeps a running VM and its open connections when that Linux has crashed.
 
@@ -34,7 +34,7 @@ virtax can ["Move a running VM to another server; its IP addresses and open conn
 | Its open TCP connections | Go on |
 | Its open disk writes | Survive, by a list in `/keep` |
 | Its clock | Steps forward by the pause |
-| The server until its restart | [Lacks](docs/LIMITS.md#the-server-after-a-comeback) up to 612.5 MiB, and one processor if it crashed on another than its first. A drive takes 64 requests at a time in each queue, not 1,023 <!-- not a result: from the page of the trial, and from the limits --> |
+| The server until its restart | Lacks up to [612.5 MiB](results/rented-11/README.md#the-rounds), and [one processor](docs/LIMITS.md#the-server-after-a-comeback) if it crashed on another than its first. A drive takes 64 requests at a time in each queue, not 1,023 <!-- not a result: from the page of the trial, and from the limits --> |
 | Connections of `vx run`, `vx ssh` and `vx host` | [End](docs/LIMITS.md#in-short-and-where-i-tested) |
 
 <a href="https://stephensook.github.io/as-you-were/">
@@ -44,15 +44,11 @@ virtax can ["Move a running VM to another server; its IP addresses and open conn
 </picture>
 </a>
 
-The picture is of [a build before those two](docs/EARLIER-BUILDS.md).
+The picture shows [an older build](docs/EARLIER-BUILDS.md), `59704e324c85`: its caller waited 1,931 ms. With the build that I hand in the one who asks waited 1,988 to 3,972 ms in [the trial](results/rented-11/README.md#the-rounds). <!-- not a result: read from the files of both, held by tests/pictures/moving.py and tests/rounds/test_readme.py -->
 
 [The website](https://stephensook.github.io/as-you-were/) replays one such crash at real speed, from its recording.
 
-**In kernel terms.** The guest's pages lie in RAM that `memmap=` keeps from the server's Linux, so they cross the `kexec` where they are, with the guest's TCP sockets and virtio rings in them. At the panic the other processors save their registers in the NMI that stops them. The one that panicked saves its own and copies into that RAM what KVM holds of each vCPU, such as the VMCB and the local APIC. The state of the devices was written there while the guest ran. The second kernel checks that each processor stopped, and a new monitor puts that state into new vCPUs over the same pages.
-
-**No kernel patch.** The server keeps its Ubuntu kernel, and the second Linux starts from that same file in `/boot`. My kernel code is in [virtax's own module](virtax/worker/kernel): out of tree and unsigned, as with virtax alone. It sets ten `ftrace` hooks, three in the crash path and seven in KVM ([`still.c`](virtax/worker/kernel/c/still.c), [`crash.c`](virtax/worker/kernel/c/crash.c)), and probes on the tracepoints `kvm_entry` and `kvm_exit`. It finds KVM's fields [by the kernel's BTF](raise/state/src/btf.rs). <!-- not a result: counted in the two files, held by tests/rounds/test_readme.py -->
-
-**The first crash of its trial,** in ms from the NMI that stops the other processors ([its files](results/rented-11/README.md)): 904 the second kernel is up and virtax's worker knows of the machine, 1,218 the drives are there, 1,759 the network card, 1,789 the machine runs in its new monitor. The caller had its next answer 2,094 ms after the last one. <!-- not a result: one crash, held to its files by tests/rounds/test_readme.py -->
+**The first crash of that trial,** in ms from the NMI that stops the other processors ([its steps](results/rented-11/round-1/second-linux.txt)): 904 the second kernel is up and virtax's worker knows of the machine, 1,218 the drives are there, 1,759 the network card, 1,789 the machine runs in its new monitor. The caller had its next answer 2,094 ms after the last one. <!-- not a result: one crash, held to its files by tests/rounds/test_readme.py -->
 
 **Three more words on this page**
 
@@ -62,9 +58,7 @@ The picture is of [a build before those two](docs/EARLIER-BUILDS.md).
 
 | Question | Where the answer is |
 | --- | --- |
-| Does it work? | [Ten rounds of two crashes](results/rented-11/README.md), and [25 crashes in five other ways](results/rented-12/README.md) <!-- not a result: each page counts its own --> |
 | What was crashed, and what was lost? | [Every plan and its outcome](docs/EARLIER-BUILDS.md) |
-| What does it not do? | [Limits](#limits), and [all of them](docs/LIMITS.md) |
 | How do I run it? | [Try it](#try-it), or [install it](docs/INSTALL.md) |
 | Where is the code? | [Step by step](docs/DESIGN.md#how-a-comeback-goes), and [what I changed in virtax](docs/HOOKS.md#what-i-changed-in-it) |
 | What was hard? | [The hard parts](docs/DESIGN.md#the-hard-parts) |
@@ -72,10 +66,11 @@ The picture is of [a build before those two](docs/EARLIER-BUILDS.md).
 
 ## Limits
 
-- **The second Linux itself can fail, on a real server.** Two of four runs of the earlier build on that server lost the machines [at the second crash](results/rented-9/README.md). This build has a fix for one cause that I showed: [an interrupt that waited when Linux died, and that the next Linux took and never ended](results/left-interrupt/README.md). With two of them planted it held 15 of 15 crashes, three rows of five on virtual servers whose SATA drive has its driver in a module. With one planted, a build without the fix held 5 of 5 as well. On the real one the fix was needed once in the ten rounds of [the trial](results/rented-11/README.md), and the machines went on. Whether it cost the lost row [I do not know](results/rented-11/README.md#the-crash-with-the-stuck-interrupt). And in 2 of 82 comebacks of earlier builds that started both ports of an Intel E800 card at once, [the card's driver](docs/LIMITS.md#a-fault-in-the-driver-ice) ended it. This build starts them in turn. In the 45 crashes of the two rows at the top that fatal fault did not appear, and that proves nothing. So restart a server soon after a crash. <!-- not a result: a count over several folders, held by tests/rounds/test_claimed.py -->
-- **To get a clean server again without losing the machines:** `vx machine hibernate`, restart the server as usual, `vx machine wake`. On virtual servers with one small machine each, [4 of 5 rounds](results/hibernate-restart-wake/README.md) were held: the machine kept its memory, and the next crash was held too. In the first one my own program stopped before that crash. Two of the four were with the earlier build. Callers may have to connect again. Not tried on a real server. <!-- not a result: uncounted rounds, their files are in that folder -->
+- **A second crash with no restart in between can be lost, on a real server.** Two of four runs of the earlier build lost the machines [there](results/rented-9/README.md). This build has a fix for one cause that I showed: [an interrupt that waited when Linux died, and that the next Linux took and never ended](results/left-interrupt/README.md). Two planted: 0 of 5 without the fix, 15 of 15 with it, on virtual servers whose SATA drive has its driver in a module. One alone did no harm. On the real server the fix was needed once, in [the trial](results/rented-11/README.md), and the machines went on. Whether that cost the lost row [I do not know](results/rented-11/README.md#the-crash-with-the-stuck-interrupt). <!-- fact: left-interrupt-planted-went-on, left-interrupt-planted-without-went-on -->
+- **The network card's driver can end the second Linux.** It did in 2 of 82 comebacks of earlier builds that started both ports of an Intel E800 card at once ([the fault](docs/LIMITS.md#a-fault-in-the-driver-ice)). This build starts them in turn. In its 45 crashes at the top that did not happen, and that proves nothing. <!-- not a result: a count over several folders, held by tests/rounds/test_claimed.py -->
+- **So restart a server soon after a crash.** Without losing the machines: `vx machine hibernate`, restart as usual, `vx machine wake`. On virtual servers with one small machine each, [4 of 5 rounds](results/hibernate-restart-wake/README.md) were held: the machine kept its memory, and the next crash was held too. In the first one my own program stopped before that crash. Two of the four were with the earlier build. Callers may have to connect again. Not tried on a real server. <!-- not a result: uncounted rounds, their files are in that folder -->
 - **A machine's own pages are not checked.** They have no checksum. If the dying kernel wrote into them, the machine goes on with that.
-- **I ordered every crash that the machines had to live through.** On real servers with `echo c > /proc/sysrq-trigger`, the cleanest kind, but for 50 that died in five other ways, [25 with this build](results/rented-12/README.md) and [25 with the earlier one](results/rented-10/README.md). <!-- not a result: how the crashes were made -->
+- **I triggered every crash myself.** On real servers with `echo c > /proc/sysrq-trigger`, the cleanest kind, but for 50 that died in five other ways, [25 with this build](results/rented-12/README.md) and [25 with the earlier one](results/rented-10/README.md). <!-- not a result: how the crashes were made -->
 - **Nothing goes on after a fatal hardware error,** lost power or a hard reset: the machines start from their disks.
 - **The caller waits.** In the trial callers waited 1.9 to 4.0 seconds. A processor that hangs costs more, because Linux's watchdog needs about half a minute to see it: [in five hangs](results/rented-12/README.md#what-a-client-felt) the longest wait was 37.5 to 62.0 seconds. A client with a shorter time limit gives up before. <!-- not a result: the shortest and the longest of 20 crashes and of 5, counted on their own pages -->
 - **A machine can run twice** just after `vx machine back --silent`, until its server hears from the cluster.
@@ -132,7 +127,7 @@ virtax's engineers confirmed all ten. I've seen them only in tests. On this one 
 
 The plans were public before their runs. A series that fails or is broken off keeps its row.
 
-The new build was put to the setup in which the earlier one was lost. Then it died in the five other ways, by [a plan](results/rented-12/before.md) that was public before the first crash. In the two hangs that are not held, both machines and their connections went on. Each of the 25 was a first crash after a usual start, so they say nothing of the fix. [All plans and outcomes](docs/EARLIER-BUILDS.md#the-build-right-before-the-one-that-i-hand-in)
+The new build was put to the setup in which the earlier one was lost. Then it died in the five other ways, by [a plan](results/rented-12/before.md) that was public before the first crash. In the two hangs that are not held, both machines and their connections went on, by two of my three counters. Each of the 25 was a first crash after a usual start, so they say nothing of the fix. [All plans and outcomes](docs/EARLIER-BUILDS.md#the-build-right-before-the-one-that-i-hand-in)
 
 ## More tests
 
@@ -147,6 +142,19 @@ An older build, `de53afe1b208`, on another rented server, with a restart before 
 [Beside virtax alone, with the times and the writes](docs/EARLIER-BUILDS.md#on-a-real-server)
 
 ## History: the earlier builds
+
+| Build | What was crashed | Held | Lost, or did not pass | Longest silence of a caller |
+| --- | --- | --- | --- | --- |
+| A first form of its repair | One try: a virtual server whose drive's driver is built into the kernel, with two waiting interrupts planted | - | [**Lost**](results/left-interrupt/README.md). The build that I hand in was not tried with such a driver | For good |
+| The earlier build, [`4f9ad36f5f32`](https://github.com/StephenSook/as-you-were/commit/4f9ad36f5f3234b6e8500e0fad0476f4b300f45c) | That rented server, eight times in a row | [8 of 8](results/rented-8/README.md) | None | 3,392 ms <!-- fact: rented-8-row-held, rented-8-row-silent --> |
+| The same | It died in five other ways | [24 of 25](results/rented-10/README.md) | 1 not held: my own test broke it off | 3,923 ms, and 40,528 ms with a hang <!-- not a result: counted on its own page --> |
+| The same | 100 times in a row, under load | The first crash | [**Lost** at the second](results/rented-9/README.md) | 2.0 s at the first <!-- not a result: counted on its own page --> |
+| The same | Two servers of a cluster at once | The machines of one server | [**Did not pass**](results/rented-cluster/README.md): those of the other were lost | 2.0 s on the one <!-- not a result: counted on its own page --> |
+| The same | A virtual server, for 24 hours | 1,082 of 1,083 | [**Lost** after 12 h 41 min](https://github.com/StephenSook/as-you-were/blob/340fbf28f82296d096cf3edfad43b393eb2d9d64/results/again/beacon/day/README.md) | 7,527 ms at a held crash <!-- not a result: counted on its own page --> |
+| The same | A virtual server, five times under virtax's own tests, played twice | The tests, [4,703 of 4,703](results/virtax-suite/README.md) both times | The first pair [**did not pass**](results/virtax-suite/README.md#the-test-that-failed-with-no-panic): one test failed in its run with no crash. In a second try both runs were the same | 3,517 ms <!-- not a result: counted on its own page --> |
+| The same | A virtual server, while a language model answered | [Round 2](https://github.com/StephenSook/as-you-were/blob/0002b7961b0e07b51152268a827c807c5779d0b3/results/sentence/ROUND-2.md) | [**Did not pass** in round 1](https://github.com/StephenSook/as-you-were/blob/0002b7961b0e07b51152268a827c807c5779d0b3/results/sentence/README.md) | 6,849 ms <!-- not a result: two rounds, on their own pages --> |
+
+The machines with virtax's own tests had 7 GiB of memory. <!-- not a result: settings of the tests, from their plans and programs -->
 
 [Which build gave which number, and their crashes](docs/EARLIER-BUILDS.md). **Changed on 29 December 2026:** until then this page led with the 100 crashes of `de53afe1b208`, called that build the release, and named seven faults in virtax. The numbers of that build are the same. <!-- not a result: what the page said before -->
 

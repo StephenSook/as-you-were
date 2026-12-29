@@ -162,7 +162,7 @@ def test_the_steps_of_one_crash_on_the_front_page_are_those_of_its_files():
     told, drives, card, goes = (at(words) for words in (r"the worker is told of \d+ machines", "the server's own drives are there", "the network is there", r"machine \S+ goes on"))
     crash = lines(round_ / "rounds.jsonl")[0]
     assert crash["crash"] == 1 and crash["goes_on_ms"] == goes
-    said, = (line for line in (ROOT / "README.md").read_text(encoding="utf-8").splitlines() if line.startswith("**The first crash of its trial,**"))
+    said, = (line for line in (ROOT / "README.md").read_text(encoding="utf-8").splitlines() if line.startswith("**The first crash of that trial,**"))
     assert f"{told:,} the second kernel is up and virtax's worker knows of the machine, {drives:,} the drives are there, {card:,} the network card, {goes:,} the machine runs in its new monitor." in said
     assert f"The caller had its next answer {crash['silent_ms']:,} ms after the last one." in said
 
@@ -174,6 +174,7 @@ def test_the_waits_of_the_trial_are_those_of_its_twenty_crashes():
     least = min(crash[name] for crash in crashes for name in ("silent_ms", "listener_silent_ms"))
     front = (ROOT / "README.md").read_text(encoding="utf-8")
     assert f"callers waited {least / 1000:.1f} to {asks / 1000:.1f} seconds" in front
+    assert f"the one who asks waited {min(crash['silent_ms'] for crash in crashes):,} to {asks:,} ms in [the trial]" in front
     row, = (line for line in front.splitlines() if line.startswith("| **The one that I hand in**"))
     assert f"| {asks:,} ms <!--" in row
     limits = (ROOT / "docs/LIMITS.md").read_text(encoding="utf-8")
