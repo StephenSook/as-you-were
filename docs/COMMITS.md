@@ -53,5 +53,6 @@ These ids changed when I prepared this history for publishing, because some word
 | `14c7da293015` | `663ee740f890` | same files, tree `c73e0d6d021d` |
 | `982526c3ecb5` | `eea441091241` | same files, tree `b97bfc9e4cbf` |
 | `16489dd1d84f` | `4f9ad36f5f32` | same files, tree `4db86fce816f` |
+| `969a6ec05115` | `fb0fea232ff3` | same files, tree `92ec98fa6e14` |
 
-The pages also name these. They are lab commits, kept in my private repository: `0e7856e9cb80`, `34a659318243`, `36b201882492`, `3ab04ec26798`, `408a4359f532`, `4da4afcd46aa`, `5bbd5e8cdafc`, `715996087c4f`, `7ebfe7feb296`, `83b699b963e2`, `ae8c32e9dd61`, `b43d04cb8220`, `c4fbc6947656`, `d496c7166b8f`, `e3ee651fca6a`.
+The pages also name these. They are lab commits, kept in my private repository: `0e7856e9cb80`, `34a659318243`, `36b201882492`, `3ab04ec26798`, `408a4359f532`, `4da4afcd46aa`, `5bbd5e8cdafc`, `715996087c4f`, `7ebfe7feb296`, `83b699b963e2`, `ae8c32e9dd61`, `b424c7bf20a6`, `b43d04cb8220`, `b52297dfcc85`, `b7be05f6d0e3`, `c4fbc6947656`, `d496c7166b8f`, `e3ee651fca6a`, `e713605ff50c`.

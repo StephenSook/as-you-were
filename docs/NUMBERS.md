@@ -9,7 +9,7 @@ The build of a release is made once. Rounds were played while I built, so the nu
 | The picture of the two sessions of `psql` | 59704e324c85 | v0.1.19 | `results/psql-pair` |
 | The session of `psql`, and those of `redis-cli` and `curl` | 35828c8be2ca | v0.1.19 | `results/stock` |
 | The small Kubernetes | de53afe1b208 | v0.1.19 | `results/k3s` |
-| The build that I hand in: eight crashes of a real server in a row, the row that was lost, and 25 crashes that died in other ways | 16489dd1d84f, a lab commit | v0.1.19, beside the lost row | `results/rented-8`, `results/rented-9`, `results/rented-10` | <!-- not a result: a row that names three folders -->
+| The last build before the one that I hand in: eight crashes of a real server in a row, the row that was lost, and 25 crashes that died in other ways | 16489dd1d84f, a lab commit | v0.1.19, beside the lost row | `results/rented-8`, `results/rented-9`, `results/rented-10` | <!-- not a result: a row that names three folders -->
 | The 100 crashes of the real server, at the top | de53afe1b208 | - | `results/rented-4` | <!-- not a result: a row that names a folder -->
 | The real server with the same build, and with eight machines on it | de53afe1b208 | - | `results/rented-3`, `results/rented-traps-2` |
 | The real server beside virtax alone, and the picture at the top | 59704e324c85 | v0.1.19 | `results/rented-2`, `results/rented-controls-2` |
@@ -101,7 +101,7 @@ In 10 of 100 it was more than three seconds. <!-- fact: rented-4-over-three --> 
 
 ## The same steps with newer builds
 
-The 100-round build, `de53afe1b208`, loaded the driver of each network card and waited until the driver had found its card. Since commit 8d8d5e18c Linux looks for the cards beside everything else. Two rows of crashes on rented servers of the same kind show what that gives: [`results/rented-7`](../results/rented-7/README.md) with the build daaf1fff1e64, and [eight crashes](../results/rented-8/README.md) with 16489dd1d84f, the build that I hand in. Both are lab commits, not public under these ids ([their ids here](COMMITS.md)). The times count from when the crash path told the other processors to stop. Each cell has the least and the most. <!-- not a result: how many crashes that page has, which counts them itself -->
+The 100-round build, `de53afe1b208`, loaded the driver of each network card and waited until the driver had found its card. Since commit 8d8d5e18c Linux looks for the cards beside everything else. Two rows of crashes on rented servers of the same kind show what that gives: [`results/rented-7`](../results/rented-7/README.md) with the build daaf1fff1e64, and [eight crashes](../results/rented-8/README.md) with 16489dd1d84f, the last build before the one that I hand in. Both are lab commits, not public under these ids ([their ids here](COMMITS.md)). **The build that I hand in, 969a6ec05115, is not in this table.** It sets up the ports of a card one after the other again, because the card's driver crashed twice when it did them at once. So it gives back a part of what these two rows gained. [LIMITS.md](LIMITS.md) has the two crashes. The times count from when the crash path told the other processors to stop. Each cell has the least and the most. <!-- not a result: how many crashes that page has, which counts them itself -->
 
 | What happens | 59704e324c85, 3 crashes | de53afe1b208, 3 crashes | daaf1fff1e64, 6 crashes | 16489dd1d84f, 8 crashes <!-- not a result: how many crashes each column has --> |
 | --- | ---: | ---: | ---: | ---: |
