@@ -131,6 +131,21 @@ def test_what_a_test_writes_in_between_changes_nothing(tmp_path):
     assert code == 0, said
 
 
+def test_a_test_that_started_its_program_once_more_is_counted_once(tmp_path):
+    said = among(lines())
+    first = at(said, "test five")
+    clock, words = said[first].split(" ", 1)
+    said[first] = f"{float(clock) - 0.5:.3f} {words}"
+    # One panic between the two ends of "five", and one after both, when all six tests are over.
+    folder = write(tmp_path / "crashed", said, (float(clock) - 0.3, float(clock) + 2.5))
+    one = dict(panic_utc="06:00:00", processor=0, of=4, silent_ms=1, listener_silent_ms=1, after_panic_ms=dict(protected=1))
+    (folder / "rounds.jsonl").write_text(2 * (json.dumps(one) + "\n"))
+    for name, counts in ("page", ["4", "7"]), ("once", ["3", "6"]):
+        done = subprocess.run([sys.executable, "-I", str(HERE / f"{name}.py"), str(folder)], capture_output=True, text=True)
+        assert done.returncode == 0, done.stderr
+        assert [row.split(" | ")[4] for row in done.stdout.splitlines()[2:]] == counts, name
+
+
 def test_a_test_that_failed_when_it_started_the_program_once_more_is_seen(tmp_path):
     def change(said):
         said = among(said)
@@ -232,9 +247,16 @@ def test_the_page_says_what_the_files_say():
                                                   "with crashes: 4,703 tests ok in 243 programs, 0 failed, 1 start, 5 panics of the server",
                                                   "SAME: the 4,703 tests of the list passed in both runs"])
     assert '**The second pair is by [its plan](plan-2.txt) "the same".**' in page and "It is a second try at" in page
-    for name in "crashes", "crashes-2":
-        code, table = said_by("tests/virtax-suite/page.py", RESULTS / name)
+    for name, by_lines in ("crashes", []), ("crashes-2", ["3,582"]):
+        code, table = said_by("tests/virtax-suite/once.py", RESULTS / name)
         assert code == 0 and table in page, name
+        # Each count again, from the names alone, and where page.py, which counts lines, has another one.
+        its = program("judge").Run(RESULTS / name)
+        rows = [row.split(" | ") for row in table.splitlines()[2:]]
+        assert [row[4] for row in rows] == [f"{len({test for clock, test, _ in its.ended if clock < panic}):,}" for panic in its.panics], name
+        others = [row.split(" | ") for row in said_by("tests/virtax-suite/page.py", RESULTS / name)[1].splitlines()[2:]]
+        assert [other[4] for row, other in zip(rows, others, strict=True) if row != other] == by_lines, name
+        assert all(row[:4] + row[5:] == other[:4] + other[5:] for row, other in zip(rows, others)), name
     for name, verdict in ("crashes", 0), ("plain", 0), ("control", 1), ("crashes-2", 0), ("plain-2", 0):
         assert said_by("tests/hundred/count.py", RESULTS / name)[0] == verdict, name
 
