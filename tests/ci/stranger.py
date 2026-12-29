@@ -44,6 +44,8 @@ RULES = {
     'python3 tests/second-count/count.py --table': Type(120),
     'vx machine back --silent': 'can start a second copy of a running machine',
     'vx machine create --wait': 'needs a cluster and a machine',
+    'vx machine hibernate': 'needs a cluster and a machine',
+    'vx machine wake': 'needs a cluster and a machine',
     'vx port': 'needs a cluster and a machine',
     'vx run': 'needs a cluster and a machine',
     'vx ssh': 'needs a cluster and a machine',
