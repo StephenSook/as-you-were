@@ -79,6 +79,7 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 | [`worker-restarts`](worker-restarts/) | The worker started again three times, and two crashes with four kinds of machines | b4b3af32e | not counted |
 | [`worker-or-monitor-dead`](worker-or-monitor-dead/) | virtax's worker, or the monitor of another machine, is dead before the panic: the judged machine went on in 8 of 8 crashes, and the machine without a monitor is named. `raise status` has no word about a dead worker | 969a6ec05115, a lab commit | not counted |
 | [`panic-in-capture`](panic-in-capture/) | The panic comes while virtax takes a point of the machine: the machine went on in 15 of 15 crashes, and stayed silent for 11 to 12 s when it stood still for its point. The point of that moment can stay unready | 969a6ec05115, a lab commit | not counted |
+| [`callers-pauses`](callers-pauses/) | Two settings of the caller's own Linux, with lost packets planted: it heard the machine at most 1.0 s after the network was back, and up to 4.7 s after it with the usual setting | 969a6ec05115, a lab commit | not counted |
 | [`late-monitor`](late-monitor/) | A monitor that listens late, planted: the older build loses the machine, the newer one does not | 22907e04d, 00354d0e3820 | not counted |
 | [`signal`](signal/) | A crash between two steps of handing a packet to a machine, at five places | ee9d613b0 | not counted |
 | [`full-kept-disk`](full-kept-disk/) | A crash while the kept disk is full | dffc49451 | not counted |
