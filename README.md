@@ -12,6 +12,8 @@ I made a rented virtax server's own Linux panic, the one under all its machines.
 
 **No kernel patch.** The second Linux starts from the server's own kernel file in `/boot`. [virtax's module](virtax/worker/kernel), with my code in it, is out of tree and unsigned, as with virtax alone. It sets ten `ftrace` hooks, three in the crash path and seven in KVM ([`still.c`](virtax/worker/kernel/c/still.c), [`crash.c`](virtax/worker/kernel/c/crash.c)), and probes on the tracepoints `kvm_entry` and `kvm_exit`. It finds KVM's fields [by the kernel's BTF](raise/state/src/btf.rs). <!-- not a result: counted in the two files, held by tests/rounds/test_readme.py -->
 
+**Why not a standby copy?** [One on a second server](docs/MORE-TESTS.md#beside-the-other-ways-to-go-on) survives lost power and a server that never comes back, and my build does not. But with a copy as in Remus (2008) each answer waits until that server has caught up. My build needs no second server, sends no memory away, and no answer waits for a copy. Its price is the one above. The two are for different failures. <!-- not a result: the year of a paper, and what the page behind the link says -->
+
 | Build | What was crashed | Held | Lost, or did not pass | Longest silence of a caller |
 | --- | --- | --- | --- | --- |
 | **The one that I hand in**, [`fb0fea232ff3`](https://github.com/StephenSook/as-you-were/commit/fb0fea232ff3f43ffaa124975815978608cbe777) | A rented server, twice in a row under load, ten times | [10 of 10](results/rented-11/README.md) rounds of a trial, with one hand login, read only, against its plan | None | 3,972 ms <!-- not a result: counted on its own page --> |
@@ -102,7 +104,7 @@ The picture shows [an older build](docs/EARLIER-BUILDS.md), `59704e324c85`: its 
 
 <!-- end of what draw.py made -->
 
-If a processor does not report that it stopped, no machine is brought back. As You Were needs no second server and no copy, unlike [Remus and COLO](docs/MORE-TESTS.md#beside-the-other-ways-to-go-on), which survive the loss of a whole server.
+If a processor does not report that it stopped, no machine is brought back.
 
 [Code by step](docs/DESIGN.md#how-a-comeback-goes) | [What can stop it](docs/DESIGN.md#when-linux-panics)
 
@@ -186,6 +188,15 @@ Then its 25 crashes in five other ways. One of my three counters counts again, a
 
 ```sh
 python3 results/rented-12/counted.py
+```
+
+**Plant a mistake.** Copy round 9 of the trial, and take one line out of what the caller wrote down. The count of the round ends with `HELD`, that of the copy with `LOST`: <!-- not a result: what the commands say, held by tests/rounds/test_readme.py -->
+
+```sh
+cp -r results/rented-11/round-9 /tmp/planted
+xzcat /tmp/planted/asks.txt.xz | sed 1000d > /tmp/planted/asks.txt
+python3 tests/hundred/count.py results/rented-11/round-9
+python3 tests/hundred/count.py /tmp/planted
 ```
 
 [Those of the earlier builds too, and a third count](docs/NUMBERS.md#count-the-crashes-again)

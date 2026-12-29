@@ -26,6 +26,7 @@ class Type(NamedTuple):
     seconds: float
     question: str = ''  # what the command may ask. The answer is yes, once it has asked
     laptop_skip: str = ''
+    code: int = 0  # what it has to end with. One count of the page is there to be lost
 
 
 # In this order what docs/NUMBERS.md names is typed in the folder that the front page's line has made.
@@ -35,7 +36,7 @@ CHECK = CLONE + ' && cd as-you-were && ./try check'
 START = CLONE + ' && cd as-you-were && ./try'
 SERVER = 'needs x86-64 Linux and KVM'
 REPAIR = 'Shall I run it now? [Y/n]'
-OURS = ('./', 'python3 ', 'tests/', 'raise/', 'virtax/')  # So begins a command that needs our files.
+OURS = ('./', 'python3 ', 'tests/', 'raise/', 'virtax/', 'cp -r results/', 'xzcat /tmp/planted/')  # So begins a command that needs our files.
 RULES = {
     'raise status': 'needs a server with raise installed',
     'git rev-parse fb0fea232^{tree}': 'asks the history of a clone, and tests/ci/test_one_crash.py holds its answer',
@@ -43,6 +44,10 @@ RULES = {
     'python3 results/rented-4/count.py': Type(120),
     'python3 tests/hundred/rounds.py results/rented-11': Type(120),
     'python3 results/rented-12/counted.py': Type(120),
+    'cp -r results/rented-11/round-9 /tmp/planted': Type(20),
+    'xzcat /tmp/planted/asks.txt.xz | sed 1000d > /tmp/planted/asks.txt': Type(20),
+    'python3 tests/hundred/count.py results/rented-11/round-9': Type(120),
+    'python3 tests/hundred/count.py /tmp/planted': Type(120, code=1),
     'python3 tests/hundred/count.py results/rented-8/row': Type(120),
     'python3 tests/second-count/count.py --table': Type(120),
     'vx machine back --silent': 'can start a second copy of a running machine',
@@ -248,7 +253,7 @@ def run(rows, folder, source):
             print(f'{place}: {command}', flush=True)
             code, problem, said = type_one(shell, terminal, command, rule)
             print(f'{place}: exit {code}', flush=True)
-            if code or problem:
+            if code != rule.code or problem:
                 if problem:
                     print(f'{place}: {problem}')
                 print(*said.splitlines()[-40:], sep='\n')

@@ -200,6 +200,16 @@ def test_the_raw_lines_that_the_front_page_opens_are_the_right_ones():
     assert count.startswith("asks: HELD: ")
 
 
+def test_the_planted_mistake_of_the_front_page_is_found_and_the_round_itself_is_held(tmp_path):
+    page = (ROOT / "README.md").read_text(encoding="utf-8").split("**Plant a mistake.**")[1]
+    assert "The count of the round ends with `HELD`, that of the copy with `LOST`:" in page
+    copy, spoil, whole, planted = page.split("```sh\n")[1].split("\n```")[0].splitlines()
+    ran = [subprocess.run(["bash", "-c", line.replace("/tmp/planted", f"{tmp_path}/planted").replace("python3 ", f"{sys.executable} -B ")], cwd=ROOT, capture_output=True, text=True, encoding="utf-8") for line in (copy, spoil, whole, planted)]
+    assert [done.returncode for done in ran] == [0, 0, 0, 1], [done.stderr for done in ran]
+    assert ran[2].stdout.splitlines()[-1] == "HELD" and "LOST" not in ran[2].stdout
+    assert ran[3].stdout.splitlines()[-1] == "LOST" and "\nLOST: the connection that asks\n" in ran[3].stdout and "line 1000 has the count 1001 and not 1000" in ran[3].stdout
+
+
 def test_the_hooks_that_the_front_page_counts_are_those_of_the_module():
     code = {name: (ROOT / "virtax/worker/kernel/c" / name).read_text(encoding="utf-8") for name in ("still.c", "crash.c")}
     still = re.findall(r'"([^"]+)"', re.search(r"names\[\] = \{([^}]*)\}", code["still.c"])[1])
