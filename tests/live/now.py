@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""now.json, the one file that the live page reads beside its plan, out of the rounds that were judged.
+
+  now.py build                          writes $LIVE/now.json
+  now.py check <file> [<public one>]    ends with 2 when this may not go out, or when it takes back what the public one says
+
+$LIVE is a folder on the server that asks. slot.py keeps in it:
+  rounds/round-<n>.begun         this slot has been begun. It is never begun a second time
+  rounds/round-<n>/entry.json    what news.py made of the round, when it is judged
+  safety.txt                     the safety check that failed. Nothing takes it away again
+  signer                         my own computer signs the logins on the console of the server that crashes. Its program touches this file
+                                 every 30 s from there, as long as it can sign. When the file is older than SIGNS seconds nothing is crashed
+
+A stop holds for good. It comes after two lost rounds in a row, after three in all, or after a safety check that failed. Only a held round ends
+a row of losses: one that is NOT HELD or did not begin is no loss, and no proof of the opposite either.
+$PRIVATE names the file with the private words, as for tests/metal/clean.py. Without it nothing is built and nothing is checked."""
+import json
+import os
+from pathlib import Path
+import sys
+import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import news  # noqa: E402
+import plan  # noqa: E402
+
+KEYS = ("schema", "at_utc", "state", "stopped", "lost", "rounds")
+STATES = ("live", "paused", "ended")
+SIGNS, AHEAD = 120, 60  # s. The clocks of the two computers may differ by so much.
+OVER = 6000  # s after a slot. A round that has no entry by then gets none any more: its program has ended long before.
+ROW, ALL = "two rounds in a row were lost", "three rounds were lost"
+SAFETY = dict(programs="a program is not the one that the plan names", protected="the server does not say that it is protected",
+              hardware="the server's hardware reported a fault", port="a port of a machine was open to others")
+FAILED = "a safety check failed"
+WHYS = (ROW, ALL, FAILED, *(f"{FAILED}: {text}" for text in SAFETY.values()))
+
+
+def unsafe(live, name):
+    """Writes down that this safety check failed. The first one stays."""
+    try:
+        with (live / "safety.txt").open("x", encoding="utf-8") as file:
+            file.write(name + "\n")
+    except FileExistsError:
+        pass
+
+
+def stopped(rounds, live):
+    """Why no crash comes any more, in one of the sentences of WHYS, or None."""
+    if (live / "safety.txt").exists():
+        name = (live / "safety.txt").read_text(encoding="utf-8").strip()
+        return f"{FAILED}: {SAFETY[name]}" if name in SAFETY else FAILED
+    lost = row = 0
+    for one in rounds:
+        lost += one["result"] == "LOST"
+        row = row + 1 if one["result"] == "LOST" else 0 if one["result"] == "HELD" else row
+        if row == 2 or lost == 3:
+            return ROW if row == 2 else ALL
+    return None
+
+
+def signs(live, at):
+    """Whether my computer signed on until just now."""
+    try:
+        return -AHEAD <= at - (live / "signer").stat().st_mtime <= SIGNS
+    except OSError:
+        return False
+
+
+def judged(folder, number, slot):
+    """The entry of a round. When it cannot be taken as it is, the word alone stands there, and never HELD: so no round is hidden."""
+    try:
+        one = json.loads((folder / "entry.json").read_text(encoding="utf-8"))
+        news.check(one)
+        if (one["slot_utc"], one["files"]) == (slot, f"results/live-1/round-{number}"):
+            return one
+    except (OSError, ValueError):
+        pass
+    try:
+        word = news.word(folder)
+    except news.Refused:
+        word = "NOT HELD"
+    return news.bare("NOT HELD" if word == "HELD" else word, number, slot)
+
+
+def rounds(live, its_plan, at):
+    """Each round that was begun and is over, in the order of the plan. One that is played right now is left out."""
+    every = []
+    for number, slot in enumerate(its_plan["slots"], 1):
+        folder = live / f"rounds/round-{number}"
+        if folder.with_name(folder.name + ".begun").exists() and ((folder / "entry.json").exists() or at >= plan.seconds(slot) + OVER):
+            every.append(judged(folder, number, slot))
+    return every
+
+
+def build(live, its_plan, at):
+    every = rounds(live, its_plan, at)
+    why = stopped(every, live)
+    over = why or at >= plan.seconds(its_plan["ends_utc"]) or every and every[-1]["slot_utc"] == its_plan["slots"][-1]
+    return dict(schema=1, at_utc=plan.utc(at), state="ended" if over else "live" if signs(live, at) else "paused", stopped=why,
+                lost=sum(one["result"] == "LOST" for one in every), rounds=every)
+
+
+def check(its, old=None):
+    """Raises Refused when this may not go out. With the one that is public it has to say all that that one says, and be no older."""
+    slots = plan.read()["slots"]
+    if type(its) is not dict or set(its) != set(KEYS) or type(its["schema"]) is not int or its["schema"] != 1:
+        raise news.Refused("now.json has other fields than the page knows")
+    try:
+        at = plan.seconds(its["at_utc"])
+    except (TypeError, ValueError):
+        raise news.Refused("at_utc is no time") from None
+    if its["state"] not in STATES or its["stopped"] is not None and (its["stopped"] not in WHYS or its["state"] != "ended"):
+        raise news.Refused("the state or the reason of the stop is none that the page knows")
+    if type(its["rounds"]) is not list:
+        raise news.Refused("the rounds are no list")
+    before = 0
+    for one in its["rounds"]:
+        news.check(one)
+        number = int(one["files"].rsplit("-", 1)[1])
+        if number <= before or one["slot_utc"] != slots[number - 1] or plan.seconds(one["slot_utc"]) > at:
+            raise news.Refused("a round is not at its place in the plan, or its time is not there yet")
+        before = number
+    if type(its["lost"]) is not int or its["lost"] != sum(one["result"] == "LOST" for one in its["rounds"]):
+        raise news.Refused("lost is not the number of the lost rounds")
+    if old is not None:
+        check(old)
+    if old is not None and (its["at_utc"] < old["at_utc"] or any(one not in its["rounds"] for one in old["rounds"]) or old["stopped"] not in (None, its["stopped"])):
+        raise news.Refused("something that is public would be taken back")
+
+
+def main(words):
+    if not os.environ.get("PRIVATE"):
+        sys.exit("PRIVATE has to name the file with the words that may stand nowhere")
+    if words == ["build"]:
+        live = Path(os.environ["LIVE"])
+        its = build(live, plan.read(), time.time())
+        check(its)
+        new = live / "now.json.new"
+        new.write_text(json.dumps(its, indent=1) + "\n", encoding="utf-8", newline="\n")
+        os.replace(new, live / "now.json")  # In one step, so that nothing reads half of it.
+    elif words[:1] == ["check"] and len(words) in (2, 3):
+        try:
+            its, *old = [json.loads(Path(path).read_text(encoding="utf-8")) for path in words[1:]]
+            check(its, *old)
+        except (OSError, ValueError) as error:
+            print(f"REFUSED: {error if isinstance(error, news.Refused) else 'the file cannot be read'}", file=sys.stderr)
+            return 2
+    else:
+        sys.exit(__doc__)
+    print(f"{its['at_utc']} {its['state']}, {len(its['rounds'])} rounds, {its['lost']} of them lost{': ' + its['stopped'] if its['stopped'] else ''}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

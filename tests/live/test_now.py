@@ -1,0 +1,239 @@
+# SPDX-License-Identifier: Apache-2.0
+"""now.json out of the plan and the judged rounds: its states, the rules that stop the crashes, and that no round can go away again."""
+import contextlib
+import copy
+import io
+import json
+import os
+import sys
+import unittest
+import unittest.mock
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import made  # noqa: E402
+import news  # noqa: E402
+import now  # noqa: E402
+import plan  # noqa: E402
+from test_news import Room  # noqa: E402
+
+PLAN = plan.read()
+SLOTS = PLAN["slots"]
+AT = [plan.seconds(slot) for slot in SLOTS]
+MINUTE, HOUR = 60, 3600
+
+
+class Live(Room):
+    def setUp(self):
+        super().setUp()
+        self.live = self.room / "live"
+        self.live.mkdir()
+
+    def sign(self, at):
+        (self.live / "signer").touch()
+        os.utime(self.live / "signer", (at, at))
+
+    def round(self, n, word="HELD"):
+        folder = self.live / f"rounds/round-{n}"
+        made.not_begun(folder) if word == "NOT BEGUN" else made.crashed(folder, word=word)
+        (self.live / f"rounds/round-{n}.begun").touch()
+        (folder / "entry.json").write_text(json.dumps(news.entry(folder, n, SLOTS[n - 1])), encoding="utf-8")
+
+    def words(self, *words):
+        for n, word in enumerate(words, 1):
+            self.round(n, word)
+
+    def build(self, at):
+        its = now.build(self.live, PLAN, at)
+        now.check(its)
+        return its
+
+
+class States(Live):
+    def test_before_the_first_slot(self):
+        self.sign(AT[0] - HOUR)
+        self.assertEqual(self.build(AT[0] - HOUR), dict(schema=1, at_utc="2027-01-01T11:00:00Z", state="live", stopped=None, lost=0, rounds=[]))
+
+    def test_two_rounds_and_one_that_is_lost_stay_in_their_order(self):
+        self.words("HELD", "LOST", "HELD")
+        self.sign(AT[2] + 10 * MINUTE)
+        its = self.build(AT[2] + 10 * MINUTE)
+        self.assertEqual([(one["slot_utc"], one["result"]) for one in its["rounds"]], list(zip(SLOTS, ("HELD", "LOST", "HELD"))))
+        self.assertEqual((its["state"], its["stopped"], its["lost"]), ("live", None, 1))
+
+    def test_paused_when_the_signer_does_not_answer(self):
+        self.assertEqual(self.build(AT[0])["state"], "paused")
+        for age, state in ((0, "live"), (now.SIGNS, "live"), (now.SIGNS + 1, "paused"), (8 * HOUR, "paused"), (-30, "live"), (-HOUR, "paused")):
+            self.sign(AT[1] - age)
+            self.assertEqual(self.build(AT[1])["state"], state, age)
+
+    def test_ended_at_the_end_and_after_the_last_round(self):
+        end = plan.seconds(PLAN["ends_utc"])
+        self.sign(end - 1)
+        self.assertEqual(self.build(end - 1)["state"], "live")
+        self.assertEqual(self.build(end)["state"], "ended")
+        self.round(33)
+        self.assertEqual(self.build(AT[32] + 10 * MINUTE)["state"], "ended")
+
+    def test_a_round_that_is_played_now_is_not_there_yet(self):
+        (self.live / "rounds").mkdir()
+        (self.live / "rounds/round-1.begun").touch()
+        self.assertEqual(self.build(AT[0] + 10 * MINUTE)["rounds"], [])
+
+    def test_a_round_that_was_begun_and_never_judged_is_not_held(self):
+        (self.live / "rounds").mkdir()
+        (self.live / "rounds/round-1.begun").touch()
+        self.assertEqual(self.build(AT[0] + now.OVER)["rounds"], [news.bare("NOT HELD", 1, SLOTS[0])])
+
+    def test_an_entry_that_cannot_be_read_hides_no_loss_and_is_never_held(self):
+        for n, (word, result) in enumerate((("LOST", "LOST"), ("HELD", "NOT HELD"), ("NOT BEGUN", "NOT BEGUN")), 1):
+            self.round(n, word)
+            path = self.live / f"rounds/round-{n}/entry.json"
+            path.write_text(path.read_text().replace("connections_total", "x"), encoding="utf-8")
+            self.assertEqual(self.build(AT[3])["rounds"][-1], news.bare(result, n, SLOTS[n - 1]))
+
+    def test_an_entry_for_another_slot_is_not_taken_as_it_is(self):
+        self.round(1)
+        path = self.live / "rounds/round-1/entry.json"
+        path.write_text(path.read_text().replace("T12:00", "T14:00"), encoding="utf-8")
+        self.assertEqual(self.build(AT[3])["rounds"], [news.bare("NOT HELD", 1, SLOTS[0])])
+
+
+class Stops(Live):
+    def why(self, *words):
+        return now.stopped([dict(result=word) for word in words], self.live)
+
+    def test_two_losses_in_a_row(self):
+        self.assertEqual(self.why("HELD", "LOST", "LOST"), now.ROW)
+        self.assertIsNone(self.why("LOST", "HELD", "LOST"))
+
+    def test_only_a_held_round_ends_a_row_of_losses(self):
+        self.assertEqual(self.why("LOST", "NOT HELD", "LOST"), now.ROW)
+        self.assertEqual(self.why("LOST", "NOT BEGUN", "LOST"), now.ROW)
+
+    def test_three_losses_in_all(self):
+        self.assertIsNone(self.why("LOST", "HELD", "LOST", "HELD"))
+        self.assertEqual(self.why("LOST", "HELD", "LOST", "HELD", "HELD", "LOST"), now.ALL)
+
+    def test_a_stop_stays_whatever_comes_after_it(self):
+        self.assertEqual(self.why("LOST", "LOST", "HELD", "HELD"), now.ROW)
+
+    def test_other_words_are_no_losses(self):
+        self.assertIsNone(self.why(*["NOT HELD"] * 5, *["NOT BEGUN"] * 5))
+
+    def test_a_failed_safety_check_stops_and_stays(self):
+        for name, text in now.SAFETY.items():
+            now.unsafe(self.live, name)
+            self.assertEqual(self.why("HELD"), f"a safety check failed: {text}")
+            (self.live / "safety.txt").unlink()
+        (self.live / "safety.txt").write_text("something else at 192.0.2.7\n", encoding="utf-8")
+        self.assertEqual(self.why("HELD"), "a safety check failed")
+
+    def test_the_first_safety_check_that_failed_is_the_reason(self):
+        now.unsafe(self.live, "port")
+        now.unsafe(self.live, "hardware")
+        self.assertIn(now.SAFETY["port"], self.why())
+
+    def test_a_stopped_page_is_ended_and_says_why(self):
+        self.words("LOST", "LOST")
+        self.sign(AT[2])
+        its = self.build(AT[2])
+        self.assertEqual((its["state"], its["stopped"], its["lost"], len(its["rounds"])), ("ended", now.ROW, 2, 2))
+
+
+class Check(Live):
+    def setUp(self):
+        super().setUp()
+        self.words("HELD", "LOST")
+        self.sign(AT[2])
+        self.good = self.build(AT[2])
+
+    def refused(self, old=None, **more):
+        with self.assertRaises(news.Refused, msg=str(more)):
+            now.check(copy.deepcopy(self.good) | more, old)
+
+    def test_the_fields_and_their_types(self):
+        for more in (dict(note=1), dict(schema=2), dict(schema=True), dict(schema=1.0), dict(at_utc="now"), dict(at_utc=None), dict(state="Live"), dict(state=None), dict(stopped="because of 192.0.2.7"), dict(stopped=""),
+                     dict(lost=0), dict(lost=2), dict(lost=True), dict(lost=1.0), dict(rounds=None), dict(rounds={}), dict(rounds=[{}])):
+            self.refused(**more)
+        for name in self.good:
+            with self.assertRaises(news.Refused):
+                now.check({key: value for key, value in self.good.items() if key != name})
+        with self.assertRaises(news.Refused):
+            now.check([self.good])
+
+    def test_what_is_stopped_is_ended(self):
+        self.refused(stopped=now.ROW)
+        now.check(self.good | dict(stopped=now.ROW, state="ended"))
+
+    def test_rounds_are_those_of_the_plan_each_once_and_in_order(self):
+        one, two = self.good["rounds"]
+        self.refused(rounds=[two, one])
+        self.refused(rounds=[two, two], lost=2)
+        self.refused(rounds=[one | dict(slot_utc="2027-01-01T13:00:00Z"), two])
+        self.refused(rounds=[one | dict(files="results/live-1/round-3"), two])
+
+    def test_a_round_of_a_time_that_is_not_there_yet_is_refused(self):
+        self.refused(at_utc="2027-01-01T13:59:59Z")
+
+    def test_a_round_that_was_public_stays_as_it_was(self):
+        old = self.good
+        later = dict(at_utc="2027-01-01T17:00:00Z")
+        now.check(old | later, old)
+        self.refused(old, **later, rounds=old["rounds"][:1], lost=0)
+        self.refused(old, **later, rounds=[old["rounds"][0], news.bare("NOT HELD", 2, SLOTS[1])], lost=0)
+        self.refused(old, at_utc="2027-01-01T15:59:59Z")
+        for other in ({}, [], old | dict(lost=0)):
+            self.refused(other, **later)
+
+    def test_a_stop_that_was_public_stays(self):
+        old = self.good | dict(stopped=now.ROW, state="ended")
+        self.refused(old, at_utc="2027-01-01T17:00:00Z")
+
+
+class Program(Live):
+    def run_it(self, *words, **more):
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said), unittest.mock.patch.dict(os.environ, LIVE=str(self.live), **more):
+            try:
+                code = now.main(list(words))
+            except SystemExit as end:
+                code = end.code
+        return code, said.getvalue()
+
+    def test_build_writes_a_file_that_check_takes(self):
+        self.words("HELD")
+        with unittest.mock.patch("now.time.time", lambda: AT[0] - HOUR):  # A round before its time: this clock or that folder is wrong.
+            with self.assertRaises(news.Refused):
+                self.run_it("build")
+        self.assertFalse((self.live / "now.json").exists())
+        with unittest.mock.patch("now.time.time", lambda: AT[1]):
+            self.assertEqual(self.run_it("build")[0], 0)
+        its = json.loads((self.live / "now.json").read_text(encoding="utf-8"))
+        self.assertEqual(its["rounds"][0]["result"], "HELD")
+
+    def test_check_says_no_with_2_and_never_the_word_itself(self):
+        self.words("HELD")
+        good = now.build(self.live, PLAN, AT[1])
+        (self.live / "now.json").write_text(json.dumps(good), encoding="utf-8")
+        self.assertEqual(self.run_it("check", str(self.live / "now.json"))[0], 0)
+        good["rounds"][0]["console"][1] = "[ 1.0] Kernel panic - not syncing: secret-host"
+        (self.live / "now.json").write_text(json.dumps(good), encoding="utf-8")
+        code, said = self.run_it("check", str(self.live / "now.json"))
+        self.assertEqual(code, 2)
+        self.assertNotIn("secret-host", said)
+        for text in ("", "[", "null", '{"schema": 1, "schema": 1}'):
+            (self.live / "now.json").write_text(text, encoding="utf-8")
+            self.assertEqual(self.run_it("check", str(self.live / "now.json"))[0], 2, text)
+
+    def test_without_the_list_of_private_words_nothing_is_built_or_checked(self):
+        del os.environ["PRIVATE"]
+        for words in (["build"], ["check", "x"]):
+            code, said = self.run_it(*words)
+            self.assertIn("PRIVATE", str(code) + said)
+            self.assertNotEqual(code, 0)
+        self.assertFalse((self.live / "now.json").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
