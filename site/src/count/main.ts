@@ -8,6 +8,7 @@ import type { Reply, Request } from './worker.ts'
 
 const get = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T
 const format = new Intl.NumberFormat('en-US').format
+const mb = (bytes: number): string => (bytes / 1e6).toFixed(1)
 const [run, hint, verdict, board, bars, spoil] = ['run', 'hint', 'result', 'board', 'bars', 'spoil'].map((id) => get(id)) as [HTMLElement, HTMLElement, HTMLElement, HTMLElement, HTMLElement, HTMLElement]
 const [probe, line, side, proof] = [get<HTMLInputElement>('probe'), get<HTMLInputElement>('line'), get<HTMLSelectElement>('side'), get<HTMLDetailsElement>('proof')]
 const buttons = [run, ...spoil.querySelectorAll('button')]
@@ -142,7 +143,12 @@ run.onclick = () => {
   worker.onmessage = ({ data }: MessageEvent<Reply>) => {
     if ('problem' in data) problem(data.problem)
     else if ('result' in data) finish(data.result, data.hashes)
-    else {
+    else if ('loading' in data) {
+      const { received, total } = data.loading
+      hint.textContent = total === undefined
+        ? `Loading the recording: ${mb(received)} MB so far.`
+        : `Loading the recording: ${mb(received)} of ${mb(total)} MB.`
+    } else {
       hint.textContent = 'Counting the lines.'
       if (calm.matches) return
       board.hidden = false
