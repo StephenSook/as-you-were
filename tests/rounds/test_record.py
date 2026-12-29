@@ -251,9 +251,12 @@ def of_a_run(run):
 
 
 def of_a_loop(run):
-    """Crashes one after the other have no case and no judge of a single round. Their counter says the same again."""
-    again = subprocess.run([sys.executable, "-I", str(COUNTER), str(run)], capture_output=True, text=True)
-    assert again.stdout and again.stdout == (run / "second-count.txt").read_text(encoding="utf-8"), run
+    """Crashes one after the other have no case and no judge of a single round. Their counter says the same again. In a series that
+    dies in other ways it looks for the first line of that death, and as_way.py of the series tells it which one."""
+    way = run.parent / "programs/as_way.py"
+    counter = [str(way), run.name.rsplit("-", 1)[0], "count"] if way.exists() else [str(COUNTER)]
+    again = subprocess.run([sys.executable, "-I", *counter, str(run)], capture_output=True, text=True, cwd=ROOT)
+    assert again.stdout + again.stderr == (run / "second-count.txt").read_text(encoding="utf-8") != "", run
     return COUNTER.name
 
 
