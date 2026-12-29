@@ -10,6 +10,8 @@ RESULTS = Path(__file__).resolve().parents[2] / "results"
 LISTS, FILES = 180, 6600  # so many there were when this was written: with fewer this reading of the folders is wrong
 # A file that a list names and that is not here. The page of the folder has to say so.
 NOT_HERE = {("worker-restarts/crash", "./console.txt"), ("worker-restarts/crash-after", "./console.txt")}
+# A copy of a round with one answer taken out. It lies here with the two files in which it differs, and its list names the others too.
+COPY, ROUND = "lab-plain-0.1.26/refused-copy", "lab-plain-0.1.26/round-1"
 
 
 # Consoles in which one word is taken out: the name of an application in Ubuntu's own list of AppArmor profiles. Their lists keep the
@@ -57,9 +59,24 @@ def faults(results, not_here=frozenset(), changed=frozenset()):
         f"{folder}: {name} fits, or its list does not name it" for folder, name in sorted(changed - other)], looked
 
 
+def listed(folder):
+    return {name: total for total, name in (line.split(maxsplit=1) for line in (RESULTS / folder / "SHA256SUMS").read_text(encoding="utf-8").splitlines())}
+
+
+def only_in_the_round():
+    """The files that the copy's list has with the very sum that the round's own list has: those lie there."""
+    return {name for name, total in listed(COPY).items() if listed(ROUND).get(name) == total}
+
+
+def test_the_copy_that_was_refused_differs_in_one_raw_file_from_its_round():
+    assert sorted(listed(COPY).keys() - only_in_the_round()) == ["caller.jsonl"] and listed(COPY).keys() == listed(ROUND).keys()
+    page = " ".join((RESULTS / "lab-plain-0.1.26/README.md").read_text(encoding="utf-8").split())
+    assert "`refused-copy` has the two files in which the copy differs. The others are those of `round-1`." in page
+
+
 def test_every_list_fits_its_folder():
     lists = len(list(RESULTS.rglob("SHA256SUMS")))
-    said, looked = faults(RESULTS, NOT_HERE, CHANGED.keys())
+    said, looked = faults(RESULTS, NOT_HERE | {(COPY, name) for name in only_in_the_round()}, CHANGED.keys())
     assert said == [], "\n".join(said)
     assert lists >= LISTS and looked >= FILES
 

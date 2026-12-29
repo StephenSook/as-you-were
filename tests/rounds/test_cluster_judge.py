@@ -278,23 +278,29 @@ def test_a_server_that_virtax_gave_up_is_named(one_of_three, tmp_path, health, s
 
 @pytest.fixture
 def spread(copy):
-    """Server 1, which has no machine, crashed five seconds after the other two."""
+    """Server 1, which has no machine, crashed five seconds after the other two, or as much later as the callers here lasted. On a slow
+    computer they were still asking after five, and then there is a pause at its crash too."""
+    ended = max(r.meta["start_ns"] + r.answers[-1]["t_ms"] * 1_000_000 for r in cluster_judge.Run(copy).then)
+    late = 5
+
     def later(rows):
+        nonlocal late
+        late = max(late, (ended - int(rows[0]["asked_ns"])) // SEC + 2)
         for key in ("asked_ns", "panic_seen_ns", "back_ns"):
-            rows[0][key] = int(rows[0][key]) + 5 * SEC
+            rows[0][key] = int(rows[0][key]) + late * SEC
 
     change(copy, "crash.jsonl", later)
-    change(copy, "times.json", lambda rows: [one.update({k: one[k] + 5 * SEC for k in ("login_ns", "unit_ns")})
+    change(copy, "times.json", lambda rows: [one.update({k: one[k] + late * SEC for k in ("login_ns", "unit_ns")})
                                              for one in rows[0]["servers"]])
-    save(copy / "spread.json", {"2": 0, "3": 0, "1": 5})
+    save(copy / "spread.json", {"2": 0, "3": 0, "1": late})
     return copy
 
 
 def test_three_crashes_one_after_the_other(spread):
-    found = judge(spread)
+    found, late = judge(spread), json.loads((spread / "spread.json").read_text())["1"]
     assert (found["verdict"], found["reasons"], found["gaps"], expected(found)) == ("PASS", [], [], True)
-    assert found["spread"] == {2: 0, 3: 0, 1: 5}
-    assert "planned, in seconds after the first crash: server 2 0, server 3 0, server 1 5" in words(found)
+    assert found["spread"] == {2: 0, 3: 0, 1: late} and late >= 5
+    assert f"planned, in seconds after the first crash: server 2 0, server 3 0, server 1 {late}" in words(found)
     for m in found["machines"].values():
         # Of the two crashes in the same moment it is one pause. When server 1 crashed the callers here had ended.
         assert m["pauses_ms"]["2"] == m["pauses_ms"]["3"] > 0 and m["pauses_ms"]["1"] is None
