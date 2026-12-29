@@ -170,9 +170,10 @@ test('while the run plays the bars fill, and virtax alone gets no answer after i
 
 const screens = [[1920, 1080], [1440, 900], [1280, 720], [1100, 700], [1024, 768], [932, 430], [844, 390], [768, 1024], [641, 900], [414, 896], [390, 844], [375, 667], [360, 740], [320, 568]] as const
 
-test('the bars keep clear of the servers and of all words, on every screen, before, in and after the run', async ({ page }) => {
-  test.slow()
-  for (const path of ['/', '/?run=real'])
+// A test for each of the two, so that neither needs as long as a slow browser has for both.
+for (const path of ['/', '/?run=real'])
+  test(`${path}: the bars keep clear of the servers and of all words, on every screen, before, in and after the run`, async ({ page }) => {
+    test.slow()
     for (const [width, height] of screens) {
       await page.setViewportSize({ width, height })
       await openAt(page, path)
@@ -222,7 +223,7 @@ test('the bars keep clear of the servers and of all words, on every screen, befo
       await expect(page.locator('.after')).toBeVisible()
       await look('after')
     }
-})
+  })
 
 test('that it is a replay can be read on the stage and beside all steps of the road', async ({ page, browser, baseURL }) => {
   const said = 'A replay of a made-up sample, not a run.'
