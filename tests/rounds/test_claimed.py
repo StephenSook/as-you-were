@@ -129,6 +129,16 @@ def test_the_build_of_the_hand_in_held_eight_crashes_in_a_row():
     assert len(panics) == 8
 
 
+def test_the_same_build_held_crashes_in_five_other_ways():
+    """counted.py reads the raw files of the 25 rounds again. The one of them that is not held stays in the count."""
+    folder = RESULTS / "rented-10"
+    assert said(folder / "counted.py") == (folder / "counted.txt").read_text(encoding="utf-8")
+    rounds = [line for line in lines(folder / "counted.txt") if line.startswith("round ")]
+    assert len(rounds) == 25 and [line.split()[2] for line in rounds if " held, " not in line] == ["write-1"]
+    page = (RESULTS.parent / "README.md").read_text(encoding="utf-8")
+    assert page.count("[24 of 25](results/rented-10/README.md)") == 1 and "**HELD** in 24 of 25, not in one:" in page
+
+
 @pytest.mark.parametrize("part", ("row", "cause/1"))
 def test_the_same_build_lost_two_second_crashes_of_that_server(part):
     """The page of the lost row tells of both. The second counter has to call each lost, and the console has the panic of the next Linux."""

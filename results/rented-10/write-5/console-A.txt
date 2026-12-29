@@ -1,0 +1,150 @@
+[   74.867283] as-you-were heard 79963556a3bb52e26e718da449facc10
+[   80.410653] die: write: on processor 10, in insmod (5072)
+[   80.677830] die: write: 131072 bytes go to nvme1n1 at sector 38454856 next, and 16 other writes are under way, over virtax-blk-io (4404)
+[   80.677853] Kernel panic - not syncing: die: right before a write
+[   80.698509] CPU: 2 UID: 0 PID: 4404 Comm: virtax-blk-io Kdump: loaded Tainted: G           OE       7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   80.713663] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[   80.719649] Hardware name: Supermicro AS -3015MR-H10TNR/H13SRE-F, BIOS 2.6.V1 04/02/2026
+[   80.728756] Call Trace:
+[   80.731520]  <TASK>
+[   80.733906]  dump_stack_lvl+0x27/0xa0
+[   80.738051]  dump_stack+0x10/0x20
+[   80.741800]  vpanic+0x38c/0x450
+[   80.745355]  panic+0x5f/0x60
+[   80.748618]  handed_over+0x169/0x170 [die]
+[   80.753243]  ? _raw_spin_lock_irqsave+0xe/0x20
+[   80.758260]  ? __pfx_blk_mq_start_request+0x10/0x10
+[   80.763765]  kprobe_ftrace_handler+0x155/0x1e0
+[   80.768777]  ? blk_mq_start_request+0x5/0x1b0
+[   80.773695]  0xffffffffc0dea0f5
+[   80.777249] RIP: 0010:blk_mq_start_request+0x1/0x1b0
+[   80.782842] Code: e8 c4 e5 fe ff eb 88 e8 fd a4 b1 00 66 66 2e 0f 1f 84 00 00 00 00 00 66 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 e8 <bb> f2 25 16 55 48 89 e5 41 56 41 55 41 54 53 48 89 fb 4c 8b 27 0f
+[   80.803943] RSP: 0018:ffffcb7a3c48f278 EFLAGS: 00000246 ORIG_RAX: 0000000000000000
+[   80.812467] RAX: 0000000000000801 RBX: ffff898394e01200 RCX: 0000000000000000
+[   80.820499] RDX: 0000000000000000 RSI: 0000000000000000 RDI: ffff898394e01200
+[   80.828536] RBP: ffffcb7a3c48f290 R08: 0000000000000000 R09: 0000000000000000
+[   80.836573] R10: 0000000000000000 R11: 0000000000000000 R12: 0000000000000000
+[   80.844611] R13: 0000000000000000 R14: 0000000000000000 R15: ffff89838113b6c0
+[   80.852650]  ? blk_mq_start_request+0x5/0x1b0
+[   80.857566]  ? nvme_prep_rq.part.0+0x16b/0x1f0 [nvme]
+[   80.863268]  ? blk_mq_start_request+0x5/0x1b0
+[   80.868183]  ? nvme_prep_rq.part.0+0x16b/0x1f0 [nvme]
+[   80.873877]  nvme_queue_rqs+0x111/0x22e [nvme]
+[   80.878894]  blk_mq_dispatch_queue_requests+0x5c/0x1b0
+[   80.884689]  blk_mq_flush_plug_list+0xbf/0x1e0
+[   80.889700]  blk_add_rq_to_plug+0x101/0x210
+[   80.894419]  blk_mq_submit_bio+0x6a3/0x8c0
+[   80.899047]  __submit_bio+0xaf/0x250
+[   80.903085]  submit_bio_noacct_nocheck+0xf5/0x1b0
+[   80.908392]  submit_bio_noacct+0x1fd/0x460
+[   80.913014]  flush_bio_list+0x75/0x110 [raid1]
+[   80.918019]  raid1_unplug+0x3c/0x100 [raid1]
+[   80.922838]  __blk_flush_plug+0xd3/0x160
+[   80.927266]  blk_finish_plug+0x30/0x50
+[   80.931496]  ext4_do_writepages+0x587/0x910
+[   80.936216]  ext4_writepages+0xc8/0x1b0
+[   80.940546]  ? ext4_writepages+0xc8/0x1b0
+[   80.945064]  do_writepages+0xc4/0x180
+[   80.949205]  filemap_writeback+0xd1/0x100
+[   80.953731]  file_write_and_wait_range+0x60/0xd0
+[   80.958943]  ext4_sync_file+0xab/0x310
+[   80.963174]  vfs_fsync_range+0x2d/0xa0
+[   80.967406]  ext4_buffered_write_iter+0xaa/0x140
+[   80.972612]  ext4_file_write_iter+0xaf/0x110
+[   80.977434]  do_iter_readv_writev+0x157/0x260
+[   80.982349]  vfs_writev+0x179/0x340
+[   80.986293]  do_pwritev+0x97/0xe0
+[   80.990039]  ? do_pwritev+0x97/0xe0
+[   80.993968]  __x64_sys_pwritev2+0x2b/0x60
+[   80.998493]  x64_sys_call+0x2428/0x26e0
+[   81.002815]  do_syscall_64+0xd9/0x5a0
+[   81.006953]  ? __smp_call_single_queue+0xf2/0x190
+[   81.012264]  ? generic_exec_single+0x3a/0x160
+[   81.017179]  ? smp_call_function_single_async+0x22/0x50
+[   81.023067]  ? kick_ilb+0x117/0x180
+[   81.027006]  ? sched_use_asym_prio.isra.0+0x89/0xe0
+[   81.032505]  ? nohz_balancer_kick+0x8c/0x2e0
+[   81.037323]  ? sched_balance_trigger+0x4d/0x70
+[   81.042340]  ? sched_tick+0xe5/0x280
+[   81.046382]  ? update_process_times+0x89/0xd0
+[   81.051303]  ? timerqueue_add+0xa6/0xd0
+[   81.055633]  ? enqueue_hrtimer+0x4f/0xd0
+[   81.060061]  ? __pfx_tick_nohz_handler+0x10/0x10
+[   81.065267]  ? ktime_get+0x41/0x100
+[   81.069210]  ? lapic_next_event+0x15/0x30
+[   81.073739]  ? clockevents_program_event+0xba/0x220
+[   81.079241]  ? tick_program_event+0x43/0xa0
+[   81.083962]  ? hrtimer_interrupt+0x12d/0x260
+[   81.088780]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0x100
+[   81.095344]  ? irqentry_exit+0x9d/0x640
+[   81.099679]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   81.105378] RIP: 0033:0x7b86633261f1
+[   81.109420] Code: 5e 41 5f 5d c3 0f 1f 40 00 e8 7b 21 f7 ff 45 89 e1 45 31 c0 49 89 da 89 45 cc 44 89 f2 4c 89 fe 44 89 ef b8 48 01 00 00 0f 05 <48> 3d 00 f0 ff ff 77 57 8b 7d cc 48 89 45 c0 e8 cb 21 f7 ff 48 8b
+[   81.130523] RSP: 002b:00007b85b07e2070 EFLAGS: 00000246 ORIG_RAX: 0000000000000148
+[   81.139044] RAX: ffffffffffffffda RBX: 00000000018c9000 RCX: 00007b86633261f1
+[   81.147079] RDX: 0000000000000001 RSI: 00007b85b07e21d0 RDI: 000000000000003f
+[   81.155118] RBP: 00007b85b07e20b0 R08: 0000000000000000 R09: 0000000000000002
+[   81.163156] R10: 00000000018c9000 R11: 0000000000000246 R12: 0000000000000002
+[   81.171192] R13: 000000000000003f R14: 0000000000000001 R15: 00007b85b07e21d0
+[   81.179215]  </TASK>
+[    0.029885] No irq handler for 0.36
+[    0.029886] No irq handler for 0.35
+[    0.029887] No irq handler for 0.34
+[    0.097937] No irq handler for 0.34
+
+[    0.000000] Linux version 7.0.0-56-generic (buildd@lcy02-amd64-058) (x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #56~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Thu Dec 10 13:49:54 UTC 2 (Ubuntu 7.0.0-56.56~24.04.1-generic 7.0.14)
+[    0.007481] Kernel command line: elfcorehdr=0x789000000 memmap=8192M$0x100000000 memmap=2048M!0x300000000 console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0 maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3892690 setcpuid=tsc_known_freq raise.still=ba3383f6f4b3bb5e@0x101e00000 raise.boot=c00ef6c4-21ff-46ee-bf33-b055045db243
+raise-first: all 12 processors of the dead Linux stopped, 982 ms ago; processor 2 had crashed
+raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+raise-first: 32 MiB of the kept disk are free for what is written now
+raise-first: virtax's module found 2 regions and 2 layers of the dead Linux again, with 612405248 bytes
+raise-next:   1071 ms the worker is told of 2 machines
+raise-next:   1071 ms this program's place among those that are ended when memory runs out: -999
+raise-next:   1530 ms the server's own drives are there
+raise-next:   1542 ms the storage server is started
+raise-next:   1642 ms the network is there
+raise-next:   1664 ms machine mch_331613e51b676a3f09dd runs, and waits for its disks: boot
+raise-next:   1664 ms machine mch_12511018ebb3a354d2bd runs, and waits for its disks: boot
+raise-next:   1668 ms machine mch_331613e51b676a3f09dd goes on
+raise-next:   1671 ms machine mch_12511018ebb3a354d2bd goes on
+raise-next:   1671 ms of this crash no machine is known to be the cause
+raise-next:   1672 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+raise-next:   1673 ms what the dead Linux died of is kept
+raise-next:   3354 ms card 0000:00:14.0 (1022:790b) has no driver here and never had the bus in the dead Linux: nothing to forget
+raise-next:   3354 ms card 0000:05:00.0 (1a03:2000) has no driver here and never had the bus in the dead Linux: nothing to forget
+raise-next:   3354 ms card 0000:06:00.0 (1b21:0622) has no driver here: off the bus, reset, still off
+raise-next:   3354 ms card 0000:07:00.0 (1002:13c0) cannot be reset: Not a tty (os error 25): it only shows a picture, so it stays off the bus and without a driver until the server is restarted
+raise-next:   3354 ms card 0000:07:00.2 (1022:1649) offers no reset: it has its driver now, ccp
+raise-next:   3354 ms card 0000:08:00.0 (1022:14de) has no driver here and never had the bus in the dead Linux: nothing to forget
+raise-next:   3354 ms loaded: Linux 7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, 9 cards that can write
+raise-next:   3354 ms line: memmap=8192M$0x100000000 memmap=2048M!0x300000000 console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0 maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3892690 setcpuid=tsc_known_freq raise.still=3bc8ea56fbf0fc0d@0x101e00000 raise.boot=d6107106-4bd2-4e03-a941-6641f7639263
+raise-next:   3354 ms note: card 0000:07:00.0 (1002:13c0, no driver) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+raise-next:   3354 ms note: this server has no picture of its own until it is restarted: card 0000:07:00.0 (1002:13c0) could not be reset after the crash, so it is kept off the bus and gets no driver
+raise-next:   3354 ms this Linux has 17806 MiB and 11 processors, before it had 2958 MiB; the dead one had 18525 more
+raise-next:   3354 ms 23 pieces with 114688 bytes stay away because they are in use
+raise-next:   3355 ms 121 MiB at 0x0 stay away: this Linux woke in a part of it
+raise-next:   3355 ms 112 MiB at 0x8000000 stay away: Reserved is in it
+raise-next:   3355 ms 64 MiB at 0x58000000 stay away: this Linux woke in a part of it
+raise-next:   3355 ms 61 MiB at 0x68000000 stay away: this Linux woke in a part of it
+raise-next:   3355 ms 3 MiB at 0x88000000 stay away: Reserved is in it
+raise-next:   3355 ms 25 MiB at 0x98000000 stay away: Reserved is in it
+raise-next:   3355 ms 16 MiB at 0x788000000 stay away: this Linux woke in a part of it
+raise-next:   3355 ms 14 MiB at 0x838000000 stay away: this Linux woke in a part of it
+raise-next:   3355 ms 418 ms: looked
+raise-next:   3356 ms 419 ms: marked
+raise-next:   3356 ms 505 ms: place
+raise-next:   3356 ms 505 ms: enough
+raise-next:   3356 ms 1161 ms: loaded
+raise-next:   3356 ms 1434 ms: memory
+raise-next:   3356 ms 1674 ms: checked
+raise-next:   3356 ms this start's list of the network is written
+raise-first: it went on in a second Linux with 2 of 2 machines
+raise-first: the server's own system starts beside the machines
+
+Ubuntu 24.04.5 LTS server-a ttyS1
+
+server-a login: 
+
+[error received]: session timeout
+
+[closing the connection]

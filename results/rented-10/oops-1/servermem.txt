@@ -1,0 +1,12 @@
+== after crash 1
+free 15382 MiB, taken 8192 MiB
+filled after 13.1 s
+look 1 after 16.3 s: 0 of 8192 pieces wrong
+look 2 after 22.6 s: 0 of 8192 pieces wrong
+look 3 after 28.9 s: 0 of 8192 pieces wrong
+look 4 after 35.2 s: 0 of 8192 pieces wrong
+look 5 after 41.5 s: 0 of 8192 pieces wrong
+look 6 after 47.9 s: 0 of 8192 pieces wrong
+look 7 after 54.2 s: 0 of 8192 pieces wrong
+look 8 after 60.5 s: 0 of 8192 pieces wrong
+END: 8 looks at 8192 MiB in 63 s, 0 pieces wrong

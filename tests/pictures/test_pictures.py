@@ -263,24 +263,6 @@ def test_the_crashes_of_the_real_server_are_all_there_and_once():
             draw.silence_groups(*(kind(ROOT / "results" / name) for kind, name in zip((draw.Round, draw.Plain), place)), ROOT)
 
 
-def test_the_page_of_the_earlier_builds_says_which_lines_the_film_has():
-    """39 and 32 again, from the counts of each series and not by draw.py: its own count comes from the raw files."""
-    build = RAW.build
-    listed = lambda name, kind: sum(line.split()[2] == kind for line in (ROOT / "results" / name / "order.txt").read_text(encoding="utf-8").splitlines())
-    facts = json.loads((ROOT / "results/facts.json").read_text(encoding="utf-8"))
-    mine = listed("rented-2", "ours") + sum(facts[f"three-{build[:9]}-{kind}-went-on"]["value"] for kind in ("all", "one"))
-    beside = listed("rented-controls-2", "plain") + listed("rented-controls-1", "plain") + facts["cluster-plain-old-went-on"]["n"] + facts["one-of-three-plain-went-on"]["n"]
-    readme = (ROOT / "docs/EARLIER-BUILDS.md").read_text(encoding="utf-8")
-    drawn = re.search(r"With virtax alone (\d+) lines, .* With As You Were (\d+) lines of ", readme)
-    said = f"The film shows those of one build, {build}: {mine} of these {drawn[2]}, and {beside} of the {drawn[1]} with virtax alone."
-    assert readme.count(said) == 1 and readme.index('src="pictures/silences.svg"') < readme.index(said) < readme.index("[Which rounds the picture includes]")
-    groups = draw.silence_groups(RAW, ALONE, ROOT)
-    assert draw.film(RAW, groups).startswith(said)
-    # A round of another build is no line of the film.
-    groups[0][2][0].build = "0" * 12
-    assert f": {mine - 1} of these " in draw.film(RAW, groups)
-
-
 @pytest.mark.parametrize("file, old, new", [
     ("rounds.jsonl", '"silence_ms":1927', '"silence_ms":1928'),
     ("rounds.jsonl", '"verdict":"PASS","waited_ms":1927', '"verdict":"FAIL","waited_ms":1927'),
@@ -382,7 +364,6 @@ def test_one_longer_series_of_both_kinds(series, monkeypatch):
     # The rounds that are made up here have no raw files, so there is no silence of theirs to draw.
     monkeypatch.setattr(draw, "silences_picture", lambda *_: ("", "", ""))
     monkeypatch.setattr(draw, "silence_groups", lambda *_: [])
-    monkeypatch.setattr(draw, "film", lambda *_: "")
     # Both kinds in one series, in one order.txt: the topmost of each kind is drawn, the others are named below.
     for path in (series.parent / CONTROLS.name / ALONE.name).rglob("*.*"):
         if path.is_file():

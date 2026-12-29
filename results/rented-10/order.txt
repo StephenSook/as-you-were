@@ -1,0 +1,26 @@
+# round 35234932, signature a4c08e7fd40d7a377a88630ba44d5e2e294eed80ff7bc78410a2ccf9094ace7b383f6c784558c19cb45e54e17ffa4605, seed 575511439
+ 1 irq-1
+ 2 oops-1
+ 3 vcpu-1
+ 4 lockup-1
+ 5 irq-2
+ 6 oops-2
+ 7 write-1
+ 8 lockup-2
+ 9 write-2
+10 write-3
+11 vcpu-2
+12 vcpu-3
+13 oops-3
+14 write-4
+15 write-5
+16 irq-3
+17 lockup-3
+18 lockup-4
+19 irq-4
+20 oops-4
+21 lockup-5
+22 vcpu-4
+23 irq-5
+24 oops-5
+25 vcpu-5

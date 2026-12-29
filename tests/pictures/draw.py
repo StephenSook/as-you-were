@@ -527,14 +527,6 @@ def silence_groups(r, p, root):
     return groups
 
 
-def film(r, groups):
-    """Which of these lines the film shows: those with the build of the series, and beside them virtax alone in the kinds of crash that this build was put to."""
-    mine = [sum(one.build == r.build for one in ours) for _, _, ours in groups]
-    beside = sum(len(alone) for (_, alone, _), some in zip(groups, mine) if some)
-    every = [sum(len(group[side]) for group in groups) for side in (2, 1)]
-    return (f"The film shows those of one build, {r.build}: {n(sum(mine))} of these {n(every[0])}, and {n(beside)} of the {n(every[1])} with virtax alone. {SUMMED}")
-
-
 def silences_picture(r, groups, root):
     """Each connection of the counted crashes as one line, as long as its silence, with its ending."""
     alone, ours = ([one for group in groups for one in group[side]] for side in (1, 2))
@@ -961,14 +953,14 @@ SUMMED = "<!-- not a result: counted from the raw files -->"
 READ = "<!-- not a result: two sessions, read from their recordings -->"
 
 
-def page_parts(r, alts, shown):
+def page_parts(r, alts):
     """What stands in the places of each page, from top to bottom. A narrow screen gets the narrow drawing."""
-    def place(name, mark, *below, at="pictures"):
+    def place(name, mark, at="pictures"):
         image = f'<img alt="{escape(alts[name], {QUOTE: "&quot;"})}" src="{at}/{name}.svg"> {mark}'.rstrip()
         source = f'<source media="(max-width: 640px)" srcset="{at}/{name}-narrow.svg">'
-        return "\n".join([MARKS[0], "", "<picture>", source, image, "</picture>", "", *(line for words in below for line in (words, "")), MARKS[1]])
+        return "\n".join([MARKS[0], "", "<picture>", source, image, "</picture>", "", MARKS[1]])
     return {"README.md": [place("how", "", at="docs/pictures")],
-            "docs/EARLIER-BUILDS.md": [place("contrast", f"<!-- fact: {r.fact} -->"), place("commit", READ), place("silences", SUMMED, shown)]}
+            "docs/EARLIER-BUILDS.md": [place("contrast", f"<!-- fact: {r.fact} -->"), place("commit", READ), place("silences", SUMMED)]}
 
 
 def put(text, parts, name="README.md"):
@@ -1159,7 +1151,7 @@ def make(series, name=None, plain=None, pngs=True, root=ROOT):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as room:
             out |= {f"{name}.png": png(picture, program, Path(room)) for name, (picture, *_) in drawn.items()}
     out["README.md"] = page(r, p, alts, crashes_elsewhere(root)).encode()
-    return out, page_parts(r, alts, film(r, groups))
+    return out, page_parts(r, alts)
 
 
 def main(args=None):

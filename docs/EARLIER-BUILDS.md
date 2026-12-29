@@ -84,8 +84,6 @@ In the lost round the machine went on, but [the connection stopped answering](TE
 <img alt="How long nothing came over each open connection when its server's Linux panicked. With virtax alone 35 lines, 31 of 6,667 to 14,816 ms and 4 of 65,461 to 68,867 ms, each lost. With As You Were 83 lines of 1,253 to 5,554 ms, and each went on." src="pictures/silences.svg"> <!-- not a result: counted from the raw files -->
 </picture>
 
-The film shows those of one build, 59704e324c85: 39 of these 83, and 32 of the 35 with virtax alone. <!-- not a result: counted from the raw files -->
-
 <!-- end of what draw.py made -->
 
 [Which rounds the picture includes](pictures/README.md#silences)
