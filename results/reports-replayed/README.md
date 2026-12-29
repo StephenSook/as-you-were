@@ -2,7 +2,7 @@
 
 Before the hand-in I had seven reports about faults that virtax's makers confirmed. On 29 December 2026 I played all seven again on v0.1.25, their newest release then. **In six of them the fault was there on an older release and was not seen in these runs on v0.1.25.** The seventh, 2172, is repaired in part, as its makers say: the connection is no longer reset, but a download still stops.
 
-On the same day virtax's makers published v0.1.26, which repairs two more faults that I had reported and that they had confirmed, 2842 and 2889. **Both were still there on v0.1.25, and neither was seen in these runs on v0.1.26.** That makes eight of nine. The first seven were not played on v0.1.26.
+On the same day virtax's makers published v0.1.26, which repairs two more faults that I had reported and that they had confirmed, 2842 and 2889. **Both were still there on v0.1.25, and neither was seen in these runs on v0.1.26.** That makes eight of nine. The first seven were not played on v0.1.26. A tenth report, [2966](https://github.com/boxd-sh/virtax/issues/2966), was confirmed later on that day and is not played here.
 
 "Not seen in these runs" is all that a run like this can say. Nothing of virtax's source was changed. The plans were written before the runs.
 

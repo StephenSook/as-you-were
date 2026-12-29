@@ -11,6 +11,7 @@
 61	docs/EARLIER-BUILDS.md	[Older ones survived](x) in a longer test	what limits this number stands in its cell now
 63	docs/EARLIER-BUILDS.md	ran beside `16489dd1d84f`, and both machines were lost each time.	the build handed in is another one now
 83	docs/EARLIER-BUILDS.md	a virtax flush can return before the write reaches the drive | 920 of 920. With `/keep`, As You Were waits for the drive	what limits this number stands in its cell now
+157	README.md	virtax's engineers confirmed all ten. I've seen them only in tests.	a tenth report was confirmed on 29 December
 168	docs/FAULTS.md	My build ends the old copy in two of three cases, [not in the third](x).	virtax repaired it in v0.1.26
 169	docs/FAULTS.md	[My tree still has it](x).	virtax repaired it in v0.1.26
 171	docs/FAULTS.md	I did not see [eight again](x), six on v0.1.25 and two on v0.1.26.	the others of the nine were played too

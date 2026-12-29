@@ -94,19 +94,19 @@ virtax's guest kernel and first program are unchanged. [My changes](docs/HOOKS.m
 - **Its kernel module** takes [a machine's pages](virtax/worker/kernel/c/page.c) from kept memory and writes down [each processor's state](virtax/worker/kernel/c/crash.c) at the panic.
 - **Its monitor** keeps [a record](virtax/worker/vmm/src/keep/record.rs) of each device, and a [new one](virtax/worker/vmm/src/vm/mod.rs) goes on from it.
 - **Its storage server** [waits for the drive](virtax/worker/storage/src/engine/store.rs) at a flush, and its [open requests](virtax/worker/storage/src/vhost/inflight.rs) survive.
-- **Its worker** [takes back](virtax/worker/bin/src/work/raised.rs) the machines that went on. [`raise-net`](raise/net/src/taps.rs) calls virtax's own `tap` and `carry` for the network.
+- **Its worker** [takes back](virtax/worker/bin/src/work/raised.rs) the machines that went on. It [checks whose memory a region holds](virtax/worker/bin/src/work.rs#L641) before it uses it. With an older build, `35828c8be2ca`, on a virtual server, [each machine kept regions of its own](results/restarted/README.md) after an ordinary restart and then a crash, in 3 of 3 rounds. With only this check taken out it was 1 of 3, and 0 of 3 with a build from before it. A capture after a restart was not tested. In virtax's own code the same reuse of names is [2966](#faults-i-found-in-virtax). <!-- not a result: counted on its own page --> [`raise-net`](raise/net/src/taps.rs) calls virtax's own `tap` and `carry` for the network.
 
 [What virtax gives in each, and what I built on it](docs/VIRTAX-CALLS.md#what-virtax-gives-and-what-i-add). Of [six proposed hooks](docs/HOOKS.md) I built [two](docs/hooks). The monitor's record [cannot become a hook](docs/HOOKS.md#what-cannot-become-a-hook) and would have to go into virtax.
 
 ## Faults I found in virtax
 
-virtax's engineers confirmed all nine. I've seen them only in tests. On this one they wrote: ["Thank you for a precise report, with the cause. Confirmed with a test of our own: on main it read an older write in 6 to 25 of 160 places a run."](https://github.com/boxd-sh/virtax/issues/2024#issuecomment-8049487522) <!-- not a result: the words of virtax's makers -->
+virtax's engineers confirmed all ten. I've seen them only in tests. On this one they wrote: ["Thank you for a precise report, with the cause. Confirmed with a test of our own: on main it read an older write in 6 to 25 of 160 places a run."](https://github.com/boxd-sh/virtax/issues/2024#issuecomment-8049487522) <!-- not a result: the words of virtax's makers -->
 
 | Report | What went wrong | Repair in virtax |
 | --- | --- | --- |
 | [2024](https://github.com/boxd-sh/virtax/issues/2024) | When small writes to one disk wait for pool space, an older write can overwrite a newer confirmed one. | v0.1.21, [#2035](https://github.com/boxd-sh/virtax/pull/2035). I have [my own fix](virtax/worker/storage/src/engine/layer.rs#L1705). |
 
-[All nine, with their repairs](docs/FAULTS.md). Eight are repaired in virtax's releases, the last two in [v0.1.26](https://github.com/boxd-sh/virtax/releases/tag/v0.1.26) of 29 December, and the ninth in part. Of the nine [I did not see eight again](results/reports-replayed/README.md), six on v0.1.25 and two on v0.1.26. In the ninth (2172) the connection is no longer reset, but a download still stops. The first seven were not played on v0.1.26. <!-- not a result: uncounted runs, their files are in that folder -->
+[All ten, with their repairs](docs/FAULTS.md). Eight are repaired in virtax's releases, the last two in [v0.1.26](https://github.com/boxd-sh/virtax/releases/tag/v0.1.26) of 29 December, and 2172 in part. The tenth is open, ["After a server restart, a capture of one machine freezes and saves another machine's memory: region names start over and the worker keeps the old ones"](https://github.com/boxd-sh/virtax/issues/2966). virtax's makers wrote: ["Every release has it. A fix is being built for the next release"](https://github.com/boxd-sh/virtax/issues/2966#issuecomment-8182311462). I played the other nine again and [did not see eight again](results/reports-replayed/README.md), six on v0.1.25 and two on v0.1.26. With 2172 the connection is no longer reset, but a download still stops. The first seven were not played on v0.1.26. <!-- not a result: uncounted runs, their files are in that folder -->
 
 ## The final test: the build that I hand in
 

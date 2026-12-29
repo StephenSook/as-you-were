@@ -303,4 +303,4 @@ Both judges reported success for the five counted virtual server crashes and for
 
 </details>
 
-[How it works and what was hard](../README.md#how-it-works) | [Changes to virtax](../README.md#built-on-virtax) | [Nine faults I found in it](FAULTS.md) | [More tests](MORE-TESTS.md) | [How I tested](MORE-TESTS.md#how-it-was-tested) | [Cost](../README.md#on-a-day-without-a-crash) | [Limits](../README.md#limits) | [Try it](../README.md#try-it)
+[How it works and what was hard](../README.md#how-it-works) | [Changes to virtax](../README.md#built-on-virtax) | [Ten faults I found in it](FAULTS.md) | [More tests](MORE-TESTS.md) | [How I tested](MORE-TESTS.md#how-it-was-tested) | [Cost](../README.md#on-a-day-without-a-crash) | [Limits](../README.md#limits) | [Try it](../README.md#try-it)
