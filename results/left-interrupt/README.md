@@ -1,5 +1,7 @@
 # When an interrupt of the dead Linux is never ended
 
+Added on 29 December 2026, after this page was written: on the real server the case came up once more, in the trial of 969a6ec05115, the build that I hand in. It ended the interrupt, and the machines went on ([`rented-11`](../rented-11/README.md)). Nothing below this line has changed. <!-- not a result: one crash, on the page named here -->
+
 A network card or a drive interrupts a processor when it has something for it. When that comes while a Linux dies, it is not taken, and it waits in the processor's local APIC. The next Linux starts on the same processor and gets it. Linux 7.0 can be left with one such interrupt that it never ends. Until it is ended, that processor gets no other interrupt with a number up to 0x3f: none from the network cards, the serial port, or some of the drives.
 
 On 28 December 2026 that cost me the machines of a real server, in 4 of 4 tries: a crash after a usual start, and then a second one on processor 0, under load. **The build 969a6ec05115 ends what is left, as the first act of its first program. With the fault planted, a build without that, b7be05f6d0e3, lost its machine at the first crash in 5 of 5 tries, and 969a6ec05115 held it through 15 of 15 crashes.** <!-- not a result: uncounted runs, their files are here -->

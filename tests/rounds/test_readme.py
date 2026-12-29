@@ -6,6 +6,8 @@ import sys
 import tarfile
 from pathlib import Path
 
+import row_waits
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -121,8 +123,8 @@ def test_the_three_commands_that_count_say_which_crashes_they_count():
     ran = {command: subprocess.run([sys.executable, "-B", *command.split()[1:]], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
            for command in told}
     assert [run.returncode for run in ran.values()] == [0, 0, 0]
-    # The command that counts the build of the hand-in says so with its last word, and its files name that build.
-    assert "the eight crashes of the build that I hand in" in told[handed] and "ends with `HELD`" in told[handed]
+    # The command that counts the row of the real server says what came of it with its last word.
+    assert "the eight crashes of the earlier build" in told[handed] and "ends with `HELD`" in told[handed]
     assert ran[handed].stdout.split()[-1].strip(".") == "HELD"
     assert "\nafter 100: 100 of 100 went on, " in ran[hundred].stdout and "the 100 crashes of the rented server" in told[hundred]
     shown = re.findall(r"^\| `(.+?)` \| ", section, re.M)  # the table under the first one tells three lines that it prints
@@ -148,15 +150,30 @@ def test_the_line_of_the_builds_names_the_build_of_each_first_number():
 
 
 def test_the_steps_of_one_crash_on_the_front_page_are_those_of_its_files():
-    row = ROOT / "results/rented-8/row"
-    first = (row / "second-linux.txt").read_text(encoding="utf-8").split("---- round 1,")[1].split("---- round 2,")[0]
+    round_ = ROOT / "results/rented-11/round-1"
+    first = (round_ / "second-linux.txt").read_text(encoding="utf-8").split("---- round 1,")[1].split("---- round 2,")[0]
     at = lambda words: int(re.search(rf"steps\.txt: +(\d+) ms {words}$", first, re.M)[1])
-    told, drives, card, goes = (at(words) for words in (r"the worker is told of 1 machines", "the server's own drives are there", "the network is there", r"machine \S+ goes on"))
-    crash = lines(row / "rounds.jsonl")[0]
+    told, drives, card, goes = (at(words) for words in (r"the worker is told of \d+ machines", "the server's own drives are there", "the network is there", r"machine \S+ goes on"))
+    crash = lines(round_ / "rounds.jsonl")[0]
     assert crash["crash"] == 1 and crash["goes_on_ms"] == goes
-    said, = (line for line in (ROOT / "README.md").read_text(encoding="utf-8").splitlines() if line.startswith("**The first of the eight crashes,**"))
+    said, = (line for line in (ROOT / "README.md").read_text(encoding="utf-8").splitlines() if line.startswith("**The first crash of its trial,**"))
     assert f"{told:,} the second kernel is up and virtax's worker knows of the machine, {drives:,} the drives are there, {card:,} the network card, {goes:,} the machine runs in its new monitor." in said
     assert f"The caller had its next answer {crash['silent_ms']:,} ms after the last one." in said
+
+
+def test_the_waits_of_the_trial_are_those_of_its_twenty_crashes():
+    crashes = [crash for number in range(1, 11) for crash in lines(ROOT / f"results/rented-11/round-{number}/rounds.jsonl")]
+    assert len(crashes) == 20 and not any(crash["reasons"] for crash in crashes)
+    asks, listens = (max(crash[name] for crash in crashes) for name in ("silent_ms", "listener_silent_ms"))
+    assert f"in that trial for up to {asks:,} ms" in (ROOT / "README.md").read_text(encoding="utf-8")
+    limits = (ROOT / "docs/LIMITS.md").read_text(encoding="utf-8")
+    assert f"waited for up to {asks:,} ms in the 20 crashes of [its trial]" in limits and f"only listens for up to {listens:,} ms" in limits
+    texts = [(ROOT / f"results/rented-11/round-{number}/second-linux.txt").read_text(encoding="utf-8") for number in range(1, 11)]
+    steps = [row_waits.steps(text) for whole in texts for text in row_waits.ROUND.split(whole)[2::2]]
+    numbers = (ROOT / "docs/NUMBERS.md").read_text(encoding="utf-8")
+    for name in ("network", "goes", "own", "modules"):
+        each = [found[name] for found in steps]
+        assert len(each) == 20 and f"| {min(each):,} to {max(each):,} ms <!-- not a result:" in numbers, name
 
 
 def test_the_hooks_that_the_front_page_counts_are_those_of_the_module():

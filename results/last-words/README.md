@@ -1,6 +1,6 @@
 # The last words of a Linux that crashed, read while its machine ran on
 
-One crash of a virtual server, on 28 December 2026 at 19:51 UTC, with the build that I hand in (`16489dd1d84f`, a lab commit: [its id here](../../docs/COMMITS.md)). The machine went on, and [the command in `docs/INSTALL.md`](../../docs/INSTALL.md#after-a-crash) printed **the whole call trace of the panic**. <!-- not a result: one uncounted crash, its files are here -->
+One crash of a virtual server, on 28 December 2026 at 19:51 UTC, with the build before the one that I hand in (`16489dd1d84f`, a lab commit: [its id here](../../docs/COMMITS.md)). The machine went on, and [the command in `docs/INSTALL.md`](../../docs/INSTALL.md#after-a-crash) printed **the whole call trace of the panic**. <!-- not a result: one uncounted crash, its files are here -->
 
 It is one crash, it was ordered, and it counts for nothing. I played it to see that command do what the page says.
 

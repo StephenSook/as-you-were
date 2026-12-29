@@ -1,6 +1,6 @@
 # A row of 100 crashes of a real server was lost at its second crash
 
-Added on 29 December 2026: the cause was found after this page was written. [`left-interrupt`](../left-interrupt/README.md) has it, and the repair in a later build. Nothing below this line has changed.
+Added on 29 December 2026: the cause was found after this page was written. [`left-interrupt`](../left-interrupt/README.md) has it, and the repair in a later build. [`rented-11`](../rented-11/README.md) is the trial of that build in the same setup, and it is the one that I hand in now. Nothing below this line has changed.
 
 **This row was lost.** [The plan](before.md) was 100 crashes in a row under load, with no restart in between, with the build that I wanted to hand in. The first crash was held. At the second one the next second Linux stopped in its own start, and both machines were lost. By the plan that ends the row, and it is not made again.
 

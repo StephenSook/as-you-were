@@ -9,7 +9,8 @@ The build of a release is made once. Rounds were played while I built, so the nu
 | The picture of the two sessions of `psql` | 59704e324c85 | v0.1.19 | `results/psql-pair` |
 | The session of `psql`, and those of `redis-cli` and `curl` | 35828c8be2ca | v0.1.19 | `results/stock` |
 | The small Kubernetes | de53afe1b208 | v0.1.19 | `results/k3s` |
-| The last build before the one that I hand in: eight crashes of a real server in a row, the row that was lost, and 25 crashes that died in other ways | 16489dd1d84f, a lab commit | v0.1.19, beside the lost row | `results/rented-8`, `results/rented-9`, `results/rented-10` | <!-- not a result: a row that names three folders -->
+| The build that I hand in: ten rounds of two crashes of a real server | 969a6ec05115, a lab commit | - | `results/rented-11` | <!-- not a result: a row that names a folder -->
+| The build before it: eight crashes of a real server in a row, the row that was lost, and 25 crashes that died in other ways | 16489dd1d84f, a lab commit | v0.1.19, beside the lost row | `results/rented-8`, `results/rented-9`, `results/rented-10` | <!-- not a result: a row that names three folders -->
 | The 100 crashes of the real server, at the top | de53afe1b208 | - | `results/rented-4` | <!-- not a result: a row that names a folder -->
 | The real server with the same build, and with eight machines on it | de53afe1b208 | - | `results/rented-3`, `results/rented-traps-2` |
 | The real server beside virtax alone, and the picture at the top | 59704e324c85 | v0.1.19 | `results/rented-2`, `results/rented-controls-2` |
@@ -101,16 +102,17 @@ In 10 of 100 it was more than three seconds. <!-- fact: rented-4-over-three --> 
 
 ## The same steps with newer builds
 
-The 100-round build, `de53afe1b208`, loaded the driver of each network card and waited until the driver had found its card. Since commit 8d8d5e18c Linux looks for the cards beside everything else. Two rows of crashes on rented servers of the same kind show what that gives: [`results/rented-7`](../results/rented-7/README.md) with the build daaf1fff1e64, and [eight crashes](../results/rented-8/README.md) with 16489dd1d84f, the last build before the one that I hand in. Both are lab commits, not public under these ids ([their ids here](COMMITS.md)). **The build that I hand in, 969a6ec05115, is not in this table.** It sets up the ports of a card one after the other again, because the card's driver crashed twice when it did them at once. So it gives back a part of what these two rows gained. [LIMITS.md](LIMITS.md) has the two crashes. The times count from when the crash path told the other processors to stop. Each cell has the least and the most. <!-- not a result: how many crashes that page has, which counts them itself -->
+The 100-round build, `de53afe1b208`, loaded the driver of each network card and waited until the driver had found its card. From commit 8d8d5e18c on Linux looked for the cards beside everything else. Two rows of crashes on rented servers of the same kind show what that gave: [`results/rented-7`](../results/rented-7/README.md) with the build daaf1fff1e64, and [eight crashes](../results/rented-8/README.md) with 16489dd1d84f. The build that I hand in, 969a6ec05115, waits for each card again, one port after the other, because of [a fault in a card's driver](LIMITS.md#a-fault-in-the-driver-ice). Its column has the 20 crashes of [`results/rented-11`](../results/rented-11/README.md), under load. The three are lab commits, not public under these ids ([their ids here](COMMITS.md)). The times count from when the crash path told the other processors to stop. Each cell has the least and the most. <!-- not a result: how many crashes that page has, which counts them itself -->
 
-| What happens | 59704e324c85, 3 crashes | de53afe1b208, 3 crashes | daaf1fff1e64, 6 crashes | 16489dd1d84f, 8 crashes <!-- not a result: how many crashes each column has --> |
-| --- | ---: | ---: | ---: | ---: |
-| The network is there | 1,826 to 1,843 ms | 1,829 to 1,852 ms | 1,556 to 1,684 ms | 1,491 to 2,156 ms <!-- not a result: added up from what tests/rounds/two_seconds.py prints, and printed by row_waits.py --> |
-| The machine goes on | 1,841 to 1,850 ms | 1,837 to 1,861 ms | 1,584 to 1,713 ms | 1,522 to 2,184 ms <!-- not a result: added up from what tests/rounds/two_seconds.py prints, and printed by row_waits.py --> |
-| The network's own steps, together | 908 to 914 ms | 894 to 923 ms | 552 to 585 ms | 562 to 597 ms <!-- not a result: printed by two_seconds.py and row_waits.py of tests/rounds --> |
-| Of them, the loading of kernel modules | 493 to 501 ms | 491 to 501 ms | 32 to 37 ms | 31 to 36 ms <!-- not a result: printed by two_seconds.py and row_waits.py of tests/rounds --> |
+| What happens | 59704e324c85, 3 crashes | de53afe1b208, 3 crashes | daaf1fff1e64, 6 crashes | 16489dd1d84f, 8 crashes | 969a6ec05115, 20 crashes <!-- not a result: how many crashes each column has --> |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| The network is there | 1,826 to 1,843 ms | 1,829 to 1,852 ms | 1,556 to 1,684 ms | 1,491 to 2,156 ms | 1,759 to 1,961 ms <!-- not a result: added up from what tests/rounds/two_seconds.py prints, and printed by row_waits.py --> |
+| The machine goes on | 1,841 to 1,850 ms | 1,837 to 1,861 ms | 1,584 to 1,713 ms | 1,522 to 2,184 ms | 1,789 to 1,995 ms <!-- not a result: added up from what tests/rounds/two_seconds.py prints, and printed by row_waits.py --> |
+| The network's own steps, together | 908 to 914 ms | 894 to 923 ms | 552 to 585 ms | 562 to 597 ms | 820 to 854 ms <!-- not a result: printed by two_seconds.py and row_waits.py of tests/rounds --> |
+| Of them, the loading of kernel modules | 493 to 501 ms | 491 to 501 ms | 32 to 37 ms | 31 to 36 ms | 477 to 506 ms <!-- not a result: printed by two_seconds.py and row_waits.py of tests/rounds --> |
 
-- **The look for the cards still takes 295 to 336 ms.** Other steps run beside it now. So the network's own steps became about 0.35 s shorter, and not the 0.46 s of the loading. <!-- not a result: printed by tests/rounds/row_waits.py -->
+- **The build that I hand in is slower again.** In most crashes its machines go on 0.2 to 0.3 s later than those of 16489dd1d84f. One who asks can feel that much more: its Linux sends a question again after about 2.0 s, and then only after about 3.9 s. So a caller that asked waited for up to 3,972 ms, and one that only listened for up to 2,399 ms. <!-- not a result: the steps and waits of 20 crashes, counted on the page of results/rented-11 -->
+- **The look for the cards took 295 to 336 ms in the two builds that did it beside other steps.** Those steps ran beside it. So the network's own steps became about 0.35 s shorter, and not the 0.46 s of the loading. <!-- not a result: printed by tests/rounds/row_waits.py -->
 - **One of the eight was slower.** In seven of them the machine went on after 1,736 ms at most, and in the second one after 2,184 ms. That time was lost before the worker was told of the machine. I don't know why. <!-- not a result: printed by tests/rounds/row_waits.py -->
 - **What the caller's own TCP makes of it.** The packets of both rows show when its Linux sent the waiting question again: about 1.7 s after the last answer, and then at about 3.4 s. In 11 of the 14 crashes the repeat at 1.7 s was answered, 20 to 325 ms later. In the other three the answer came right after the next repeat, so those callers waited 3,361 to 3,401 ms. <!-- not a result: printed by tests/rounds/row_waits.py -->
 - **In two of these three the network came back after the repeat at 1.7 s.** In the third, the first crash of `results/rented-7`, I can't tell. The steps count from the stop of the processors, and the row's files do not say how long after the last answer that was. <!-- not a result: read off the two clocks that row_waits.py prints -->
@@ -211,7 +213,7 @@ In a fork, enable **Actions**, choose **try**, then **Run workflow**. I haven't 
 
 ## Count the crashes again
 
-From their saved files, on any computer with Python 3.12, without a server. On my PC each of these counts takes 3 seconds or less. The front page counts [the eight crashes of the build that I hand in](../README.md#try-it). <!-- not a result: times of one PC -->
+From their saved files, on any computer with Python 3.12, without a server. On my PC each of these counts takes 3 seconds or less. The front page counts [the eight crashes of the build before the one that I hand in](../README.md#try-it). <!-- not a result: times of one PC -->
 
 Here the 100 crashes of the rented server, out of what both counting programs and my other checks wrote down: <!-- not a result: what the command counts -->
 

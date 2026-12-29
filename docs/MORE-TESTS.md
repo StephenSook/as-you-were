@@ -1,6 +1,6 @@
 # More tests
 
-What stands here was played with builds before the one that I hand in, and each part names its own. [The front page](../README.md) has the tests of the build that I hand in. A "judged" machine or round is one that my two counting programs looked at.
+What stands here was played with earlier builds, and each part names its own. [The front page](../README.md) has the tests of the build that I hand in and of the one right before it. A "judged" machine or round is one that my two counting programs looked at.
 
 ## What a panic costs today
 

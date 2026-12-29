@@ -135,8 +135,8 @@ def test_the_same_build_held_crashes_in_five_other_ways():
     assert said(folder / "counted.py") == (folder / "counted.txt").read_text(encoding="utf-8")
     rounds = [line for line in lines(folder / "counted.txt") if line.startswith("round ")]
     assert len(rounds) == 25 and [line.split()[2] for line in rounds if " held, " not in line] == ["write-1"]
-    page = (RESULTS.parent / "README.md").read_text(encoding="utf-8")
-    assert page.count("[24 of 25](results/rented-10/README.md)") == 1 and "**HELD** in 24 of 25, not in one:" in page
+    front, page = ((RESULTS.parent / name).read_text(encoding="utf-8") for name in ("README.md", "docs/EARLIER-BUILDS.md"))
+    assert front.count("[24 of 25](results/rented-10/README.md)") == 1 and "**HELD** in 24 of 25, not in one:" in page
 
 
 @pytest.mark.parametrize("part", ("row", "cause/1"))

@@ -95,13 +95,18 @@ class TheBuild(unittest.TestCase):
 
     def test_the_tree_is_the_build_that_the_front_page_names(self):
         page = (ROOT / "README.md").read_text(encoding="utf-8")
-        short, whole = re.search(r"^\| \[`([0-9a-f]{12})`\]\(https://github\.com/StephenSook/as-you-were/commit/([0-9a-f]{40})\) \|", page, re.M).groups()
+        short, whole = re.search(r"^\| \*\*The one that I hand in\*\*, \[`([0-9a-f]{12})`\]\(https://github\.com/StephenSook/as-you-were/commit/([0-9a-f]{40})\) \|", page, re.M).groups()
         self.assertTrue(whole.startswith(short) and git("merge-base", "--is-ancestor", whole, "HEAD").returncode == 0)
         changed = git("diff", "--name-only", whole, "HEAD", "--", "virtax", "raise").stdout.decode().splitlines()
         self.assertIn(f"but for {len(changed)} files of tests and examples.", page)
         self.assertEqual([path for path in changed if not re.match(r"raise/\w+/(tests|examples)/", path)], [])
-        first = re.search(r"Most result pages call it `([0-9a-f]{12})`", page)[1]
-        self.assertRegex((ROOT / "docs/COMMITS.md").read_text(encoding="utf-8"), rf"(?m)^\| `{first}` \| `{short}` \| same files, tree ")
+        # Both builds of that table by the ids that the result pages have.
+        before = re.search(r"^\| The earlier build, \[`([0-9a-f]{12})`\]", page, re.M)[1]
+        ids = re.search(r"before I published them, `([0-9a-f]{12})` and `([0-9a-f]{12})`, \[with the same files\]", page).groups()
+        listed = (ROOT / "docs/COMMITS.md").read_text(encoding="utf-8")
+        for first, public in zip(ids, (short, before)):
+            tree = git("rev-parse", f"{public}^{{tree}}").stdout.decode()[:12]
+            self.assertIn(f"| `{first}` | `{public}` | same files, tree `{tree}` |", listed)
 
 
 if __name__ == "__main__":

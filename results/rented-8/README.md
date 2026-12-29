@@ -1,6 +1,6 @@
 # Eight crashes of a second rented server in a row, with the build that I want to hand in
 
-Added on 29 December 2026: the fault of the network card's driver, below, came once more, in a trial of a later build. [What is known of it now](../../docs/LIMITS.md#a-fault-in-the-driver-ice). Nothing below this line has changed.
+Added on 29 December 2026: the build that I hand in is [a later one](../rented-11/README.md) now. And the fault of the network card's driver, below, came once more, in a trial of a later build. [What is known of it now](../../docs/LIMITS.md#a-fault-in-the-driver-ice). Nothing below this line has changed.
 
 A real server crashed eight times, one crash after the other, and was not restarted in between. **In 8 of 8 the machine went on**, with the same memory and on the same two connections. <!-- fact: rented-8-row-held --> **Each time the server was ready for the next crash by itself, 7.0 to 8.6 seconds after the panic.** <!-- fact: rented-8-row-protected -->
 

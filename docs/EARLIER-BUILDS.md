@@ -1,6 +1,20 @@
 # The builds before the one that I hand in
 
-The [front page](../README.md) is about the build that I hand in. This page has the crashes of the builds before it. A build is named by its commit, and a "judged" machine or round is one that my two counting programs looked at.
+The [front page](../README.md) is about the build that I hand in and the one right before it, `16489dd1d84f`. This page has all series of that one, and the crashes of the builds before it. A build is named by its commit, and a "judged" machine or round is one that my two counting programs looked at.
+
+## The build right before the one that I hand in
+
+`16489dd1d84f`, a lab commit, [`4f9ad36f5f32`](COMMITS.md) in this repository. The build that I hand in is this one with three changes: it ends interrupts that a dead Linux left, goes on when an old timer gives no tick, and starts the ports of a network card in turn. The plans were public before their runs. A series that failed or was broken off keeps its row.
+
+| Series | What came of it | Page |
+|---|---|---|
+| A rented server crashes eight times, with no restart between | **HELD,** 8 of 8. It was ready for the next crash 8.6 s after a panic at the latest. <!-- fact: rented-8-row-held, rented-8-row-protected --> | [The series](../results/rented-8/README.md), with its plan |
+| It dies in five other ways, such as an oops or a hang | **HELD** in 24 of 25, not in one: my own test stopped it too early, so what came of it is not known <!-- not a result: counted on its own page --> | [The rounds, with their plan](../results/rented-10/README.md) |
+| It was to crash 100 times under load, with no restart between | **LOST** at the second crash: the next second Linux stopped in its own start <!-- not a result: counted on its own page --> | [The row](../results/rented-9/README.md) and [its likely cause](../results/left-interrupt/README.md) |
+| Two servers of one cluster crash at the same moment | **DID NOT PASS.** One server lost its machines: [the driver of its network card](LIMITS.md#a-fault-in-the-driver-ice) ended the second Linux <!-- not a result: counted on its own page --> | [The run](https://github.com/StephenSook/as-you-were/blob/887bd85e65525e6d082f3c45ce773c514b6f236e/results/rented-cluster/README.md), [the plan](https://github.com/StephenSook/as-you-were/blob/5f855d6d95b8bab6c8a38e3296a3506e67f0c66c/results/rented-cluster/plan.txt), [what changed in it](https://github.com/StephenSook/as-you-were/tree/d8e87b217a241d17a1bc5e8063c9ed5b1209923f/results/rented-cluster) |
+| A virtual server was to crash for 24 hours, with no restart between | **LOST** after 12 h 41 min, at crash 1,083. The machine did not look at its memory within 60 s. [2889](https://github.com/boxd-sh/virtax/issues/2889) is a measured lead to the cause, and no proof <!-- not a result: counted on its own page --> | [The row](https://github.com/StephenSook/as-you-were/blob/340fbf28f82296d096cf3edfad43b393eb2d9d64/results/again/beacon/day/README.md), [the plan](https://github.com/StephenSook/as-you-were/blob/b84f51e328ef16fe2ecf747c42bcbcd0ff7323c7/results/again/beacon/day-plan-3.txt) |
+| virtax's own tests run in a machine while its virtual server crashes five times | **DID NOT PASS,** by its plan. All 4,703 in it passed through the crashes, but one [failed in the run with no crash](../results/virtax-suite/README.md#the-test-that-failed-with-no-panic), so the two are not the same <!-- not a result: counted on its own page --> | [The runs](../results/virtax-suite/README.md) |
+| A language model's server crashes in the middle of its sentence | **DID NOT PASS** in round 1: the silence came in two parts. **HELD** in round 2, by a new plan, silent for 6.849 s <!-- not a result: two rounds, on their own pages --> | [Round 1](https://github.com/StephenSook/as-you-were/blob/0002b7961b0e07b51152268a827c807c5779d0b3/results/sentence/README.md), [round 2](https://github.com/StephenSook/as-you-were/blob/0002b7961b0e07b51152268a827c807c5779d0b3/results/sentence/ROUND-2.md) |
 
 ## Which build
 
@@ -27,7 +41,7 @@ Check the first of these crashes in four clicks: [the panic](https://github.com/
 | A new connection: from the order to crash to its first answer | 65,061 to 68,384 ms <!-- not a result: new_connection_ms of the three controls, held to their files by tests/rounds/test_readme.py --> | 2,533 to 2,535 ms <!-- fact: rented-2-new-b-3, rented-2-new-b-2 --> |
 | Confirmed writes of the last seconds, found on disk | 0 of 1,044. [Older ones survived](../results/rented-controls-2/README.md) in a longer test: by [design](https://docs.virtax.dev/internals/storage#writes-and-flushes) a virtax flush can return before the write reaches the drive | 920 of 920. With `/keep`, As You Were waits for the drive ([what that costs](NUMBERS.md#on-a-day-without-a-crash)) <!-- fact: rented-controls-2-confirmed-before-on-disk-metal-plain-59704e32, rented-2-confirmed-before-on-disk-metal-59704e32-59704e32 --> |
 
-The controls ran beside this build, and none beside the 100-round build. [Three more](../results/rented-9/README.md#the-control-that-has-to-fail) ran beside the one that I hand in, and both machines were lost each time.
+The controls ran beside this build, and none beside the 100-round build. [Three more](../results/rented-9/README.md#the-control-that-has-to-fail) ran beside `16489dd1d84f`, and both machines were lost each time.
 
 With virtax v0.1.24 alone a machine was lost as well, in [4 of 4 judged rounds](../results/github-plain-0.1.24/README.md) on virtual servers, <!-- fact: plain-0.1.24-lost --> and with v0.1.25 in [one crash](https://github.com/StephenSook/as-you-were/blob/355b43b9f483222e79af3ac27fbfe2ea2d7b5105/results/lab-plain-0.1.25/README.md).
 
