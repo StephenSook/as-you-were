@@ -9,7 +9,7 @@ I crash the Linux of a rented server on a fixed schedule, and the live page show
 - **It is 33 separate crashes.** It is not one machine that lives for three days. Before each crash the server gets a usual start, and two new machines are made on it.
 - **The page only reads.** It reads this schedule and one data file, `now.json`, from a public repository that has nothing else in it. It never talks to a server. There is no button that crashes anything.
 - **News can be up to 10 minutes late.** The file is sent every 5 minutes, and GitHub can hand out the one before for 5 minutes more. The page shows the time of its last news.
-- **Every crash of the schedule has a row from the start,** also before its time. A crash without a result says "no result". So a loss cannot go away.
+- **Every crash of the schedule has a row from the start,** also before its time. A crash that was never played says "no result". So a loss cannot go away.
 
 ## One crash
 
@@ -31,6 +31,13 @@ The programs of the round are those of `results/rented-13`, unchanged. [`frozen.
 
 These rules are those of `results/rented-13`, with one crash in a round and not two. For each round `now.json` also has the longest time that any of the three connections waited for an answer. When a connection never spoke again, that is the time until its end was noticed.
 
+A row without one of these words says:
+
+- **planned:** its time is still to come.
+- **being played:** its time has come, and the round has no word yet. `now.json` names that round itself, so the page does not guess it.
+- **no news:** its time has come, and the last news are from before it, or too old to say that it is played now.
+- **no result:** its time has come and no round was begun, or the crashes were stopped before it.
+
 The page itself says one of these:
 
 - **Live:** the last news is less than 20 minutes old.
@@ -51,7 +58,7 @@ The page itself says one of these:
 
 After a stop no crash is ordered any more, and `now.json` says why. The rows of the schedule after it stay without a result. After a single loss the files are saved, the server gets a usual start, and the next crash comes at its time. A round that was missed is not made up for, and no round is played twice.
 
-**A loss stays where it is.** The program that sends the file refuses one in which a round that was public is missing or has another word.
+**A loss stays where it is.** The program that sends the file refuses one in which a round that was public is missing or has another word. A round that was public as being played cannot go away without a word either.
 
 ## What I expect
 

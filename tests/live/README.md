@@ -11,7 +11,7 @@ These programs crash a rented server at the moments of [the plan](../../results/
 | [now.py](now.py) | Makes `now.json` out of the plan and the entries, and holds the rules that end the crashes. |
 | [push.sh](push.sh) | Sends `now.json` alone to the repository from which the page reads it. With `--dry-run` it sends nothing. |
 
-`made.py` makes rounds up for the tests. They need no server, no network and nothing beside Python 3.12, Git and Bash. From the root of the repository:
+`made.py` makes rounds up for the tests, and `site/tests/live-example.json` is what `now.py` makes of some of them. The tests of the page read that file, so both sides are held to the same one. The tests here need no server, no network and nothing beside Python 3.12, Git and Bash. From the root of the repository:
 
     python3 -B -m unittest discover -s tests/live
 

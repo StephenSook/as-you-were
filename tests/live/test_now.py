@@ -21,6 +21,7 @@ PLAN = plan.read()
 SLOTS = PLAN["slots"]
 AT = [plan.seconds(slot) for slot in SLOTS]
 MINUTE, HOUR = 60, 3600
+EXAMPLE = Path(__file__).resolve().parents[2] / "site/tests/live-example.json"
 
 
 class Live(Room):
@@ -33,9 +34,9 @@ class Live(Room):
         (self.live / "signer").touch()
         os.utime(self.live / "signer", (at, at))
 
-    def round(self, n, word="HELD"):
+    def round(self, n, word="HELD", **more):
         folder = self.live / f"rounds/round-{n}"
-        made.not_begun(folder) if word == "NOT BEGUN" else made.crashed(folder, word=word)
+        made.not_begun(folder) if word == "NOT BEGUN" else made.crashed(folder, word=word, **more)
         (self.live / f"rounds/round-{n}.begun").touch()
         (folder / "entry.json").write_text(json.dumps(news.entry(folder, n, SLOTS[n - 1])), encoding="utf-8")
 
@@ -52,7 +53,7 @@ class Live(Room):
 class States(Live):
     def test_before_the_first_slot(self):
         self.sign(AT[0] - HOUR)
-        self.assertEqual(self.build(AT[0] - HOUR), dict(schema=1, at_utc="2027-01-01T11:00:00Z", state="live", stopped=None, lost=0, rounds=[]))
+        self.assertEqual(self.build(AT[0] - HOUR), dict(schema=1, at_utc="2027-01-01T11:00:00Z", state="live", stopped=None, lost=0, playing=None, rounds=[]))
 
     def test_two_rounds_and_one_that_is_lost_stay_in_their_order(self):
         self.words("HELD", "LOST", "HELD")
@@ -75,10 +76,44 @@ class States(Live):
         self.round(33)
         self.assertEqual(self.build(AT[32] + 10 * MINUTE)["state"], "ended")
 
-    def test_a_round_that_is_played_now_is_not_there_yet(self):
-        (self.live / "rounds").mkdir()
-        (self.live / "rounds/round-1.begun").touch()
-        self.assertEqual(self.build(AT[0] + 10 * MINUTE)["rounds"], [])
+    def begin(self, n):
+        (self.live / "rounds").mkdir(exist_ok=True)
+        (self.live / f"rounds/round-{n}.begun").touch()
+
+    def told(self, at):
+        its = self.build(at)
+        return its["playing"], [one["result"] for one in its["rounds"]]
+
+    def test_a_round_is_played_from_its_moment_until_it_has_its_word(self):
+        self.round(1)
+        self.begin(2)
+        self.assertEqual(self.told(AT[1] - 1), (None, ["HELD"]))  # It is made ready, and nothing has crashed yet.
+        self.assertEqual(self.told(AT[1]), (SLOTS[1], ["HELD"]))
+        self.assertEqual(self.told(AT[1] + now.OVER - 1), (SLOTS[1], ["HELD"]))
+        self.assertEqual(self.told(AT[1] + now.OVER), (None, ["HELD", "NOT HELD"]))
+        (self.live / "safety.txt").unlink()
+        self.round(2, "LOST")
+        self.assertEqual(self.told(AT[1] + 10 * MINUTE), (None, ["HELD", "LOST"]))
+
+    def test_a_slot_that_was_never_begun_is_not_played(self):
+        self.round(1)
+        self.assertEqual(self.told(AT[1] + 10 * MINUTE), (None, ["HELD"]))
+
+    def test_a_round_that_is_still_counted_after_a_stop_is_told_as_played(self):
+        self.round(1)
+        self.begin(2)
+        now.unsafe(self.live, "hardware")
+        its = self.build(AT[1] + 10 * MINUTE)
+        self.assertEqual((its["state"], its["playing"]), ("ended", SLOTS[1]))
+
+    def test_the_example_that_the_tests_of_the_page_read_is_what_this_program_makes(self):
+        self.round(1)
+        self.round(2, "LOST", its_load=dict(confirmed=356, end="TimeoutError('timed out')", gap=dict(start=1.0, end=1.1, before=1), processes=1))
+        self.round(3, "NOT HELD", its_load=made.load(gap=dict(start=1000.0, end=1003.5, before=9)))
+        self.round(4, "NOT BEGUN")
+        self.begin(5)
+        self.sign(AT[4] + 10 * MINUTE)
+        self.assertEqual(self.build(AT[4] + 10 * MINUTE), json.loads(EXAMPLE.read_text(encoding="utf-8")))
 
     def test_a_round_that_was_begun_and_never_judged_is_not_held(self):
         (self.live / "rounds").mkdir()
@@ -171,7 +206,7 @@ class Check(Live):
 
     def test_the_fields_and_their_types(self):
         for more in (dict(note=1), dict(schema=2), dict(schema=True), dict(schema=1.0), dict(at_utc="now"), dict(at_utc=None), dict(state="Live"), dict(state=None), dict(stopped="because of 192.0.2.7"), dict(stopped=""),
-                     dict(lost=0), dict(lost=2), dict(lost=True), dict(lost=1.0), dict(rounds=None), dict(rounds={}), dict(rounds=[{}])):
+                     dict(lost=0), dict(lost=2), dict(lost=True), dict(lost=1.0), dict(playing=0), dict(playing=""), dict(playing="2027-01-01T16:00:01Z"), dict(rounds=None), dict(rounds={}), dict(rounds=[{}])):
             self.refused(**more)
         for name in self.good:
             with self.assertRaises(news.Refused):
@@ -192,6 +227,17 @@ class Check(Live):
 
     def test_a_round_of_a_time_that_is_not_there_yet_is_refused(self):
         self.refused(at_utc="2027-01-01T13:59:59Z")
+
+    def test_the_round_that_is_played_is_the_one_after_all_that_have_a_word(self):
+        now.check(self.good | dict(playing=SLOTS[2]))
+        for slot in (SLOTS[0], SLOTS[1], SLOTS[3]):  # Two have a word, and the time of the last one is not there yet.
+            self.refused(playing=slot)
+
+    def test_a_crash_that_was_public_does_not_go_away(self):
+        old, later = self.good | dict(playing=SLOTS[2]), dict(at_utc="2027-01-01T17:00:00Z")
+        now.check(old | later, old)
+        now.check(old | later | dict(playing=None, rounds=[*old["rounds"], news.bare("NOT HELD", 3, SLOTS[2])]), old)
+        self.refused(old, **later)
 
     def test_a_round_that_was_public_stays_as_it_was(self):
         old = self.good

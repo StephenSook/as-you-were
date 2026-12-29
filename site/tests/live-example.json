@@ -1,0 +1,71 @@
+{
+ "schema": 1,
+ "at_utc": "2027-01-01T20:10:00Z",
+ "state": "live",
+ "stopped": null,
+ "lost": 1,
+ "playing": "2027-01-01T20:00:00Z",
+ "rounds": [
+  {
+   "slot_utc": "2027-01-01T12:00:00Z",
+   "result": "HELD",
+   "longest_silence_ms": 2028,
+   "connections_open": 3,
+   "connections_total": 3,
+   "confirmed_missing": 0,
+   "console": [
+    "[   93.229601] sysrq: Trigger a crash",
+    "[   93.229620] Kernel panic - not syncing: sysrq triggered crash",
+    "raise-first: all 12 processors of the dead Linux stopped, 818 ms ago; processor 1 had crashed",
+    "raise-next:   1789 ms machine mch_5796ffe1f0c5ca321775 goes on",
+    "raise-next:   1789 ms machine mch_6bae18d241065b0a58f1 goes on",
+    "raise-first: it went on in a second Linux with 2 of 2 machines"
+   ],
+   "files": "results/live-1/round-1"
+  },
+  {
+   "slot_utc": "2027-01-01T14:00:00Z",
+   "result": "LOST",
+   "longest_silence_ms": null,
+   "connections_open": 2,
+   "connections_total": 3,
+   "confirmed_missing": null,
+   "console": [
+    "[   93.229601] sysrq: Trigger a crash",
+    "[   93.229620] Kernel panic - not syncing: sysrq triggered crash",
+    "raise-first: all 12 processors of the dead Linux stopped, 818 ms ago; processor 1 had crashed",
+    "raise-next:   1789 ms machine mch_5796ffe1f0c5ca321775 goes on",
+    "raise-next:   1789 ms machine mch_6bae18d241065b0a58f1 goes on",
+    "raise-first: it went on in a second Linux with 2 of 2 machines"
+   ],
+   "files": "results/live-1/round-2"
+  },
+  {
+   "slot_utc": "2027-01-01T16:00:00Z",
+   "result": "NOT HELD",
+   "longest_silence_ms": 3500,
+   "connections_open": 3,
+   "connections_total": 3,
+   "confirmed_missing": 0,
+   "console": [
+    "[   93.229601] sysrq: Trigger a crash",
+    "[   93.229620] Kernel panic - not syncing: sysrq triggered crash",
+    "raise-first: all 12 processors of the dead Linux stopped, 818 ms ago; processor 1 had crashed",
+    "raise-next:   1789 ms machine mch_5796ffe1f0c5ca321775 goes on",
+    "raise-next:   1789 ms machine mch_6bae18d241065b0a58f1 goes on",
+    "raise-first: it went on in a second Linux with 2 of 2 machines"
+   ],
+   "files": "results/live-1/round-3"
+  },
+  {
+   "slot_utc": "2027-01-01T18:00:00Z",
+   "result": "NOT BEGUN",
+   "longest_silence_ms": null,
+   "connections_open": null,
+   "connections_total": 3,
+   "confirmed_missing": null,
+   "console": [],
+   "files": "results/live-1/round-4"
+  }
+ ]
+}
