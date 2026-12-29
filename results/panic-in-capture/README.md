@@ -9,7 +9,7 @@
 
 <!-- not a result: uncounted rounds, their files are here -->
 
-29 December 2026, virtual servers, 969a6ec05115 (a lab commit, not public under this id). One machine of 512 MiB with two callers is judged in each round.
+29 December 2026, virtual servers, 969a6ec05115 (a lab commit, public as fb0fea232ff3, the same tree). One machine of 512 MiB with two callers is judged in each round.
 
 ## The rounds
 

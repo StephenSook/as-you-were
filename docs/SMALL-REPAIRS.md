@@ -1,6 +1,6 @@
 # Small repairs: in the hand-in or not
 
-The readings of my code from 25 to 27 December found small faults. Each one is below, with what was decided for the hand-in. The programs of the hand-in are those of commit 969a6ec05: 16489dd1d8 and three repairs that came after these readings. Those two and 2731ed5ab below are lab commits, not public under these ids ([their ids here](COMMITS.md)).
+The readings of my code from 25 to 27 December found small faults. Each one is below, with what was decided for the hand-in. The programs of the hand-in are those of commit 969a6ec05 (public as `fb0fea232ff3`, the same tree): 16489dd1d8 and three repairs that came after these readings. Those two and 2731ed5ab below are lab commits, not public under these ids ([their ids here](COMMITS.md)).
 
 - **In** means that the repair is in those programs or their tests now. The last column names the test that holds it.
 - **Out** means that it is not. The programs of the hand-in stay as they are: the gates and the crash series after them ran on these programs, and a change to a program needs all the gates again. So a repair that changes a program waits.

@@ -104,7 +104,7 @@ All times are UTC on 29 December 2026. "Processors looked at" are those that ran
 
 ## Before the first round
 
-- The build, commit `969a6ec05115`, was installed with its own installer on 29 December, 04:07 to 04:10 UTC. The trial without a crash went through on its first try, at 04:13:10.
+- The build, commit `969a6ec05115` (public as `fb0fea232ff3`, the same tree), was installed with its own installer on 29 December, 04:07 to 04:10 UTC. The trial without a crash went through on its first try, at 04:13:10.
 - The usual start before round 1 was made twice. After the first one a login of my script was reset. No round had begun and nothing was crashed. No file here shows this, nor the installation and the trial.
 
 ## The files

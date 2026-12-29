@@ -8,7 +8,7 @@ systemctl reboot
 vx machine wake <machine> --wait
 ```
 
-**In 4 of 4 counted rounds the machine kept its memory through that, and the server held the next crash.** Two rounds were with 16489dd1d84f and two with 969a6ec05115, both lab commits and not public under these ids. <!-- not a result: uncounted rounds, their files are here -->
+**In 4 of 4 counted rounds the machine kept its memory through that, and the server held the next crash.** Two rounds were with 16489dd1d84f and two with 969a6ec05115 (public as fb0fea232ff3, the same tree), both lab commits and not public under these ids. <!-- not a result: uncounted rounds, their files are here -->
 
 These are virtual servers, with one small machine each (512 MiB). It was not tried on a real server.
 

@@ -9,6 +9,14 @@ What this project says it does, and how far each sentence is shown. Of the sente
 
 `python3 tests/claims.py` checks all tables on every pull request and on every push to `main`, and each measured number in a PROVEN sentence against `results/facts.json`, which `python3 tests/facts.py` makes from the result files. The same holds for a measured number in `README.md`, in `docs/` or in the page. Each sentence names the kind of server and how many rounds there were. The headings and the sentences say which build it was.
 
+## Shown on a real server, with 969a6ec05115, the build that I hand in
+
+A lab commit, public as `fb0fea232ff3`, the same tree ([both ids](docs/COMMITS.md)). The server was started in the usual way before each of these crashes, so they say nothing of a second crash in a row.
+
+| id | sentence <img width="560" height="1" alt=""> | file | marker | test | result file | state |
+|----|----------|------|--------|------|-------------|-------|
+| S45 | The build that I hand in runs two virtax machines on when a rented real server's Linux dies of an oops, of a `BUG` in an interrupt, of a panic in an interrupt that took a processor out of a machine, or right before a write to a drive: 5 of 5 crashes each way, by all three of my counters. When a processor hung until Linux's own watchdog ended the server it was 3 of 5. In the two others one counter could not tell, so by the plan they are not held, and both machines and their three connections went on by the other two. <!-- fact: rented-12-oops-held, rented-12-irq-held, rented-12-vcpu-held, rented-12-write-held, rented-12-lockup-held --> | raise/next/src/machines.rs | pub async fn go_on | tests/rounds/test_claimed.py::test_the_build_that_i_hand_in_held_23_of_25_crashes_in_five_other_ways | results/rented-12/counted.txt | PROVEN |
+
 ## Shown on a real server, with 16489dd1d84f, the build before the one that I hand in
 
 A lab commit, not public under this id ([its id here](docs/COMMITS.md)). The same build also lost: a longer row of the same server was lost at its second crash ([`rented-9`](results/rented-9/README.md)), and one server of a cluster lost its machines ([what is known of both](docs/LIMITS.md#what-to-know-first)).

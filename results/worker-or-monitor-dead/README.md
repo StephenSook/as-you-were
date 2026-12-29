@@ -4,7 +4,7 @@ As You Were relies on virtax's worker and on each machine's monitor. What if one
 
 **In 8 of 8 crashes the machine with living parts went on with both of its connections, and nothing hung.** A machine whose own monitor was dead did not go on. It was named, with the reason and what to do. One gap: `raise status` has no word about a dead worker. <!-- not a result: uncounted rounds, their files are here -->
 
-29 December 2026, virtual servers, 969a6ec05115 (a lab commit, not public under this id). One small machine with two callers is judged in each round. When a monitor dies, it is that of a second machine beside it.
+29 December 2026, virtual servers, 969a6ec05115 (a lab commit, public as fb0fea232ff3, the same tree). One small machine with two callers is judged in each round. When a monitor dies, it is that of a second machine beside it.
 
 | What is dead when the panic comes | Rounds | The judged machine | The machine without a monitor |
 |---|---:|---|---|

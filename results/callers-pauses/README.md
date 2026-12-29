@@ -11,7 +11,7 @@ sysctl -w net.ipv4.tcp_retries2=255
 
 **With the first one the caller heard the machine at most 1.0 s after the network was back, and with the usual setting up to 4.7 s after it.** The second one is needed beside it, or the caller gives up too early. See below. <!-- not a result: uncounted rows, their files are here -->
 
-29 December 2026, virtual servers, 969a6ec05115 (a lab commit: [its id here](../../docs/COMMITS.md)), callers on Linux 7.0. Not tried on a real server.
+29 December 2026, virtual servers, 969a6ec05115 (a lab commit, public as fb0fea232ff3, the same tree: [both ids](../../docs/COMMITS.md)), callers on Linux 7.0. Not tried on a real server.
 
 ## What came
 

@@ -4,7 +4,7 @@
 
 A transaction is open in `psql`. The real server under that Postgres crashes. Then the transaction is committed over the same connection. **2 of at most 4 crashes came, and the machine and its connection went on in both.** The film's take is `t-1`, the first of those that may be used whose recording is fit. The other two were not played.
 
-The build is the one that I hand in: 969a6ec05115, a commit of my lab.
+The build is the one that I hand in: 969a6ec05115, a commit of my lab, public as fb0fea232ff3, the same tree.
 
 **One start before them crashed nothing, and my own check passed it.** [What was wrong](#the-start-that-crashed-nothing).
 

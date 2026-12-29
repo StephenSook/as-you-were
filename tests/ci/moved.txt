@@ -20,7 +20,7 @@
 180	docs/EARLIER-BUILDS.md	**DID NOT PASS.** One server lost its machines:	every row begins with HELD, LOST or DID NOT PASS now
 181	docs/EARLIER-BUILDS.md	**HELD,** 8 of 8. It was ready for the next crash 8.6 s after a panic at the latest.	every row begins with HELD, LOST or DID NOT PASS now
 182	docs/EARLIER-BUILDS.md	**LOST** at the second crash: the next second Linux stopped in its own start	every row begins with HELD, LOST or DID NOT PASS now
-183	docs/EARLIER-BUILDS.md	**DID NOT PASS,** by its plan. All 4,703 in it passed through the crashes	every row begins with HELD, LOST or DID NOT PASS now
+183	docs/EARLIER-BUILDS.md	the first pair **DID NOT PASS,** by its plan: one test	it was played twice now, and the row says which pair is which
 184	docs/EARLIER-BUILDS.md	**HELD** in round 2, by a new plan, silent for 6.849 s	every row begins with HELD, LOST or DID NOT PASS now
 196	docs/MORE-TESTS.md	with both servers on one computer, the machine was silent for 3.057 s at the longest.	the place that it pointed to is on another page now
 225	docs/EARLIER-BUILDS.md	[Which rounds the picture includes](x)	the film shows other scenes, and its line comes with its link
