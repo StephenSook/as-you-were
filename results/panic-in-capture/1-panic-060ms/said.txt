@@ -1,0 +1,12 @@
+04:47:52 server 6 is ready and keeps machines
+04:48:05.825 without a crash: the command took 0.192 s, the callers waited 210 and 214 ms; {"disks": [{"disk": "dsk_a74e108f21543f58a281", "name": "boot"}], "id": "pnt_540ba17bf11262652ce9", "inside": (left out)
+04:48:07.021 without a crash: the command took 0.196 s, the callers waited 256 and 297 ms; {"disks": [{"disk": "dsk_bcbb359db87740013f3e", "name": "boot"}], "id": "pnt_8f80531997407732bcb2", "inside": (left out)
+04:48:08.217 without a crash: the command took 0.196 s, the callers waited 244 and 202 ms; {"disks": [{"disk": "dsk_f933ee3de8a90c5b2403", "name": "boot"}], "id": "pnt_f2d277ac98d3d07a2d21", "inside": (left out)
+04:48:08.409 the panic is ordered 59 ms after the command, 30 % of its time; 3 points are there
+LOST in round 1 at 04:49:21.551 UTC: its console says that the machine runs: not within 60 s (None)
+asks: HELD: 1,365 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+listens: HELD: 701 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+0 of 1 rounds, stopped
+S177 30 %: NOT HELD (1)
+04:49:25 ended with 1, faults 0
+04:49:25 down

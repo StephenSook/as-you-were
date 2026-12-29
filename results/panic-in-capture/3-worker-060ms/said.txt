@@ -1,0 +1,35 @@
+05:15:59 server 6 is ready and keeps machines
+05:16:13.855 without a crash: the command took 5.1 ms on the server, the point was ready after 557 ms, the callers waited 194 and 206 ms, point pnt_27b5b784a90045138ee7
+05:16:15.917 without a crash: the command took 7.1 ms on the server, the point was ready after 352 ms, the callers waited 281 and 397 ms, point pnt_e1a42ac2dd454100a3e5
+05:16:17.837 without a crash: the command took 6.7 ms on the server, the point was ready after 215 ms, the callers waited 193 and 167 ms, point pnt_d886aed5e18c46268dea
+05:16:18.211 point pnt_d886aed5e18c46268dea: ready after 0.4 s, the wait ends with 0 ; {"disks": [{"disk": "dsk_f8480eec79dfd7866992", "name": "boot"}], "made": "2026-12-29T05:16:15.682572486Z", "name": "calm-2", "needs": {"architecture": "x86-64"}, "of": "mch_13970e54fcae27453ebb", "ready": true, "shape": {"cpus": 2, "devices": [{"disk": "dsk_bab03778250c5dc76fbf", "kind": "block", "name": "boot"}, {"address": "10.64.0.2", "egress": true, "kind": "net", "name": "eth0", "names": [], "network": "net_e0842a82c12b78020d91"}], "kind": "oci", "memory": 536870912, "most": {"cpus": 2, "memory": 536870912}}}
+05:16:18.395 3 points are there
+05:16:51.194 the worker was killed 60 ms after the command and runs again: active; the callers waited 2815 and 2843 ms
+05:16:51.560 new points: 1; the command said: {
+  "disks": [
+    {
+      "disk": "dsk_abba9519911544009f6b",
+      "name": "boot"
+    }
+  ],
+  "id": "pnt_277ce8e7b744d62a1517",
+  "inside": (left out)
+    "args": [
+      "python",
+      "-I",
+      "-c",
+      "# SPDX-License-Identifier: Apache-2.0\n# Runs in the machine, as its only program. Whoever con
+05:16:51.743 the machine: phase running
+05:16:52.107 point pnt_277ce8e7b744d62a1517: ready after 0.4 s, the wait ends with 0 ; {"disks": [{"disk": "dsk_abba9519911544009f6b", "name": "boot"}], "made": "2026-12-29T05:16:18.135846512Z", "name": "crash", "needs": {"architecture": "x86-64"}, "of": "mch_13970e54fcae27453ebb", "ready": true, "shape": {"cpus": 2, "devices": [{"disk": "dsk_bab03778250c5dc76fbf", "kind": "block", "name": "boot"}, {"address": "10.64.0.2", "egress": true, "kind": "net", "name": "eth0", "names": [], "network": "net_e0842a82c12b78020d91"}], "kind": "oci", "memory": 536870912, "most": {"cpus": 2, "memory": 536870912}}}
+05:16:52.294 a new point after all that: 0
+05:16:52.690 point pnt_0d44849de3ec618cc215: ready after 0.4 s, the wait ends with 0 ; {"disks": [{"disk": "dsk_7bbab2f55baecf1b070c", "name": "boot"}], "made": "2026-12-29T05:16:51.851127545Z", "name": "after", "needs": {"architecture": "x86-64"}, "of": "mch_13970e54fcae27453ebb", "ready": true, "shape": {"cpus": 2, "devices": [{"disk": "dsk_bab03778250c5dc76fbf", "kind": "block", "name": "boot"}, {"address": "10.64.0.2", "egress": true, "kind": "net", "name": "eth0", "names": [], "network": "net_e0842a82c12b78020d91"}], "kind": "oci", "memory": 536870912, "most": {"cpus": 2, "memory": 536870912}}}
+NOT BEGUN in round 1 at 05:16:52.690 UTC: the control has no crash, so the row is not judged
+asks: HELD: 843 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+listens: HELD: 431 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+0 of 1 rounds, stopped
+05:17:05.006 the point from before pnt_d886aed5e18c46268dea: a machine from it is running, and its program answers: '200 7 f7e96501-6373-4c2e-9f70-9d5a5bb2f467 342fa321c053be60 15.619 3 0'; the judged machine is start ('f7e96501-6373-4c2e-9f70-9d5a5bb2f467', '342fa321c053be60'), its caller had 235 lines when the point was asked for
+05:17:12.871 the point of that moment pnt_277ce8e7b744d62a1517: a machine from it is running, and its program answers: '244 7 f7e96501-6373-4c2e-9f70-9d5a5bb2f467 342fa321c053be60 20.764 4 0'; the judged machine is start ('f7e96501-6373-4c2e-9f70-9d5a5bb2f467', '342fa321c053be60'), its caller had 239 lines when the point was asked for
+05:17:20.713 the point after pnt_0d44849de3ec618cc215: a machine from it is running, and its program answers: '838 7 f7e96501-6373-4c2e-9f70-9d5a5bb2f467 342fa321c053be60 51.733 10 0'; the judged machine is start ('f7e96501-6373-4c2e-9f70-9d5a5bb2f467', '342fa321c053be60'), its caller had 842 lines when the point was asked for
+S177 worker 60 ms: NOT HELD (2)
+05:17:25 ended with 2, faults 0
+05:17:25 down

@@ -1,0 +1,14 @@
+03:57:40 server 6 is ready and keeps machines
+03:57:59.802 the other machine mch_403f511bd8603b1ecf02, its monitor: ['3314', 'vmm.18f59d5ec1e2bfe2.log', 'vmm.18f59d5ec1e2bfe2.sock', 'vmm.18f59d5ec33d8cb9.log', 'vmm.18f59d5ec33d8cb9.sock', 'vmm.18f59d604bef2811.log', 'vmm.18f59d604bef2811.sock', 'vmm.18f59d6274a72626.log', 'vmm.18f59d6274a72626.sock']
+03:58:00.615 raise status before: protected against a crash of this server's Linux: yes | this server keeps machines: 2 now | code 0
+  1  panic 03:58:01.876 on processor 0 of 4, silent 3,112 and 3,112 ms, protected again after 10.3 s, 4 processors, 3,971 MiB, 352 MiB stays away, lines to 536 and 279, up 33 s
+03:58:17.401 the judged machine and both connections went on
+03:58:28.170 raise status after: protected against a crash of this server's Linux: yes | this server keeps machines: 2 now | comebacks written down: 1; the last crash 2026-12-29T03:58:01Z: it went on in a second Linux with 2 of 2 machines. It died of: Kernel panic - not syncing: sysrq triggered crash | code 0
+03:58:28.357 the other machine: {"id": "mch_403f511bd8603b1ecf02", "inside": (left out)
+LOST in round 2 at 03:58:29.293 UTC: RuntimeError: vx on a server: exit 5: {"failure":"exhausted","reason":"no worker has room for the machine"}
+asks: HELD: 765 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+listens: HELD: 396 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+1 of 1 rounds, stopped
+S464 monitor: NOT HELD (1)
+03:58:32 ended with 1, faults 0
+03:58:32 down

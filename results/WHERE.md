@@ -6,7 +6,7 @@ This page says of each folder here whether its server was a real one or a virtua
 | --- | ---: |
 | [A real server](#a-real-server) | 21 |
 | [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 19 |
-| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 133 |
+| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 135 |
 | [No server at all](#no-server-at-all) | 12 |
 | [The files do not say](#the-files-do-not-say) | 10 |
 
@@ -147,6 +147,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`nudge`](nudge/) | The crashed server and its caller were both virtual. | [README.md](nudge/README.md) | `two virtual servers on one test computer` |
 | [`one-of-three`](one-of-three/) | The cluster used QEMU on an EPYC 4245P. | [meta.json](one-of-three/ours/1/1-live/meta.json) | `"rig":"qemu"` |
 | [`outbound-reset`](outbound-reset/) | Each cluster used virtual servers on one computer. | [README.md](outbound-reset/README.md) | `virtual servers on one computer` |
+| [`panic-in-capture`](panic-in-capture/) | QEMU ran the server of each round. | [README.md](panic-in-capture/README.md) | `virtual servers, 969a6ec05115` |
 | [`place`](place/) | QEMU tried two board types on an EPYC 4345P. | [README.md](place/README.md) | `QEMU 8.2.2` |
 | [`plain-0.1.19-1`](plain-0.1.19-1/) | The console identifies a QEMU PC on an EPYC 4345P. | [console-1.txt](plain-0.1.19-1/console-1.txt) | `Hardware name: QEMU` |
 | [`plain-0.1.19-2`](plain-0.1.19-2/) | The console identifies a QEMU PC on an EPYC 4345P. | [console-1.txt](plain-0.1.19-2/console-1.txt) | `Hardware name: QEMU` |
@@ -203,6 +204,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`witness-packets`](witness-packets/) | The round record names QEMU and an EPYC 4345P. | [meta.json](witness-packets/1-live/meta.json) | `"rig":"qemu"` |
 | [`witness-packets-no-right`](witness-packets-no-right/) | The round record names QEMU and an EPYC 4345P. | [meta.json](witness-packets-no-right/1-live/meta.json) | `"rig":"qemu"` |
 | [`witness-silent`](witness-silent/) | The cut connection test used QEMU on an EPYC 4345P. | [meta.json](witness-silent/1-cut/meta.json) | `"rig":"qemu"` |
+| [`worker-or-monitor-dead`](worker-or-monitor-dead/) | QEMU ran the server of each round. | [README.md](worker-or-monitor-dead/README.md) | `virtual servers, 969a6ec05115` |
 | [`worker-restarts`](worker-restarts/) | One virtual server hosted all four machines on a shared computer. | [README.md](worker-restarts/README.md) | `One virtual server` |
 | [`zeros-at-the-start`](zeros-at-the-start/) | The UEFI test used a virtual server on an EPYC 4345P. | [README.md](zeros-at-the-start/README.md) | `virtual server` |
 

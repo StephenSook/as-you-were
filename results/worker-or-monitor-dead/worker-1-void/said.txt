@@ -1,0 +1,14 @@
+03:55:26 server 6 is ready and keeps machines
+03:55:39.177 raise status before: protected against a crash of this server's Linux: yes | this server keeps machines: 1 now | code 0
+03:55:44.379 inactive active 0
+03:55:44.954 raise status with it dead: protected against a crash of this server's Linux: no | NOT PROTECTED: 1 machines run, and nothing would write their processors down in a crash | this server keeps machines: 1 now | code 1
+NOT BEGUN in round 1 at 03:55:45.468 UTC: the server is not protected before crash 1
+asks: LOST after 134 lines: no line of the machine came for 135: 'ConnectionError: no line came until the end'
+listens: LOST after 68 lines: no line of the machine came for 69: 'ConnectionError: no line came until the end'
+left: the machine's file was not read: python in the machine: exit 125: error: the machine's worker, or init in the machine, does not answer
+  machine: mch_f75a0cc3e03d00677876
+
+0 of 1 rounds, stopped
+S464 worker: NOT HELD (2)
+03:55:54 ended with 2, faults 0
+03:55:54 down

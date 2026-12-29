@@ -1,0 +1,14 @@
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 2 now
+Linux 7.0.0-56-generic started 2026-12-29T04:38:35Z, as a second Linux after a crash
+since then it was 6.0 s without a second Linux
+whole looks of raise-watch since then: 1, the last one because it was the first time since the start
+comebacks written down: 1; the last crash 2026-12-29T04:38:35Z: it went on in a second Linux with 1 of 2 machines; mch_459ab3f86e5431cef874 did not go on: the crash wrote nothing down about machine 0x655809e58ec68c9f. It died of: Kernel panic - not syncing: sysrq triggered crash
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+note: until the next start this server's drives and cards take fewer requests at a time, and 350 MiB of its memory stay away: raise grow says which
+code 0
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER    WAITING FOR
+mch_ff46da31026aa54ef0a0  hundred-3507cdee  oci   running  2     512 MiB  worker-0
+mch_459ab3f86e5431cef874  other             oci   running  1     256 MiB  worker-0  it ran when this server's Linux ended and did not come back: the crash wrote nothing down about machine 0x655809e58ec68c9f. It is not started from its disks by itself; to give up what it had in its memory, stop it: after that it can be started from its disks
