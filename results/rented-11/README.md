@@ -38,8 +38,8 @@ There is one lead. After each of the ten second crashes here at least one interr
 | The connection on which the machine speaks by itself: middle, longest | 1,840 and 1,956 ms | 2,120 and 2,399 ms |
 | The connection that asks: middle, longest | 2,038 and 2,173 ms | 3,899 and 3,972 ms |
 | The connection of the load: longest, by round | 2,051 to 2,129 ms | 3,883 to 3,933 ms |
-| By the second Linux's own clock: how long its network took, middle | 108 ms | 502 ms |
-| By the same clock: until the first machine went on, middle | 1,590 ms | 1,900 ms |
+| By the server's own count since the crash: how long the second Linux took for its network, middle | 108 ms | 502 ms |
+| By the same count: until the first machine went on, middle | 1,590 ms | 1,900 ms |
 
 - **The machines come back about 0.3 seconds later.** The last two lines of the table do not depend on who asks.
 - **The one who asks can feel it much more.** Its silences fall into two groups here: 9 crashes with 1,988 to 2,259 ms, and 11 with 3,899 to 3,972 ms. When no answer comes, its server sends the question again after about 0.29, 0.53, 1.0, 2.0 and 3.9 seconds. By the packets a try that came up to about a quarter of a second before the machine was back was still answered. An earlier one was lost, and the next one counted.
