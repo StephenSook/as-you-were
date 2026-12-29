@@ -55,6 +55,7 @@ The page itself says one of these:
   - its hardware reports a fault
   - a port of a machine was open to others, or it is not known whether it was. A round that took too long and had to be ended counts here too
   - one of my programs broke off in a round
+  - a word that may not go out was on the console or in the file for the page. It is not sent
 
 After a stop no crash is ordered any more, and `now.json` says why. The rows of the schedule after it stay without a result. After a single loss the files are saved, the server gets a usual start, and the next crash comes at its time. A round that was missed is not made up for, and no round is played twice.
 

@@ -5,31 +5,18 @@ import copy
 import gzip
 import io
 import json
-import os
 import sys
-import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import made  # noqa: E402
 import news  # noqa: E402
+from test_private import Room  # noqa: E402
 
 SLOT = "2027-01-01T12:00:00Z"
 RESET = ("ConnectionResetError: [Errno 104] Connection reset by peer", 124_439)
 NO_LINE = ("ConnectionError: no line came until the end", 126_000)
-
-
-class Room(unittest.TestCase):
-    def setUp(self):
-        room = tempfile.TemporaryDirectory()
-        self.addCleanup(room.cleanup)
-        self.room = Path(room.name)
-        (self.room / "words").write_text("secret-host\tserver-a\n", encoding="utf-8")
-        words = mock.patch.dict(os.environ, PRIVATE=str(self.room / "words"))
-        words.start()
-        self.addCleanup(words.stop)
 
 
 class Entry(Room):
@@ -83,11 +70,15 @@ class Entry(Room):
 
     def test_a_console_line_with_what_may_not_leave_is_left_out(self):
         line = "[ 1.0] Kernel panic - not syncing: no root at "
-        for more in ("192.0.2.7", "2001:db8::7", "db.example.org", "secret-host", "c0000207", "3221225991", "AKIA" + "IOSFODNN7EXAMPLE", "ssh-ed25519 AAAA", "root=UUID=0123abcd-0000", "a" * 200):
+        for more in ("192.0.2.7", "2001:db8::7", "db.example.org", "secret-host", "Blue Harbor", "c0000207", "3221225991", "AKIA" + "IOSFODNN7EXAMPLE", "ssh-ed25519 AAAA", "root=UUID=0123abcd-0000", "a" * 200):
             with self.subTest(more):
-                (self.room / more[:5].strip(":")).mkdir()
-                folder = made.crashed(self.room / more[:5].strip(":") / "round", console=[*made.CONSOLE, line + more])
+                (self.room / more[:5].strip(": ")).mkdir()
+                folder = made.crashed(self.room / more[:5].strip(": ") / "round", console=[*made.CONSOLE, line + more])
                 self.assertEqual(news.entry(folder, 1, SLOT)["console"], made.SHOWN)
+
+    def test_a_private_word_on_the_console_is_told_and_one_in_a_line_that_is_never_shown_is_not(self):
+        for number, (line, its) in enumerate((("[ 1.0] Kernel panic - not syncing: at Secret-Host", True), ("secret-host login: ", False), ("[ 1.0] Kernel panic - not syncing: x", False))):
+            self.assertEqual(news.leaked(made.crashed(self.room / str(number), console=[*made.CONSOLE, line])), its, line)
 
     def test_held_beside_files_that_say_something_else_is_refused(self):
         for number, more in enumerate((dict(asks=made.rows(0, RESET)), dict(its_load=made.load(rows=2929)), dict(its_load=made.load(direct=0)), dict(console=made.HIDDEN), dict(panics=2), dict(panics=0))):
@@ -152,6 +143,11 @@ class Check(Room):
         for line in (*made.HIDDEN, "", "<b>x</b>", made.SHOWN[0] + "\n", "[ 1.0] Kernel panic - not syncing: at 192.0.2.7", "[ 1.0] Kernel panic - not syncing: at 2001:db8::7",
                      "[ 1.0] Kernel panic - not syncing: at db.example.org", "[ 1.0] Kernel panic - not syncing: secret-host", "[ 1.0] Kernel panic - not syncing: c0000207"):
             self.refused(console=[*made.SHOWN, line])
+
+    def test_a_private_word_anywhere_in_it_is_a_reason_of_its_own(self):
+        for more in (dict(console=[*made.SHOWN, "[ 1.0] Kernel panic - not syncing: north Pier  nine"]), dict(files="results/live-1/secret-host"), {"blue harbor": 1}):
+            with self.assertRaises(news.Private):
+                news.check(self.good | more)
 
     def test_the_reason_never_has_the_word_itself(self):
         try:

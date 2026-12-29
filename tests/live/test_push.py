@@ -24,7 +24,7 @@ class Push(Live):
         self.hosts.write_text("github.com ssh-ed25519 (its key)\n", encoding="utf-8")
         # Nothing of the settings of whoever runs this test: a signature or a hook of theirs would be in the way.
         env = dict(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0", LIVE_REPO=self.repo.as_posix(), LIVE_CLONE=(self.room / "clone").as_posix(),
-                   LIVE_KEY=self.key.as_posix(), LIVE_KNOWN_HOSTS=self.hosts.as_posix(), PRIVATE=Path(os.environ["PRIVATE"]).as_posix(), PYTHON=Path(sys.executable).as_posix())
+                   LIVE_KEY=self.key.as_posix(), LIVE_KNOWN_HOSTS=self.hosts.as_posix(), PRIVATE_HASHES=self.hashes.as_posix(), LIVE=self.live.as_posix(), PYTHON=Path(sys.executable).as_posix())
         its = mock.patch.dict(os.environ, env)
         its.start()
         self.addCleanup(its.stop)
@@ -119,8 +119,26 @@ class Push(Live):
             for words in ([], ["--dry-run"]):
                 self.assertNotIn(line[-10:], self.refused(*words, self.file.as_posix(), says="REFUSED"))
 
+    def test_a_private_word_is_not_sent_and_ends_all_later_crashes(self):
+        self.round(1)
+        good = now.build(self.live, PLAN, AT[1])
+        for word in ("Secret-Host", "on blue Harbor", "at north pier nine"):
+            good["rounds"][0]["console"][1] = f"[ 1.0] Kernel panic - not syncing: {word}"
+            self.file.write_text(json.dumps(good), encoding="utf-8")
+            for words in ([], ["--dry-run"]):
+                self.assertNotIn(word, self.refused(*words, self.file.as_posix(), says="REFUSED"))
+                self.assertEqual((self.live / "safety.txt").read_text(encoding="utf-8"), "private\n")
+                (self.live / "safety.txt").unlink()
+
+    def test_without_the_hashes_of_the_private_words_nothing_is_sent(self):
+        self.list("")
+        self.refused(self.file.as_posix(), says="PRIVATE_HASHES")
+        self.list(None)
+        self.refused(self.file.as_posix(), says="PRIVATE_HASHES")
+        self.assertFalse((self.live / "safety.txt").exists())
+
     def test_the_key_comes_from_outside(self):
-        for name in ("LIVE_KEY", "LIVE_KNOWN_HOSTS", "LIVE_CLONE", "PRIVATE"):
+        for name in ("LIVE", "LIVE_KEY", "LIVE_KNOWN_HOSTS", "LIVE_CLONE", "PRIVATE_HASHES"):
             with mock.patch.dict(os.environ):
                 del os.environ[name]
                 self.refused(self.file.as_posix(), says=name)

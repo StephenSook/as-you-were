@@ -285,13 +285,51 @@ class Program(Live):
             (self.live / "now.json").write_text(text, encoding="utf-8")
             self.assertEqual(self.run_it("check", str(self.live / "now.json"))[0], 2, text)
 
+    def test_a_private_word_is_refused_and_ends_all_later_crashes(self):
+        self.words("HELD")
+        good = now.build(self.live, PLAN, AT[1])
+        line = "[ 1.0] Kernel panic - not syncing: "
+        clean = json.dumps(good)
+        planted = [clean.replace(json.dumps(made.SHOWN[1]), json.dumps(line + words)) for words in ("secret-host", "SECRET-host", "the blue harbor", "at North pier nine")]
+        for text in (*planted, clean[:-1] + ', "secret-host": 1}', "secret-host", '{"schema": "secret-host", ' + clean[1:]):
+            (self.live / "now.json").write_text(text, encoding="utf-8")
+            code, said = self.run_it("check", str(self.live / "now.json"))
+            self.assertEqual(code, 2, said)
+            self.assertNotRegex(said.lower(), "secret|harbor|pier")
+            self.assertEqual((self.live / "safety.txt").read_text(encoding="utf-8"), "private\n", text[:60])
+            self.assertIn(now.SAFETY["private"], now.stopped([], self.live))
+            (self.live / "safety.txt").unlink()
+        (self.live / "now.json").write_text(clean, encoding="utf-8")
+        self.assertEqual(self.run_it("check", str(self.live / "now.json"))[0], 0)
+        self.assertFalse((self.live / "safety.txt").exists())
+
+    def test_an_entry_with_a_private_word_goes_out_as_its_word_alone_and_ends_all_later_crashes(self):
+        self.words("LOST")
+        path = self.live / "rounds/round-1/entry.json"
+        path.write_text(path.read_text(encoding="utf-8").replace("sysrq: Trigger a crash", "sysrq: Trigger a crash on Blue Harbor"), encoding="utf-8")
+        with unittest.mock.patch("now.time.time", lambda: AT[1]):
+            self.assertEqual(self.run_it("build")[0], 0)
+        its = json.loads((self.live / "now.json").read_text(encoding="utf-8"))
+        self.assertEqual((its["rounds"], its["stopped"]), ([news.bare("LOST", 1, SLOTS[0])], f"{now.FAILED}: {now.SAFETY['private']}"))
+
     def test_without_the_list_of_private_words_nothing_is_built_or_checked(self):
-        del os.environ["PRIVATE"]
-        for words in (["build"], ["check", "x"]):
-            code, said = self.run_it(*words)
-            self.assertIn("PRIVATE", str(code) + said)
-            self.assertNotEqual(code, 0)
-        self.assertFalse((self.live / "now.json").exists())
+        self.words("HELD")
+        (self.live / "now.json.good").write_text(json.dumps(now.build(self.live, PLAN, AT[1])), encoding="utf-8")
+        for how in ("empty", "missing", "words", "unset"):
+            if how == "empty":
+                self.list("")
+            elif how == "missing":
+                self.list(None)
+            elif how == "words":
+                self.list("secret-host\n")
+            else:
+                del os.environ["PRIVATE_HASHES"]
+            for words in (["build"], ["check", str(self.live / "now.json.good")]):
+                code, said = self.run_it(*words)
+                self.assertIn("PRIVATE_HASHES", str(code) + said)
+                self.assertNotIn(code, (0, None))
+        # Nothing was wrong with the news, so no crash is given up for that.
+        self.assertFalse((self.live / "now.json").exists() or (self.live / "safety.txt").exists())
 
 
 if __name__ == "__main__":

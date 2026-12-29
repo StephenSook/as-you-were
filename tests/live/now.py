@@ -15,7 +15,8 @@ $LIVE is a folder on the server that asks. slot.py keeps in it:
 A stop holds for good. It comes after two lost rounds in a row, after three in all, or after a safety check that failed. Only a held round ends
 a row of losses: one that is NOT HELD or did not begin is no loss, and no proof of the opposite either.
 Every doubt stops too: a round that was begun and has no entry when it has to be over, or one that cannot be read, is a safety check that failed.
-$PRIVATE names the file with the private words, as for tests/metal/clean.py. Without it nothing is built and nothing is checked."""
+$PRIVATE_HASHES names the file with the hashes of the private words (private.py). Without it nothing is built and nothing is checked. One of these
+words in what should go out is a safety check that failed, too."""
 import json
 import os
 from pathlib import Path
@@ -25,6 +26,7 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import news  # noqa: E402
 import plan  # noqa: E402
+import private  # noqa: E402
 
 KEYS = ("schema", "at_utc", "state", "stopped", "lost", "playing", "rounds")
 STATES = ("live", "paused", "ended")
@@ -33,7 +35,7 @@ OVER = 6000  # s after a slot. A round that has no entry by then gets none any m
 ROW, ALL = "two rounds in a row were lost", "three rounds were lost"
 SAFETY = dict(programs="a program is not the one that the plan names", protected="the server does not say that it is protected",
               hardware="the server's hardware reported a fault", port="a port of a machine was open to others, or may have been",
-              broke="one of my programs broke off in a round")
+              broke="one of my programs broke off in a round", private="a word that may not go out was in the news")
 FAILED = "a safety check failed"
 WHYS = (ROW, ALL, FAILED, *(f"{FAILED}: {text}" for text in SAFETY.values()))
 
@@ -76,9 +78,10 @@ def judged(folder, number, slot):
         news.check(one)
         if (one["slot_utc"], one["files"]) == (slot, f"results/live-1/round-{number}"):
             return one
-    except (OSError, ValueError):
-        pass
-    unsafe(folder.parents[1], "broke")
+        why = "broke"
+    except (OSError, ValueError) as no:
+        why = "private" if isinstance(no, news.Private) else "broke"
+    unsafe(folder.parents[1], why)
     try:
         word = news.word(folder)
     except news.Refused:
@@ -115,6 +118,8 @@ def build(live, its_plan, at):
 
 def check(its, old=None):
     """Raises Refused when this may not go out. With the one that is public it has to say all that that one says, and be no older."""
+    if private.found(private.text_of(its)):
+        raise news.Private("a private word is in it")
     slots = plan.read()["slots"]
     if type(its) is not dict or set(its) != set(KEYS) or type(its["schema"]) is not int or its["schema"] != 1:
         raise news.Refused("now.json has other fields than the page knows")
@@ -146,10 +151,22 @@ def check(its, old=None):
 
 
 def main(words):
-    if not os.environ.get("PRIVATE"):
-        sys.exit("PRIVATE has to name the file with the words that may stand nowhere")
+    if not os.environ.get("LIVE"):
+        sys.exit("LIVE is not set")
+    live = Path(os.environ["LIVE"])
+    try:
+        private.hashes()
+        return program(words, live)
+    except private.NoList as no:
+        sys.exit(str(no))
+    except news.Private as no:
+        unsafe(live, "private")
+        print(f"REFUSED: {no}", file=sys.stderr)
+        return 2
+
+
+def program(words, live):
     if words == ["build"]:
-        live = Path(os.environ["LIVE"])
         its = build(live, plan.read(), time.time())
         check(its)
         new = live / "now.json.new"
@@ -157,8 +174,13 @@ def main(words):
         os.replace(new, live / "now.json")  # In one step, so that nothing reads half of it.
     elif words[:1] == ["check"] and len(words) in (2, 3):
         try:
-            its, *old = [json.loads(Path(path).read_text(encoding="utf-8")) for path in words[1:]]
+            texts = [Path(path).read_text(encoding="utf-8") for path in words[1:]]
+            if private.found(texts[0]):  # As it stands there, and so also in a part that json.loads does not give back.
+                raise news.Private("a private word is in it")
+            its, *old = map(json.loads, texts)
             check(its, *old)
+        except news.Private:
+            raise
         except (OSError, ValueError) as error:
             print(f"REFUSED: {error if isinstance(error, news.Refused) else 'the file cannot be read'}", file=sys.stderr)
             return 2

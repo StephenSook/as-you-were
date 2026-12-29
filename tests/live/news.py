@@ -14,8 +14,9 @@ The word comes from word.txt. The numbers come from the raw files and not from t
   console              the lines of the server's console that console.py lets through
 
 `check` is the last gate: an entry has these fields, of these types, and nothing else. A line of the console with an address, the name of a
-computer, a key or an id in it is refused, and so is all that tests/metal/clean.py takes out of a file. Its list of private words is the file
-that $PRIVATE names. The reason for a refusal never has the word itself in it."""
+computer, a key or an id in it is refused, and so is all that tests/metal/clean.py takes out of a file. An entry with a private word in it, wherever
+it stands, is refused with a reason of its own, because that ends all later crashes. private.py knows those words by their hashes alone. The
+reason for a refusal never has the word itself in it."""
 import json
 from pathlib import Path
 import re
@@ -27,6 +28,7 @@ import clean  # noqa: E402
 import console  # noqa: E402
 import count  # noqa: E402
 import plan  # noqa: E402
+import private  # noqa: E402
 
 RESULTS = ("HELD", "NOT HELD", "LOST", "NOT BEGUN")
 CONNECTIONS = 3
@@ -43,13 +45,19 @@ class Refused(ValueError):
     """This may not go out, or it says two things that do not go together."""
 
 
+class Private(Refused):
+    """A private word is in it. Which one is not said."""
+
+
 def forbidden(text):
     """What is in this text that may not leave, by its kind, or None."""
     bare = MACHINE.sub("", text)
     for what, kind in (("an address", console.ADDRESS), ("the name of a computer", COMPUTER), ("a key or an id", KEY)):
         if kind.search(bare):
             return what
-    return next(("something that clean.py takes out" for _ in clean.places(text, clean.words())), None)
+    if private.found(text):
+        return "a private word"
+    return next(("something that clean.py takes out" for _ in clean.places(text, ())), None)
 
 
 def may(line):
@@ -62,7 +70,9 @@ def number(value, most):
 
 
 def check(one):
-    """Raises Refused when this is no entry that may go out."""
+    """Raises Refused when this is no entry that may go out, and Private when a private word is in it."""
+    if private.found(private.text_of(one)):
+        raise Private("a private word is in it")
     if type(one) is not dict or set(one) != set(KEYS):
         raise Refused("the entry has other fields than the page knows")
     silence, its_open, missing, lines = one["longest_silence_ms"], one["connections_open"], one["confirmed_missing"], one["console"]
@@ -119,15 +129,25 @@ def panics(folder):
     return [int(line.split()[1]) for line in (folder / "panics.txt").read_text(encoding="utf-8").splitlines()]
 
 
+def console_of(folder):
+    """The lines of the console that console.py lets through."""
+    return console.shown(of(lambda: (folder / "console-A.txt").read_text(encoding="utf-8", errors="replace")) or "")
+
+
+def leaked(folder):
+    """Whether one of them has a private word in it. The entry leaves that line out. But a console that says such a word where none is looked for is a
+    doubt, so slot.py ends all later crashes."""
+    return private.found(private.text_of(console_of(Path(folder))))
+
+
 def measured(folder):
     seen = of(panics, folder) or [0]
     three = [of(connection, folder, "asks", seen[-1]), of(connection, folder, "listens", seen[-1]), of(load, folder)]
     every = [one[1] for one in three if one and one[1] is not None]
     # When one ended whose silence is not known, the longest of the others would say too little. So nothing is said, unless one of those ended too.
     unknown = len(every) < CONNECTIONS and all(one and one[0] for one in three[:2])
-    said = of(lambda: (folder / "console-A.txt").read_text(encoding="utf-8", errors="replace")) or ""
     return dict(longest_silence_ms=None if unknown or not every else round(max(every)), connections_open=sum(one[0] for one in three) if all(three) else None,
-                confirmed_missing=three[2] and three[2][2], console=[line for line in console.shown(said) if may(line)][:LINES])
+                confirmed_missing=three[2] and three[2][2], console=[line for line in console_of(folder) if may(line)][:LINES])
 
 
 def word(folder):

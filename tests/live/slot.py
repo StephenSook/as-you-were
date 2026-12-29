@@ -11,12 +11,13 @@ What it needs:
   PROGRAMS     the folder of round.py, with server.json filled in, and with RAISE and TREE
   AYW_STATE    the folder of tests/metal/server.sh, whose server 2 is the one that crashes
   READY        a script that gives the server a usual start, takes the machines of the round before away, and ends with 0 when both are done
-  PRIVATE      the list of the words that may stand nowhere
+  PRIVATE_HASHES  the hashes of the words that may stand nowhere, as private.py makes them. The words themselves never lie on this server
 
 Before a crash is ordered all of this has to be so. If not, nothing is crashed:
   - The slot is in the plan, it is between LEAD and LATEST seconds before it, and the page has not come to its end.
   - This slot was not begun before. It is never begun twice, whatever became of it.
   - No stop rule holds (now.py).
+  - The hashes of the private words can be read. Without them nothing could be told of the round.
   - My computer, which signs the logins on the server's console, has answered within the last two minutes. It is asked again right before the
     round. Without the console nobody could see what the server says while it dies.
   - The programs have the sums of frozen.txt, and the server says that it is protected. When one of these two is not so, that is a safety check
@@ -24,7 +25,7 @@ Before a crash is ordered all of this has to be so. If not, nothing is crashed:
 
 As soon as the round's program has ended, and before anything else, `another` asks whether there may ever be another crash. Every doubt says no:
 errors of the hardware, a port that was open to others or of which that is not known, a program that a signal ended or that took too long, and
-one that ended without its own last line. So does all that breaks here after the round began. Then no slot is played any more, and now.json says
+one that ended without its own last line. So does all that breaks here after the round began, and a private word on the console. Then no slot is played any more, and now.json says
 why. Nothing takes that back but a person.
 
 Then all three counters count, and `word` gives the word by the rules of word.sh of results/rented-13, with one crash in the place of two.
@@ -44,6 +45,7 @@ sys.path.insert(0, str(HERE))
 import news  # noqa: E402
 import now  # noqa: E402
 import plan  # noqa: E402
+import private  # noqa: E402
 
 FROZEN = HERE / "frozen.txt"
 clock, sleep = time.time, time.sleep
@@ -127,6 +129,10 @@ def may(slot, live, its_plan):
         raise No("it is not the time to begin this slot")
     if (live / f"rounds/round-{number}.begun").exists() or (live / f"rounds/round-{number}").exists():
         raise No("this slot was begun before")
+    try:
+        private.hashes()
+    except private.NoList as no:
+        raise No(str(no)) from None
     if not now.signs(live, at):
         raise Paused("my computer does not sign the logins on the console now")
     return number
@@ -294,6 +300,8 @@ def finish(out, number, slot, its_word, draw):
             one = entry()
         except news.Refused:
             one = news.bare(its_word.split(":")[0], number, slot)
+    if news.leaked(out):
+        now.unsafe(out.parents[1], "private")
     new = out / "entry.json.new"
     new.write_text(json.dumps(one, indent=1) + "\n", encoding="utf-8")
     os.replace(new, out / "entry.json")
@@ -376,7 +384,7 @@ def every(live, programs, its_plan):
 
 
 def main(words):
-    for name in ("LIVE", "PROGRAMS", "AYW_STATE", "READY", "PRIVATE"):
+    for name in ("LIVE", "PROGRAMS", "AYW_STATE", "READY", "PRIVATE_HASHES"):
         if not os.environ.get(name):
             sys.exit(f"{name} is not set, see the top of slot.py")
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))  # So that a round that runs is ended in order, and that it is written down.

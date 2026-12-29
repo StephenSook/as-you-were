@@ -510,8 +510,23 @@ class Program(Played):
         self.assertEqual(self.run_it("play", SLOTS[1]), 6)
         self.assertEqual([json.loads(line)["slot"] for line in (self.live / "refused.jsonl").read_text().splitlines()], ["2027-01-01T12:30:00Z", SLOTS[1], SLOTS[1]])
 
+    def test_a_private_word_on_the_console_is_left_out_and_ends_all_later_crashes(self):
+        console = self.programs / "made/console-A.txt"
+        console.write_text(console.read_text(encoding="utf-8") + "sysrq: Trigger a crash\nraise-first: it went on in a second Linux with the Blue Harbor\n", encoding="utf-8")
+        self.assertEqual(self.run_it("play", SLOTS[0]), 0)  # The round itself was held, and stays so.
+        self.assertNotIn("Harbor", json.dumps(self.entry()))
+        self.assertEqual((self.live / "safety.txt").read_text(encoding="utf-8"), "private\n")
+        self.at = AT[1] - slot.LEAD
+        self.assertEqual(self.run_it("play", SLOTS[1]), 6)
+
+    def test_without_the_hashes_of_the_private_words_nothing_is_crashed(self):
+        for text in ("", None, "secret-host\n"):
+            self.list(text)
+            self.assertEqual(self.run_it("play", SLOTS[0]), 4)
+        self.assertEqual((self.rounds(), (self.live / "safety.txt").exists(), (self.live / "rounds/round-1.begun").exists()), ([], False, False))
+
     def test_without_one_of_its_places_nothing_is_done(self):
-        for name in ("LIVE", "PROGRAMS", "AYW_STATE", "READY", "PRIVATE"):
+        for name in ("LIVE", "PROGRAMS", "AYW_STATE", "READY", "PRIVATE_HASHES"):
             with mock.patch.dict(os.environ):
                 del os.environ[name]
                 self.assertIn(name, str(self.run_it("play", SLOTS[0])))

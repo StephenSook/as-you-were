@@ -6,6 +6,8 @@
 *.key
 *.token
 id_*
+# Short words can be found back from their hashes (tests/live/private.py).
+private-hashes.txt
 .npmrc
 .pypirc
 

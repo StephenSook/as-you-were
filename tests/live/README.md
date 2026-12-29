@@ -8,6 +8,7 @@ These programs crash a rented server at the moments of [the plan](../../results/
 | [frozen.txt](frozen.txt) | The SHA-256 of each program of the round. With another sum nothing is crashed. |
 | [console.py](console.py) | Which lines of the server's console the page may show. |
 | [news.py](news.py) | Makes the entry of one round out of its raw files, and refuses all that may not leave. |
+| [private.py](private.py) | Looks for the private words by their SHA-256 hashes. It also makes the file with the hashes, on my own computer. |
 | [now.py](now.py) | Makes `now.json` out of the plan and the entries, and holds the rules that end the crashes. |
 | [push.sh](push.sh) | Sends `now.json` alone to the repository from which the page reads it. With `--dry-run` it sends nothing. |
 
@@ -16,6 +17,16 @@ These programs crash a rented server at the moments of [the plan](../../results/
     python3 -B -m unittest discover -s tests/live
 
 Every doubt ends the crashes. The reason is in `$LIVE/safety.txt` then, `now.json` says it, and only a person can take it back.
+
+## The private words
+
+No private word lies on a rented server, only the hashes of them. On my own computer, with a list that is in no repository:
+
+    python3 tests/live/private.py make <list> <folder>/private-hashes.txt
+
+It refuses a word that every clean `now.json` has in it, and names the line and not the word. Only the file with the hashes goes to the server, with mode 600, and `$PRIVATE_HASHES` names it there. `console.py` stays the first wall: a line that it does not know is never shown. Behind it, a private word on the console or anywhere in `now.json` is not sent and ends all later crashes. Without the file, with an empty one, or with one that others can read, nothing is sent and nothing is crashed.
+
+A hash is no lock: who has the file can try words until one fits. So it is kept like the key: no repository takes a file of that name, and it goes with the server.
 
 ## On the server that asks
 

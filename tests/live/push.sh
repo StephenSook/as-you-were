@@ -8,7 +8,8 @@
 #   LIVE_KNOWN_HOSTS  the file with the host key of github.com. Another one is refused
 #   LIVE_CLONE        a folder in which only this script works. It is made when it is not there, and has no files that are checked out
 #   LIVE_REPO         where to send it (git@github.com:StephenSook/as-you-were-live.git)
-#   PRIVATE           the list of the words that may stand nowhere, for now.py
+#   PRIVATE_HASHES    the hashes of the words that may stand nowhere (private.py). The words themselves never lie on this server
+#   LIVE              the folder of now.py. A private word in the file ends all later crashes, and that is written down there
 #
 # now.py looks at the file first, beside the one that is public: a round that was public stays as it was, and so does a stop.
 set -euo pipefail
@@ -21,7 +22,7 @@ if [ "${1:-}" = --dry-run ]; then dry=yes; shift; fi
 file=$1
 [ "${file##*/}" = now.json ] || die 'only now.json is sent'
 [ -f "$file" ] && [ ! -L "$file" ] || die 'there is no such now.json'
-for name in LIVE_KEY LIVE_KNOWN_HOSTS LIVE_CLONE PRIVATE; do [ -n "${!name:-}" ] || die "$name is not set"; done
+for name in LIVE LIVE_KEY LIVE_KNOWN_HOSTS LIVE_CLONE PRIVATE_HASHES; do [ -n "${!name:-}" ] || die "$name is not set"; done
 for name in LIVE_KEY LIVE_KNOWN_HOSTS; do [ -r "${!name}" ] || die "$name names no file that can be read"; done
 case $(cd "$(dirname "$(readlink -f "$LIVE_KEY")")" && pwd -P)/ in "$(cd "$here/../.." && pwd -P)"/*) die 'LIVE_KEY lies in this repository' ;; esac
 repo=${LIVE_REPO:-git@github.com:StephenSook/as-you-were-live.git}
