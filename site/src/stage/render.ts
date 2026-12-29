@@ -54,7 +54,7 @@ export const bare = ({ events }: Pick<Run, 'events'>, server: number): boolean =
 }
 
 // Which one of the recorded runs and machines is shown, and of which build of mine. It is a rule from before the runs, not a choice.
-// Trials came before the counted ones, and a build from before the release is not the one that a visitor would install.
+// Trials came before the counted ones, and a build from before the 100-round build is not the one that a visitor would install.
 type Shown = Pick<Run, 'machine' | 'version' | 'events' | 'earlier'>
 export const mine = (run: Pick<Run, 'version' | 'earlier'>): string => (run.earlier ? `an earlier build, ${buildIn(run)}` : buildOf(run))
 const which = (run: Shown): string => {

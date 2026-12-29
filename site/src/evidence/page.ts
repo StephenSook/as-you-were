@@ -127,7 +127,7 @@ function jobsHtml({ jobs, of, plain }: Tally, repo: string): string {
   return said.length > 0 ? `<p>On the computers of GitHub: ${said.join(' ')}</p>\n` : ''
 }
 
-// The round that is shown is of a build from before the release. Its reader has to know how the same crash went with the release, or
+// The round that is shown is of a build from before the 100-round build. Its reader has to know how the same crash went with that one, or
 // that it was not counted.
 function again(run: Run, { series, limits }: Evidence): string {
   const release = releaseIn(limits)
@@ -137,8 +137,8 @@ function again(run: Run, { series, limits }: Evidence): string {
   const later = released.find((one) => (isLong(one) ? one.real === run.real && one.servers === run.servers : !isRun(one) && one.like === run.id))
   const build = released[0] ? buildOf(released[0]) : `build ${release}`
   return `<p>This was my ${buildOf(run)}. ${later
-    ? `The release, ${build}, did it again in <a href="#${rowOf(later)}">${shown(later.went_on.value)} of ${shown(later.of.value)}</a> crashes.`
-    : `The table has no run of this crash with the release, ${build}.`}</p>\n`
+    ? `My later ${build} did it again in <a href="#${rowOf(later)}">${shown(later.went_on.value)} of ${shown(later.of.value)}</a> crashes.`
+    : `The table has no run of this crash with my later ${build}.`}</p>\n`
 }
 
 const computers = ({ cpu, plain }: Run): string => (!apart({ cpu, plain }) ? ''
@@ -162,7 +162,7 @@ const besideHtml = (plain: Control, repo: string): string =>
 
 export function evidenceHtml(e: Evidence): string {
   const sample = [...e.series, e.session].some((one) => one?.sample)
-  // The long series of the release opens the page.
+  // The long series of the 100-round build opens the page.
   const long = e.series.find(isLong)
   // Some servers stayed up.
   const part = e.series.find((one) => !isRun(one) && one.among !== undefined && one.among !== one.servers)

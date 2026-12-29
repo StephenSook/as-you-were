@@ -37,7 +37,7 @@ for (const id of ids)
       await page.goto(`/?run=${id}`)
       await expect(page.locator(`.stage[data-run="${id}"] .crash`)).toBeEnabled()
       const label = page.locator('.label')
-      // The first page plays the release. The others are of a build from before it, and say so.
+      // The first page plays the 100-round build. The others are of a build from before it, and say so.
       const own = `${id === 'real-hundred' ? 'build ' : 'an earlier build, '}${buildIn(data)}`
       await expect(label).toHaveText(new RegExp(`^Recorded run, \\d+ December 2026, ${data.servers} ${data.real ? 'real' : 'virtual'} servers? on AMD\\. I crashed (it|them) on purpose\\. ${id === 'three' ? `A fourth, with the shared storage, stays up\\. virtax alone ran on ${dayOf(data.plain)}, on another computer\\. ` : data.real ? `${dayOf(data.plain) === dayOf(data) ? '' : `virtax alone ran on ${dayOf(data.plain)}\\. `}The caller, another server in the same data centre, measured both: my change and virtax alone\\. ` : ''}Shown: ${id === 'three' ? '' : 'the '}first counted run of ${own}${id === 'three' ? ', machine 1, on Server 2' : ''}\\.$`))
       // On a phone the line has less room. What stays up is never left out, and nothing is for one server.
@@ -327,13 +327,13 @@ test('the hundred crashes of the real server open the proof, and can be read on 
   // Its answers are packed. The links to them lead to the one file of them that lies open.
   await expect(page.locator('#real-hundred-round a[href*="/results/rented-4/open/h-001/guest.jsonl#L"]')).not.toHaveCount(0)
   const part = page.locator('#real-hundred')
-  await expect(part.locator('p').first()).toHaveText(`I crashed its Linux under four loads. The machine went on after 100 of 100 crashes. This was the release, build ${buildIn({ version })}.`)
+  await expect(part.locator('p').first()).toHaveText(`I crashed its Linux under four loads. The machine went on after 100 of 100 crashes. This was my build ${buildIn({ version })}.`)
   await expect(part.locator('td')).toHaveText(['25 of 25', '25 of 25', '25 of 25', '25 of 25'])
   await expect(part.locator('figcaption')).toContainText('from 1,842 to 3,535 ms. In 10 of them it was more than 3 s.')
   await expect(part.locator('p').last()).toContainText('If the rounds are independent and each has the same chance, the true share for crashes like these is at least 96.3%, with 95% confidence. My rounds cannot show that they are: it was one server, under four loads.')
   await expect(part.locator('p').last().locator('a').last()).toHaveAttribute('href', /\/tree\/[0-9a-f]{40}\/results\/rented-4$/)
   await expect(part.locator('svg.waits rect')).toHaveCount(100)
-  // The release is what was crashed.
+  // The 100-round build is what was crashed.
   expect(buildIn({ version }).startsWith(releaseIn(readFileSync(join(site, '..', 'docs', 'LIMITS.md'), 'utf8'))!)).toBe(true)
   for (const [width, height] of screens) {
     await page.setViewportSize({ width, height })
@@ -359,7 +359,7 @@ test('the hundred crashes of the real server open the proof, and can be read on 
   expect(loads!.each.map(({ name }) => name)).toEqual(['idle', 'net', 'disk', 'eight'])
 })
 
-test('a run of a build from before the release says so, and the proof says whether the release was in the same crash', async ({ page, run }) => {
+test('a run of a build from before the 100-round build says so, and the proof says whether that one was in the same crash', async ({ page, run }) => {
   const release = releaseIn(readFileSync(join(site, '..', 'docs', 'LIMITS.md'), 'utf8'))!
   await page.goto('/evidence/')
   expect(run('real-hundred').earlier).toBe(false)
@@ -371,9 +371,9 @@ test('a run of a build from before the release says so, and the proof says wheth
     // git knows which one came first. It ends with an error when that is not so.
     execFileSync('git', ['merge-base', '--is-ancestor', buildIn(data), release], { cwd: site })
     await expect(page.locator(`#${id} > p`, { hasText: 'This was my build' })).toHaveText(id === 'real'
-      ? /^This was my build [0-9a-f]+\. The release, build [0-9a-f]+, did it again in \d+ of \d+ crashes\.$/
-      : `This was my build ${buildIn(data)}. The table has no run of this crash with the release, build ${buildIn(run('real-later'))}.`)
-    await expect(page.locator(`#${id} > p`, { hasText: 'This was my build' })).toContainText(`the release, build ${release}`, { ignoreCase: true })
+      ? /^This was my build [0-9a-f]+\. My later build [0-9a-f]+ did it again in \d+ of \d+ crashes\.$/
+      : `This was my build ${buildIn(data)}. The table has no run of this crash with my later build ${buildIn(run('real-later'))}.`)
+    await expect(page.locator(`#${id} > p`, { hasText: 'This was my build' })).toContainText(`my later build ${release}`, { ignoreCase: true })
   }
 })
 

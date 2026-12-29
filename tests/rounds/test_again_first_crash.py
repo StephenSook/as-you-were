@@ -118,7 +118,7 @@ def test_the_control_says_the_build_and_the_page_has_each_number():
     assert net_step.judge(*counted) == "THE BUILD" and middles == [599, 737]
     assert "took 737 ms with the build 376e6b61b and 599 ms with the release de53afe1b" in TEXT and "so the difference is 138 ms" in TEXT and "by 138 ms" in TEXT.split("\n## ")[0]
     limits = (PAGE.parents[2] / "docs/LIMITS.md").read_text(encoding="utf-8")
-    assert f"{min(counted[1])} to {max(counted[1])} ms with the build 376e6b61b and {min(counted[0])} to {max(counted[0])} ms with the release" in limits
+    assert f"{min(counted[1])} to {max(counted[1])} ms with the build 376e6b61b and {min(counted[0])} to {max(counted[0])} ms with the older one" in limits
     first = [sorted(took[f"{build}-{n}"][0][0] / 1000 for n in (1, 2)) for build in ("joined", "release")]
     assert "{:.1f} and {:.1f} s against {:.1f} and {:.1f} s".format(*first[0], *first[1]) in limits
 

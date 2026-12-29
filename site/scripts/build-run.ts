@@ -125,11 +125,11 @@ class Results {
     return said
   }
 
-  // Which build is the release now. A round only knows its own.
+  // Which build is the 100-round build. A round only knows its own.
   release(): string {
     const file = join(this.docs, 'LIMITS.md')
     const release = existsSync(file) ? releaseIn(readFileSync(file, 'utf8')) : undefined
-    if (!release) throw new Refused('docs/LIMITS.md does not say which build is the release')
+    if (!release) throw new Refused('docs/LIMITS.md does not say which build is the 100-round build')
     return release
   }
 

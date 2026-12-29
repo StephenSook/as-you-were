@@ -47,7 +47,7 @@ export function loadsHtml(one: Long, repo: string, release: string): string {
   const server = crashOf(one).replace(/ crash.*$/, '').toLowerCase()
   return `<section id="${id}" data-tally="${id}">
 <h2>${shown(rounds.value)} crashes of ${server}</h2>
-<p>I crashed its Linux under ${loadsOf(loads)}. The machine went on after ${share(went_on, of)} crashes. This was ${buildIn(one).startsWith(release) ? 'the release, ' : ''}${buildOf(one)}.</p>
+<p>I crashed its Linux under ${loadsOf(loads)}. The machine went on after ${share(went_on, of)} crashes. This was my ${buildOf(one)}.</p>
 <figure class="waited">
 ${waitsSvg(id, loads)}
 <figcaption class="small">One bar for each crash: how long its caller heard nothing, from ${link(loads.shortest)} to ${link(loads.longest)} ms. In ${link(loads.over)} of them it was more than 3 s. "${quote(loads.same)}." The caller's own TCP asked again later.</figcaption>
