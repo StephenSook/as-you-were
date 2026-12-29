@@ -4,7 +4,7 @@ The [front page](../README.md) is about the build that I hand in and the one rig
 
 ## The build right before the one that I hand in
 
-`16489dd1d84f`, a lab commit, [`4f9ad36f5f32`](COMMITS.md) in this repository. The build that I hand in is this one with three changes: it ends interrupts that a dead Linux left, goes on when an old timer gives no tick, and starts the ports of a network card in turn. The plans were public before their runs. A series that failed or was broken off keeps its row.
+`16489dd1d84f`, a lab commit, [`4f9ad36f5f32`](COMMITS.md) in this repository. The build that I hand in is this one with three changes: it ends interrupts that waited when Linux died and that the next Linux never ended, goes on when an old timer gives no tick, and starts the ports of a network card in turn. The plans were public before their runs. A series that failed or was broken off keeps its row.
 
 | Series | What came of it | Page |
 |---|---|---|
