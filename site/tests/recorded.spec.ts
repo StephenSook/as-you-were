@@ -6,7 +6,7 @@ import { join, posix } from 'node:path'
 import type { Session, Tally, Watched } from '../src/data/run.ts'
 import { buildIn, releaseIn } from '../src/data/release.ts'
 import { dayOf, span } from '../src/stage/render.ts'
-import { aroundPause, differs, emptiest, expect, named, openAt, recorded, rest, said, shown, sources, still, test } from './serve.ts'
+import { aroundPause, type Clip, differs, emptiest, expect, named, openAt, recorded, rest, said, screen, shown, sources, still, test } from './serve.ts'
 import { numbersIn, unknown } from './numbers.ts'
 import { panicStays } from './panic.ts'
 
@@ -213,24 +213,28 @@ for (const path of ['/', '/?run=three', '/?run=real', '/?run=one'])
   })
 
 // Looked at as pixels: a word can be in the page, in its place and visible, and still lie behind the beam that carries it.
-test('what each server says is painted before the beam', async ({ page }) => {
-  for (const [path, servers, width, height] of ([['/', 1], ['/?run=three', 3]] as const).flatMap((one) => ([[1440, 900], [390, 844], [360, 740], [320, 568]] as const).map((size) => [...one, ...size] as const))) {
-    await page.setViewportSize({ width, height })
-    await page.goto(path)
-    await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
-    const words = page.locator('.does')
-    await expect(words).toHaveCount(servers)
-    for (const word of await words.all()) {
-      const box = (await word.boundingBox())!
-      const look = (): Promise<Buffer> => page.screenshot({ clip: box })
-      const seen = await look()
-      await word.evaluate((node) => (node.style.visibility = 'hidden'))
-      const bare = await look()
-      expect(bare.equals(await look()), `${width}x${height}: the beam alone looks the same twice`).toBe(true)
-      expect(seen.equals(bare), `${width}x${height}: the word is painted`).toBe(false)
+for (const [path, servers] of [['/', 1], ['/?run=three', 3]] as const)
+  test(`${path}: what each server says is painted before the beam`, async ({ page, browserName }) => {
+    for (const [width, height] of [[1440, 900], [390, 844], [360, 740], [320, 568]] as const) {
+      await page.setViewportSize({ width, height })
+      await page.goto(path)
+      await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
+      const words = page.locator('.does')
+      await expect(words).toHaveCount(servers)
+      for (const word of await words.all()) {
+        const box = (await word.boundingBox())!
+        // WebKit has no depth in a screenshot, so there the screen itself is looked at.
+        const look = (): Promise<Buffer> => browserName === 'webkit' ? screen(page) : page.screenshot({ clip: box })
+        const same = async (one: Buffer, other: Buffer) => browserName === 'webkit' ? (await differs(page, one, other, box)) === 0 : one.equals(other)
+        const at = `${path} at ${width} x ${height}`
+        const seen = await look()
+        await word.evaluate((node) => (node.style.visibility = 'hidden'))
+        const bare = await look()
+        expect(await same(bare, await look()), `${at}: the beam alone looks the same twice`).toBe(true)
+        expect(await same(seen, bare), `${at}: the word is painted`).toBe(false)
+      }
     }
-  }
-})
+  })
 
 test('the words of the panic stay on their server on the lowest screens too', async ({ page }) => {
   test.slow()
@@ -453,8 +457,6 @@ for (const id of ids)
       const { screens, from } = await emptiest(page, `/?run=${id}`, size)
       expect(screens, `it begins at ${from}`).toBeLessThanOrEqual(1 / 3)
     })
-
-type Clip = { x: number; y: number; width: number; height: number }
 
 // The label says that this is a recording. When the server has fallen it has to be read as well as before.
 test('no crack runs through the words of the label or of the second button, or through the arrow, on every screen', { tag: '@picture' }, async ({ page }) => {
