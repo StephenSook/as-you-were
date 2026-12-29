@@ -52,9 +52,9 @@ An earlier form of this page said "4 of 4" and "1 of 15" here. That count had le
 | The connection on which the machine speaks by itself: middle, longest | 1,840.5 and 1,956 ms | 2,119.5 and 2,399 ms |
 | The connection that asks: middle, longest | 2,038 and 2,173 ms | 3,899 and 3,972 ms |
 | The connection of the load: longest, by round | 2,051 to 2,129 ms | 3,883 to 3,933 ms |
-| From the crash until the network was there, by the server's own count: middle | 1,560 ms | 1,869.5 ms |
+| From the stop of the other processors until the network was there, by the server's own count: middle | 1,560 ms | 1,869.5 ms |
 | Of that, from the start of the storage server until the network was there: middle | 108 ms | 502.5 ms |
-| From the crash until the first machine went on, by the same count: middle | 1,590.5 ms | 1,899.5 ms |
+| From the stop of the other processors until the first machine went on, by the same count: middle | 1,590.5 ms | 1,899.5 ms |
 
 - **The machines come back about 0.3 seconds later.** The last three lines of the table do not depend on who asks.
 - **The one who asks can feel it much more.** Its silences fall into two groups here: 9 crashes with 1,988 to 2,259 ms, and 11 with 3,899 to 3,972 ms. When no answer comes, its server sends the question again after about 0.29, 0.53, 1.0, 2.0 and 3.9 seconds. The recordings are made at the server that asks. They show each try and each answer, and not which try reached the machine. A likely explanation fits all 20: a try that comes up to about a quarter of a second before the machine is back is still answered, an earlier one is lost, and the next one counts.

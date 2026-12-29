@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """What rows of CLAIMS.md say and no other test counts again: each is read here from the raw files."""
+import gzip
 import json
 import lzma
 from pathlib import Path
@@ -173,6 +174,33 @@ def test_a_round_of_the_trial_that_is_not_whole_is_not_counted_as_held(tmp_path)
     words = said(program, tmp_path, code=1).splitlines()
     assert words[-1] == "1 of 2 rounds: LOST" and words[0].startswith("round-1: HELD. ") and words[1].startswith("round-9: LOST. ")
     assert "no folder round-<n>" in said(program, RESULTS / "rented-8", code=2)
+    alone = said(ROOT / "tests/hundred/count.py", RESULTS / "rented-8/row")
+    panics, looks = re.search(r"^The servers panicked (\d+) times", alone, re.M)[1], re.search(r"looked at its memory (\d+) times", alone)[1]
+    assert f"`The servers panicked {panics} times`, and how often the machine looked at its memory, here {looks} times." in (ROOT / "docs/NUMBERS.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("plant", ("no panic", "one panic of two", "no look"))
+def test_a_round_whose_files_show_no_crash_or_no_look_at_the_memory_is_not_held(tmp_path, plant):
+    """count.py also counts trials without a crash, so it calls each of these copies held. rounds.py is for rounds with crashes and must not."""
+    for name in ("round-1", "round-9"):
+        shutil.copytree(RESULTS / "rented-11" / name, tmp_path / name)
+    spoiled = tmp_path / "round-9"
+    if plant == "no look":
+        for name, pack, unpack in (("asks.txt.xz", lzma.compress, lzma.decompress), ("listens.txt.xz", lzma.compress, lzma.decompress), ("numbers.txt.gz", gzip.compress, gzip.decompress)):
+            whole = unpack((spoiled / name).read_bytes()).decode()
+            none, times = re.subn(r"( \d+\.\d{3} )(\d+)(?= \d+$)", lambda found: found[1] + "0" * len(found[2]), whole, flags=re.M)
+            assert times > 2000
+            (spoiled / name).write_bytes(pack(none.encode()))
+    else:
+        console, seen = spoiled / "console-A.txt", spoiled / "panics.txt"
+        before, first, second = console.read_text(encoding="utf-8").split("Kernel panic - not syncing")
+        keep = "Kernel panic - not syncing" if plant == "one panic of two" else ""
+        console.write_text(before + keep + first + second, encoding="utf-8")
+        seen.write_text("".join(lines(seen)[index] + "\n" for index in range(1 if keep else 0)), encoding="utf-8")
+    assert said(ROOT / "tests/hundred/count.py", spoiled).splitlines()[-1] == "HELD"
+    words = said(ROOT / "tests/hundred/rounds.py", tmp_path, code=1).splitlines()
+    assert words[-1] == "1 of 2 rounds: LOST" and words[0].startswith("round-1: HELD. ")
+    assert words[1].startswith("round-9: LOST: " + {"no panic": "no panic in its files", "one panic of two": "a long silence without a panic", "no look": "no look at the memory"}[plant])
 
 
 def test_the_build_that_i_hand_in_held_23_of_25_crashes_in_five_other_ways():
@@ -185,6 +213,12 @@ def test_the_build_that_i_hand_in_held_23_of_25_crashes_in_five_other_ways():
     assert all("HELD, THIS WAY; the third counter: NOT KNOWN" in line for line in lost.values())
     front, limits, tests = ((ROOT / name).read_text(encoding="utf-8") for name in ("README.md", "docs/LIMITS.md", "docs/TESTS.md"))
     assert front.count("[23 of 25](results/rented-12/README.md)") == 1
+    # The longest first yes counts from when the panic was heard. held-back.txt has how long that was after it, and how long the hang had lasted.
+    ready = {line.split()[2]: float(re.search(r"ready after (\d+\.\d) s", line)[1]) for line in rounds}
+    last = max(ready, key=ready.get)
+    hung, heard = map(float, re.search(rf"^{last}: processor \d+ hung for (\d+\.\d) s.*\n  the panic line was heard (\d+\.\d) s after the panic", (folder / "held-back.txt").read_text(encoding="utf-8"), re.M).groups())
+    after = ready[last] + heard
+    assert f"after a hang up to {ready[last]} s from when I heard of the panic. That one was [about {after:.0f} s after the panic, and about {after + hung:.0f} s after the hang began]" in front
     assert "[23 of 25](../results/rented-12/README.md)" in limits and "23 of 25 crashes in five other ways" in tests
 
 

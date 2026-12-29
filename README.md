@@ -4,7 +4,7 @@ I made a rented virtax server's own Linux panic, the one under all its machines.
 
 **Without my build,** in virtax's own words on [a worker that fails](https://docs.virtax.dev/setup/worker-failure): "Its machines can't be started on another worker, so you bring the worker back, and it starts its machines again."
 
-**The price without a crash:** a synced write of 4096 bytes takes 1.8 times as long as with virtax alone, <!-- fact: rented-cost-1-write-bytes, rented-cost-1-write-ratio --> and 13,120 MiB of 32 GiB are set aside at boot: 8 GiB that the kept machines run in, 2 GiB for their records in `/keep`, and 2,880 MiB for the second Linux. That was measured with an older build, `59704e324c85`, not with the one that I hand in. <!-- not a result: server settings in server.txt -->
+**The price without a crash:** a synced write of 4096 bytes, one at a time, takes 1.8 times as long as with virtax alone, <!-- fact: rented-cost-1-write-bytes, rented-cost-1-write-ratio --> and 13,120 MiB of 32 GiB are set aside at boot: 8 GiB that the kept machines run in, 2 GiB for their records in `/keep`, and 2,880 MiB for the second Linux. That was measured with an older build, `59704e324c85`, not with the one that I hand in. <!-- not a result: server settings in server.txt -->
 
 **Judging this? One minute:** the table below, and [one crash, replayed](https://stephensook.github.io/as-you-were/). **Three more:** [the limits](#limits), [the code, step by step](docs/DESIGN.md#how-a-comeback-goes), and [one command](#count-its-crashes-again) that counts the crashes of this build again.
 
@@ -88,7 +88,7 @@ The picture shows [an older build](docs/EARLIER-BUILDS.md), `59704e324c85`: its 
 
 **After a comeback, and on a larger server**
 
-- **For some seconds the server is not protected.** The first yes of `raise status` came 16.1 to 17.5 s after a crash [in the trial](results/rented-11/README.md#the-rounds), 9.0 to 10.2 s [in the five other ways](results/rented-12/README.md), and up to 32.9 s after a hang. My tests ask other things first, so it may be earlier. [A second crash before that](docs/LIMITS.md#what-to-know-first) takes the machines. <!-- not a result: counted on their own pages -->
+- **For some seconds the server is not protected.** The first yes of `raise status` came 16.1 to 17.5 s after a crash [in the trial](results/rented-11/README.md#the-rounds), 9.0 to 10.2 s [in the five other ways](results/rented-12/README.md), and after a hang up to 32.9 s from when I heard of the panic. That one was [about 37 s after the panic, and about 66 s after the hang began](results/rented-12/held-back.txt). My tests ask other things first, so it may be earlier. [A second crash before that](docs/LIMITS.md#what-to-know-first) takes the machines. <!-- not a result: counted on their own pages -->
 - **The fix for that interrupt can [come too late](docs/LIMITS.md#the-crash-and-the-second-linux)** where the driver of the server's drive is built into the kernel. A first form of it did, in the one try, with `virtio_blk`. This build was not tried there, and a built-in NVMe driver was not tried at all. Ubuntu has those of NVMe and SATA as modules.
 - **On real servers I ran one to nine small machines at a time.** [Dozens](docs/LIMITS.md#in-short-and-where-i-tested) were not tried there. <!-- not a result: how the tests were made -->
 - **A card can still write** where the dead Linux had told it to, until the second Linux takes the bus from it. [One that no IOMMU holds back](docs/LIMITS.md#cards-in-the-second-linux) can write to all memory.
