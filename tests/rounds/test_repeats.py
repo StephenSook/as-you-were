@@ -1,4 +1,5 @@
 """Why ten of the 100 crashes were silent for longer: the page says what the packets say, and the program can say the opposite."""
+import importlib.util
 import re
 import struct
 import subprocess
@@ -8,8 +9,10 @@ from pathlib import Path
 import pytest
 
 FOLDER = Path(__file__).resolve().parents[2] / "results/rented-4"
-sys.path.insert(0, str(FOLDER))
-import repeats  # noqa: E402
+# By its path: tests/rounds has another program of this name, and one run of all tests would take whichever came first.
+SPEC = importlib.util.spec_from_file_location("repeats_of_the_hundred", FOLDER / "repeats.py")
+repeats = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(repeats)
 
 CALLER, MACHINE = b"\x0a\x00\x00\x01", b"\x0a\x00\x00\x02"
 REPEATS = (0.21, 0.43, 0.85, 1.7, 3.4)
