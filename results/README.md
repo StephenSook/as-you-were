@@ -75,7 +75,7 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 | [`crash-busy-1`](crash-busy-1/) | The same with two busy processors | tree 6a68cc43e206 | counted |
 | [`crash-card-1`](crash-card-1/) | The same with another clock, and with the card's interrupts on another processor | tree 6a68cc43e206 | not counted |
 | [`crash-controls-1`](crash-controls-1/) | The same with the clock, the registers or the timer left out, and one round with nothing left out | tree d07d88864c83 | control |
-| [`virtax-suite`](virtax-suite/) | virtax's own tests run in one machine while the server under it crashes five times in a row: 4,703 of 4,703 passed. In the run with no crash one of them failed, so by the plan the two are not the same. The control lost the machine and its tests | 16489dd1d84f | counted |
+| [`virtax-suite`](virtax-suite/) | virtax's own tests run in one machine while the server under it crashes five times in a row, played twice: 4,703 of 4,703 passed both times. Held against a run with no crash, the first pair is not the same, because one test failed in the run with no crash, and the second is the same. The control lost the machine and its tests | 16489dd1d84f | counted |
 
 ## Three virtual servers
 
