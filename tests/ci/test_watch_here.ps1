@@ -37,7 +37,7 @@ try {
     $result = Invoke-LinkWatch $now $log
     Assert-WatchTest ($result -eq 0 -and !$alarms.Count) 'false alarm'
     Assert-WatchTest ($called.Count -eq 5 -and $called[2] -eq (Join-Path $PSScriptRoot 'watch.py')) 'wrong checker'
-    Assert-WatchTest ($called[3] -eq '--extra' -and $called[4] -eq 'run watch.yml 3') 'missing schedule check'
+    Assert-WatchTest ($called[3] -eq '--extra' -and $called[4] -eq 'run watch.yml 24') 'missing schedule check'
 
     $status = 1
     $reply = @('good page example', 'BAD run watch.yml: too old')

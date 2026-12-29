@@ -66,7 +66,10 @@ function Invoke-LinkWatch([DateTimeOffset]$Now, [string]$LogPath, [switch]$Plant
         Write-Host 'Watch ended on 9 January 2027 at 12:00 UTC.'
         return 0
     }
-    $arguments = @('-I', '-B', (Join-Path $PSScriptRoot 'watch.py'), '--extra', 'run watch.yml 3')
+    # GitHub began only 3 scheduled runs of watch.yml from 27 December 23:17 UTC to 28 December 23:37 UTC, the last one
+    # 12.4 hours before. A limit of 3 hours would warn every 10 minutes. This computer checks the links itself, so it warns
+    # about GitHub's own watch only after a whole day without a run.
+    $arguments = @('-I', '-B', (Join-Path $PSScriptRoot 'watch.py'), '--extra', 'run watch.yml 24')
     if ($Plant) { $arguments += '--plant' }
     try {
         $lines = @(& python.exe @arguments 2>&1)

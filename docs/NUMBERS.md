@@ -247,7 +247,11 @@ python3 tests/second-count/count.py --table
 
 ## What `./try forget` leaves
 
-The packages that `./try` installed, your membership in the group `kvm`, and the files that it loaded. It says where those are, and which two commands take the others back.
+Once the last server and its disk are gone, `./try forget` removes `key`, `key.pub` and `*.session`. It removes only regular files in the state folder. It leaves links and files in subfolders alone.
+
+The state folder keeps the `try-*` and `ours-*` folders and logs, `repair-*.log`, `times.json` and `repaired.json`. The cache keeps the files that `./try` loaded. The command lists what stays in the state folder and prints one line to remove both folders.
+
+Packages that `./try` installed and membership it added in the `kvm` group stay too. It prints the commands to undo those changes.
 
 ## Small rounds that no table names
 

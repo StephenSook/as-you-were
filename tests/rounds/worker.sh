@@ -80,7 +80,7 @@ UNIT
   server down "$n"
   start=$(server console "$n" --size 2> /dev/null || echo 0)
   # shellcheck disable=SC2064 # these very values
-  trap "end $n '$out' $start" EXIT
+  trap "$(printf '%q ' end "$n" "$out" "$start")" EXIT
   tree=$(git -C "$here" rev-parse 'HEAD^{tree}')
   [ -z "$(git -C "$here" status --porcelain)" ] || tree="$tree with changes"
   (cd "$build" && find . -maxdepth 1 -type f \( -name 'virtax-*' -o -name vx \) -print0 | sort -z | xargs -0 sha256sum --) > "$out/build.txt"
@@ -152,7 +152,7 @@ restarts() {
   mkdir "$out"
   start=$(server console "$n" --size)
   # shellcheck disable=SC2064 # these very values
-  trap "end $n '$out' $start up" EXIT
+  trap "$(printf '%q ' end "$n" "$out" "$start" up)" EXIT
   tree=$(git -C "$here" rev-parse 'HEAD^{tree}')
   [ -z "$(git -C "$here" status --porcelain)" ] || tree="$tree with changes"
   server ssh "$n" 'cd /usr/local/bin && sha256sum virtax-* vx' > "$out/build.txt"
@@ -185,7 +185,7 @@ crash() {
   mkdir "$out"
   start=$(server console "$n" --size)
   # shellcheck disable=SC2064 # these very values
-  trap "end $n '$out' $start up" EXIT
+  trap "$(printf '%q ' end "$n" "$out" "$start" up)" EXIT
   tree=$(git -C "$here" rev-parse 'HEAD^{tree}')
   [ -z "$(git -C "$here" status --porcelain)" ] || tree="$tree with changes"
   server ssh "$n" 'cd /usr/local/bin && sha256sum virtax-* vx' > "$out/build.txt"

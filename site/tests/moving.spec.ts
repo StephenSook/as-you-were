@@ -48,7 +48,7 @@ test('it is the picture of the repository, it stands over the charts of its own 
   await expect(page.locator('.moving')).toHaveCount(1)
   for (const width of [1440, 1024, 641, 390, 320]) {
     await page.setViewportSize({ width, height: 900 })
-    expect(await source(page), String(width)).toBe(width > 640 ? 'moving.svg' : 'moving-narrow.svg')
+    await expect.poll(() => source(page), { message: String(width) }).toBe(width > 640 ? 'moving.svg' : 'moving-narrow.svg')
     expect(await page.evaluate(() => document.documentElement.scrollWidth), String(width)).toBe(width)
   }
 })
