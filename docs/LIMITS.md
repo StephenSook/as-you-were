@@ -72,6 +72,27 @@ What my second Linux does when the hardware ended the first one, and how it know
 - After a machine check a server that keeps connections and no machine lets nothing go on either. I played that once.
 - The look took 0.47 to 0.65 ms before anything goes on, on virtual servers with other work beside them (`looked_us` in `/keep/raise/wakes.jsonl`). <!-- not a result: rounds that share a computer with builds -->
 
+## In short, and where I tested
+
+These points stood on the front page until 29 December 2026. Each is told at length above or below.
+
+- **After a fatal hardware error** nothing goes on, because the processor's state can be damaged then. [I tried it](../results/hardware-refusal/README.md) on virtual servers. The 100-round build still [goes on](../results/machine-check/README.md).
+- With `vx machine back --silent` just after a panic, **a machine can run twice** until its server hears from the cluster. My [`vx`](../virtax/cli/src/machine.rs) refuses while the cluster calls the server alive, but goes ahead when the cluster does not answer.
+- **After recovery** the server takes the old Linux's memory and loads the next second Linux. Until then `raise status` reports no protection, and a second crash ends the machines. Some servers cannot do this and need a restart, which ends the machines still there. `raise status` says why.
+- **The caller waits,** on the real server for [1,842 to 3,535 ms](../results/rented-4/README.md) in the 100 crashes. A client or a health check with a shorter time limit gives up before. <!-- fact: rented-4-silent-after-100 -->
+- [**Move the machine away**](INSTALL.md#after-a-crash) before restarting and bring it home afterwards. In [3 of 3 virtual runs](../results/away/README.md), one machine that wrote little kept its caller's connection throughout. I have not tried it on a real server. <!-- fact: away-ours-59704e324-went-on -->
+- **Hard resets and power cuts** make machines start again from disk, as with virtax alone.
+- **Connections through virtax's own channel** (`vx run`, `vx ssh`) and `vx host` end.
+- **Kept memory can run out.** It can be [promised to more machines than fit](#how-many-machines-fit-into-the-kept-memory). Then a machine that needs one more page stands still, and is shown as running, until another gives memory back.
+- **A panic leaves no crash dump:** the second Linux waits in its place. After a crash one command prints why Linux died, with the call trace, while the machines run on ([an example](../results/last-words/README.md)).
+
+**Where I tested**
+
+- I ordered the panics on **one real server**, a freshly started AMD EPYC 4245P with one to nine small, single-disk machines. Later I crashed it and [a second one of its kind](../README.md#the-final-test-the-build-that-i-hand-in). The other crash tests used virtual servers: a machine with three disks [went through 3 of 3 crashes](../results/three-disks/README.md). On one of them, [32 of 32 machines](../results/dozens/README.md) went on after one crash of a later build, silent for 7,412 ms at the longest. In a round before it, 13 of 32 stopped half a minute later: the storage pool was full. With dozens of machines on a real server I don't know. <!-- fact: three-disks-went-on, dozens-2-went-on, dozens-2-pause-ms, dozens-1-stopped-later -->
+- **AMD only**, with one of three kernels that Ubuntu 24.04 gives: `7.0.0-56-generic`, `7.0.0-44-generic` or `6.17.0-42-generic`. An archive of a later build was crashed [twice on each, on virtual servers](../results/kernels/README.md#the-release-0c6fcfa0f832-on-both-kernels). On other kernels `raise status` reports no protection.
+- **AVIC, encrypted machines (SEV), Secure Boot and crash dump tools** must be off. virtax's installer enables AVIC.
+- For **`virtio-pci` and `uhci_hcd`** (old USB controllers), I trust that the second Linux's reset stopped the card.
+
 ## The whole list
 
 ### The kept memory, and virtax's saved points

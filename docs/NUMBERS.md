@@ -205,17 +205,23 @@ git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./
 
 `./try` talks to a machine from outside its virtual server, then makes the server's Linux panic. It runs virtax v0.1.19 first. When a build of mine is published, it repeats the test with that one and prints both results.
 
-Allow 9.4 GB of free memory and 11 GB of disk. For virtax alone, run `./try plain` instead. It asks for 5 GB of memory and 8 GB of disk. <!-- not a result: estimates rounded up -->
+On x86-64 Linux with KVM, 9.4 GB of free memory and 11 GB of free disk. The half with my build needs an AMD processor: on Intel only the half with virtax alone runs. <!-- not a result: what ./try asks for, as docs/NUMBERS.md says --> If something is missing, `./try` shows one line that installs QEMU and adds you to the group `kvm`, and asks before it runs that line: `Shall I run it now? [Y/n]`. Until my build is published, `./try` says so and runs only the half with virtax alone. The three counts below work now. [What it does and what it needs](#try-it) | [On a boxd machine](#on-a-boxd-machine) | [Install on your server](INSTALL.md) | [Server console](pictures/README.md#console)
 
-If something is missing, `./try` shows one line that installs QEMU and adds you to the group `kvm`, and asks before it runs that line: `Shall I run it now? [Y/n]`. `./try forget` removes the servers and lists [what stays](NUMBERS.md#what-try-forget-leaves).
+For virtax alone, run `./try plain` instead. It asks for 5 GB of memory and 8 GB of disk. <!-- not a result: estimates rounded up -->
+
+`./try forget` removes the servers and lists [what stays](NUMBERS.md#what-try-forget-leaves).
 
 In a fork, enable **Actions**, choose **try**, then **Run workflow**. I haven't tested that route.
 
 ## Count the crashes again
 
-From their saved files, on any computer with Python 3.12, without a server. On my PC each of these counts takes 3 seconds or less. The front page counts [the eight crashes of the build before the one that I hand in](../README.md#try-it). <!-- not a result: times of one PC -->
+Without a server, count crashes again from their saved files, on any computer with Python 3.12. On my PC each of these three counts takes 3 seconds or less. First the build right before the one that I hand in and its eight crashes in a row, out of the raw files alone. It ends with `HELD`: <!-- not a result: times of one PC, and what the command counts -->
 
-Here the 100 crashes of the rented server, out of what both counting programs and my other checks wrote down: <!-- not a result: what the command counts -->
+```sh
+python3 tests/hundred/count.py results/rented-8/row
+```
+
+Then the 100 crashes of the rented server, out of what both counting programs and my other checks wrote down: <!-- not a result: what the command counts -->
 
 ```sh
 python3 results/rented-4/count.py

@@ -10,6 +10,7 @@ These scripts check the repository and test whether GitHub reports a failure whe
 | [which.py](which.py) | `site` and `witness` fail if one of their tests passed in no part, or in two. |
 | [jump.py](jump.py) | `papers` fails if a link to a function no longer leads to its line. `--write` puts it right. |
 | [anchors.py](anchors.py) | `papers` fails if a link in our Markdown files leads to a heading that is not there. |
+| [moved.py](moved.py) | `papers` fails if a line of the front page as it was before it was made short ([front-page-before.txt](front-page-before.txt)) stands nowhere any more, or if a word in [moved.txt](moved.txt), the list of the lines that were changed on purpose, is not so. |
 | [theirs.py](theirs.py) | `papers` fails if one of virtax's own Rust tests is gone from our tree. It names those that we changed. |
 | [ran.py](ran.py) | `papers` fails if [docs/TESTS.md](../../docs/TESTS.md) and [ran.txt](ran.txt) differ about how many of virtax's own tests ran in the CI run of the 100-round build. |
 | [stranger.py](stranger.py) | `stranger` turns red if a command of the front page, or of the two pages with the other commands, fails as it stands there, if the program's list does not know it, or if the front page has no link to one of the two. |

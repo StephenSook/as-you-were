@@ -41,8 +41,8 @@ If a server check fails or none of its machines can resume, the server restarts.
 3. **Save the processors at the panic.** One processor records the stop order. Each processor saves its live registers. The processor handling the panic copies KVM state into a crash record in kept memory. Linux then jumps into the waiting kernel.
    - [`virtax/worker/kernel/c/still.c::virtax_still_ask`](../virtax/worker/kernel/c/still.c#L295), [`virtax/worker/kernel/c/crash.c::virtax_crash_save`](../virtax/worker/kernel/c/crash.c#L433) and [`virtax/worker/kernel/c/crash.c::virtax_crash_all`](../virtax/worker/kernel/c/crash.c#L631)
 4. **Check the server.** The second Linux was running its startup program **785 to 813 ms after the stop order**. It checks PCI cards before reading the stop replies. Then it takes over the watchdogs, checks `/keep`, looks whether an error of the hardware ended Linux (`raise/first/src/hardware.rs::judge`) and compares processor features and KVM settings. <!-- fact: rented-2-within-linux -->
-   - [`raise/first/src/main.rs::begin`](../raise/first/src/main.rs#L199) and [`raise/first/src/main.rs::main`](../raise/first/src/main.rs#L104)
-5. **Recover the pages.** The second Linux loads the drivers of the devices that machines open, with virtax's module last. Those of the drives and the network follow in step 6. Just before the module, [`raise/first/src/main.rs::same_module`](../raise/first/src/main.rs#L362) saves and checks a copy of the crash record. `virtax/worker/kernel/c/keep.c::virtax_keep_after_crash` finds the kept region again.
+   - [`raise/first/src/main.rs::begin`](../raise/first/src/main.rs#L203) and [`raise/first/src/main.rs::main`](../raise/first/src/main.rs#L108)
+5. **Recover the pages.** The second Linux loads the drivers of the devices that machines open, with virtax's module last. Those of the drives and the network follow in step 6. Just before the module, [`raise/first/src/main.rs::same_module`](../raise/first/src/main.rs#L384) saves and checks a copy of the crash record. `virtax/worker/kernel/c/keep.c::virtax_keep_after_crash` finds the kept region again.
 6. **Bring back the machines.** [`raise/next/src/main.rs::next`](../raise/next/src/main.rs#L228) writes a file per machine to prevent a start from disk.
    - **Network and drives.** [`raise/net/src/taps.rs::put`](../raise/net/src/taps.rs#L99) restores the network. Meanwhile [`raise/next/src/main.rs::go_over`](../raise/next/src/main.rs#L335) mounts the drives and [`raise/next/src/processors.rs::wake`](../raise/next/src/processors.rs#L11) wakes other processors.
    - **Storage.** [`raise/next/src/main.rs::before_machines`](../raise/next/src/main.rs#L375) lets local storage start before the network is ready. For a remote pool, it waits for the network attempt to finish.
@@ -50,7 +50,7 @@ If a server check fails or none of its machines can resume, the server restarts.
    - **Resume.** [`raise/next/src/machines.rs::bring`](../raise/next/src/machines.rs#L286) waits for the network and storage startup attempts to finish or the wait to expire. It then sends `Restore`. The machine can run while its disk reconnects. The drives, network and machine came back in **another 1,037 to 1,062 ms**. <!-- fact: rented-2-within-back -->
    - **For the next crash.** `raise/next/src/ready.rs::again` tells the module anew where KVM keeps the processors.
 7. **Make the server whole again.** The second Linux woke in the small piece that was set aside for it, and that piece is used up. `raise/arm/src/grow.rs::grow` takes the dead Linux' memory and loads the next second Linux. See [Whole again](#whole-again).
-8. **Start the server's own system.** [`raise/first/src/main.rs::go_on`](../raise/first/src/main.rs#L415) switches to `/sbin/init` beside the running machines. The worker takes them back through `virtax/worker/bin/src/work/raised.rs::take_back`.
+8. **Start the server's own system.** [`raise/first/src/main.rs::go_on`](../raise/first/src/main.rs#L437) switches to `/sbin/init` beside the running machines. The worker takes them back through `virtax/worker/bin/src/work/raised.rs::take_back`.
 
 **When replies resume.** The [caller](EARLIER-BUILDS.md#on-a-real-server) saw gaps of **1,931, 2,029 and 2,019 ms** on the open connection. <!-- not a result: rented-2-silence-b-1 to b-3 -->
 
@@ -215,6 +215,22 @@ Before restarting, the server reports the reason on the console. After the proce
 
 A server with no kept machines takes a different path. [`raise/next/src/main.rs::without_machines`](../raise/next/src/main.rs#L278) tries to restore the network if it has a list. On an ingress node without the module, [`raise/first/src/counted.rs::judge`](../raise/first/src/counted.rs#L39) checks the old kernel's count of outstanding stop replies.
 
+## The same in short
+
+These lines stood on the front page until 29 December 2026.
+
+**In kernel terms.** The guest's pages lie in RAM that `memmap=` keeps from the server's Linux, so they cross the `kexec` where they are, with the guest's TCP sockets and virtio rings in them. At the panic the other processors save their live registers in the NMI that stops them, and the one that panicked saves its own and copies into that RAM what KVM holds of each vCPU, such as the VMCB and the local APIC. The state of the devices and the open disk requests were written there while the guest ran. The second kernel checks that each processor stopped, and a new monitor puts that state into new vCPUs over the same pages: the guest keeps its `boot_id`, and its clock steps forward by the pause.
+
+**No custom kernel.** The server keeps its Ubuntu kernel, and the second Linux starts from that same kernel file in `/boot`. My kernel code is in [virtax's own module](../virtax/worker/kernel). The installer sets memory aside for the machines and for the second Linux, which takes a restart. So far machines are protected on [three kernel builds](LIMITS.md#what-to-know-first) only. <!-- not a result: what the installer does, and a limit -->
+
+**Processors.** Each saves its registers itself, because KVM's copy can be stale. If one does not report that it stopped, no machine is brought back. Every panic in my tests was ordered, so I cannot say how often a real one leaves such a processor.
+
+**Disk.** A drive can finish a write just before the panic, while the machine still waits for the answer. The storage server can then [repeat the write](ONE-WRITE.md) and publish one answer.
+
+**Network.** As You Were holds back TCP resets while it rebuilds the way to the caller.
+
+[Code by step](#how-a-comeback-goes) | [What can stop recovery](#when-linux-panics)
+
 ## What it rests on
 
 Recovery relies on these assumptions without checking them.
@@ -255,6 +271,14 @@ I brought the idea to virtax on Linux and KVM. Its module, monitor, storage serv
 | `virtax/worker/kernel` | C handles the crash path. C and Zig manage the kept pages. |
 | `virtax/worker/vmm` and `virtax/worker/storage` | The Rust monitor records device changes. The Rust storage server tracks open vhost-user requests. |
 | `virtax/worker/bin` | The Rust worker takes back running machines. |
+
+**How I made it.** These lines stood on the front page until 29 December 2026.
+
+I made all of my own work in this repository during the hackathon, which began on 21 December 2026. Its first commit is from 23 December. The rest is other people's work, used under its own license: virtax v0.1.19 by boxd in `virtax/`, which my changes build on; three fonts under the OFL-1.1 (Anybody, Instrument Sans and Martian Mono); and lines of virtax that some of my files quote. `REUSE.toml` names each one.
+
+I built this with AI coding agents working in parallel under my direction. Changes had to pass tests, many written to fail first, and the riskier ones also had a review by a second AI model.
+
+My work since 23 December 2026 includes everything outside `virtax/` except the third-party work named in [How I built it](../README.md#how-i-built-it), and my changes to the [virtax import](VIRTAX-IMPORT.md). [Licences](../LICENSE).
 
 ## What was tested
 

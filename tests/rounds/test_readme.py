@@ -113,10 +113,10 @@ def test_the_table_of_the_real_server_compares_the_same_two_times():
 
 
 def test_the_three_commands_that_count_say_which_crashes_they_count():
-    front = (ROOT / "README.md").read_text(encoding="utf-8").split("## Try it")[1].split("\n## ")[0]
+    commands = lambda text: dict((command, words) for words, command in re.findall(r"([^`]*(?:`[^`]+`[^`]*)*)\n```sh\n(python3 [^\n]+)\n```", text))
+    front = commands((ROOT / "README.md").read_text(encoding="utf-8").split("## Try it")[1].split("\n## ")[0])
     section = (ROOT / "docs/NUMBERS.md").read_text(encoding="utf-8").split("## Count the crashes again")[1].split("\n## ")[0]
-    told = dict((command, words) for text in (front, section) for words, command in
-                re.findall(r"([^`]*(?:`[^`]+`[^`]*)*)\n```sh\n(python3 [^\n]+)\n```", text))
+    told = commands(section)
     handed = "python3 tests/hundred/count.py results/rented-8/row"
     hundred, eight = "python3 results/rented-4/count.py", "python3 tests/second-count/count.py --table"
     assert list(told) == [handed, hundred, eight]
@@ -124,7 +124,8 @@ def test_the_three_commands_that_count_say_which_crashes_they_count():
            for command in told}
     assert [run.returncode for run in ran.values()] == [0, 0, 0]
     # The command that counts the row of the real server says what came of it with its last word.
-    assert "the eight crashes of the earlier build" in told[handed] and "ends with `HELD`" in told[handed]
+    assert list(front) == [handed] and "the eight crashes of the earlier build" in front[handed] and "ends with `HELD`" in front[handed]
+    assert "its eight crashes in a row" in told[handed] and "ends with `HELD`" in told[handed]
     assert ran[handed].stdout.split()[-1].strip(".") == "HELD"
     assert "\nafter 100: 100 of 100 went on, " in ran[hundred].stdout and "the 100 crashes of the rented server" in told[hundred]
     shown = re.findall(r"^\| `(.+?)` \| ", section, re.M)  # the table under the first one tells three lines that it prints
@@ -166,7 +167,10 @@ def test_the_waits_of_the_trial_are_those_of_its_twenty_crashes():
     assert len(crashes) == 20 and not any(crash["reasons"] for crash in crashes)
     asks, listens = (max(crash[name] for crash in crashes) for name in ("silent_ms", "listener_silent_ms"))
     least = min(crash[name] for crash in crashes for name in ("silent_ms", "listener_silent_ms"))
-    assert f"callers waited {least / 1000:.1f} to {asks / 1000:.1f} seconds" in (ROOT / "README.md").read_text(encoding="utf-8")
+    front = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert f"callers waited {least / 1000:.1f} to {asks / 1000:.1f} seconds" in front
+    row, = (line for line in front.splitlines() if line.startswith("| **The one that I hand in**"))
+    assert f"| {asks:,} ms <!--" in row
     limits = (ROOT / "docs/LIMITS.md").read_text(encoding="utf-8")
     assert f"waited for up to {asks:,} ms in the 20 crashes of [its trial]" in limits and f"only listens for up to {listens:,} ms" in limits
     texts = [(ROOT / f"results/rented-11/round-{number}/second-linux.txt").read_text(encoding="utf-8") for number in range(1, 11)]

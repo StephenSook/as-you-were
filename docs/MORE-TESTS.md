@@ -2,9 +2,7 @@
 
 What stands here was played with earlier builds, and each part names its own. [The front page](../README.md) has the tests of the build that I hand in and of the one right before it. A "judged" machine or round is one that my two counting programs looked at.
 
-## What a panic costs today
-
-virtax's page on [a failed worker](https://docs.virtax.dev/setup/worker-failure) says: "Its machines can't be started on another worker, so you bring the worker back, and it starts its machines again." They start from their disks. What was only in memory is gone, and their callers' connections break. With my changes, in one Postgres test, an open [transaction](../results/rented-commit-1/README.md) committed after such a panic. <!-- fact: rented-commit-1-went-on -->
+**What a panic costs today.** virtax's page on [a failed worker](https://docs.virtax.dev/setup/worker-failure) says: "Its machines can't be started on another worker, so you bring the worker back, and it starts its machines again." They start from their disks. What was only in memory is gone, and their callers' connections break. With my changes, in one Postgres test, an open [transaction](../results/rented-commit-1/README.md) committed after such a panic. <!-- fact: rented-commit-1-went-on -->
 
 ## The tests
 
@@ -30,7 +28,7 @@ With a later build, [one more such crash](../results/rented-traps-2/README.md): 
 
 ## Beside the other ways to go on
 
-**No spare server for the recovery itself, and no copy.** The machine's memory stays where it is. There is no second copy of it, and no other server has to stand by. [Remus](https://www.usenix.org/conference/nsdi-08/remus-high-availability-asynchronous-virtual-machine-replication) (2008) keeps a copy up to date on a second server, and that survives even the loss of the first one. But it holds back what a machine sends until the copy has caught up, so every answer waits, crash or not. [COLO](https://doi.org/10.1145/2523616.2523630) (2013) runs a second copy on the same requests. That survives it too, and takes a second machine's memory and processors. As You Were needs the same server, with its power on. To keep the machine through the restart that comes later, you need a second server, or [the way through hibernation](LIMITS.md#what-to-know-first).
+**No spare server for the recovery itself, and no copy.** The machine's memory stays where it is. There is no second copy of it, and no other server has to stand by. [Remus](https://www.usenix.org/conference/nsdi-08/remus-high-availability-asynchronous-virtual-machine-replication) (2008) keeps a copy up to date on a second server, and that survives even the loss of the first one. But it holds back what a machine sends until the copy has caught up, so every answer waits, crash or not. [COLO](https://doi.org/10.1145/2523616.2523630) (2013) runs a second copy on the same requests. That survives it too, and takes a second machine's memory and processors. As You Were needs the same server, with its power on. To keep the machine through the restart that comes later, you need a [second server](LIMITS.md#what-to-know-first). Without one, virtax's own hibernation [can keep it](LIMITS.md#what-to-know-first).
 
 **Three ways to go on.** virtax can also save a machine at one instant, a point, and start a new machine from the last one on another server.
 

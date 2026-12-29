@@ -202,6 +202,8 @@ jobs:
       - run: python3 tests/ci/anchors.py
       - run: python3 -B tests/ci/test_anchors.py
       - run: python3 -B tests/ci/test_one_crash.py
+      - run: python3 tests/ci/moved.py
+      - run: python3 -B tests/ci/test_moved.py
       - run: python3 tests/ci/theirs.py
       - run: python3 -B tests/ci/test_theirs.py
       - run: python3 -B tests/ci/test_ran.py

@@ -163,6 +163,8 @@ The crash and the kept memory:
 
 ## What virtax gives and what I add
 
+virtax's guest kernel and first program are unchanged, and I use `vx` to create, move and reach the machines. In this tree, [my changes](HOOKS.md#what-i-changed-in-it) span 311 virtax files, 123 of them new. <!-- not a result: counted with git diff --numstat against the import -->
+
 | Part | virtax gives | I add |
 | --- | --- | --- |
 | Kernel module | A machine's pages, out of the server's ordinary memory | [Pages](../virtax/worker/kernel/c/page.c) from kept memory, and [each processor's state](../virtax/worker/kernel/c/crash.c) at the panic. It hooks KVM's `kvm_entry` and `kvm_exit`. |
@@ -171,5 +173,7 @@ The crash and the kept memory:
 | Network | [`Network::tap`](../virtax/worker/network/src/network.rs#L948) gives the machine its card, and `Network::carry_for` carries connections in a move | [`raise-net`](../raise/net/src/taps.rs) calls `tap` and `carry`, the short form of `carry_for`, after a panic |
 | Worker | It finds machines that still run when it is started again | It [takes back](../virtax/worker/bin/src/work/raised.rs) machines that came back from a panic, and starts none of them again |
 | [`vx`](../virtax/cli/src/machine.rs) | `vx machine back --silent` takes a machine back from a server that is down | It [asks the cluster](LIMITS.md#what-to-know-first) first |
+
+[Each call and what breaks without it](#what-this-uses-and-changes-in-virtax). Of [six proposed hooks](HOOKS.md), I built [two as separate patches](hooks) and [tried them](../results/two-hooks/README.md) on one virtual server with virtax v0.1.19.
 
 **What virtax would have to take in.** What the monitor writes down of each device, and two smaller parts, [cannot become a hook](HOOKS.md#what-cannot-become-a-hook) and would have to go into virtax itself. The second Linux, its installer and `raise` stay outside. My code reads KVM's own structs. It finds each field [by its name](../raise/state/src/btf.rs) in the kernel's type information (BTF), and [refuses](../raise/state/src/kernels.rs) a build of the kernel, `kvm` or `kvm_amd` that it was not tried with: [three](LIMITS.md#what-to-know-first) were. <!-- not a result: the list in raise/state/src/kernels.rs -->
