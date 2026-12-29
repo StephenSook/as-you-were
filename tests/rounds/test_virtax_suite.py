@@ -181,6 +181,7 @@ def test_only_a_failure_without_a_crash_takes_a_test_off_the_list(tmp_path):
 
 RESULTS = HERE.parents[1] / "results/virtax-suite"
 PLAN = "afd3a38ef7b528351610c6d4b2a93b2d9665b095b92e96454a812e097db63527"  # of plan.txt as it was public before the first run
+SECOND = "7eb915d623c66633b255c4a0dbb1bc591c0df8e296e6abb389aa357fa5d76957"  # and of plan-2.txt, before the first run of the second pair
 
 
 def said_by(*words):
@@ -191,22 +192,27 @@ def said_by(*words):
 def test_the_plan_and_its_files_are_the_ones_from_before_the_runs():
     text = (RESULTS / "plan.txt").read_bytes()
     assert hashlib.sha256(text).hexdigest() == PLAN
+    assert hashlib.sha256((RESULTS / "plan-2.txt").read_bytes()).hexdigest() == SECOND
     named = dict(reversed(line.split()) for line in text.decode().splitlines() if re.fullmatch(r"  [0-9a-f]{64}  (tests|results)/virtax-suite/\S+", line))
     assert len(named) == 17
     changed = [name for name, its in named.items() if hashlib.sha256((HERE.parents[1] / name).read_bytes()).hexdigest() != its]
     assert not changed
 
 
-def test_the_moments_are_those_of_the_round_that_the_plan_names():
+@pytest.mark.parametrize("name, due, plan, words, runs", [
+    ("seed.txt", "2026-12-28 13:30:00", "plan.txt", "The round is {}, due at 13:30:00 UTC", ("crashes", "plain", "control")),
+    ("seed-2.txt", "2026-12-29 05:30:00", "plan-2.txt", "with a new round: {}, due at 05:30:00 UTC on 29 December 2026", ("crashes-2", "plain-2")),
+])
+def test_the_moments_are_those_of_the_round_that_the_plan_names(name, due, plan, words, runs):
     seed = program("seed")
-    number, signature, its = re.fullmatch(r"round (\d+), due 2026-12-28 13:30:00 UTC\nsignature ([0-9a-f]{96})\nseed (\d+)\n", (RESULTS / "seed.txt").read_text()).groups()
-    assert f"The round is {number}, due at 13:30:00 UTC" in (RESULTS / "plan.txt").read_text()
+    number, signature, its = re.fullmatch(rf"round (\d+), due {due} UTC\nsignature ([0-9a-f]{{96}})\nseed (\d+)\n", (RESULTS / name).read_text()).groups()
+    assert words.format(number) in (RESULTS / plan).read_text()
     assert seed.seed(signature) == int(its)
-    assert all(json.loads((RESULTS / name / "meta.json").read_text())["seed"] == int(its) for name in ("crashes", "plain", "control"))
-    rounds = [json.loads(row) for row in (RESULTS / "crashes/rounds.jsonl").read_text().splitlines()]
+    assert all(json.loads((RESULTS / run / "meta.json").read_text())["seed"] == int(its) for run in runs)
+    rounds = [json.loads(row) for row in (RESULTS / runs[0] / "rounds.jsonl").read_text().splitlines()]
     drawn = seed.moments(int(its), 5, (240, 420), 4)
-    assert [one["processor"] for one in rounds] == [processor % one["of"] for (_, processor), one in zip(drawn, rounds)]
-    assert json.loads((RESULTS / "crashes/meta.json").read_text())["pause"] == [240, 420]
+    assert len(rounds) == 5 and [one["processor"] for one in rounds] == [processor % one["of"] for (_, processor), one in zip(drawn, rounds)]
+    assert json.loads((RESULTS / runs[0] / "meta.json").read_text())["pause"] == [240, 420]
 
 
 def test_the_page_says_what_the_files_say():
@@ -217,11 +223,19 @@ def test_the_page_says_what_the_files_say():
     assert (code, said.splitlines()[-3:]) == (1, [f"  without a crash: virtax-cluster test answering {failed}: FAILED", "  without a crash: virtax-cluster test answering ended with 101",
                                                   "NOT THE SAME: 2 things are not as they have to be"])
     assert "without a crash: 4,702 tests ok in 243 programs, 1 failed" in said and "with crashes: 4,703 tests ok in 243 programs, 0 failed" in said
-    first = page.split("| | with five panics |")[0]
-    assert 'the result is by [the plan](plan.txt) "not the same"' in first and "4,702 of the 4,703 passed" in first and failed in page
-    code, table = said_by("tests/virtax-suite/page.py", RESULTS / "crashes")
-    assert code == 0 and table in page
-    for name, verdict in ("crashes", 0), ("plain", 0), ("control", 1):
+    first = page.split("**The second pair")[0]
+    assert '**The first pair is by [its plan](plan.txt) "not the same".**' in first and "4,702 of the 4,703 passed" in first and failed in page
+    assert "| tests that passed, of 4,703 | 4,703 | 4,702 | 4,703 | 4,703 |" in page
+    # The second pair stands under it, as a second try.
+    code, said = said_by("tests/virtax-suite/judge.py", RESULTS / "plain-2", RESULTS / "crashes-2", "--tests", RESULTS / "tests.tsv", "--crashes", 5)
+    assert (code, said.splitlines()[-3:]) == (0, ["without a crash: 4,703 tests ok in 243 programs, 0 failed, 1 start, 0 panics of the server",
+                                                  "with crashes: 4,703 tests ok in 243 programs, 0 failed, 1 start, 5 panics of the server",
+                                                  "SAME: the 4,703 tests of the list passed in both runs"])
+    assert '**The second pair is by [its plan](plan-2.txt) "the same".**' in page and "It is a second try at" in page
+    for name in "crashes", "crashes-2":
+        code, table = said_by("tests/virtax-suite/page.py", RESULTS / name)
+        assert code == 0 and table in page, name
+    for name, verdict in ("crashes", 0), ("plain", 0), ("control", 1), ("crashes-2", 0), ("plain-2", 0):
         assert said_by("tests/hundred/count.py", RESULTS / name)[0] == verdict, name
 
 

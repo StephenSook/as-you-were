@@ -1,30 +1,34 @@
 # virtax's own tests through five crashes of the server
 
-One virtax machine ran virtax's own tests while the Linux of the server under it panicked five times, with no restart in between.
-**All 4,703 tests passed.** The machine started once, and so did the run in it.
+One virtax machine ran virtax's own tests while the Linux of the server under it panicked five times, with no restart in between. I played
+that twice, each time with a run with no panic to hold it against.
 
-**Held against a run with no panic, the result is by [the plan](plan.txt) "not the same".** With no panic 4,702 of the 4,703 passed. One
-test failed there, and [below](#the-test-that-failed-with-no-panic) is which one and why it can fail by itself.
+**The first pair is by [its plan](plan.txt) "not the same".** With no panic 4,702 of the 4,703 passed. One test failed there, and
+[below](#the-test-that-failed-with-no-panic) is which one and why it can fail by itself.
 
-| | with five panics | with none |
-| --- | ---: | ---: |
-| tests that passed, of 4,703 | 4,703 | 4,702 |
-| tests that failed | 0 | 1 |
-| virtax's test programs that ended with 0, of 243 | 243 | 242 |
-| starts of the machine, and starts of the run in it | 1 and 1 | 1 and 1 |
-| panics of the server | 5 | 0 |
-| time from the first program to the end of the last | 43 min 44 s | 37 min 42 s |
+**The second pair is by [its plan](plan-2.txt) "the same".** All 4,703 passed with five panics, and all 4,703 with none. It is a second try at
+the comparison: I would not have made it if the first had come out as I hoped. Its plan says that and allows no third.
 
-The server is a virtual one, the panics were ordered, and it is one run of each kind: that shows that it can be done, and not how often it
-goes wrong. The run with panics took longer. After the first panic this server had three of its four processors, as it has until it is
+In both runs with panics all 4,703 tests passed. The machine started once in each run, and so did the run in it.
+
+| | first pair: five panics | first pair: none | second pair: five panics | second pair: none |
+| --- | ---: | ---: | ---: | ---: |
+| tests that passed, of 4,703 | 4,703 | 4,702 | 4,703 | 4,703 |
+| tests that failed | 0 | 1 | 0 | 0 |
+| virtax's test programs that ended with 0, of 243 | 243 | 242 | 243 | 243 |
+| starts of the machine, and starts of the run in it | 1 and 1 | 1 and 1 | 1 and 1 | 1 and 1 |
+| panics of the server | 5 | 0 | 5 | 0 |
+| time from the first program to the end of the last | 43 min 44 s | 37 min 42 s | 40 min 33 s | 36 min 33 s |
+
+The server is a virtual one, the panics were ordered, and these are two runs of each kind: that shows that it can be done, and not how often
+it goes wrong. The runs with panics took longer. After the first panic this server had three of its four processors, as it has until it is
 restarted.
 
-A second pair of runs has a plan of its own, [`plan-2.txt`](plan-2.txt), written after this result. It is not played yet, and this pair stays
-where it is whatever comes of it.
-
-[The plan](plan.txt) was public at 11:57:24 UTC on 28 December 2026 and has not been changed since. It names what counts, and all that it
-names was played once, none of it again: the run with panics from 13:30:42, the one without from 14:16:46, and the control from 14:55:07. The
-build under the machine is 16489dd1d84f, the one that I may hand in.
+[The first plan](plan.txt) was public at 11:57:24 UTC on 28 December 2026 and [the second](plan-2.txt) at 15:57:34, and neither has been
+changed since. They name what counts, and all that they name was played once, none of it again: on 28 December the run with panics from
+13:30:42, the one without from 14:16:46 and the control from 14:55:07, and on 29 December the run with panics from 06:35:16 and the one
+without from 07:16:25. The tests, their list, the programs and the machine are the same in both pairs. The build under the machine is
+16489dd1d84f, the one that I may hand in.
 
 **What the tests are.** virtax v0.1.19 as its makers published it, built with the commands of their own `./check`. I changed nothing in it.
 The 4,703 tests in [`tests.tsv`](tests.tsv) are 4,677 of the 5,270 test functions in their source. virtax itself marks 569 of the others as
@@ -36,7 +40,9 @@ machine's Linux does not have. The other 16 were not built, and the plan says wh
 that waits in the same server wakes up and runs the machine on, with its memory and its open connections. Then it takes over the memory of
 the dead one and gets a next second Linux ready. The server was not restarted in between, and the machine was not moved.
 
-## The five panics
+## The panics
+
+The first pair, 28 December:
 
 | panic | at, UTC | on processor | the test program that it met | tests over by then | asks: silence, ms | listens: silence, ms | next test over after, s | protected again after, s |
 | ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -46,83 +52,111 @@ the dead one and gets a next second Linux ready. The server was not restarted in
 | 4 | 13:50:31 | 1 of 3 | `virtax-control test own_names` | 2,096 | 1,705 | 1,073 | 9.1 | 4.9 |
 | 5 | 13:56:33 | 1 of 3 | `virtax-storage test engine` | 3,351 | 1,762 | 1,243 | 2.2 | 7.0 |
 
-The caller that asks sends a number every 50 ms and gets a line back. The one that listens gets a line every 100 ms. Each has one
-connection from before the first panic to the end. None of their 45,614 and 24,284 lines is missing and none came twice, and in 526 looks
-the machine found no wrong page in the 80 MiB of its memory that it looks at. `tests/hundred/count.py` says HELD for all of it.
+The second pair, 29 December:
 
-The longest silence was 3.4 s. A test with a shorter limit than that can fail because a panic fell into it. In this run none did.
+| panic | at, UTC | on processor | the test program that it met | tests over by then | asks: silence, ms | listens: silence, ms | next test over after, s | protected again after, s |
+| ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 06:40:53 | 3 of 4 | `virtax-cluster example order` | 1,762 | 3,517 | 3,470 | 144.2 | 11.1 |
+| 2 | 06:47:02 | 0 of 3 | `virtax-cluster test same_state` | 1,807 | 1,793 | 1,379 | 10.7 | 6.1 |
+| 3 | 06:53:45 | 1 of 3 | `virtax-images lib virtax_images` | 2,381 | 1,495 | 1,547 | 1.5 | 6.3 |
+| 4 | 06:59:58 | 2 of 3 | `virtax-storage test engine` | 3,388 | 1,731 | 1,368 | 11.6 | 5.5 |
+| 5 | 07:06:31 | 1 of 3 | `virtax-storage test engine` | 3,582 | 1,318 | 1,344 | 31.5 | 5.8 |
+
+The caller that asks sends a number every 50 ms and gets a line back. The one that listens gets a line every 100 ms. Each has one
+connection from before the first panic of a run to its end. None of their lines is missing and none came twice: 45,614 and 24,284 in the
+first run with panics, 43,400 and 22,780 in the second. In 526 and 488 looks the machine found no wrong page in the 80 MiB of its memory that
+it looks at. `tests/hundred/count.py` says HELD for all four runs.
+
+The longest silence was 3.4 s in the first and 3.5 s in the second. A test with a shorter limit than that can fail because a panic fell into
+it. In these runs none did.
 
 ## The test that failed with no panic
 
-`a_follower_that_stops_answering_while_the_leader_waits_is_brought_up_to_date_once_back` of virtax's cluster, in the run with no panic, at
-14:26:45 UTC. It said "the leader counted how far behind the node was", and the line before says "shown as not following true, at most 0
-entries behind" ([`tests/answering.rs`](https://github.com/boxd-sh/virtax/blob/v0.1.19/cluster/tests/answering.rs#L438), lines 503 to 509
-and 528).
+`a_follower_that_stops_answering_while_the_leader_waits_is_brought_up_to_date_once_back` of virtax's cluster, in the run with no panic of the
+first pair, at 14:26:45 UTC. It said "the leader counted how far behind the node was", and the line before says "shown as not following true,
+at most 0 entries behind" ([`tests/answering.rs`](https://github.com/boxd-sh/virtax/blob/v0.1.19/cluster/tests/answering.rs#L438), lines 503
+to 509 and 528).
 
 The test cuts a node off and looks every 20 ms how far it is behind. It stops looking when the leader has said that the node does not
 follow. When the leader has said that before the first look, or when each look comes too early, the test has seen no number but 0, and
 fails. So it can fail with no crash anywhere. That is what I read in its source, and I did not make it happen a second time. It had passed
 in eight earlier runs, five with no crash and three with five panics. Seven of these were practice.
 
-By the plan no test is taken off the list for this, and no run is played again.
+By the plan no test is taken off the list for this, and no run is played again. The test stayed on the list of the second pair, and passed
+in both of its runs.
 
 ## Who picked the moments, and what else the computer did
 
-**No person picked the moments.** They come from round 35220412 of the public beacon drand. It was due at 13:30:00 UTC, after the plan was
-public and 25 s before the turn of the first run began. `python3 tests/virtax-suite/seed.py round 35220412` asks two of its servers for the
-signature, which stands in [`seed.txt`](seed.txt), and `python3 tests/virtax-suite/seed.py moments 290109136 5 240 420 4` prints the moments.
+**No person picked the moments.** They come from two rounds of the public beacon drand that the plans name: 35220412, due at 13:30:00 UTC on
+28 December, and 35239612, due at 05:30:00 UTC on 29 December. Each was due after its plan was public and before its first run began.
+`python3 tests/virtax-suite/seed.py round 35220412` asks two of drand's servers for the signature and prints the seed.
+[`seed.txt`](seed.txt) and [`seed-2.txt`](seed-2.txt) have both. `python3 tests/virtax-suite/seed.py moments 290109136 5 240 420 4` prints
+the moments of the first run with panics, and the same with 917103608 those of the second.
 
-**What else ran on that computer.** The run with panics: the crashes of 24 hours in a row beside it all along, on another virtual server,
-and until 13:49:40 a check of another branch, which had begun before. The run without: the same crashes of 24 hours, a check of pages from
-14:25:01 to 14:28:20, a search through the whole history of this repository from 14:25:26 to 14:29:59, and another check of pages from about
-14:31 to 14:35. The script that gives out the turns keeps such work on the other eight of the sixteen processors, but not off the drive.
-The checks were an oversight of mine. The load of the computer was 10.5 when the test failed, and 5.4 two minutes before. Whether the one has
-to do with the other I do not know.
+**What else ran on that computer in the first pair.** The run with panics: the crashes of 24 hours in a row beside it all along, on another
+virtual server, and until 13:49:40 a check of another branch, which had begun before. The run without: the same crashes of 24 hours, a check
+of pages from 14:25:01 to 14:28:20, a search through the whole history of this repository from 14:25:26 to 14:29:59, and another check of
+pages from about 14:31 to 14:35. The script that gives out the turns keeps such work on the other eight of the sixteen processors, but not
+off the drive. The checks were an oversight of mine. The load of the computer was 10.5 when the test failed, and 5.4 two minutes before.
+Whether the one has to do with the other I do not know.
+
+**And in the second pair.** The 24 hours were over, and the second plan says that nothing else is started before both runs have ended. I did
+not keep to that. The computer was all along also the one that asks in another series, `results/rented-12`, whose plan was public before it:
+its programs send questions to a machine on a real server and count the answers. And from 06:45:48 to 06:48:13, over the second panic, a check
+of pages ran, by an oversight of mine again. Another virtual server, which has no part in this, took about 4 % of a processor. The load of the
+computer was at most 5.0 in the run with panics and 4.1 in the one without. [`load-2.txt`](load-2.txt) has it for every 30 s: the time, and
+the load of the last 1, 5 and 15 minutes.
 
 ## The control
 
-One panic at 14:57:24 UTC, with my second Linux taken out right before it, so that the server restarts as it does with virtax alone. **The
-machine and its tests were lost,** as the plan wanted it: both connections broke off, the machine started a second time, and of the tests
-only 1,193 had come to their end. So this test can tell the one from the other. `run.txt.xz` in [`control`](control) has both starts of the
-machine, and `tests/hundred/count.py` says LOST.
+It belongs to the first plan and was not played again for the second. One panic at 14:57:24 UTC on 28 December, with my second Linux taken
+out right before it, so that the server restarts as it does with virtax alone. **The machine and its tests were lost,** as the plan wanted
+it: both connections broke off, the machine started a second time, and of the tests only 1,193 had come to their end. So this test can tell
+the one from the other. `run.txt.xz` in [`control`](control) has both starts of the machine, and `tests/hundred/count.py` says LOST.
 
 ## See for yourself
 
 What virtax's test programs printed as their sums, run against run, without a program of mine:
 
     cd results/virtax-suite
-    for run in crashes plain; do xz -dc $run/viewed.txt.xz | grep -a 'test result:' | sed 's/.*test result:/test result:/; s/; finished in.*//' > /tmp/$run; done
+    for run in crashes plain crashes-2 plain-2; do xz -dc $run/viewed.txt.xz | grep -a 'test result:' | sed 's/.*test result:/test result:/; s/; finished in.*//' > /tmp/$run; done
     diff /tmp/crashes /tmp/plain
+    diff /tmp/crashes-2 /tmp/plain-2
 
-It prints the one line that differs, that of the program with the failed test: 7 passed with panics, and 6 passed and 1 failed without.
+The first `diff` prints the one line that differs, that of the program with the failed test: 7 passed with panics, and 6 passed and 1 failed
+without. The second prints nothing.
 
-Test by test, with every condition of the plan, and the table above, from the root of the repository:
+Test by test, with every condition of the plans, and a table above, from the root of the repository. The first says NOT THE SAME, the second
+SAME:
 
     python3 tests/virtax-suite/judge.py results/virtax-suite/plain results/virtax-suite/crashes --tests results/virtax-suite/tests.tsv --crashes 5
-    python3 tests/virtax-suite/page.py results/virtax-suite/crashes
+    python3 tests/virtax-suite/judge.py results/virtax-suite/plain-2 results/virtax-suite/crashes-2 --tests results/virtax-suite/tests.tsv --crashes 5
+    python3 tests/virtax-suite/page.py results/virtax-suite/crashes-2
 
-`tests/rounds/test_virtax_suite.py` does both, plants a fault for each condition, and holds the plan and its programs against their sums from
-before the runs.
+`tests/rounds/test_virtax_suite.py` does all of that, plants a fault for each condition, and holds both plans and the programs against their
+sums from before the runs.
 
 ## What this does not show
 
-- How often it goes well. Five panics under one start of one server are one run.
+- How often it goes well. Five panics under one start of a server are one run, and there are two such runs.
 - A real server. This one is virtual, and it has no card that has to be reset.
 - A machine exactly as virtax starts it. [The plan](plan.txt) lists four changes, such as Rust and other programs that the tests call. The
-  run without a panic had the same four.
+  runs without a panic had the same four.
 - Anything about my own changes to virtax. The tests are the work that this machine did, and they test virtax as published.
 
 ## Files
 
-Taken out of the three consoles: the hash of a key that Ubuntu's kernel makes for itself, `(hash)`, and one word, the name of an application
+Taken out of the consoles: the hash of a key that Ubuntu's kernel makes for itself, `(hash)`, and one word, the name of an application
 in Ubuntu's own list of AppArmor profiles, `(name)`, because my checks of what goes into this repository refuse both.
 
 | File | What it is |
 | --- | --- |
-| [`plan.txt`](plan.txt), [`seed.txt`](seed.txt) | What was fixed before the first run, and the round of the beacon |
-| [`plan-2.txt`](plan-2.txt) | What is fixed for the second pair, before its first run |
+| [`plan.txt`](plan.txt), [`seed.txt`](seed.txt) | What was fixed before the first pair, and its round of the beacon |
+| [`plan-2.txt`](plan-2.txt), [`seed-2.txt`](seed-2.txt) | The same for the second pair |
 | [`tests.tsv`](tests.tsv), [`left-out.tsv`](left-out.tsv) | The tests, and those that are not among them |
-| [`crashes`](crashes), [`plain`](plain), [`control`](control) | The raw files of the three runs |
+| [`crashes`](crashes), [`plain`](plain), [`control`](control) | The raw files of the first pair and of the control |
+| [`crashes-2`](crashes-2), [`plain-2`](plain-2) | The raw files of the second pair |
+| [`load-2.txt`](load-2.txt) | The load of the computer during the second pair |
 | `viewed.txt.xz` | In each: every line that the tests said, as it came over one connection, with the clock outside and the machine's own |
 | `run.txt.xz` | The same lines from the machine's own disk |
 | `asks.*`, `listens.*`, `numbers.txt.gz` | The two callers: each line, the heads of the packets, and the machine's own file |

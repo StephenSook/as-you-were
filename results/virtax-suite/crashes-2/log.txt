@@ -1,0 +1,42 @@
+06:35:04 COUNTED: crashes-2, tree d78324f2d4
+round 35239612, due 2026-12-29 05:30:00 UTC
+signature b8ad1f677fe04b022c0d73a5c5fadb3992f40ada4c9b9b3eb9b2d84dcf27848cf7751b652087c8ec899060d0c653d0c1
+seed 917103608
+  1  pause 321 s, processor 3
+  2  pause 368 s, processor 3
+  3  pause 403 s, processor 1
+  4  pause 372 s, processor 2
+  5  pause 393 s, processor 1
+ 06:35:04 up 6 days,  4:14, 24 users,  load average: 0.64, 1.31, 1.67
+Mem:           61870       14952       29434        1240       19405       46918
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 0 now
+Linux 7.0.0-56-generic started 2026-12-29T06:35:06Z, in the usual way
+06:35:16 the run
+  1  panic 06:40:53.662 on processor 3 of 4, silent 3,517 and 3,470 ms, protected again after 11.1 s, 3 processors, 2,951 MiB, 464 MiB stays away, lines to 6,119 and 3,203, up 349 s
+  2  panic 06:47:02.209 on processor 0 of 3, silent 1,793 and 1,379 ms, protected again after 6.1 s, 3 processors, 3,161 MiB, 256 MiB stays away, lines to 12,488 and 6,585, up 714 s
+  3  panic 06:53:45.653 on processor 1 of 3, silent 1,495 and 1,547 ms, protected again after 6.3 s, 3 processors, 3,161 MiB, 256 MiB stays away, lines to 19,658 and 10,342, up 1,114 s
+  4  panic 06:59:58.073 on processor 2 of 3, silent 1,731 and 1,368 ms, protected again after 5.5 s, 3 processors, 3,161 MiB, 256 MiB stays away, lines to 26,365 and 13,847, up 1,490 s
+  5  panic 07:06:31.639 on processor 1 of 3, silent 1,318 and 1,344 ms, protected again after 5.8 s, 3 processors, 3,161 MiB, 256 MiB stays away, lines to 33,424 and 17,529, up 1,880 s
+asks: HELD: 43,400 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+listens: HELD: 22,780 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+5 of 5 rounds, ended as planned
+The connection that asks: 43,400 lines, the last with the count 43400, and 131,235 packets. The machine sent 3,464,030 bytes, and 1 packets of it a second time.
+  5 silences at a panic, from 1,318 to 3,517 ms, the middle 1,731. The longest other one: 854 ms, and 2 of them were over 600 ms. By the packets the longest was 3,517 ms.
+The connection that listens: 22,780 lines, the last with the count 22780, and 45,568 packets. The machine sent 1,807,650 bytes, and 0 packets of it a second time.
+  5 silences at a panic, from 1,344 to 3,470 ms, the middle 1,379. The longest other one: 867 ms, and 1 of them were over 600 ms. By the packets the longest was 3,470 ms.
+The machine's file has 1 start, 43,400 lines for the one and 22,780 for the other.
+The machine was up for 5 s at the first line and for 2,446 s at the last, and looked at its memory 488 times.
+The servers panicked 5 times: A 5.
+HELD: the machine
+HELD: the connection that asks
+HELD: the connection that listens
+HELD
+whole again after 5 of 5 crashes in a row
+the machine and its callers: 0, the second count: 0, panics: 5
+07:16:10 ended with 0
+07:16:11 faults 0
+    592 ignored
+   4703 ok
+07:16:12 down
