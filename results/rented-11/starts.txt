@@ -1,4 +1,4 @@
 Each start of these rounds. The line is public before the start, and the end is added afterwards. All times are UTC
 
 start   part                 written                begins at the earliest   ended                  what came of it
-1       the ten rounds 2026-12-29T04:20:41Z   2026-12-29T04:27:00Z     -                      not known yet
+1       the ten rounds 2026-12-29T04:20:41Z   2026-12-29T04:27:00Z     2026-12-29T05:31:06Z   10 of 10 rounds held, 20 crashes
