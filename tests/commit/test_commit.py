@@ -87,7 +87,6 @@ class World:
             self.prints(f"\n[ 9.1] Kernel panic - not syncing: {why}\n")
             if "late" in self.faults:
                 self.next_linux()
-                time.sleep(0.1)
         elif execute == "blockdev-snapshot-sync":
             assert arguments == {"device": "virtio0", "snapshot-file": str(self.folder / "later.qcow2"), "format": "qcow2"}
             self.kept = deepcopy(self.drive)
@@ -98,8 +97,6 @@ class World:
                 self.kept["confirmed"].pop(0)
             if "open row kept" in self.faults:
                 self.kept["opened"].append("1 open")
-            if "late" not in self.faults:
-                threading.Timer(0.1, self.next_linux).start()
 
     def next_linux(self):
         if self.kind == "plain" or "machine lost" in self.faults:
@@ -207,6 +204,25 @@ def play(tmp_path, monkeypatch):
     def played(kind, *faults, rounds=2, more=(), pause=(0, 0)):
         world = World(tmp_path / "server", kind, *faults)
         worlds.append(world)
+        restart = threading.Event()
+
+        class Trigger(loop.Trigger):
+            def run(self):
+                super().run()
+                if "kept_ns" in self.found and "late" not in faults:
+                    restart.set()
+
+        class Console(loop.Console):
+            def look(self):
+                # The judge needs a look after the drive was kept but before the next Linux began.
+                if restart.is_set():
+                    restart.clear()
+                    super().look()
+                    world.next_linux()
+                super().look()
+
+        monkeypatch.setattr(loop, "Trigger", Trigger)
+        monkeypatch.setattr(loop, "Console", Console)
         monkeypatch.setattr(loop, "Psql", lambda stack, book, name, args: Session(world, book, name))
         monkeypatch.setattr(loop.Loop, "ask", lambda self, question: world.ask(question))
         monkeypatch.setattr(loop.Loop, "protected", lambda self: ["starts without room for the second Linux: 0"])
