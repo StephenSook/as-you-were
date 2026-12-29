@@ -93,14 +93,17 @@ for (const path of ['/', '/?run=three'])
         return { slab: box(document.querySelector('.after')!), words: text('.after p'), button: box(document.querySelector('.again')!), label: text('.again') }
       })
       const at = `${path} at ${width} x ${height}: ${JSON.stringify({ slab, words, button, label })}`
+      // By the style sheet two of these stand exactly at their limit: 6 px beside the button, and the words down to the foot of the slab.
+      // Firefox rounds each edge on its own, so there they miss it by up to 0.00005 px. That is allowed, and no more than 0.01 px is.
+      const rounding = 0.01
       expect.soft(slab.left, at).toBeGreaterThanOrEqual(8)
       expect.soft(slab.right, at).toBeLessThanOrEqual(width - 8)
       expect.soft(button.left - words.right, at).toBeGreaterThanOrEqual(6)
-      expect.soft(slab.right - button.right, at).toBeGreaterThanOrEqual(6)
+      expect.soft(slab.right - button.right, at).toBeGreaterThanOrEqual(6 - rounding)
       expect.soft(Math.min(button.top - slab.top, slab.bottom - button.bottom), at).toBeGreaterThanOrEqual(6)
       expect.soft(button.bottom - button.top, at).toBeGreaterThanOrEqual(44)
       expect.soft([label.left - button.left, button.right - label.right, label.top - button.top, button.bottom - label.bottom].every((room) => room >= 3), at).toBe(true)
-      expect.soft(words.bottom, at).toBeLessThanOrEqual(slab.bottom)
+      expect.soft(words.bottom, at).toBeLessThanOrEqual(slab.bottom + rounding)
     }
   })
 

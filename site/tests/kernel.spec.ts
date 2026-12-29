@@ -54,7 +54,7 @@ for (const path of ['/', '/?run=three'])
     await expect(said).toBeHidden()
   })
 
-test('the others have one line of it under the stage, over the one on the hundred crashes, and it leads to the limits', async ({ page }) => {
+test('the others have one line of it under the stage, over the one on the hundred crashes, and it leads to the limits', async ({ page, browserName }) => {
   test.slow()
   for (const [width, height] of [[1024, 768], [768, 1024], [414, 896], [390, 844], [390, 664], [360, 740], [320, 568]] as const) {
     await page.setViewportSize({ width, height })
@@ -66,7 +66,19 @@ test('the others have one line of it under the stage, over the one on the hundre
     await expect(said).toHaveText(short)
     const at = `${width} x ${height}`
     await down(page)
-    await expect.soft(said, at).toBeInViewport({ ratio: 0.99, timeout: 10_000 })
+    await still(page)
+    // All of the link is in the window, and a finger that is put anywhere on its words touches it: nothing cuts it off or lies over it.
+    const { box, missed } = await said.evaluate((link) => {
+      const words = document.createRange()
+      words.selectNodeContents(link)
+      const [{ left, right, top, bottom }, line] = [link.getBoundingClientRect(), words.getBoundingClientRect()]
+      const places = [0.02, 0.25, 0.5, 0.75, 0.98].flatMap((x) => [0.15, 0.5, 0.85].map((y) => [x, y] as const))
+      return { box: { left, right, top, bottom }, missed: places.filter(([x, y]) => !link.contains(document.elementFromPoint(line.left + line.width * x, line.top + line.height * y))) }
+    })
+    expect.soft(Math.min(box.left, box.top, width - box.right, height - box.bottom), `in the window, ${at}: ${JSON.stringify(box)}`).toBeGreaterThanOrEqual(0)
+    expect.soft(missed, `where a finger does not touch it, ${at}`).toEqual([])
+    // The share that WebKit gives for something in space is wrong: it says 0.66 of a link that is painted whole.
+    if (browserName !== 'webkit') await expect.soft(said, at).toBeInViewport({ ratio: 0.99, timeout: 10_000 })
     const [own, hundred] = await boxes(page, ['.notes .kernel a', '.notes .hundred a'])
     expect.soft(own!.bottom - own!.top, `one line, ${at}`).toBeLessThan(30)
     expect.soft(own!.left, at).toBeGreaterThanOrEqual(8)

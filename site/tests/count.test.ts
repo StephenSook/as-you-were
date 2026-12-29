@@ -3,6 +3,8 @@ import { spawnSync } from 'node:child_process'
 import { cpSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { mock } from 'node:test'
+import { gzipSync } from 'node:zlib'
 import { expect, test } from '@playwright/test'
 import { count, ms, type Fault, type Progress, type Reason, type Recording } from '../src/count/counter.ts'
 import { packed, recording } from './recording.ts'
@@ -10,6 +12,61 @@ import { packed, recording } from './recording.ts'
 const site = join(import.meta.dirname, '..')
 const folder = join(site, '..', 'results', 'hundred', 'hundred-1')
 const sides = ['asks', 'listens'] as const
+
+test('the worker reports bytes across files, at most every 100 ms and at each file end', async () => {
+  const plain = new TextEncoder().encode('some lines\n')
+  const packed = gzipSync(plain)
+  const total = plain.length + 2 * packed.length
+  let time = 0
+  const answers: Response[] = []
+  const replies: unknown[] = []
+  const worker = { onmessage: async (_event: { data: { folder: string } }) => {} }
+  Object.assign(globalThis, { self: worker, postMessage: (reply: unknown) => replies.push(reply) })
+  try {
+    mock.method(performance, 'now', () => time)
+    mock.method(globalThis, 'fetch', async () => answers.shift()!)
+    const hashes = mock.method(crypto.subtle, 'digest')
+    mock.method(console, 'error', () => {}) // The small files do not have the recording's hashes.
+    await import('../src/count/worker.ts')
+    const file = (bytes: Uint8Array, headers: HeadersInit = {}) => {
+      let i = 0
+      const pieces = [bytes.subarray(0, 1), bytes.subarray(1, 3), bytes.subarray(3)]
+      return new Response(new ReadableStream({
+        pull(stream) {
+          time += 50
+          stream.enqueue(pieces[i++]!)
+          if (i === pieces.length) stream.close()
+        },
+      }, { highWaterMark: 0 }), { headers })
+    }
+    const length = { 'Content-Length': String(packed.length) }
+    const run = async (last: Response) => {
+      replies.length = 0
+      answers.push(file(plain, { 'Content-Length': String(plain.length) }), file(packed, length), last)
+      await worker.onmessage({ data: { folder: 'https://example.invalid/' } })
+      expect(replies.pop()).toEqual({ problem: 'The recording differs from the files in the repository.' })
+    }
+    await run(file(packed, length))
+    const before = plain.length + packed.length
+    expect(replies).toEqual([
+      { loading: { received: 3 } }, { loading: { received: plain.length } },
+      { loading: { received: plain.length + 3 } }, { loading: { received: before } },
+      { loading: { received: before + 3, total } }, { loading: { received: total, total } },
+    ])
+    for (const last of [file(plain), file(plain, { ...length, 'Content-Encoding': 'gzip' })]) {
+      await run(last)
+      expect(replies.slice(-2)).toEqual([
+        { loading: { received: before + 3 } }, { loading: { received: before + plain.length } },
+      ])
+    }
+    expect(hashes.mock.calls).toHaveLength(9)
+    for (const call of hashes.mock.calls) expect(new Uint8Array(call.arguments[1] as ArrayBuffer)).toEqual(plain)
+  } finally {
+    mock.restoreAll()
+    Reflect.deleteProperty(globalThis, 'self')
+    Reflect.deleteProperty(globalThis, 'postMessage')
+  }
+})
 
 test('it finds in the recording what the other counter found: each line, each silence, one start', () => {
   const steps: Progress[] = []

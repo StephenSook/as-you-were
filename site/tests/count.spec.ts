@@ -58,6 +58,39 @@ test('the page says what happened before anything is loaded, and the answer come
   expect(wrong).toEqual([])
 })
 
+test('the page shows how much has arrived while the last file waits, then counts', async ({ page, context }) => {
+  const bytes = files.slice(0, 2).reduce((sum, name) => sum + packed(name).length, 0)
+  const total = ((bytes + packed('listens.txt.gz').length) / 1e6).toFixed(1)
+  let release!: () => void
+  const wait = new Promise<void>((done) => { release = done })
+  for (const name of files)
+    await context.route(`**/${name}`, async (route) => {
+      if (name === 'listens.txt.gz') await wait
+      const body = packed(name)
+      await route.fulfill({ body, headers: { 'Content-Length': String(body.length) } })
+    })
+  await page.goto('/count/')
+  const hint = page.locator('#hint')
+  const ready = await hint.innerText()
+  const history = await hint.evaluateHandle((element) => {
+    const words: string[] = []
+    new MutationObserver(() => words.push(element.textContent!)).observe(element, { childList: true })
+    return words
+  })
+  try {
+    await page.locator('#run').click()
+    await expect(hint).toHaveText(`Loading the recording: ${(bytes / 1e6).toFixed(1)} MB so far.`)
+    await expect(verdict(page)).toBeEmpty()
+  } finally {
+    release()
+  }
+  await expect(verdict(page)).toHaveText(good, { timeout: 20_000 })
+  const words = await history.jsonValue()
+  expect(words).toContain(`Loading the recording: ${total} of ${total} MB.`)
+  expect(words).toContain('Counting the lines.')
+  await expect(hint).toHaveText(ready)
+})
+
 for (const [width, height] of [[1440, 900], [768, 1024], [414, 896], [390, 844]] as const)
   test(`at ${width} x ${height} the answer stands over the bars, in the window in which the button was pressed`, async ({ page }) => {
     await page.setViewportSize({ width, height })
