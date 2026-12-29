@@ -17,6 +17,7 @@ RESULTS = ROOT / "results"
 NAMES = ("squares.svg", "squares-narrow.svg")
 WAYS = {"oops": "Bad address", "irq": "Timer interrupt", "vcpu": "VM interrupt", "lockup": "Hang", "write": "Disk write"}
 TOP = 62_000  # ms
+BEND = 4000  # ms, where the two ramps of the scale meet
 
 
 def local(path):
@@ -29,6 +30,9 @@ def local(path):
 hundred = local(HERE / "hundred.py")
 draw = hundred.draw
 need = draw.need
+# The colours at nothing, at the bend and at the top. Each look has its own, so that a longer silence stands further off the ground:
+# darker on the light one, lighter on the dark one. The words in a square have the colour of the ground.
+SCALE = {"light": ("#49938B", "#006159", draw.INK), "dark": ("#2B7F78", draw.TEAL, "#E4FFF8")}
 
 
 @dataclass
@@ -88,14 +92,17 @@ def read_series(results=RESULTS):
     return first, other, builds.pop()[:9]
 
 
-def colour(ms):
+def colour(ms, look):
     # The same two straight ramps for both series. They meet at 4 s, so that the short waits can be told apart. Text and page say so.
-    if ms <= 4000:
-        start, end, part = draw.FROST, draw.TEAL, ms / 4000
-    else:
-        start, end, part = draw.TEAL, draw.INK, (ms - 4000) / (TOP - 4000)
+    none, bend, top = SCALE[look]
+    start, end, part = (none, bend, ms / BEND) if ms <= BEND else (bend, top, (ms - BEND) / (TOP - BEND))
     rgb = zip(bytes.fromhex(start[1:]), bytes.fromhex(end[1:]))
     return "#" + "".join(f"{round(a + (b - a) * part):02X}" for a, b in rgb)
+
+
+def fill(ms):
+    """The light colour, and the dark one for the rule of the style to take."""
+    return f'class="scale" fill="{colour(ms, "light")}" style="--dark:{colour(ms, "dark")}"'
 
 
 def picture(series, narrow):
@@ -132,13 +139,12 @@ def picture(series, narrow):
             # A crash that is not held has the colour of its silence like every other one, and an outline.
             # The fill lies over the inner half of the outline, so it takes no room from the words.
             outline = "" if c.held else f' stroke="var(--alert)" stroke-width="{3 if narrow else 7}" paint-order="stroke"'
-            parts.append(f'<rect x="{at}" y="{y}" width="{side}" height="{side}" fill="{colour(c.silent)}"{outline}/>')
-            look = "short" if c.silent < 22000 else "long"
+            parts.append(f'<rect x="{at}" y="{y}" width="{side}" height="{side}" {fill(c.silent)}{outline}/>')
             baseline = y + side / 2 + (5 if narrow else 6)
             if not c.held:
                 baseline = y + side / 2 - 2
-                text(middle, baseline + (16 if narrow else 21), "not held*", 11 if narrow else 14, look, "middle")
-            text(middle, baseline, f"{c.silent / 1000:.3f}", 13 if narrow else 18, look, "middle")
+                text(middle, baseline + (16 if narrow else 21), "not held*", 11 if narrow else 14, "on", "middle")
+            text(middle, baseline, f"{c.silent / 1000:.3f}", 13 if narrow else 18, "on", "middle")
             parts.append("</g>")
 
     title = "One square per server crash"
@@ -153,7 +159,7 @@ def picture(series, narrow):
     for i, seconds in enumerate((0, 2, 4, 40, TOP // 1000)):
         at = x + i * (71 if narrow else 75)
         width = 67 if narrow else 70
-        parts.append(f'<path d="M{at} {y + 11}h{width}v16h-{width}Z" fill="{colour(seconds * 1000)}" stroke="var(--grid)"/>')
+        parts.append(f'<path d="M{at} {y + 11}h{width}v16h-{width}Z" {fill(seconds * 1000)}/>')
         text(at + width / 2, y + (43 if narrow else 50), f"{seconds} s", 12 if narrow else 16, "axis", "middle")
 
     def heading(x, y, title, counts):
@@ -211,7 +217,7 @@ def picture(series, narrow):
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {height}" width="{w}" height="{height}" role="img" aria-labelledby="title alt">\n'
             '<!-- Made by tests/pictures/squares.py. Fonts under the SIL Open Font License 1.1 in tests/pictures/fonts/ -->\n'
             f'<title id="title">{escape(title)}</title>\n<desc id="alt">{escape(alt)}</desc>\n<style>\n{hundred.style()}'
-            f'.short{{fill:{draw.INK}}}.long{{fill:{draw.FROST}}}\n</style>\n'
+            f'.on{{fill:var(--paper)}}\n@media {draw.DARK}{{.scale{{fill:var(--dark)}}}}\n</style>\n'
             f'<rect width="{w}" height="{height}" fill="var(--paper)"/>\n{body}\n</svg>\n').encode("utf-8")
 
 

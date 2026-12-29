@@ -1,5 +1,6 @@
 """Read both pictures back, and change one silence and one verdict in a copy of the rounds."""
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -56,7 +57,7 @@ def test_every_crash_has_one_square_and_the_longer_wait(drawn):
         assert float(rect.get("height")) == float(rect.get("width")) > 0
         places[key] = float(rect.get("x")), float(rect.get("y"))
         assert group.get("data-held") == str(held).lower()
-        assert rect.get("fill") == squares.colour(ms)
+        assert (rect.get("fill"), rect.get("style")) == (squares.colour(ms, "light"), f"--dark:{squares.colour(ms, 'dark')}")
         if held:
             assert rect.get("stroke") is None
             assert "not held" not in "".join(group.itertext())
@@ -81,7 +82,8 @@ def test_fixed_scale_sources_and_alt(drawn):
     assert "Fixed scale from 0 to 62 s" in words
     assert [t.text for t in drawn.findall('text[@class="axis"]')] == ["0 s", "2 s", "4 s", "40 s", "62 s"]
     assert squares.TOP == 62000
-    assert len({squares.colour(ms) for ms in (0, 2000, 4000, 40000, 62000)}) == 5
+    for look in squares.SCALE:
+        assert len({squares.colour(ms, look) for ms in (0, 2000, 4000, 40000, 62000)}) == 5
     alt = drawn.findtext("desc")
     for said in ("results/rented-11", "results/rented-12", "969a6ec05 (public as fb0fea232)",
                  "10 of 10 rounds held", "23 of 25 rounds held", "rented-11, a trial: ", 'See "What was not held"'):
@@ -90,6 +92,52 @@ def test_fixed_scale_sources_and_alt(drawn):
     for (name, _), (a, b, held) in counted().items():
         if not held:
             assert f"{name} ({max(a, b):,} ms)" in alt
+
+
+def off(colour, ground):
+    """The contrast of two colours, from 1 to 21."""
+    low, high = sorted(luminance("rgb(%d, %d, %d)" % tuple(bytes.fromhex(c[1:]))) for c in (colour, ground))
+    return (high + 0.05) / (low + 0.05)
+
+
+def stands_off(root):
+    """How far each square and each step of the scale is off the ground, and each outline, by the look: [(what, contrast)]."""
+    style = root.findtext("style")
+    looks = [dict(re.findall(r"--(\w+):(#\w{6})", look)) for look in re.findall(r":root\{([^}]+)\}", style)]
+    assert len(looks) == 2 and "@media (prefers-color-scheme:dark){.scale{fill:var(--dark)}}" in style
+    said = {}
+    for look, named in zip(("light", "dark"), looks, strict=True):
+        said[look] = []
+        for at in [*root.findall('path[@class="scale"]'), *root.findall("g")]:
+            mark = at if at.tag == "path" else at.find("rect")
+            assert mark.get("class") == "scale"
+            fill = mark.get("fill") if look == "light" else re.fullmatch(r"--dark:(#\w{6})", mark.get("style"))[1]
+            said[look].append((at.get("data-round", "scale"), int(at.get("data-ms", -1)), off(fill, named["paper"])))
+            if mark.get("stroke"):
+                assert mark.get("stroke") == "var(--alert)" and off(named["alert"], named["paper"]) >= 3
+    return said
+
+
+def test_every_square_stands_off_the_ground_in_both_looks(drawn):
+    for look, said in stands_off(drawn).items():
+        assert len(said) == 5 + 45
+        assert [one for one in said if one[2] < 3] == [], look
+        # The longer the silence, the further off: the two that are not held are the furthest.
+        crashes = sorted((ms, far, name) for name, ms, far in said if ms >= 0)
+        # Two silences a few ms apart can lie one step of a colour's 256 the other way round, which is less than 0.02.
+        assert all(far > before - 0.02 for (_, before, _), (_, far, _) in zip(crashes, crashes[1:])), look
+        assert [name for *_, name in crashes[-2:]] == ["lockup-2", "lockup-3"]
+
+
+def test_one_scale_for_both_looks_would_be_seen(monkeypatch):
+    """So it was at first: the longest silences had the colour of the dark ground, and the short ones nearly that of the light one."""
+    draw = squares.draw
+    monkeypatch.setattr(squares, "SCALE", dict.fromkeys(("light", "dark"), (draw.FROST, draw.TEAL, draw.INK)))
+    for name in squares.NAMES:
+        said = stands_off(svg(squares.picture(squares.read_series(), "narrow" in name)))
+        faint = {look: {name for name, ms, far in one if far < 3 and ms >= 0} for look, one in said.items()}
+        assert faint["dark"] == {f"lockup-{i}" for i in range(1, 6)}
+        assert faint["light"] == {name for name, _ in counted()} - faint["dark"]
 
 
 def test_the_page_says_the_numbers_of_the_files():
@@ -195,7 +243,8 @@ def test_letters_fit_in_both_themes(tmp_path):
         for g in root.findall("g"):
             rect = g.find("rect")
             x, y, size = (float(rect.get(k)) for k in ("x", "y", "width"))
-            ground = "rgb(%d, %d, %d)" % tuple(bytes.fromhex(rect.get("fill")[1:]))
+            fill = rect.get("style").removeprefix("--dark:") if dark else rect.get("fill")
+            ground = "rgb(%d, %d, %d)" % tuple(bytes.fromhex(fill[1:]))
             for t in g.findall("text"):
                 cells[t] = x, y, x + size, y + size, ground
         for i, (t, box) in enumerate(zip(root.iter("text"), boxes, strict=True)):

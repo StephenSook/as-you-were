@@ -17,22 +17,23 @@ text{fill:var(--ink);font-family:"Instrument Sans",sans-serif;font-weight:600;fo
 .round{font-weight:700}
 .a{fill:var(--a)}
 .lost{fill:var(--alert)}
-.short{fill:#06212B}.long{fill:#EDF6F3}
+.on{fill:var(--paper)}
+@media (prefers-color-scheme:dark){.scale{fill:var(--dark)}}
 </style>
 <rect width="1200" height="756" fill="var(--paper)"/>
 <text x="40" y="65" text-anchor="start" font-size="47" class="head">One square per server crash</text>
 <text x="40" y="104" text-anchor="start" font-size="22" class="">One caller asked for each line. The other only listened.</text>
 <text x="40" y="134" text-anchor="start" font-size="22" class="">Each square shows the longer silence in seconds.</text>
 <text x="790" y="61" text-anchor="start" font-size="20" class="round">Fixed scale from 0 to 62 s</text>
-<path d="M790 72h70v16h-70Z" fill="#EDF6F3" stroke="var(--grid)"/>
+<path d="M790 72h70v16h-70Z" class="scale" fill="#49938B" style="--dark:#2B7F78"/>
 <text x="825" y="111" text-anchor="middle" font-size="16" class="axis">0 s</text>
-<path d="M865 72h70v16h-70Z" fill="#82D6CC" stroke="var(--grid)"/>
+<path d="M865 72h70v16h-70Z" class="scale" fill="#247A72" style="--dark:#219A8F"/>
 <text x="900" y="111" text-anchor="middle" font-size="16" class="axis">2 s</text>
-<path d="M940 72h70v16h-70Z" fill="#17B5A6" stroke="var(--grid)"/>
+<path d="M940 72h70v16h-70Z" class="scale" fill="#006159" style="--dark:#17B5A6"/>
 <text x="975" y="111" text-anchor="middle" font-size="16" class="axis">4 s</text>
-<path d="M1015 72h70v16h-70Z" fill="#0C595A" stroke="var(--grid)"/>
+<path d="M1015 72h70v16h-70Z" class="scale" fill="#04393C" style="--dark:#96E3D9"/>
 <text x="1050" y="111" text-anchor="middle" font-size="16" class="axis">40 s</text>
-<path d="M1090 72h70v16h-70Z" fill="#06212B" stroke="var(--grid)"/>
+<path d="M1090 72h70v16h-70Z" class="scale" fill="#06212B" style="--dark:#E4FFF8"/>
 <text x="1125" y="111" text-anchor="middle" font-size="16" class="axis">62 s</text>
 <path d="M40 174h540" stroke="var(--grid)"/>
 <text x="40" y="217" text-anchor="start" font-size="29" class="round">Two crashes per round</text>
@@ -40,198 +41,198 @@ text{fill:var(--ink);font-family:"Instrument Sans",sans-serif;font-weight:600;fo
 <text x="200" y="296" text-anchor="start" font-size="18" class="note">Rounds 1 to 5</text>
 <text x="40" y="347" text-anchor="start" font-size="19" class="round">First crash</text>
 <g data-round="round-1" data-crash="1" data-ms="2094" data-held="true"><title>round-1, crash 1, held. Asking caller 2,094 ms, listening caller 2,059 ms.</title>
-<rect x="200" y="307.0" width="68" height="68" fill="#7DD4CB"/>
-<text x="234" y="347" text-anchor="middle" font-size="18" class="short">2.094</text>
+<rect x="200" y="307.0" width="68" height="68" class="scale" fill="#237971" style="--dark:#219B90"/>
+<text x="234" y="347" text-anchor="middle" font-size="18" class="on">2.094</text>
 </g>
 <g data-round="round-2" data-crash="1" data-ms="2241" data-held="true"><title>round-2, crash 1, held. Asking caller 2,241 ms, listening caller 2,240 ms.</title>
-<rect x="278" y="307.0" width="68" height="68" fill="#75D2C8"/>
-<text x="312" y="347" text-anchor="middle" font-size="18" class="short">2.241</text>
+<rect x="278" y="307.0" width="68" height="68" class="scale" fill="#20776F" style="--dark:#209D92"/>
+<text x="312" y="347" text-anchor="middle" font-size="18" class="on">2.241</text>
 </g>
 <g data-round="round-3" data-crash="1" data-ms="1988" data-held="true"><title>round-3, crash 1, held. Asking caller 1,988 ms, listening caller 1,937 ms.</title>
-<rect x="356" y="307.0" width="68" height="68" fill="#83D6CD"/>
-<text x="390" y="347" text-anchor="middle" font-size="18" class="short">1.988</text>
+<rect x="356" y="307.0" width="68" height="68" class="scale" fill="#257A72" style="--dark:#219A8F"/>
+<text x="390" y="347" text-anchor="middle" font-size="18" class="on">1.988</text>
 </g>
 <g data-round="round-4" data-crash="1" data-ms="2163" data-held="true"><title>round-4, crash 1, held. Asking caller 2,163 ms, listening caller 2,148 ms.</title>
-<rect x="434" y="307.0" width="68" height="68" fill="#79D3C9"/>
-<text x="468" y="347" text-anchor="middle" font-size="18" class="short">2.163</text>
+<rect x="434" y="307.0" width="68" height="68" class="scale" fill="#227870" style="--dark:#209C91"/>
+<text x="468" y="347" text-anchor="middle" font-size="18" class="on">2.163</text>
 </g>
 <g data-round="round-5" data-crash="1" data-ms="2175" data-held="true"><title>round-5, crash 1, held. Asking caller 2,130 ms, listening caller 2,175 ms.</title>
-<rect x="512" y="307.0" width="68" height="68" fill="#79D3C9"/>
-<text x="546" y="347" text-anchor="middle" font-size="18" class="short">2.175</text>
+<rect x="512" y="307.0" width="68" height="68" class="scale" fill="#217870" style="--dark:#209C91"/>
+<text x="546" y="347" text-anchor="middle" font-size="18" class="on">2.175</text>
 </g>
 <text x="40" y="425" text-anchor="start" font-size="19" class="round">Second crash</text>
 <g data-round="round-1" data-crash="2" data-ms="3945" data-held="true"><title>round-1, crash 2, held. Asking caller 3,945 ms, listening caller 2,210 ms.</title>
-<rect x="200" y="385.0" width="68" height="68" fill="#1AB6A7"/>
-<text x="234" y="425" text-anchor="middle" font-size="18" class="short">3.945</text>
+<rect x="200" y="385.0" width="68" height="68" class="scale" fill="#01625A" style="--dark:#17B4A5"/>
+<text x="234" y="425" text-anchor="middle" font-size="18" class="on">3.945</text>
 </g>
 <g data-round="round-2" data-crash="2" data-ms="3972" data-held="true"><title>round-2, crash 2, held. Asking caller 3,972 ms, listening caller 2,295 ms.</title>
-<rect x="278" y="385.0" width="68" height="68" fill="#18B5A7"/>
-<text x="312" y="425" text-anchor="middle" font-size="18" class="short">3.972</text>
+<rect x="278" y="385.0" width="68" height="68" class="scale" fill="#016159" style="--dark:#17B5A6"/>
+<text x="312" y="425" text-anchor="middle" font-size="18" class="on">3.972</text>
 </g>
 <g data-round="round-3" data-crash="2" data-ms="3938" data-held="true"><title>round-3, crash 2, held. Asking caller 3,938 ms, listening caller 2,040 ms.</title>
-<rect x="356" y="385.0" width="68" height="68" fill="#1AB6A7"/>
-<text x="390" y="425" text-anchor="middle" font-size="18" class="short">3.938</text>
+<rect x="356" y="385.0" width="68" height="68" class="scale" fill="#01625A" style="--dark:#17B4A5"/>
+<text x="390" y="425" text-anchor="middle" font-size="18" class="on">3.938</text>
 </g>
 <g data-round="round-4" data-crash="2" data-ms="3960" data-held="true"><title>round-4, crash 2, held. Asking caller 3,960 ms, listening caller 2,040 ms.</title>
-<rect x="434" y="385.0" width="68" height="68" fill="#19B6A7"/>
-<text x="468" y="425" text-anchor="middle" font-size="18" class="short">3.960</text>
+<rect x="434" y="385.0" width="68" height="68" class="scale" fill="#01625A" style="--dark:#17B4A6"/>
+<text x="468" y="425" text-anchor="middle" font-size="18" class="on">3.960</text>
 </g>
 <g data-round="round-5" data-crash="2" data-ms="3959" data-held="true"><title>round-5, crash 2, held. Asking caller 3,959 ms, listening caller 2,399 ms.</title>
-<rect x="512" y="385.0" width="68" height="68" fill="#19B6A7"/>
-<text x="546" y="425" text-anchor="middle" font-size="18" class="short">3.959</text>
+<rect x="512" y="385.0" width="68" height="68" class="scale" fill="#01625A" style="--dark:#17B4A6"/>
+<text x="546" y="425" text-anchor="middle" font-size="18" class="on">3.959</text>
 </g>
 <text x="200" y="491" text-anchor="start" font-size="18" class="note">Rounds 6 to 10</text>
 <text x="40" y="542" text-anchor="start" font-size="19" class="round">First crash</text>
 <g data-round="round-6" data-crash="1" data-ms="2259" data-held="true"><title>round-6, crash 1, held. Asking caller 2,259 ms, listening caller 2,223 ms.</title>
-<rect x="200" y="502.0" width="68" height="68" fill="#74D1C8"/>
-<text x="234" y="542" text-anchor="middle" font-size="18" class="short">2.259</text>
+<rect x="200" y="502.0" width="68" height="68" class="scale" fill="#20776F" style="--dark:#209D92"/>
+<text x="234" y="542" text-anchor="middle" font-size="18" class="on">2.259</text>
 </g>
 <g data-round="round-7" data-crash="1" data-ms="3899" data-held="true"><title>round-7, crash 1, held. Asking caller 3,899 ms, listening caller 2,110 ms.</title>
-<rect x="278" y="502.0" width="68" height="68" fill="#1CB7A8"/>
-<text x="312" y="542" text-anchor="middle" font-size="18" class="short">3.899</text>
+<rect x="278" y="502.0" width="68" height="68" class="scale" fill="#02625A" style="--dark:#18B4A5"/>
+<text x="312" y="542" text-anchor="middle" font-size="18" class="on">3.899</text>
 </g>
 <g data-round="round-8" data-crash="1" data-ms="2018" data-held="true"><title>round-8, crash 1, held. Asking caller 2,015 ms, listening caller 2,018 ms.</title>
-<rect x="356" y="502.0" width="68" height="68" fill="#81D5CC"/>
-<text x="390" y="542" text-anchor="middle" font-size="18" class="short">2.018</text>
+<rect x="356" y="502.0" width="68" height="68" class="scale" fill="#247A72" style="--dark:#219A8F"/>
+<text x="390" y="542" text-anchor="middle" font-size="18" class="on">2.018</text>
 </g>
 <g data-round="round-9" data-crash="1" data-ms="2100" data-held="true"><title>round-9, crash 1, held. Asking caller 2,081 ms, listening caller 2,100 ms.</title>
-<rect x="434" y="502.0" width="68" height="68" fill="#7DD4CB"/>
-<text x="468" y="542" text-anchor="middle" font-size="18" class="short">2.100</text>
+<rect x="434" y="502.0" width="68" height="68" class="scale" fill="#237971" style="--dark:#209B90"/>
+<text x="468" y="542" text-anchor="middle" font-size="18" class="on">2.100</text>
 </g>
 <g data-round="round-10" data-crash="1" data-ms="2249" data-held="true"><title>round-10, crash 1, held. Asking caller 2,197 ms, listening caller 2,249 ms.</title>
-<rect x="512" y="502.0" width="68" height="68" fill="#75D1C8"/>
-<text x="546" y="542" text-anchor="middle" font-size="18" class="short">2.249</text>
+<rect x="512" y="502.0" width="68" height="68" class="scale" fill="#20776F" style="--dark:#209D92"/>
+<text x="546" y="542" text-anchor="middle" font-size="18" class="on">2.249</text>
 </g>
 <text x="40" y="620" text-anchor="start" font-size="19" class="round">Second crash</text>
 <g data-round="round-6" data-crash="2" data-ms="3954" data-held="true"><title>round-6, crash 2, held. Asking caller 3,954 ms, listening caller 2,129 ms.</title>
-<rect x="200" y="580.0" width="68" height="68" fill="#19B6A7"/>
-<text x="234" y="620" text-anchor="middle" font-size="18" class="short">3.954</text>
+<rect x="200" y="580.0" width="68" height="68" class="scale" fill="#01625A" style="--dark:#17B4A5"/>
+<text x="234" y="620" text-anchor="middle" font-size="18" class="on">3.954</text>
 </g>
 <g data-round="round-7" data-crash="2" data-ms="3943" data-held="true"><title>round-7, crash 2, held. Asking caller 3,943 ms, listening caller 2,133 ms.</title>
-<rect x="278" y="580.0" width="68" height="68" fill="#1AB6A7"/>
-<text x="312" y="620" text-anchor="middle" font-size="18" class="short">3.943</text>
+<rect x="278" y="580.0" width="68" height="68" class="scale" fill="#01625A" style="--dark:#17B4A5"/>
+<text x="312" y="620" text-anchor="middle" font-size="18" class="on">3.943</text>
 </g>
 <g data-round="round-8" data-crash="2" data-ms="3949" data-held="true"><title>round-8, crash 2, held. Asking caller 3,949 ms, listening caller 2,040 ms.</title>
-<rect x="356" y="580.0" width="68" height="68" fill="#1AB6A7"/>
-<text x="390" y="620" text-anchor="middle" font-size="18" class="short">3.949</text>
+<rect x="356" y="580.0" width="68" height="68" class="scale" fill="#01625A" style="--dark:#17B4A5"/>
+<text x="390" y="620" text-anchor="middle" font-size="18" class="on">3.949</text>
 </g>
 <g data-round="round-9" data-crash="2" data-ms="3899" data-held="true"><title>round-9, crash 2, held. Asking caller 3,899 ms, listening caller 1,930 ms.</title>
-<rect x="434" y="580.0" width="68" height="68" fill="#1CB7A8"/>
-<text x="468" y="620" text-anchor="middle" font-size="18" class="short">3.899</text>
+<rect x="434" y="580.0" width="68" height="68" class="scale" fill="#02625A" style="--dark:#18B4A5"/>
+<text x="468" y="620" text-anchor="middle" font-size="18" class="on">3.899</text>
 </g>
 <g data-round="round-10" data-crash="2" data-ms="3941" data-held="true"><title>round-10, crash 2, held. Asking caller 3,941 ms, listening caller 2,104 ms.</title>
-<rect x="512" y="580.0" width="68" height="68" fill="#1AB6A7"/>
-<text x="546" y="620" text-anchor="middle" font-size="18" class="short">3.941</text>
+<rect x="512" y="580.0" width="68" height="68" class="scale" fill="#01625A" style="--dark:#17B4A5"/>
+<text x="546" y="620" text-anchor="middle" font-size="18" class="on">3.941</text>
 </g>
 <path d="M620 174h540" stroke="var(--grid)"/>
 <text x="620" y="217" text-anchor="start" font-size="29" class="round">One crash per round</text>
 <text x="620" y="247" text-anchor="start" font-size="20" class="a">rented-12, counted: 23 of 25 rounds held</text>
 <text x="620" y="308" text-anchor="start" font-size="19" class="round">Bad address</text>
 <g data-round="oops-1" data-crash="1" data-ms="2390" data-held="true"><title>oops-1, crash 1, held. Asking caller 2,390 ms, listening caller 2,346 ms.</title>
-<rect x="780" y="268" width="68" height="68" fill="#6DCFC5"/>
-<text x="814" y="308" text-anchor="middle" font-size="18" class="short">2.390</text>
+<rect x="780" y="268" width="68" height="68" class="scale" fill="#1D756D" style="--dark:#1F9F93"/>
+<text x="814" y="308" text-anchor="middle" font-size="18" class="on">2.390</text>
 </g>
 <g data-round="oops-2" data-crash="1" data-ms="2022" data-held="true"><title>oops-2, crash 1, held. Asking caller 2,022 ms, listening caller 1,911 ms.</title>
-<rect x="858" y="268" width="68" height="68" fill="#81D5CC"/>
-<text x="892" y="308" text-anchor="middle" font-size="18" class="short">2.022</text>
+<rect x="858" y="268" width="68" height="68" class="scale" fill="#247A72" style="--dark:#219A8F"/>
+<text x="892" y="308" text-anchor="middle" font-size="18" class="on">2.022</text>
 </g>
 <g data-round="oops-3" data-crash="1" data-ms="3957" data-held="true"><title>oops-3, crash 1, held. Asking caller 3,957 ms, listening caller 2,249 ms.</title>
-<rect x="936" y="268" width="68" height="68" fill="#19B6A7"/>
-<text x="970" y="308" text-anchor="middle" font-size="18" class="short">3.957</text>
+<rect x="936" y="268" width="68" height="68" class="scale" fill="#01625A" style="--dark:#17B4A6"/>
+<text x="970" y="308" text-anchor="middle" font-size="18" class="on">3.957</text>
 </g>
 <g data-round="oops-4" data-crash="1" data-ms="2153" data-held="true"><title>oops-4, crash 1, held. Asking caller 2,153 ms, listening caller 2,110 ms.</title>
-<rect x="1014" y="268" width="68" height="68" fill="#7AD3CA"/>
-<text x="1048" y="308" text-anchor="middle" font-size="18" class="short">2.153</text>
+<rect x="1014" y="268" width="68" height="68" class="scale" fill="#227870" style="--dark:#209C91"/>
+<text x="1048" y="308" text-anchor="middle" font-size="18" class="on">2.153</text>
 </g>
 <g data-round="oops-5" data-crash="1" data-ms="2386" data-held="true"><title>oops-5, crash 1, held. Asking caller 2,321 ms, listening caller 2,386 ms.</title>
-<rect x="1092" y="268" width="68" height="68" fill="#6DCFC5"/>
-<text x="1126" y="308" text-anchor="middle" font-size="18" class="short">2.386</text>
+<rect x="1092" y="268" width="68" height="68" class="scale" fill="#1D756D" style="--dark:#1F9F93"/>
+<text x="1126" y="308" text-anchor="middle" font-size="18" class="on">2.386</text>
 </g>
 <text x="620" y="386" text-anchor="start" font-size="19" class="round">Timer interrupt</text>
 <g data-round="irq-1" data-crash="1" data-ms="2179" data-held="true"><title>irq-1, crash 1, held. Asking caller 2,139 ms, listening caller 2,179 ms.</title>
-<rect x="780" y="346" width="68" height="68" fill="#78D3C9"/>
-<text x="814" y="386" text-anchor="middle" font-size="18" class="short">2.179</text>
+<rect x="780" y="346" width="68" height="68" class="scale" fill="#217870" style="--dark:#209C91"/>
+<text x="814" y="386" text-anchor="middle" font-size="18" class="on">2.179</text>
 </g>
 <g data-round="irq-2" data-crash="1" data-ms="2528" data-held="true"><title>irq-2, crash 1, held. Asking caller 2,528 ms, listening caller 2,482 ms.</title>
-<rect x="858" y="346" width="68" height="68" fill="#66CDC2"/>
-<text x="892" y="386" text-anchor="middle" font-size="18" class="short">2.528</text>
+<rect x="858" y="346" width="68" height="68" class="scale" fill="#1B736B" style="--dark:#1EA195"/>
+<text x="892" y="386" text-anchor="middle" font-size="18" class="on">2.528</text>
 </g>
 <g data-round="irq-3" data-crash="1" data-ms="2018" data-held="true"><title>irq-3, crash 1, held. Asking caller 2,018 ms, listening caller 1,953 ms.</title>
-<rect x="936" y="346" width="68" height="68" fill="#81D5CC"/>
-<text x="970" y="386" text-anchor="middle" font-size="18" class="short">2.018</text>
+<rect x="936" y="346" width="68" height="68" class="scale" fill="#247A72" style="--dark:#219A8F"/>
+<text x="970" y="386" text-anchor="middle" font-size="18" class="on">2.018</text>
 </g>
 <g data-round="irq-4" data-crash="1" data-ms="2230" data-held="true"><title>irq-4, crash 1, held. Asking caller 2,216 ms, listening caller 2,230 ms.</title>
-<rect x="1014" y="346" width="68" height="68" fill="#76D2C8"/>
-<text x="1048" y="386" text-anchor="middle" font-size="18" class="short">2.230</text>
+<rect x="1014" y="346" width="68" height="68" class="scale" fill="#20776F" style="--dark:#209D92"/>
+<text x="1048" y="386" text-anchor="middle" font-size="18" class="on">2.230</text>
 </g>
 <g data-round="irq-5" data-crash="1" data-ms="2190" data-held="true"><title>irq-5, crash 1, held. Asking caller 2,108 ms, listening caller 2,190 ms.</title>
-<rect x="1092" y="346" width="68" height="68" fill="#78D2C9"/>
-<text x="1126" y="386" text-anchor="middle" font-size="18" class="short">2.190</text>
+<rect x="1092" y="346" width="68" height="68" class="scale" fill="#217870" style="--dark:#209D91"/>
+<text x="1126" y="386" text-anchor="middle" font-size="18" class="on">2.190</text>
 </g>
 <text x="620" y="464" text-anchor="start" font-size="19" class="round">VM interrupt</text>
 <g data-round="vcpu-1" data-crash="1" data-ms="2086" data-held="true"><title>vcpu-1, crash 1, held. Asking caller 2,006 ms, listening caller 2,086 ms.</title>
-<rect x="780" y="424" width="68" height="68" fill="#7DD4CB"/>
-<text x="814" y="464" text-anchor="middle" font-size="18" class="short">2.086</text>
+<rect x="780" y="424" width="68" height="68" class="scale" fill="#237971" style="--dark:#219B90"/>
+<text x="814" y="464" text-anchor="middle" font-size="18" class="on">2.086</text>
 </g>
 <g data-round="vcpu-2" data-crash="1" data-ms="2013" data-held="true"><title>vcpu-2, crash 1, held. Asking caller 2,013 ms, listening caller 1,923 ms.</title>
-<rect x="858" y="424" width="68" height="68" fill="#81D5CC"/>
-<text x="892" y="464" text-anchor="middle" font-size="18" class="short">2.013</text>
+<rect x="858" y="424" width="68" height="68" class="scale" fill="#247A72" style="--dark:#219A8F"/>
+<text x="892" y="464" text-anchor="middle" font-size="18" class="on">2.013</text>
 </g>
 <g data-round="vcpu-3" data-crash="1" data-ms="2299" data-held="true"><title>vcpu-3, crash 1, held. Asking caller 2,299 ms, listening caller 2,287 ms.</title>
-<rect x="936" y="424" width="68" height="68" fill="#72D1C7"/>
-<text x="970" y="464" text-anchor="middle" font-size="18" class="short">2.299</text>
+<rect x="936" y="424" width="68" height="68" class="scale" fill="#1F766E" style="--dark:#209E92"/>
+<text x="970" y="464" text-anchor="middle" font-size="18" class="on">2.299</text>
 </g>
 <g data-round="vcpu-4" data-crash="1" data-ms="2517" data-held="true"><title>vcpu-4, crash 1, held. Asking caller 2,164 ms, listening caller 2,517 ms.</title>
-<rect x="1014" y="424" width="68" height="68" fill="#66CDC3"/>
-<text x="1048" y="464" text-anchor="middle" font-size="18" class="short">2.517</text>
+<rect x="1014" y="424" width="68" height="68" class="scale" fill="#1B746C" style="--dark:#1EA195"/>
+<text x="1048" y="464" text-anchor="middle" font-size="18" class="on">2.517</text>
 </g>
 <g data-round="vcpu-5" data-crash="1" data-ms="2461" data-held="true"><title>vcpu-5, crash 1, held. Asking caller 2,438 ms, listening caller 2,461 ms.</title>
-<rect x="1092" y="424" width="68" height="68" fill="#69CEC4"/>
-<text x="1126" y="464" text-anchor="middle" font-size="18" class="short">2.461</text>
+<rect x="1092" y="424" width="68" height="68" class="scale" fill="#1C746C" style="--dark:#1FA094"/>
+<text x="1126" y="464" text-anchor="middle" font-size="18" class="on">2.461</text>
 </g>
 <text x="620" y="542" text-anchor="start" font-size="19" class="round">Hang</text>
 <g data-round="lockup-1" data-crash="1" data-ms="37470" data-held="true"><title>lockup-1, crash 1, held. Asking caller 37,413 ms, listening caller 37,470 ms.</title>
-<rect x="780" y="502" width="68" height="68" fill="#0D605F"/>
-<text x="814" y="542" text-anchor="middle" font-size="18" class="long">37.470</text>
+<rect x="780" y="502" width="68" height="68" class="scale" fill="#033C3E" style="--dark:#8DE0D5"/>
+<text x="814" y="542" text-anchor="middle" font-size="18" class="on">37.470</text>
 </g>
 <g data-round="lockup-2" data-crash="1" data-ms="60631" data-held="false"><title>lockup-2, crash 1, not held. Asking caller 2,268 ms, listening caller 60,631 ms.</title>
-<rect x="858" y="502" width="68" height="68" fill="#06242E" stroke="var(--alert)" stroke-width="7" paint-order="stroke"/>
-<text x="892" y="555" text-anchor="middle" font-size="14" class="long">not held*</text>
-<text x="892" y="534" text-anchor="middle" font-size="18" class="long">60.631</text>
+<rect x="858" y="502" width="68" height="68" class="scale" fill="#06232C" style="--dark:#DFFDF6" stroke="var(--alert)" stroke-width="7" paint-order="stroke"/>
+<text x="892" y="555" text-anchor="middle" font-size="14" class="on">not held*</text>
+<text x="892" y="534" text-anchor="middle" font-size="18" class="on">60.631</text>
 </g>
 <g data-round="lockup-3" data-crash="1" data-ms="61962" data-held="false"><title>lockup-3, crash 1, not held. Asking caller 61,962 ms, listening caller 35,422 ms.</title>
-<rect x="936" y="502" width="68" height="68" fill="#06212B" stroke="var(--alert)" stroke-width="7" paint-order="stroke"/>
-<text x="970" y="555" text-anchor="middle" font-size="14" class="long">not held*</text>
-<text x="970" y="534" text-anchor="middle" font-size="18" class="long">61.962</text>
+<rect x="936" y="502" width="68" height="68" class="scale" fill="#06212B" style="--dark:#E4FFF8" stroke="var(--alert)" stroke-width="7" paint-order="stroke"/>
+<text x="970" y="555" text-anchor="middle" font-size="14" class="on">not held*</text>
+<text x="970" y="534" text-anchor="middle" font-size="18" class="on">61.962</text>
 </g>
 <g data-round="lockup-4" data-crash="1" data-ms="39498" data-held="true"><title>lockup-4, crash 1, held. Asking caller 39,442 ms, listening caller 39,498 ms.</title>
-<rect x="1014" y="502" width="68" height="68" fill="#0D5A5B"/>
-<text x="1048" y="542" text-anchor="middle" font-size="18" class="long">39.498</text>
+<rect x="1014" y="502" width="68" height="68" class="scale" fill="#043A3D" style="--dark:#94E2D8"/>
+<text x="1048" y="542" text-anchor="middle" font-size="18" class="on">39.498</text>
 </g>
 <g data-round="lockup-5" data-crash="1" data-ms="37523" data-held="true"><title>lockup-5, crash 1, held. Asking caller 37,493 ms, listening caller 37,523 ms.</title>
-<rect x="1092" y="502" width="68" height="68" fill="#0D5F5F"/>
-<text x="1126" y="542" text-anchor="middle" font-size="18" class="long">37.523</text>
+<rect x="1092" y="502" width="68" height="68" class="scale" fill="#033C3E" style="--dark:#8DE0D5"/>
+<text x="1126" y="542" text-anchor="middle" font-size="18" class="on">37.523</text>
 </g>
 <text x="620" y="620" text-anchor="start" font-size="19" class="round">Disk write</text>
 <g data-round="write-1" data-crash="1" data-ms="2439" data-held="true"><title>write-1, crash 1, held. Asking caller 2,439 ms, listening caller 2,374 ms.</title>
-<rect x="780" y="580" width="68" height="68" fill="#6BCEC4"/>
-<text x="814" y="620" text-anchor="middle" font-size="18" class="short">2.439</text>
+<rect x="780" y="580" width="68" height="68" class="scale" fill="#1C756D" style="--dark:#1FA094"/>
+<text x="814" y="620" text-anchor="middle" font-size="18" class="on">2.439</text>
 </g>
 <g data-round="write-2" data-crash="1" data-ms="2253" data-held="true"><title>write-2, crash 1, held. Asking caller 2,178 ms, listening caller 2,253 ms.</title>
-<rect x="858" y="580" width="68" height="68" fill="#74D1C8"/>
-<text x="892" y="620" text-anchor="middle" font-size="18" class="short">2.253</text>
+<rect x="858" y="580" width="68" height="68" class="scale" fill="#20776F" style="--dark:#209D92"/>
+<text x="892" y="620" text-anchor="middle" font-size="18" class="on">2.253</text>
 </g>
 <g data-round="write-3" data-crash="1" data-ms="2257" data-held="true"><title>write-3, crash 1, held. Asking caller 2,244 ms, listening caller 2,257 ms.</title>
-<rect x="936" y="580" width="68" height="68" fill="#74D1C8"/>
-<text x="970" y="620" text-anchor="middle" font-size="18" class="short">2.257</text>
+<rect x="936" y="580" width="68" height="68" class="scale" fill="#20776F" style="--dark:#209D92"/>
+<text x="970" y="620" text-anchor="middle" font-size="18" class="on">2.257</text>
 </g>
 <g data-round="write-4" data-crash="1" data-ms="3964" data-held="true"><title>write-4, crash 1, held. Asking caller 3,964 ms, listening caller 2,378 ms.</title>
-<rect x="1014" y="580" width="68" height="68" fill="#19B6A7"/>
-<text x="1048" y="620" text-anchor="middle" font-size="18" class="short">3.964</text>
+<rect x="1014" y="580" width="68" height="68" class="scale" fill="#016159" style="--dark:#17B5A6"/>
+<text x="1048" y="620" text-anchor="middle" font-size="18" class="on">3.964</text>
 </g>
 <g data-round="write-5" data-crash="1" data-ms="2123" data-held="true"><title>write-5, crash 1, held. Asking caller 2,123 ms, listening caller 2,094 ms.</title>
-<rect x="1092" y="580" width="68" height="68" fill="#7BD4CA"/>
-<text x="1126" y="620" text-anchor="middle" font-size="18" class="short">2.123</text>
+<rect x="1092" y="580" width="68" height="68" class="scale" fill="#227870" style="--dark:#209C90"/>
+<text x="1126" y="620" text-anchor="middle" font-size="18" class="on">2.123</text>
 </g>
 <path d="M40 673h1120" stroke="var(--grid)"/>
 <text x="40" y="705" text-anchor="start" font-size="19" class="note">* The third counter could not explain a clock jump. See "What was not held" on the rented-12 page.</text>

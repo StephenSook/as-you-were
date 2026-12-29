@@ -1114,7 +1114,7 @@ One square for each crash that the build I hand in went through on the rented se
 
 43 of the 45 crashes are held. The two squares with an outline are hangs, and they are not held: my third counter could not explain a jump of the machine's clock there. Their silences are the longest, 60,631 and 61,962 ms. [What was not held](../../results/rented-12/README.md#what-was-not-held) has the rest. <!-- not a result: counted again from the files of each round by tests/pictures/test_squares_picture.py -->
 
-The scale is fixed, from 0 to 62 s, and the same for both series. Its colour changes faster up to 4 s, so that the short silences can be told apart. The connection of the load is not in the picture. In `rented-12` it was silent for up to 3,982 ms, and in the hangs for up to 39,425 ms. <!-- not a result: the scale of the picture, and two numbers of the page of rented-12 -->
+The scale is fixed, from 0 to 62 s, and the same for both series. The longer the silence, the further its colour is from the background: darker on the light one, lighter on the dark one. Its colour changes faster up to 4 s, so that the short silences can be told apart. The connection of the load is not in the picture. In `rented-12` it was silent for up to 3,982 ms, and in the hangs for up to 39,425 ms. <!-- not a result: the scale of the picture, and two numbers of the page of rented-12 -->
 
 From `what.txt`, `order.txt` and the `rounds.jsonl`, `word.txt`, `way-word.txt` and `third-count.txt` of each round. A program of its own makes it, wide and [narrow](squares-narrow.svg): `python3 tests/pictures/squares.py`, and `--check` compares both byte for byte. <!-- not a result: what the picture is made from -->
 
