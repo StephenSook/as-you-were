@@ -16,7 +16,7 @@ I made a rented virtax server's own Linux panic, the one under all its machines.
 | The same | A virtual server, while a language model answered | [Round 2](https://github.com/StephenSook/as-you-were/blob/0002b7961b0e07b51152268a827c807c5779d0b3/results/sentence/ROUND-2.md) | [**Did not pass** in round 1](https://github.com/StephenSook/as-you-were/blob/0002b7961b0e07b51152268a827c807c5779d0b3/results/sentence/README.md) | 6,849 ms <!-- not a result: two rounds, on their own pages --> |
 | virtax v0.1.19 alone | That rented server, once, three times | - | [**Lost** in 3 of 3](results/rented-9/README.md#the-control-that-has-to-fail) | For good <!-- not a result: counted on its own page --> |
 
-Each machine on a rented server in this table had 512 MiB of memory. Under load there were two: one was asked, and one wrote 25 MiB a second to its disk. The machine with virtax's own tests had 7 GiB. <!-- not a result: settings of the tests, from their plans and programs -->
+Each machine on a rented server in this table had 512 MiB of memory. Under load there were two: one was asked, and one wrote 25 MiB a second to its disk. The machines with virtax's own tests had 7 GiB. <!-- not a result: settings of the tests, from their plans and programs -->
 
 **Held:** the machine went on with its memory and its open connections, and my counting programs say so. **Counted series:** its plan says before the first crash how many there are and what counts. **Trial:** it has a plan too, and goes into no count. **Point:** virtax's word for a snapshot of a machine. Each build has two ids: a lab id, which the result pages use, and the public id of this repository.
 
@@ -74,7 +74,7 @@ The picture is of [a build before those two](docs/EARLIER-BUILDS.md).
 
 **After a comeback, and on a larger server**
 
-- **For some seconds the server is not protected.** `raise status` said yes again 16.1 to 17.5 s after a crash [in the trial](results/rented-11/README.md#the-rounds), whose test asks for other things first, 9.0 to 10.2 s [in the five other ways](results/rented-12/README.md), and up to 32.9 s after a hang. [A second crash before that](docs/LIMITS.md#what-to-know-first) takes the machines. <!-- not a result: counted on their own pages -->
+- **For some seconds the server is not protected.** The first yes of `raise status` came 16.1 to 17.5 s after a crash [in the trial](results/rented-11/README.md#the-rounds), 9.0 to 10.2 s [in the five other ways](results/rented-12/README.md), and up to 32.9 s after a hang. My tests ask for other things first, so it may have been ready earlier. [A second crash before that](docs/LIMITS.md#what-to-know-first) takes the machines. <!-- not a result: counted on their own pages -->
 - **Until its next restart [the server has less](docs/LIMITS.md#the-server-after-a-comeback):** one processor, when it crashed on another than the one it started with, up to 612.5 MiB of memory, and 64 requests at a time in each queue of a drive in place of 1,023. <!-- not a result: from the page of the trial, and from the limits -->
 - **Connections of `vx run`, `vx ssh` and `vx host` [end](docs/LIMITS.md#in-short-and-where-i-tested).**
 - **The fix for the unfinished interrupt [comes too late](docs/LIMITS.md#the-crash-and-the-second-linux)** where the driver of the server's drive is built into the kernel. Ubuntu has those of NVMe and SATA as modules.
