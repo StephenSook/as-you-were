@@ -28,7 +28,6 @@ A plain yes means that every sign that the program asks for is there. It is no t
 - **A card that was taken away from the running Linux and is still in the server.** `raise status` has a note that names it.
 - **A drive that was thrown out of a RAID1 after the second Linux was made, when no other drive comes after the crash.** It is an old copy.
 - **A virtual server whose time counters do not agree, and whose processor has `tsc_adjust`.** Linux does not measure them then.
-- **virtax's worker is dead.** `raise status` does not look at the worker and says nothing of it. On virtual servers the machines went on all the same in 2 of 2 rounds with a dead worker, because the second Linux starts a worker of its own. <!-- not a result: uncounted rounds, their page is still to come: results/worker-or-monitor-dead -->
 
 The 100-round build, an earlier one than this, says yes in these and in the ones below. I found them by reading my own code on 26 December. I did not play them, and I know of none on my servers. In the first two somebody has put an image of the second Linux together by hand; those that `raise/image/build.sh` makes have neither. In each of the others something on the server has to be broken or unusual first. This build asks for all of them. <!-- not a result: found by reading -->
 
