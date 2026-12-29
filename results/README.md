@@ -248,6 +248,7 @@ This part is in work: the tests close the gate, and no worker does yet. [`docs/H
 | [`github-ours`](github-ours/) | Crashes on computers of GitHub: 21 of 22 judged ones went on, one is LOST, eleven have no verdict | 9f075e0ac7ff | counted |
 | [`github-plain-0.1.21`](github-plain-0.1.21/) | The same crash with the virtax that came out that day: the machine was lost in 4 of 4 judged ones | virtax v0.1.21 alone | control |
 | [`github-plain-0.1.24`](github-plain-0.1.24/) | The same crash with the newest virtax of 27 December: the machine was lost in 4 of 4 judged ones | virtax v0.1.24 alone | control |
+| [`lab-plain-0.1.26`](lab-plain-0.1.26/) | The same crash with the virtax of 29 December, once, on a virtual server of a test computer: the machine was lost | virtax v0.1.26 alone | control |
 | [`github-daily-silent-later`](github-daily-silent-later/) | The run of each day of 28 December: the machine lost everything, and the one that was started anew fell silent later | virtax v0.1.19 alone | not counted |
 | [`github-long`](github-long/) | The plan of a longer look. No round of it is here | 59704e324c85 | not counted |
 | [`first-answer`](first-answer/) | How long a new machine takes to its first answer there, and whether its program starts twice | 9201a574d, f8ffffaf5, and virtax v0.1.19 alone | not counted |

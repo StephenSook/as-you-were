@@ -1,0 +1,14 @@
+server 1: installing, a minute or two
+│ Waiting for the disk dsk_4f25d19f7db3ccd3182f…
+server 1: installed, after 36 s
+server 1: starting
+server 1: it is up at 198.18.95.11, virtax: virtax-0.1.26
+│ Creating machine mch_bcdce73db6e95653d907
+round: the caller is connected, and hands over a value that the machine keeps in memory only
+round: planted crash: Kernel panic - not syncing: sysrq triggered crash
+round: a new connection is answered
+round: the old connection has ended
+CONTROL plain virtax v0.1.26: connection reset, boot id different, value gone
+  try-20261229T075321Z: over the open connection the machine answered 114 questions before the crash was ordered and 4 after it until the server's Linux had stopped; the server has started anew; a new connection was answered 11.7 s after the order, and there the machine counts from 1 (it had been at 119)
+  each of the machine's 2 processors was still counting when we last looked, 78 s after the crash, and 96 of 96 new connections were answered, which came in on processors 0, 1
+1 rounds with virtax v0.1.26: 1 lost everything, 0 did not
