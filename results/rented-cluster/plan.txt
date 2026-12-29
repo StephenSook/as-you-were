@@ -1,0 +1,66 @@
+How two rented servers of one cluster crash at once while the third stays up, and what counts. A plan, written before the
+first crash. 28 December 2026, times in UTC. DRAFT: it goes public, unchanged, before the first crash, and only after it has
+been read.
+
+What is asked: the two servers of a cluster that hold all of its machines crash at the same moment, on real hardware. Do the
+machines go on, and can the cluster still make a new one afterwards? On virtual servers all three servers of a cluster
+crashed at once in three runs, and 24 of 24 machines went on with my build of 59704e324c85 (results/cluster-ours); with
+virtax v0.1.19 alone 0 of 24 did. Here two of the three are real servers, and the third does not crash.
+
+The servers: three in one place, on one private network of their own.
+- Servers 2 and 3: a control node and a worker each, with four machines each. Two servers with an AMD EPYC 4245P, six
+  processors and 32 GiB, rented since 23 December, installed anew by the provider on 28 December.
+- Server 1: control node 1 and the way in for callers, and also the shared pool, vx, the callers and what hears the
+  consoles. A small rented cloud server with 2 processors and 4 GiB. It does not crash and has no second Linux
+  (`--stays 1` of tests/rounds/cluster.py). It is server 4 of docs/METAL-CLUSTER.md as well.
+- Why not three that crash: a third server of this type, or a cloud server with 8 GiB as the third that crashes, was more
+  than the provider let this account rent. So this is two crashing servers and one that stays up, and no text of mine says
+  "three real servers".
+- My build server takes no part.
+
+The private network, before anything was installed (tests/metal/pair.py, 28 December 00:53 to 00:58 UTC): each server took
+a second address beside its own, and between each two of the three, small packets, packets of 1,500 bytes and datagrams to
+the port of virtax's tunnel all arrived, with the cards at 1,500 bytes and at 1,450.
+
+The build: join-113 (16489dd1d8), the build that may be handed in. Its release passed my seven gates: release, two builds
+(83 of 83), quiet (190 held), raid (84 right), page.sh rest (17 of 17), half install (360 ok), half hB (refused, loads,
+still all as they have to be). The SHA-256 of the release's release.txt is
+c7f6070554bd8cdb889ce01cb47e181d21005122afca3c7043fd218cc74d132b. The tests are those of that commit with two changes of
+mine, for a server that stays up and for a crash that does not begin while a server updates itself, played first on
+virtual servers.
+
+The order:
+  1. The ways in and the ears, as docs/METAL-CLUSTER.md says. efi_pstore is taken out and blocked on servers 2 and 3.
+  2. One crash of each bare server 2 and 3 before virtax is there: the ear hears it, the watchdog runs, the server comes back.
+  3. One order makes the pool, installs virtax and my build, gives servers 2 and 3 their second Linux and plays one whole
+     round: practice, which counts for no number. After it, the look from outside: only the login answers.
+  4. The counted runs: real-1, real-2 and real-3. Servers 2 and 3 crash at once, with four machines on each, one of them
+     moved between the workers before and one made from a point of another one. After the crash one more machine is made,
+     on worker-2 in real-1 and real-3 and on worker-3 in real-2, and it has to answer. Between two runs servers 2 and 3
+     restart in the usual way.
+  5. The control, real-plain-1: virtax v0.1.19 alone on the same servers, without a second Linux, the same shape as real-1.
+  6. The folders of the runs, packed and looked through for keys and addresses (tests/metal/clean.py check). Then the
+     firewall lines are taken away.
+  In all, at most 6 crashes of each of servers 2 and 3 (1 bare, 1 practice, 3 counted, 1 control) and at most 6 usual
+  restarts of each. None of server 1 and none of the build server.
+
+What counts: cluster_judge.py decides from the files alone, and judge.py and recheck.go each say it of every machine. A run is
+passed when all eight machines went on and the ninth was made and answered, when servers 2 and 3 crashed and came back, and
+when server 1 did not crash, as the plan of the run says. Each run counts from its first order to crash, whatever ends it.
+None is played again and none is replaced, and what went wrong is not put right by hand.
+
+What I expect:
+  1. my build: 3 of 3 runs passed, 24 of 24 machines go on, 3 of 3 new ones answer. A caller hears nothing for about two to ten
+     seconds at the crash. Two of the three control nodes are away at once, so the cluster has no majority until they are back.
+  2. virtax alone: 0 of 1. Servers 2 and 3 start again, and their machines start again from their disks.
+
+What ends it: the first counted run that is not passed (the rest are not played, and the page says why); a server that does
+not come back within 15 minutes; traffic between the servers of more than 20 GB in a day; or 29 December, 23:00 UTC. A server
+whose comeback hangs is started again by its watchdog. If the watchdog does not do that, nothing more is crashed.
+
+What this does not ask: a crash of the server with the way in, the pool and control node 1; more than one kind of server; a
+cluster that is full; a server that crashes a second time before its restart. Three counted runs say that it can be done on
+these servers, not how often.
+
+How long, by my practice on virtual servers (not measured on these servers): the steps 1 to 3 three to five hours, the three
+counted runs half an hour, the control an hour and a half.

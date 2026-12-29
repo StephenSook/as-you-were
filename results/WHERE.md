@@ -4,7 +4,7 @@ This page says of each folder here whether its server was a real one or a virtua
 
 | Where | Folders |
 | --- | ---: |
-| [A real server](#a-real-server) | 22 |
+| [A real server](#a-real-server) | 24 |
 | [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 19 |
 | [Virtual servers on test computers](#virtual-servers-on-test-computers) | 137 |
 | [No server at all](#no-server-at-all) | 12 |
@@ -35,6 +35,8 @@ The last column gives exact text to find in each linked file.
 | [`rented-11`](rented-11/) | Ten rounds of two crashes of the same server with the repaired build. | [README.md](rented-11/README.md) | `10 rounds of two crashes of a real server with the repaired build: all held` |
 | [`rented-12`](rented-12/) | The same five ways and 25 crashes with the build that is handed in. | [README.md](rented-12/README.md) | `25 crashes of a real server in five other ways, with the build that is handed in: 23 held, 2 not` |
 | [`film-take`](film-take/) | One shot for the film: a transaction that was open while its server crashed. | [README.md](film-take/README.md) | `One shot of the film: a transaction that was open while its server crashed` |
+| [`rented-cluster`](rented-cluster/) | The plan names two rented servers, and they crashed at once. | [plan.txt](rented-cluster/plan.txt)<br>[meta.json](rented-cluster/real-1/1-live/meta.json) | `two rented servers of one cluster`<br>`"rig":"metal"` |
+| [`rented-cluster-practices`](rented-cluster-practices/) | The practice rounds ran on the same rented servers. | [README.md](rented-cluster-practices/README.md) | `same rented servers` |
 | [`rented-commit-1`](rented-commit-1/) | The rented server's Linux panicked during a database session. | [README.md](rented-commit-1/README.md) | `on the rented server` |
 | [`rented-controls-1`](rented-controls-1/) | The controls crashed the same rented server. | [README.md](rented-controls-1/README.md)<br>[meta.json](rented-controls-1/c-makers/judged/1-live/meta.json) | `same rented server`<br>`"rig":"metal"` |
 | [`rented-controls-2`](rented-controls-2/) | The controls crashed the same rented server. | [README.md](rented-controls-2/README.md)<br>[meta.json](rented-controls-2/d-makers-1/judged/1-live/meta.json) | `same rented server`<br>`"rig":"metal"` |

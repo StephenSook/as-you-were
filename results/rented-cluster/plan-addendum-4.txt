@@ -1,0 +1,13 @@
+Addendum 4 to plan.txt, written on 28 December 2026, 11:03 UTC, before the first counted crash of that plan.
+plan.txt and addenda 1 to 3 are not changed by it, but for the one number below.
+
+The limit of usual restarts. At most 13 usual restarts of each of servers 2 and 3, in the place of the 11 of addenda 2 and 3.
+Crashes stay at most 6 of each, none of server 1 and none of the build server.
+
+Why: reading the code shows that the planned order needs 6 more usual restarts of server 2 after the 5 it has had: the
+first start of its second Linux, the restart after the servers are made ready, and one after each of the practice round,
+real-1, real-2 and real-3. The control, real-plain-1, needs at least 1 more, and one start for lack of room for the
+second Linux may come too. Used so far, as point 10 of addendum 2 names them: 5 of server 2 and 4 of server 3. So the
+runs give tests/metal/server.sh RESTARTS=13 (addendum 3, point 2), with these counts as its first lines.
+
+Nothing else changes: the tests are those of the lab commit 31376e9fb and the 55 sums of addendum 3.

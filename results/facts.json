@@ -12860,6 +12860,356 @@
     "value": 7,
     "worst": null
   },
+  "rented-cluster-confirmed-before-on-disk": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 1396,
+    "run": "rented-cluster",
+    "source_line": "results/rented-cluster/summary.txt:33",
+    "source_sha256": "810d36c9eac4debcced6f5f73f84e158aa0e7ab489362ea707b35aaebc2d5d4a",
+    "unit": "writes",
+    "value": 0,
+    "worst": null
+  },
+  "rented-cluster-confirmed-before-order-on-disk": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 912,
+    "run": "rented-cluster",
+    "source_line": "results/rented-cluster/summary.txt:34",
+    "source_sha256": "810d36c9eac4debcced6f5f73f84e158aa0e7ab489362ea707b35aaebc2d5d4a",
+    "unit": "writes",
+    "value": 0,
+    "worst": null
+  },
+  "rented-cluster-confirmed-on-disk": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 1927,
+    "run": "rented-cluster",
+    "source_line": "results/rented-cluster/summary.txt:32",
+    "source_sha256": "810d36c9eac4debcced6f5f73f84e158aa0e7ab489362ea707b35aaebc2d5d4a",
+    "unit": "writes",
+    "value": 0,
+    "worst": null
+  },
+  "rented-cluster-disks-read": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 8,
+    "run": "rented-cluster",
+    "source_line": "results/rented-cluster/summary.txt:31",
+    "source_sha256": "810d36c9eac4debcced6f5f73f84e158aa0e7ab489362ea707b35aaebc2d5d4a",
+    "unit": "machines",
+    "value": 0,
+    "worst": null
+  },
+  "rented-cluster-last-panic-s": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 1,
+    "run": "rented-cluster",
+    "source_line": "results/rented-cluster/summary.txt:40",
+    "source_sha256": "810d36c9eac4debcced6f5f73f84e158aa0e7ab489362ea707b35aaebc2d5d4a",
+    "unit": "seconds",
+    "value": 0.6,
+    "worst": 0.6
+  },
+  "rented-cluster-leader-s": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 1,
+    "run": "rented-cluster",
+    "source_line": "results/rented-cluster/summary.txt:41",
+    "source_sha256": "810d36c9eac4debcced6f5f73f84e158aa0e7ab489362ea707b35aaebc2d5d4a",
+    "unit": "seconds",
+    "value": 2.4,
+    "worst": 2.4
+  },
+  "rented-cluster-load-before": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 1,
+    "run": "rented-cluster",
+    "source_line": "results/rented-cluster/summary.txt:44",
+    "source_sha256": "810d36c9eac4debcced6f5f73f84e158aa0e7ab489362ea707b35aaebc2d5d4a",
+    "unit": "load",
+    "value": 1.35,
+    "worst": 1.35
+  },
+  "rented-cluster-machine-age-s": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 6,
+    "run": "rented-cluster",
+    "source_line": "results/rented-cluster/summary.txt:42",
+    "source_sha256": "810d36c9eac4debcced6f5f73f84e158aa0e7ab489362ea707b35aaebc2d5d4a",
+    "unit": "seconds",
+    "value": 95.3,
+    "worst": 101.0
+  },
+  "rented-cluster-marker-kept": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 8,
+    "run": "rented-cluster",
+    "source_line": "results/rented-cluster/summary.txt:30",
+    "source_sha256": "810d36c9eac4debcced6f5f73f84e158aa0e7ab489362ea707b35aaebc2d5d4a",
+    "unit": "machines",
+    "value": 0,
+    "worst": null
+  },
+  "rented-cluster-met-guest-line": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 8,
+    "run": "rented-cluster",
+    "source_line": "results/rented-cluster/summary.txt:36",
+    "source_sha256": "810d36c9eac4debcced6f5f73f84e158aa0e7ab489362ea707b35aaebc2d5d4a",
+    "unit": "machines",
+    "value": 0,
+    "worst": null
+  },
+  "rented-cluster-met-request": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 8,
+    "run": "rented-cluster",
+    "source_line": "results/rented-cluster/summary.txt:35",
+    "source_sha256": "810d36c9eac4debcced6f5f73f84e158aa0e7ab489362ea707b35aaebc2d5d4a",
+    "unit": "machines",
+    "value": 0,
+    "worst": null
+  },
+  "rented-cluster-new-answered": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 1,
+    "run": "rented-cluster",
+    "source_line": "results/rented-cluster/summary.txt:37",
+    "source_sha256": "810d36c9eac4debcced6f5f73f84e158aa0e7ab489362ea707b35aaebc2d5d4a",
+    "unit": "machines",
+    "value": 1,
+    "worst": null
+  },
+  "rented-cluster-new-ready-s": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 1,
+    "run": "rented-cluster",
+    "source_line": "results/rented-cluster/summary.txt:38",
+    "source_sha256": "810d36c9eac4debcced6f5f73f84e158aa0e7ab489362ea707b35aaebc2d5d4a",
+    "unit": "seconds",
+    "value": 8.1,
+    "worst": 8.1
+  },
+  "rented-cluster-practices-confirmed-before-on-disk": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 1369,
+    "run": "rented-cluster-practices",
+    "source_line": "results/rented-cluster-practices/summary.txt:32",
+    "source_sha256": "891a251a266506b5598b8c0905837045bad07b86161ebfab78ad62251725d198",
+    "unit": "writes",
+    "value": 1369,
+    "worst": null
+  },
+  "rented-cluster-practices-confirmed-before-order-on-disk": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 1273,
+    "run": "rented-cluster-practices",
+    "source_line": "results/rented-cluster-practices/summary.txt:33",
+    "source_sha256": "891a251a266506b5598b8c0905837045bad07b86161ebfab78ad62251725d198",
+    "unit": "writes",
+    "value": 1273,
+    "worst": null
+  },
+  "rented-cluster-practices-confirmed-on-disk": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 2388,
+    "run": "rented-cluster-practices",
+    "source_line": "results/rented-cluster-practices/summary.txt:31",
+    "source_sha256": "891a251a266506b5598b8c0905837045bad07b86161ebfab78ad62251725d198",
+    "unit": "writes",
+    "value": 2388,
+    "worst": null
+  },
+  "rented-cluster-practices-disks-read": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 8,
+    "run": "rented-cluster-practices",
+    "source_line": "results/rented-cluster-practices/summary.txt:30",
+    "source_sha256": "891a251a266506b5598b8c0905837045bad07b86161ebfab78ad62251725d198",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "rented-cluster-practices-last-panic-s": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 1,
+    "run": "rented-cluster-practices",
+    "source_line": "results/rented-cluster-practices/summary.txt:40",
+    "source_sha256": "891a251a266506b5598b8c0905837045bad07b86161ebfab78ad62251725d198",
+    "unit": "seconds",
+    "value": 0.6,
+    "worst": 0.6
+  },
+  "rented-cluster-practices-leader-s": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 1,
+    "run": "rented-cluster-practices",
+    "source_line": "results/rented-cluster-practices/summary.txt:41",
+    "source_sha256": "891a251a266506b5598b8c0905837045bad07b86161ebfab78ad62251725d198",
+    "unit": "seconds",
+    "value": 2.4,
+    "worst": 2.4
+  },
+  "rented-cluster-practices-load-before": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 1,
+    "run": "rented-cluster-practices",
+    "source_line": "results/rented-cluster-practices/summary.txt:44",
+    "source_sha256": "891a251a266506b5598b8c0905837045bad07b86161ebfab78ad62251725d198",
+    "unit": "load",
+    "value": 1.24,
+    "worst": 1.24
+  },
+  "rented-cluster-practices-machine-age-s": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 8,
+    "run": "rented-cluster-practices",
+    "source_line": "results/rented-cluster-practices/summary.txt:42",
+    "source_sha256": "891a251a266506b5598b8c0905837045bad07b86161ebfab78ad62251725d198",
+    "unit": "seconds",
+    "value": 94.8,
+    "worst": 100.2
+  },
+  "rented-cluster-practices-marker-kept": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 8,
+    "run": "rented-cluster-practices",
+    "source_line": "results/rented-cluster-practices/summary.txt:29",
+    "source_sha256": "891a251a266506b5598b8c0905837045bad07b86161ebfab78ad62251725d198",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "rented-cluster-practices-met-guest-line": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 8,
+    "run": "rented-cluster-practices",
+    "source_line": "results/rented-cluster-practices/summary.txt:35",
+    "source_sha256": "891a251a266506b5598b8c0905837045bad07b86161ebfab78ad62251725d198",
+    "unit": "machines",
+    "value": 2,
+    "worst": null
+  },
+  "rented-cluster-practices-met-request": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 8,
+    "run": "rented-cluster-practices",
+    "source_line": "results/rented-cluster-practices/summary.txt:34",
+    "source_sha256": "891a251a266506b5598b8c0905837045bad07b86161ebfab78ad62251725d198",
+    "unit": "machines",
+    "value": 6,
+    "worst": null
+  },
+  "rented-cluster-practices-new-answered": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 1,
+    "run": "rented-cluster-practices",
+    "source_line": "results/rented-cluster-practices/summary.txt:36",
+    "source_sha256": "891a251a266506b5598b8c0905837045bad07b86161ebfab78ad62251725d198",
+    "unit": "machines",
+    "value": 1,
+    "worst": null
+  },
+  "rented-cluster-practices-new-ready-s": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 1,
+    "run": "rented-cluster-practices",
+    "source_line": "results/rented-cluster-practices/summary.txt:37",
+    "source_sha256": "891a251a266506b5598b8c0905837045bad07b86161ebfab78ad62251725d198",
+    "unit": "seconds",
+    "value": 8.2,
+    "worst": 8.2
+  },
+  "rented-cluster-practices-runs": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 2,
+    "run": "rented-cluster-practices",
+    "source_line": "results/rented-cluster-practices/summary.txt:27",
+    "source_sha256": "891a251a266506b5598b8c0905837045bad07b86161ebfab78ad62251725d198",
+    "unit": "runs",
+    "value": 1,
+    "worst": null
+  },
+  "rented-cluster-practices-server-up-s": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 2,
+    "run": "rented-cluster-practices",
+    "source_line": "results/rented-cluster-practices/summary.txt:43",
+    "source_sha256": "891a251a266506b5598b8c0905837045bad07b86161ebfab78ad62251725d198",
+    "unit": "seconds",
+    "value": 226.5,
+    "worst": 228.4
+  },
+  "rented-cluster-practices-silent-s": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 8,
+    "run": "rented-cluster-practices",
+    "source_line": "results/rented-cluster-practices/summary.txt:38",
+    "source_sha256": "891a251a266506b5598b8c0905837045bad07b86161ebfab78ad62251725d198",
+    "unit": "seconds",
+    "value": 1.9,
+    "worst": 2.1
+  },
+  "rented-cluster-practices-went-on": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 8,
+    "run": "rented-cluster-practices",
+    "source_line": "results/rented-cluster-practices/summary.txt:28",
+    "source_sha256": "891a251a266506b5598b8c0905837045bad07b86161ebfab78ad62251725d198",
+    "unit": "machines",
+    "value": 8,
+    "worst": 8
+  },
+  "rented-cluster-practices-wrote-s": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 8,
+    "run": "rented-cluster-practices",
+    "source_line": "results/rented-cluster-practices/summary.txt:39",
+    "source_sha256": "891a251a266506b5598b8c0905837045bad07b86161ebfab78ad62251725d198",
+    "unit": "seconds",
+    "value": 11.1,
+    "worst": 11.3
+  },
+  "rented-cluster-runs": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 1,
+    "run": "rented-cluster",
+    "source_line": "results/rented-cluster/summary.txt:28",
+    "source_sha256": "810d36c9eac4debcced6f5f73f84e158aa0e7ab489362ea707b35aaebc2d5d4a",
+    "unit": "runs",
+    "value": 1,
+    "worst": null
+  },
+  "rented-cluster-server-up-s": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 2,
+    "run": "rented-cluster",
+    "source_line": "results/rented-cluster/summary.txt:43",
+    "source_sha256": "810d36c9eac4debcced6f5f73f84e158aa0e7ab489362ea707b35aaebc2d5d4a",
+    "unit": "seconds",
+    "value": 232.8,
+    "worst": 232.9
+  },
+  "rented-cluster-went-on": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 8,
+    "run": "rented-cluster",
+    "source_line": "results/rented-cluster/summary.txt:29",
+    "source_sha256": "810d36c9eac4debcced6f5f73f84e158aa0e7ab489362ea707b35aaebc2d5d4a",
+    "unit": "machines",
+    "value": 0,
+    "worst": 0
+  },
+  "rented-cluster-wrote-s": {
+    "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae",
+    "n": 8,
+    "run": "rented-cluster",
+    "source_line": "results/rented-cluster/summary.txt:39",
+    "source_sha256": "810d36c9eac4debcced6f5f73f84e158aa0e7ab489362ea707b35aaebc2d5d4a",
+    "unit": "seconds",
+    "value": 11.2,
+    "worst": 11.5
+  },
   "rented-commit-1-sent-after-order-s": {
     "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
     "n": 1,

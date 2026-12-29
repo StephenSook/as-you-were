@@ -143,6 +143,13 @@ These five are public and not in this folder yet. Each has its page, its plan an
 - [`sentence`](https://github.com/StephenSook/as-you-were/tree/suite/sentence-plan/results/sentence): a language model streams an answer while its virtual server panics, in two rounds with a plan each. By its plan round 1 was **NOT AS EXPECTED**: the answer came to its end over the same connection, but the silence had two parts, 4.882 s and 2.075 s, and by the plan every pause but one has to be shorter than 2 s. Round 2 **WENT ON**, silent for 6.849 s. In both, the answer with virtax v0.1.19 alone stopped. The build is 16489dd1d84f, a lab commit. Not counted. <!-- not a result: its own page and raw files are on that branch -->
 - [`on-0121`](https://github.com/StephenSook/as-you-were/tree/suite/on-0121/results/on-0121): my changes on virtax v0.1.21 in place of v0.1.19, three crashes of a virtual server: 3 of 3 passed. No round of virtax v0.1.21 alone was played beside them. The build is 036859a4f. Counted. <!-- not a result: its own page and raw files are on that branch -->
 
+## Two rented servers of one cluster
+
+| Folder | What it shows | Our build | Counts |
+| --- | --- | --- | --- |
+| [`rented-cluster`](rented-cluster/) | Two rented servers of one cluster crash at once while the third stays up, by a plan written before the first crash. The one counted run did not pass: the second Linux of one server stopped in the driver of its network card, and its four machines were lost; the rest were not played | 16489dd1d84f | counted |
+| [`rented-cluster-practices`](rented-cluster-practices/) | The practice rounds on the same servers before it: one broke off before its crash, and one with the counted run's shape passed | 16489dd1d84f | not counted |
+
 ## The real server, with earlier builds
 
 | Folder | What it shows | My build | Counts |
