@@ -1390,6 +1390,10 @@ site_count() { # what the job says that waits for all parts. It needs no page an
     want 1 'do not agree' 'site: parts of two lists of tests' whole success '.["tests-2"] = $other + " 10 3-4"'
   }
   want 1 'no part called tests-7' 'site: a part that is not in the list' bash "$run" part tests-7
+  mkdir -p "$work/no-site/tests/ci"
+  cp "$run" "$work/no-site/tests/ci/site.sh"
+  want 1 'nothing was tested' 'site: a tree without the folder site' bash "$run" "$work/no-site"
+  want 1 'nothing was counted' 'site: the last job in a tree without it' bash "$work/no-site/tests/ci/site.sh" whole
 
   # Which part has which test files. Only their names count here.
   mkdir -p "$at/site/tests"
@@ -2701,17 +2705,17 @@ SH
 case $group in
   site)
     if [ ! -d "$here/../../site" ]; then
-      echo 'site: no site/ folder here yet, so there is nothing to plant'
-      exit 0
+      echo 'site: no site/ folder here, and nothing was planted'
+      exit 1
     fi
     # What is under test is kept back until its end. A step of it that begins or never ends is told at once, by this way.
     exec 9>&2
     export AYW_ALOUD=9
     at='' run="$here/site.sh"
     case ${2:-} in
-      '') planned=25; for fault in number types skipped none count; do "site_$fault"; done ;;
+      '') planned=27; for fault in number types skipped none count; do "site_$fault"; done ;;
       number | types | skipped | none) planned=1; "site_$2" ;;
-      count) planned=21; site_count ;;
+      count) planned=23; site_count ;;
       *) echo "the group site has no fault called $2"; exit 1 ;;
     esac
     ;;
