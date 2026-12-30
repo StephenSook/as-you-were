@@ -245,3 +245,26 @@ def test_a_slow_connection_that_answers_between_the_order_and_the_panic_was_aliv
 def test_a_connection_that_was_silent_before_the_order_shows_nothing(tmp_path, answered_until):
     code, word, said, _ = plain.judge(changed(tmp_path, silent(answered_until)), {})
     assert (code, word) == (2, "incomplete") and said.endswith(": no answer shortly before the crash"), said
+
+
+@pytest.mark.parametrize("panic,reply,wait,expected", [
+    (3, 2.5, 125, "connection silent"), (3, 5.1, 125, "still answered"),
+    (3, 2.5, 119, "119 s"), (None, 2.5, 125, "still answered"), (8, 2.5, 125, "panic_after_ns")])
+def test_try_plain_silence_after_a_slow_crash_order(tmp_path, panic, reply, wait, expected):
+    """Make a control from the recording. The last old reply comes before or after the panic."""
+    def control(meta, old, new):
+        makers_build(meta, old, new)
+        del meta["ours"], meta["second_boot_seen_ns"]
+        fresh_machine(meta, old, new)
+        del meta["second_boot"]
+        order = meta["crash_ns"]
+        if panic is not None:
+            meta["panic_after_ns"] = order + panic * 10**9
+        last = next(i for i, x in enumerate(old) if "answer" in x and x["ns"] > order)
+        old[last]["ns"] = order + int(reply * 1e9)
+        old[last + 1]["ns"] = old[last]["ns"] + 50_000_000
+        old[last + 2:] = [{"ns": new[-2]["ns"] + wait * 10**9, "end": "TimeoutError: no answer"}]
+
+    code, word, said, _ = plain.judge(changed(tmp_path, control), {})
+    assert expected in said, said
+    assert (code, word) == ((0, "lost everything") if expected == "connection silent" else (2, "incomplete")), said

@@ -288,12 +288,18 @@ def answered(folder, seen):
     # computer can have a longer silence just then, and the machine was alive all the same when it answers after the order and
     # before the panic is on the console. A later answer can come from after the crash, so it says nothing about this moment.
     when = [x["ns"] for x in old if "answer" in x and x["ns"] < crash]
-    alive_yet = any("answer" in x and crash <= x["ns"] < meta.get("panic_after_ns", crash) for x in old)
+    panic_after = meta.get("panic_after_ns", crash)
+    if planted and not ours and not crash <= panic_after <= new[0]["ns"]:
+        return incomplete("panic_after_ns must fall between the crash order and the new caller")
+    alive_yet = any("answer" in x and crash <= x["ns"] < panic_after for x in old)
     if not alive_yet and crash - when[-1] > max(5e8, *(b - a for a, b in zip(when, when[1:]))):
         missing.append("no answer shortly before the crash")
 
     end = old[-1]["end"]
-    alive = any(x["ns"] > crash + SETTLED for x in old if "answer" in x)
+    # Plain Linux waits two seconds from the panic to restart. The SSH order can take longer than that
+    # to arrive. Use the last console check without a panic, or the order for older recordings.
+    settled = (panic_after if planted and not ours else crash) + SETTLED
+    alive = any(x["ns"] > settled for x in old if "answer" in x)
     waited = (old[-1]["ns"] - max(old[-2]["ns"], new[-2]["ns"])) / 1e9
     if end == "time is over" and alive:
         connection = "kept"
@@ -320,7 +326,7 @@ def answered(folder, seen):
         broken.append("the server started once more after that")
 
     value, last = "wrong", new[-2]
-    if last["ns"] < crash + SETTLED:
+    if last["ns"] < settled:
         missing.append("the new connection was answered before the server was down")
     answer = last["answer"]
     boot = "same" if answer["boot"] == born else "different"
