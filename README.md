@@ -1,6 +1,6 @@
 # As You Were
 
-I made a rented virtax server's own Linux panic, the one under all its machines. **The virtual machine on it kept its memory, and a caller on another server got its next answer on the same TCP connection.** The server's own Ubuntu kernel, loaded a second time with `kexec`, took over and let the machine go on. There is no kernel patch: my code is in virtax's own module. It is for KVM on AMD, and installing it takes a restart.
+I made a rented virtax server's own Linux panic, the one under all its machines. **The virtual machine on it kept its memory, and a caller on another server got its next answer on the same TCP connection.** The server's own Ubuntu kernel, loaded a second time with `kexec`, took over and let the machine go on. There is no kernel patch: my code in the kernel is in virtax's own module. The rest is [mostly in virtax's worker](docs/HOOKS.md#what-i-changed-in-it) and in my programs in [`raise/`](raise/). It is for KVM on AMD, and installing it takes a restart.
 
 **Without my build,** in virtax's own words on [a worker that fails](https://docs.virtax.dev/setup/worker-failure): "Its machines can't be started on another worker, so you bring the worker back, and it starts its machines again."
 
