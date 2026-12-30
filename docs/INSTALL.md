@@ -6,9 +6,17 @@ What it does was tried on virtual servers (`tests/qemu/install.sh`). On a rented
 
 ## How to install
 
-To make a release yourself, call `bash tests/qemu/release.sh <commit> <folder>`. What it needs stands at the top of that file.
+[The release](https://github.com/StephenSook/as-you-were/releases/tag/build-969a6ec05115) has the programs of the build that I hand in: `as-you-were-969a6ec05115-x86_64.tar.xz`. To make them yourself, call `bash tests/qemu/release.sh <commit> <folder>`. What it needs stands at the top of that file.
 
-Take a release apart and call these in its folder, as root. The sizes are in GiB and fit a server with 64 GiB. What fits yours: "The two sizes" below. <!-- not a result: an example of sizes -->
+**Before you unpack that file, and before anything of it runs as root, compare it.** `tests/qemu/release.txt` has its SHA-256. Call this in the folder where the file is, with the path of your clone in place of `<clone>`:
+
+```sh
+sed -n 's/^file \([0-9a-f]\{64\}\) [0-9]* \(as-you-were-.*-x86_64\.tar\.xz\)$/\1  \2/p' <clone>/tests/qemu/release.txt | sha256sum --check
+```
+
+It prints the name of the file and `OK`. When it prints anything else, stop. This shows that the file is the one that this repository names, and no more than that: both come from the same place. The release's [`SOURCE.md`](https://github.com/StephenSook/as-you-were/releases/download/build-969a6ec05115/SOURCE.md) says what became of the source archive that `release.txt` names too.
+
+Take the release apart and call these in its folder, as root. The sizes are in GiB and fit a server with 64 GiB. What fits yours: "The two sizes" below. <!-- not a result: an example of sizes -->
 
 1. `bash raise/install/preflight.sh --region 32 --keep 8 --programs raise/bin` says for each need whether this server has it. It changes nothing.
 2. `bash raise/install/install.sh --region 32 --keep 8 --programs raise/bin` installs it. When a need is not met it says which one and writes nothing.

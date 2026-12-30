@@ -191,7 +191,7 @@ On an AMD EPYC 7763 no machine answered within a quarter of an hour in 3 of 10 r
 
 ## On a boxd machine
 
-On 27 December 2026 I ran `./try` from a fresh clone on a new boxd machine with 8 processors and 32 GiB of memory. Its kernel was 6.18.0-boxd6. No build of mine was published then, so only the half with virtax v0.1.19 alone ran. It took 4 minutes and 34 seconds, after 17 seconds for the line that installs what is missing, and ended with exit code 0. This was one run. It is counted nowhere, and its files are not in this repository. <!-- not a result: one uncounted run, with the times that ./try printed -->
+On 27 December 2026 I ran `./try` from a fresh clone on a new boxd machine with 8 processors and 32 GiB of memory. Its kernel was 6.18.0-boxd6. No build of mine was published on that day, so only the half with virtax v0.1.19 alone ran. It took 4 minutes and 34 seconds, after 17 seconds for the line that installs what is missing, and ended with exit code 0. This was one run. It is counted nowhere, and its files are not in this repository. <!-- not a result: one uncounted run, with the times that ./try printed -->
 
 On 24 December 2026, with virtax v0.1.18 alone, all steps took 393 seconds there from nothing. <!-- fact: try-from-nothing-3 --> Most of that goes into making the server, which is done once.
 
@@ -203,9 +203,9 @@ Use x86-64 Linux with KVM. On Intel, only the test with virtax alone runs.
 git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./try
 ```
 
-`./try` talks to a machine from outside its virtual server, then makes the server's Linux panic. It runs virtax v0.1.19 first. When a build of mine is published, it repeats the test with that one and prints both results.
+`./try` talks to a machine from outside its virtual server, then makes the server's Linux panic. It runs virtax v0.1.19 first. Then it loads [the build that I hand in](https://github.com/StephenSook/as-you-were/releases/tag/build-969a6ec05115), 47 MB, repeats the test with that one and prints both results. <!-- not a result: the length of a file, in tests/qemu/release.txt -->
 
-On x86-64 Linux with KVM, 9.4 GB of free memory and 11 GB of free disk. The half with my build needs an AMD processor: on Intel only the half with virtax alone runs. <!-- not a result: what ./try asks for, as docs/NUMBERS.md says --> If something is missing, `./try` shows one line that installs QEMU and adds you to the group `kvm`, and asks before it runs that line: `Shall I run it now? [Y/n]`. Until my build is published, `./try` says so and runs only the half with virtax alone. The three counts below work now. [What it does and what it needs](#try-it) | [On a boxd machine](#on-a-boxd-machine) | [Install on your server](INSTALL.md) | [Server console](pictures/README.md#console)
+On x86-64 Linux with KVM, 9.4 GB of free memory and 11 GB of free disk. The half with my build needs an AMD processor: on Intel only the half with virtax alone runs. <!-- not a result: what ./try asks for, as docs/NUMBERS.md says --> If something is missing, `./try` shows one line that installs QEMU and adds you to the group `kvm`, and asks before it runs that line: `Shall I run it now? [Y/n]`. The counts below need no server. [What it does and what it needs](#try-it) | [On a boxd machine](#on-a-boxd-machine) | [Install on your server](INSTALL.md) | [Server console](pictures/README.md#console)
 
 For virtax alone, run `./try plain` instead. It asks for 5 GB of memory and 8 GB of disk. <!-- not a result: estimates rounded up -->
 

@@ -30,7 +30,7 @@ Each machine on a rented server in this table, and in that of the earlier tests,
 
 **Held:** the machine went on with its memory and its open connections, and my counting programs say so: three for the build that I hand in, two or three for the earlier ones. **Counted series:** its plan says before the first crash how many there are and what counts. **Trial:** it has a plan too, and goes into no count.
 
-**This tree is the build that I hand in:** `virtax/` and `raise/` are the files of commit `fb0fea232ff3`, but for [5 files of tests and examples](docs/COMMITS.md#where-this-tree-is-not-the-build-that-i-hand-in). The result pages use lab ids: `969a6ec05115` = `fb0fea232ff3` and `16489dd1d84f` = `4f9ad36f5f32`, [the same trees](docs/COMMITS.md). `git rev-parse fb0fea232^{tree}` says `92ec98fa6e149957a961c156c00c8f9c03e33a6b`. The release's `compared.txt` holds the programs built from both ids against each other. <!-- link: compared.txt of the release, once it is out --> <!-- not a result: git diff --name-only of the two, held by tests/ci/test_one_crash.py -->
+**This tree is the build that I hand in:** `virtax/` and `raise/` are the files of commit `fb0fea232ff3`, but for [5 files of tests and examples](docs/COMMITS.md#where-this-tree-is-not-the-build-that-i-hand-in). The result pages use lab ids: `969a6ec05115` = `fb0fea232ff3` and `16489dd1d84f` = `4f9ad36f5f32`, [the same trees](docs/COMMITS.md). `git rev-parse fb0fea232^{tree}` says `92ec98fa6e149957a961c156c00c8f9c03e33a6b`. The release's [`compared.txt`](https://github.com/StephenSook/as-you-were/releases/download/build-969a6ec05115/compared.txt) holds the programs built from both ids against each other. <!-- not a result: git diff --name-only of the two, held by tests/ci/test_one_crash.py -->
 
 **New in this build:** it ends interrupts that waited when Linux died and that the next Linux never ended, goes on when an old timer gives no tick, and starts the ports of a network card in turn.
 
@@ -55,6 +55,8 @@ virtax can ["Move a running VM to another server; its IP addresses and open conn
 </a>
 
 The picture shows [an older build](docs/EARLIER-BUILDS.md), `59704e324c85`: its caller waited 1,931 ms. With the build that I hand in the one who asks waited 1,988 to 3,972 ms in [the trial](results/rented-11/README.md#the-rounds). <!-- not a result: read from the files of both, held by tests/pictures/moving.py and tests/rounds/test_readme.py -->
+
+[The website](https://stephensook.github.io/as-you-were/) replays one such crash at real speed, from its recording.
 
 **The first crash of that trial,** in ms from the NMI that stops the other processors ([its steps](results/rented-11/round-1/second-linux.txt)): 904 the second kernel is up and virtax's worker knows of the machine, 1,218 the drives are there, 1,759 the network card, 1,789 the machine runs in its new monitor. The caller had its next answer 2,094 ms after the last one. <!-- not a result: one crash, held to its files by tests/rounds/test_readme.py -->
 
@@ -178,7 +180,7 @@ With `59704e324c85` a synced write of 4096 bytes took 258 and 228 microseconds, 
 git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./try
 ```
 
-It needs x86-64 Linux with KVM, 9.4 GB of free memory and 11 GB of free disk. <!-- not a result: what ./try asks for, as docs/NUMBERS.md says --> Until my build is published, `./try` says so and runs only the half with virtax alone. [What it does](docs/NUMBERS.md#try-it) | [Install it on your server](docs/INSTALL.md)
+It needs x86-64 Linux with KVM, 9.4 GB of free memory and 11 GB of free disk. <!-- not a result: what ./try asks for, as docs/NUMBERS.md says --> It runs virtax alone first, then [the build that I hand in](https://github.com/StephenSook/as-you-were/releases/tag/build-969a6ec05115). That half needs an AMD processor. On Intel only the first one runs. [What it does](docs/NUMBERS.md#try-it) | [Install it on your server](docs/INSTALL.md)
 
 ### Count its crashes again
 
