@@ -1,0 +1,7 @@
+{'K1': '3106', 'K2': '3768', 'K3': '3887', 'K4': '4008', 'K5': '4133', 'K6': '4258'}
+done 1 turns 6 machines
+exit 0
+42
+{"turn": 0, "at": 1798647888.8522556, "guard": null, "place"
+inactive
+

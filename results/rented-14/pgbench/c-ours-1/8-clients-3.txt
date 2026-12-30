@@ -1,0 +1,14 @@
+$ pgbench -U postgres -n -M simple -c 8 -j 2 -T 60 -l --log-prefix=/tmp/bench-8-3. postgres
+pgbench (16.16)
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 20
+query mode: simple
+number of clients: 8
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 235243
+number of failed transactions: 0 (0.000%)
+latency average = 2.041 ms
+initial connection time = 4.569 ms
+tps = 3920.520771 (without initial connection time)
