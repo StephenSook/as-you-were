@@ -93,7 +93,8 @@ class States(Live):
         self.assertEqual(self.told(AT[1]), (SLOTS[1], ["HELD"]))
         self.assertEqual(self.told(AT[1] + now.OVER - 1), (SLOTS[1], ["HELD"]))
         self.assertEqual(self.told(AT[1] + now.OVER), (None, ["HELD", "NOT HELD"]))
-        (self.live / "safety.txt").unlink()
+        for path in (self.live / "safety.txt", self.live / "rounds/round-2.told.json"):
+            path.unlink()
         self.round(2, "LOST")
         self.assertEqual(self.told(AT[1] + 10 * MINUTE), (None, ["HELD", "LOST"]))
 
@@ -157,7 +158,7 @@ class States(Live):
         (self.live / "rounds/round-1/entry.json").write_text("{", encoding="utf-8")
         self.sign(AT[1])
         self.assertEqual(self.build(AT[1])["stopped"], f"{now.FAILED}: {now.SAFETY['broke']}")
-        for path in (self.live / "rounds/round-1/entry.json", self.live / "safety.txt"):
+        for path in (self.live / "rounds/round-1/entry.json", self.live / "rounds/round-1.told.json", self.live / "safety.txt"):
             path.unlink()
         self.assertIsNone(self.build(AT[0] + now.OVER - 1)["stopped"])
         self.assertEqual(self.build(AT[0] + now.OVER)["stopped"], f"{now.FAILED}: {now.SAFETY['broke']}")
@@ -167,6 +168,29 @@ class States(Live):
         path = self.live / "rounds/round-1/entry.json"
         path.write_text(path.read_text().replace("T12:00", "T14:00"), encoding="utf-8")
         self.assertEqual(self.build(AT[3])["rounds"], [news.bare("NOT HELD", 1, SLOTS[0])])
+
+
+    def test_a_round_that_nobody_finished_is_lost_when_its_files_show_it(self):
+        for n, more in enumerate((dict(its_load=made.load(rows=2929)), {}), 1):
+            made.crashed(self.live / f"rounds/round-{n}", **more)
+            (self.live / f"rounds/round-{n}/word.txt").unlink()
+            (self.live / f"rounds/round-{n}.begun").touch()
+        its = self.build(AT[1] + now.OVER)
+        self.assertEqual([one["result"] for one in its["rounds"]], ["LOST", "NOT HELD"])
+        self.assertEqual(its["stopped"], f"{now.FAILED}: {now.SAFETY['broke']}")
+
+    def test_a_round_that_ended_before_any_order_is_not_lost(self):
+        folder = made.crashed(self.live / "rounds/round-1", asks="1 2 1 ConnectionResetError: [Errno 104] Connection reset by peer\n", panics=0, console=[])
+        (folder / "word.txt").unlink()
+        (self.live / "rounds/round-1.begun").touch()
+        self.assertEqual(self.build(AT[0] + now.OVER)["rounds"][0]["result"], "NOT HELD")
+
+    def test_what_was_told_of_such_a_round_stays_when_something_comes_later(self):
+        made.crashed(self.live / "rounds/round-1", word="")
+        (self.live / "rounds/round-1.begun").touch()
+        first = self.build(AT[0] + now.OVER)
+        (self.live / "rounds/round-1/entry.json").write_text(json.dumps(news.bare("LOST", 1, SLOTS[0])), encoding="utf-8")
+        now.check(self.build(AT[0] + now.OVER + 300), first)
 
 
 class Stops(Live):
@@ -198,6 +222,17 @@ class Stops(Live):
             (self.live / "safety.txt").unlink()
         (self.live / "safety.txt").write_text("something else at 192.0.2.7\n", encoding="utf-8")
         self.assertEqual(self.why("HELD"), "a safety check failed")
+
+    def test_a_file_that_cannot_be_read_stops_too(self):
+        (self.live / "safety.txt").mkdir()
+        self.assertEqual(self.why("HELD"), now.FAILED)
+
+    def test_a_link_that_leads_nowhere_stops_too(self):
+        try:
+            (self.live / "safety.txt").symlink_to(self.live / "nowhere")
+        except OSError:
+            self.skipTest("this computer makes no links")
+        self.assertEqual(self.why("HELD"), now.FAILED)
 
     def test_the_first_safety_check_that_failed_is_the_reason(self):
         now.unsafe(self.live, "port")
@@ -301,6 +336,19 @@ class Program(Live):
             self.assertEqual(self.run_it("build")[0], 0)
         its = json.loads((self.live / "now.json").read_text(encoding="utf-8"))
         self.assertEqual(its["rounds"][0]["result"], "HELD")
+
+    def test_two_at_once_do_not_write_into_one_file(self):
+        real, seen = os.replace, []
+
+        def other(new, to):  # Another one is at the same place right now, and it ends first.
+            seen.append(Path(new).name)
+            if len(seen) == 1:
+                self.assertEqual(self.run_it("build")[0], 0)
+            real(new, to)
+        with unittest.mock.patch("now.time.time", lambda: AT[1]), unittest.mock.patch("now.os.replace", other):
+            self.assertEqual(self.run_it("build")[0], 0)
+        self.assertEqual(len(set(seen)), 2)
+        self.assertEqual([path.name for path in self.live.glob("now.json*")], ["now.json"])
 
     def test_check_says_no_with_2_and_never_the_word_itself(self):
         self.words("HELD")

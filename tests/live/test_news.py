@@ -5,6 +5,7 @@ import copy
 import gzip
 import io
 import json
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -34,11 +35,12 @@ class Entry(Room):
         one = self.entry(word="LOST: the loop 1", asks=made.rows(0, RESET), listens=made.rows(0, NO_LINE), its_load=dict(confirmed=356, end="TimeoutError('timed out')", gap=dict(start=1.0, end=1.1, before=1), processes=1))
         self.assertEqual((one["result"], one["connections_open"], one["longest_silence_ms"], one["confirmed_missing"]), ("LOST", 0, 126_000, None))
 
-    def test_a_connection_that_says_nothing_after_the_panic_is_not_open(self):
-        self.assertEqual(self.entry(word="LOST: x", asks=made.rows(0, before=40, after=0))["connections_open"], 2)
-
-    def test_a_listener_without_the_last_word_is_not_open(self):
-        self.assertEqual(self.entry(word="LOST: x", listens=made.rows(2028))["connections_open"], 2)
+    def test_of_a_recording_that_breaks_off_nobody_knows_whether_the_connection_was_open(self):
+        # When the machine gives no answer until the end, the caller writes that down (NO_LINE). Without such a row it was the caller that ended.
+        for number, more in enumerate((dict(asks=made.rows(0, before=40, after=0)), dict(listens=made.rows(2028)))):
+            one = news.entry(made.crashed(self.room / str(number), word="NOT HELD: x", **more), 1, SLOT)
+            self.assertEqual((one["connections_open"], one["longest_silence_ms"]), (None, None))
+            self.assertIsNone(news.loss(self.room / str(number)))
 
     def test_numbers_that_are_not_on_the_disk_and_wrong_ones_are_missing(self):
         self.assertEqual(self.entry(word="LOST: x", its_load=made.load(rows=2927, wrong=2))["confirmed_missing"], 5)
@@ -76,9 +78,15 @@ class Entry(Room):
                 folder = made.crashed(self.room / str(number) / "round", console=[*made.CONSOLE, line + more])
                 self.assertEqual(news.entry(folder, 1, SLOT)["console"], made.SHOWN)
 
-    def test_a_private_word_on_the_console_is_told_and_one_in_a_line_that_is_never_shown_is_not(self):
-        for number, (line, its) in enumerate((("[ 1.0] Kernel panic - not syncing: at Secret-Host", True), ("secret-host login: ", False), ("[ 1.0] Kernel panic - not syncing: x", False))):
-            self.assertEqual(news.leaked(made.crashed(self.room / str(number), console=[*made.CONSOLE, line])), its, line)
+    def test_a_private_word_anywhere_on_the_console_is_told_but_not_the_servers_own_name_in_its_prompt(self):
+        usual = "[    0.000000] Command line: BOOT_IMAGE=/boot/vmlinuz root=/dev/md0"
+        for number, (lines, its) in enumerate(((["[ 1.0] Kernel panic - not syncing: at Secret-Host"], True), (["raise-next:   3672 ms a card of secret-host"], True), (["[ 1.0] x: sec\x1b[1mret-host"], True),
+                                               (["secret-host login: "], False), (["Ubuntu 24.04.5 LTS secret-host ttyS1"], False), (["[ 1.0] Kernel panic - not syncing: x"], False),
+                                               ([usual, "[ 4.6] systemd[1]: Hostname set to <secret-host>."], True), ([usual, "secret-host login: "], False), (["secret-host login: root at secret-host"], True),
+                                               (["Ubuntu 198.18.7.9 LTS secret-host ttyS1"], True), (["Ubuntu secret-host LTS x ttyS1"], True), (["198.18.7.9 login: "], True))):
+            self.assertEqual(news.leaked(made.crashed(self.room / str(number), console=[*made.CONSOLE, *lines])), its, lines)
+        del os.environ["OWN_NAME"]
+        self.assertTrue(news.leaked(made.crashed(self.room / "x", console=["secret-host login: "])))
 
     def test_held_beside_files_that_say_something_else_is_refused(self):
         for number, more in enumerate((dict(asks=made.rows(0, RESET)), dict(its_load=made.load(rows=2929)), dict(its_load=made.load(direct=0)), dict(console=made.HIDDEN), dict(panics=2), dict(panics=0))):
@@ -89,6 +97,74 @@ class Entry(Room):
         for number, word in enumerate(("", "HELD, THIS WAY", "held", "WON")):
             with self.subTest(word), self.assertRaises(news.Refused):
                 news.entry(made.crashed(self.room / str(number), word=word), 1, SLOT)
+
+    def test_a_loss_that_the_files_show_is_lost_whatever_the_counters_say(self):
+        other = made.rows(2024).replace(made.RUN, "0" * 16)
+        rows = made.rows(2024).splitlines(keepends=True)
+        for number, (more, files) in enumerate((
+                (dict(asks=made.rows(0, RESET)), {}), (dict(listens=made.rows(0, NO_LINE)), {}), (dict(its_load=made.load(rows=2929)), {}), (dict(its_load=made.load(wrong=1)), {}),
+                (dict(its_load=dict(confirmed=356, end="TimeoutError('timed out')", processes=1)), {}), (dict(its_load=made.load(processes=2)), {}),
+                (dict(asks=other), {}), (dict(asks="".join(rows[:50]) + "".join(other.splitlines(keepends=True)[50:])), {}), (dict(asks="".join(rows[:50] + rows[51:])), {}),
+                (dict(asks=made.rows(2024).replace(" 3 0\n", " 3 1\n", 1)), {}),
+                ({}, {"load/word.txt": "LOST 1 number\n"}), ({}, {"second-count.txt": "LOST: the machine\nLOST\n"}), ({}, {"third-count.txt": "a line\nLOST panic 1, asks TCP reset\n"}))):
+            folder = made.crashed(self.room / str(number), **more)
+            for name, text in files.items():
+                (folder / name).write_text(text, encoding="utf-8")
+            with self.subTest(number):
+                for word in ("HELD", "NOT HELD: slot.py broke off"):
+                    told = news.outcome(folder, word)
+                    self.assertTrue(told.startswith("LOST: ") and told.endswith(word), told)
+                self.assertTrue(news.outcome(folder, "NOT BEGUN: x").startswith("LOST: "))
+
+    def test_without_a_crash_nothing_is_lost_by_one(self):
+        for number, (more, crash) in enumerate((({}, False), ({"ordered.txt": "12:00\n"}, False), ({"ordered.txt": "12:00\n", "sent.txt": "12:00\n"}, False), ({"panicked.txt": "12:00\n"}, True), ({"panics.txt": "1 2 A\n"}, True), ({"console-A.txt": "[ 1.0] Kernel panic - not syncing: x\n"}, True),
+                                                ({"console-A.txt": "[ 1.0] ---[ end Kernel panic - not syncing: x ]---\n"}, False), ({"../7.panics": "1 2 A\n"}, True))):
+            folder = made.crashed(self.room / ("7" if "../7.panics" in more else str(number)), asks=made.rows(0, RESET), panics=0, console=[])
+            for name, text in more.items():
+                (folder / name).write_text(text, encoding="utf-8")
+            self.assertEqual(news.outcome(folder, "NOT HELD: x").startswith("LOST: "), crash, more)
+
+    def test_a_round_whose_order_was_sent_is_never_called_not_begun(self):
+        for number, (files, want) in enumerate((((), "NOT BEGUN"), (("ordered.txt",), "NOT BEGUN"), (("ordered.txt", "sent.txt"), "NOT HELD"), (("ordered.txt", "sent.txt", "panicked.txt"), "LOST"))):
+            folder = made.crashed(self.room / str(number), its_load=made.load(rows=2929), panics=0, console=[])
+            for name in files:
+                (folder / name).write_text("12:00\n", encoding="utf-8")
+            self.assertEqual(news.outcome(folder, "NOT BEGUN: x").split(":")[0], want, files)
+            self.assertEqual((news.crashed(folder), news.panicked(folder)), ("sent.txt" in files, "panicked.txt" in files))
+
+    def test_only_an_error_of_the_connection_is_the_end_of_one(self):
+        errors = ("ConnectionResetError: [Errno 104] Connection reset by peer", "ConnectionError: closed by the other side", "ConnectionError: no line came until the end", "BrokenPipeError: [Errno 32] Broken pipe",
+                  "TimeoutError: timed out", "OSError: [Errno 113] No route to host")
+        others = ("x", "stopped", "UnicodeDecodeError: 'utf-8' codec can't decode byte", "ValueError: x", "NotConnectionError: x", "ConnectionResetError", "12 13 no line")
+        for number, text in enumerate((*errors, *others)):
+            folder = made.crashed(self.room / str(number), asks=made.rows(0, (text, 10)))
+            self.assertEqual(news.loss(folder) is not None, text in errors, text)
+        for number, end in enumerate(("TimeoutError('timed out')", "EOFError('closed by the other side')", "ConnectionResetError(104, 'x')", "ValueError('another answer')", "x")):
+            folder = made.crashed(self.room / f"load-{number}", its_load=dict(confirmed=356, end=end, processes=1))
+            self.assertEqual(news.loss(folder) is not None, number < 3, end)
+
+    def test_a_recording_with_a_row_that_was_cut_or_is_none_breaks_nothing(self):
+        good = made.rows(2024)
+        for number, (text, loss) in enumerate(((good[:-30], None), (good + "123 456", None), (good + "123 456\n", None), ("x\n" + good, None), (good + "\n", None), (made.rows(0, RESET) + "12", RESET))):
+            folder = made.crashed(self.room / str(number), asks=text)
+            self.assertEqual(bool(news.loss(folder)), bool(loss), repr(text[-40:]))
+            if not loss:
+                self.assertIsNone(news.measured(folder)["connections_open"])
+
+    def test_without_a_loss_in_the_files_the_word_stays(self):
+        folder = made.crashed(self.room / "round", its_load=made.load(direct=0))
+        self.assertIsNone(news.loss(made.crashed(self.room / "whole")))
+        self.assertEqual(news.outcome(folder, "NOT HELD: x"), "NOT HELD: x")
+        (self.room / "empty").mkdir()
+        self.assertEqual(news.outcome(self.room / "empty", "NOT HELD: x"), "NOT HELD: x")
+
+    def test_an_entry_with_a_loss_in_its_numbers_has_to_say_lost(self):
+        good = news.entry(made.crashed(self.room / "round"), 1, SLOT)
+        for more in (dict(connections_open=2), dict(confirmed_missing=1)):
+            news.check(good | more | dict(result="LOST"))
+            with self.assertRaises(news.Refused):
+                news.check(good | more | dict(result="NOT HELD"))
+        news.check(good | dict(result="NOT HELD", connections_open=None, confirmed_missing=None))
 
     def test_the_program_prints_the_entry(self):
         made.crashed(self.room / "round")
@@ -149,6 +225,13 @@ class Check(Room):
         for more in (dict(console=[*made.SHOWN, "[ 1.0] Kernel panic - not syncing: north Pier  nine"]), dict(files="results/live-1/secret-host"), {"blue harbor": 1}):
             with self.assertRaises(news.Private):
                 news.check(self.good | more)
+
+    def test_what_looks_like_an_address_a_name_or_a_key_is_found_in_a_line_that_the_first_wall_would_let_through(self):
+        for text in ("192.0.2.7", "addr:192.0.2.7", "192-0-2-7", "ip-192-0-2-7", "2001:db8::7", "addr:2001:db8::7", "host=2001:db8:0:0:0:0:0:7", "::1", "02:ff:00:00:01:02", "02ff.0000.0102", "db.example.org",
+                     "db_1.example.org", "host:db-1.example.org", "_x.example.org", "c0000207", "3221225991", "ssh-ed25519 AAAA"):
+            self.assertIsNotNone(news.forbidden(f"[ 1.0] Kernel panic - not syncing: no root at {text}"), text)
+        for line in made.SHOWN:
+            self.assertIsNone(news.forbidden(line), line)
 
     def test_the_reason_never_has_the_word_itself(self):
         try:

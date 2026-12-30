@@ -18,6 +18,7 @@ export const page = {
   console: "The server's console",
   schedule: 'Crash schedule',
   planLink: 'My plan, with the meaning of each word',
+  changesLink: 'What I added to it',
   after: 'Crashes from 3 January, 00:00 UTC, come after the hand-in: their results are only on this page and in its data file.',
   time: 'Time (UTC)',
   result: 'Result',
@@ -50,7 +51,7 @@ export const ended = 'Ended'
 export const whyPaused = 'My own computer does not answer. It signs the logins on the console, and without the console I order no crash.'
 export const stopped = (why: string) => `I stopped the crashes: ${why}.`
 export const unreadable = 'The data is not readable'
-export const unreached = 'The data could not be loaded. This page tries again every minute.'
+export const unreached = (again: boolean) => `The data could not be loaded.${again ? ' This page tries again every minute.' : ''}`
 
 export const which = (slot: number, result: string) => `${utc(slot)}: ${result}`
 export const tally = (crashes: number, held: number, notHeld: number, lost: number) => `Crashes so far: ${crashes}. HELD: ${held}. NOT HELD: ${notHeld}. LOST: ${lost}.`

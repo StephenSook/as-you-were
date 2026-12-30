@@ -167,9 +167,9 @@ The browser compares the hashes only over HTTPS or on the computer itself. Elsew
 
 ## The live page
 
-`live/` shows [33 planned crashes](../results/live-1/before.md) of a rented server. No other page links to it yet.
+`live/` shows [33 planned crashes](../results/live-1/before.md) of a rented server. What was added to that plan after it was public is in [`changes.txt`](../results/live-1/changes.txt). No other page of the site links to `live/` yet.
 Its rows come from `live-plan.json`, which `tests/live/plan.py` makes and the build writes into the page. So a crash has its row before its time, and without scripts too.
-What came of them is in one file, `now.json`, which [`tests/live/now.py`](../tests/live/README.md) makes. It is the only thing that a page of this site asks from another address. The page asks for it again every minute, until the plan is over.
+What came of them is in one file, `now.json`, which [`tests/live/now.py`](../tests/live/README.md) makes. It is the only thing that a page of this site asks from another address. The page asks for it again every minute until the plan is over, and then for an hour at most, until the last news are there.
 
 | File | What it does |
 |---|---|
@@ -179,7 +179,7 @@ What came of them is in one file, `now.json`, which [`tests/live/now.py`](../tes
 | `src/live/main.ts` | asks, and writes what it got into the page, as text and never as HTML |
 
 When a file cannot be read or does not come, the page says so and keeps the last good one, with its time.
-A round whose time has come and that has no word yet stands in `playing` of `now.json`. The page says "being played" as long as that news is less than 20 minutes old. Once all has ended nothing is played: the round that is still counted then stands in `judging`, and `playing` is null.
+A round whose time has come and that has no word yet stands in `playing` of `now.json`. The page says "being played" as long as that news is less than 20 minutes old, and for 30 minutes after its time at most. Once all has ended nothing is played: the round that is still counted then stands in `judging`, and `playing` is null.
 
 ## Drawings
 

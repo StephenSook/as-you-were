@@ -9,6 +9,7 @@ import { loading, unreached, unreadable } from './words.ts'
 const get = (id: string): HTMLElement => document.getElementById(id)!
 const rows = [...document.querySelectorAll('tbody td')]
 let news: News | undefined
+let left = 60 // So often it asks after the end of the plan, once a minute, as long as the last news are not there.
 
 // Only ever text: nothing that comes with the data can become a part of the page. What has not changed is not written again, so that it is
 // read out only once.
@@ -39,7 +40,7 @@ function show(): void {
 }
 
 async function refresh(): Promise<void> {
-  let fault = unreached
+  let fault: string | undefined
   try {
     const answer = await fetch(newsURL, { cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15_000) })
     if (!answer.ok) throw new Error(String(answer.status))
@@ -52,10 +53,11 @@ async function refresh(): Promise<void> {
   } catch {
     // What was read before stays, and the line at the top says how old it is.
   }
-  put('fault', fault)
+  // Until the end of the plan it always asks again, also after a stop: the word of the last round can still be missing then.
+  const again = Date.now() < end || (!(news?.state === 'ended' && news.judging === null) && left-- > 0)
+  put('fault', fault ?? unreached(again))
   show()
-  // Also after a stop: the word of the last round can still be missing then.
-  if (Date.now() < end) setTimeout(refresh, 60_000)
+  if (again) setTimeout(refresh, 60_000)
 }
 
 put('status', loading)

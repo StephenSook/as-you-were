@@ -4,11 +4,13 @@
 
   news.py <folder of the round> <its number>     prints the entry
 
-The word comes from word.txt. The numbers come from the raw files and not from the loop that played the round:
+The word comes from word.txt, and no person looks at it before it is public. So `outcome` holds it against the files first: a loss that they show
+is LOST, whatever the counters said and whatever broke after it. The numbers come from the raw files and not from the loop that played the round:
 
   longest_silence_ms   the longest time without an answer on any of the three connections. Of one that never spoke again it is the time until
                        its end was noticed. null when that is not known
-  connections_open     how many of the three were open to the end and had an answer after the panic
+  connections_open     how many of the three were open to the end and had an answer after the panic. null when the recording of one breaks off:
+                       then its caller was ended, and of the connection nothing is known
   confirmed_missing    how many numbers the loaded machine had confirmed that were not on its disk at the end, or were wrong there. null when
                        they could not be read again from the disk itself
   console              the lines of the server's console that console.py lets through
@@ -35,8 +37,9 @@ CONNECTIONS = 3
 KEYS = ("slot_utc", "result", "longest_silence_ms", "connections_open", "connections_total", "confirmed_missing", "console", "files")
 HOUR = 3_600_000  # ms. No round takes so long.
 LINES, SIGNS = 40, 200  # So many lines of a console, and so long ones.
+PANIC = re.compile(r"(?<!end )Kernel panic - not syncing")
 MACHINE = re.compile(r"\bmch_[0-9a-f]{20}\b")  # virtax's name of a machine. A round makes its machines anew, so it leads nowhere.
-COMPUTER = re.compile(r"(?i)(?<![\w.-])[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?![\w-])")
+COMPUTER = re.compile(r"(?i)[a-z0-9_-]+\.[a-z]{2,}(?![\w-])")  # The last two parts of its name are enough.
 # Eight signs of base 16 can be an address too, and so can a number of ten digits.
 KEY = re.compile(r"(?i)(?<![0-9a-z])(?:0x)?[0-9a-f]{8,}(?![0-9a-z])|[0-9a-z+/_=-]{20,}|-----|\b(?:ssh|ecdsa|sk)-[a-z0-9]|\b(?:gh[opsu]|github_pat)_|\bakia|\beyj")
 
@@ -91,6 +94,8 @@ def check(one):
             raise Refused(f"the field {name} has something that may not go out")
     if one["result"] == "HELD" and not (silence is not None and its_open == CONNECTIONS and missing == 0 and sum("Kernel panic" in line for line in lines) == 1):
         raise Refused("the word is HELD, and the files do not say so")
+    if one["result"] != "LOST" and (missing or its_open is not None and its_open < CONNECTIONS):
+        raise Refused("the numbers show a loss, and the word is another one")
     if one["result"] == "NOT BEGUN" and (silence, its_open, missing, lines) != (None, None, None, []):
         raise Refused("a round that did not begin has no numbers")
 
@@ -101,18 +106,40 @@ def bare(result, its_number, slot):
                 files=f"results/live-1/round-{its_number}")
 
 
+def recording(folder, name):
+    """The rows of a recording: when it was asked, when a line came, the number and the line. And whether its last row is whole: when the caller is ended
+    while it writes, a part of one stands there. Another row that is none makes all of it worth nothing."""
+    text = count.read(folder, f"{name}.txt").decode()
+    every = [row.split(" ", 3) for row in text.split("\n")]
+    rows, rest = every[:-1], every[-1]
+    if not rows or not all(len(row) == 4 and all(number.isdigit() for number in row[:3]) for row in rows):
+        raise ValueError(f"{name}.txt has a row that is none")
+    return rows, rest == [""]
+
+
+# How a caller writes down that its connection ended: loop.py as <kind>: <what>, loads.py as <kind>(<what>).
+ENDED = re.compile(r"(?:Connection(?:Reset|Aborted|Refused)?Error|BrokenPipeError|TimeoutError|EOFError|OSError)(?:: .+|\(.*\))")
+
+
 def connection(folder, name, panic):
-    """Whether this one was open to the end, and its longest silence in ms."""
-    rows = [row.split(" ", 3) for row in count.read(folder, f"{name}.txt").decode().splitlines()]
+    """Whether this one was open to the end, and its longest silence in ms. When it ended, or no answer came until the end of the round, its caller
+    wrote that down as the last row. With any other end than that and the one that it should have nothing is known of it: then it is None."""
+    rows, to_the_end = recording(folder, name)
     came, answers = [int(row[1]) for row in rows], [int(row[1]) for row in rows if count.LINE.fullmatch(row[3])]
-    in_order = count.LINE.fullmatch(rows[-1][3]) if name == "asks" else rows[-1][3] == "stopped"
-    return bool(in_order and answers and answers[-1] > panic), max((b - a for a, b in zip(came, came[1:])), default=0) / 1e6
+    last = rows[-1][3]
+    silence = max((b - a for a, b in zip(came, came[1:])), default=0) / 1e6
+    if ENDED.fullmatch(last):
+        return False, silence
+    in_order = last == "stopped" if name == "listens" else count.LINE.fullmatch(last)
+    return (True, silence) if to_the_end and in_order and answers and answers[-1] > panic else (None, None)
 
 
 def load(folder):
     """The same of the connection to the loaded machine, whose silence is known only when it did not end, and how many confirmed numbers are missing."""
     said = json.loads((folder / "load/ask.json").read_text(encoding="utf-8"))
     its_open = said["end"] == "whole" and said["processes"] == 1
+    if not its_open and said["end"] != "whole" and not ENDED.fullmatch(said["end"]):
+        its_open = None
     missing = max(said["confirmed"] - said["rows"], 0) + said["wrong"] if said["end"] == "whole" and said["direct"] == 1 else None
     return its_open, (said["gap"]["end"] - said["gap"]["start"]) * 1000 if its_open else None, missing
 
@@ -131,24 +158,87 @@ def panics(folder):
 
 
 def console_of(folder):
-    """The lines of the console that console.py lets through."""
-    return console.shown(of(lambda: (folder / "console-A.txt").read_text(encoding="utf-8", errors="replace")) or "")
+    return of(lambda: (folder / "console-A.txt").read_text(encoding="utf-8", errors="replace")) or ""
 
 
 def leaked(folder):
-    """Whether one of them has a private word in it. The entry leaves that line out. But a console that says such a word where none is looked for is a
-    doubt, so slot.py ends all later crashes."""
-    return private.found(private.text_of(console_of(Path(folder))))
+    """Whether the console says a private word. The server's own name in its prompt for a login is none. No line with one is shown, but it is a doubt, so
+    slot.py ends all later crashes."""
+    return private.found(console.unasked(console_of(Path(folder)), private.own))
+
+
+def connections(folder):
+    """What is known of each of the three, or None: the one that asks, the one that listens, and that of the loaded machine."""
+    seen = of(panics, folder) or [0]
+    return [of(connection, folder, "asks", seen[-1]), of(connection, folder, "listens", seen[-1]), of(load, folder)]
 
 
 def measured(folder):
-    seen = of(panics, folder) or [0]
-    three = [of(connection, folder, "asks", seen[-1]), of(connection, folder, "listens", seen[-1]), of(load, folder)]
+    three = connections(folder)
     every = [one[1] for one in three if one and one[1] is not None]
-    # When one ended whose silence is not known, the longest of the others would say too little. So nothing is said, unless one of those ended too.
-    unknown = len(every) < CONNECTIONS and all(one and one[0] for one in three[:2])
-    return dict(longest_silence_ms=None if unknown or not every else round(max(every)), connections_open=sum(one[0] for one in three) if all(three) else None,
-                confirmed_missing=three[2] and three[2][2], console=[line for line in console_of(folder) if may(line)][:LINES])
+    # When the silence of one is not known, the longest of the others would say too little. So nothing is said, unless one of the first two ended.
+    unknown = len(every) < CONNECTIONS and not any(one and one[0] is False for one in three[:2])
+    return dict(longest_silence_ms=None if unknown or not every else round(max(every)), connections_open=sum(one[0] for one in three) if all(one and one[0] is not None for one in three) else None,
+                confirmed_missing=three[2] and three[2][2], console=[line for line in console.shown(console_of(folder)) if may(line)][:LINES])
+
+
+def starts(folder):
+    """The starts of the machine and of its program that answered on the first two connections, and whether a line is missing there, came twice or tells
+    of a wrong page."""
+    who, wrong = set(), False
+    for name in ("asks", "listens"):
+        for at, line in enumerate(filter(None, (count.LINE.fullmatch(row[3]) for row in (of(recording, folder, name) or [[]])[0])), 1):
+            who.add(line.group(3, 4))
+            wrong |= int(line[1]) != at or int(line[7]) != 0
+    return who, wrong
+
+
+def loss(folder):
+    """What in these files shows that a machine did not go on, or None. These are the things in the row LOST of the plan, and the words of the counters
+    as far as they came. A recording that only breaks off shows nothing."""
+    folder = Path(folder)
+    for what, one in zip(("that asks", "that listens", "to the loaded machine"), connections(folder)):
+        if one and one[0] is False:
+            return f"the connection {what} ended, or another program answered on it"
+    if missing := (of(load, folder) or (0, 0, 0))[2]:
+        return f"{missing} confirmed numbers are missing or wrong"
+    who, wrong = starts(folder)
+    if len(who) > 1:
+        return "another start of the machine or of its program answered"
+    if wrong:
+        return "a line of the machine is missing, came twice or tells of a wrong page"
+    for name, last in (("load/word.txt", False), ("second-count.txt", False), ("third-count.txt", True)):
+        rows = (of(lambda: (folder / name).read_text(encoding="utf-8", errors="replace")) or "").splitlines()
+        if any(row.startswith("LOST") for row in (rows[-1:] if last else rows)):
+            return f"{name} says LOST"
+    return None
+
+
+def panicked(folder):
+    """Whether a panic of the server was seen in this round. one.py writes panicked.txt when it has seen it, panics.py writes each one down, at first beside
+    the folder, and the console says it."""
+    folder = Path(folder)
+    seen = [of(lambda: path.read_text(encoding="utf-8")) for path in (folder / "panics.txt", folder.with_name(folder.name + ".panics"))]
+    return (folder / "panicked.txt").exists() or any(text and text.strip() for text in seen) or bool(PANIC.search(console_of(folder)))
+
+
+def crashed(folder):
+    """Whether the server may have crashed in this round: a panic was seen, or the order was sent. one.py writes sent.txt when nothing speaks against the
+    order any more, right before it. ordered.txt is written before that last look, so it says only what was wanted."""
+    return (Path(folder) / "sent.txt").exists() or panicked(folder)
+
+
+def outcome(folder, its_word):
+    """The word of a round, held against its files. Without a panic nothing was lost by one, also when a connection ended. And a round whose order was sent
+    did begin, whatever was said of it."""
+    if its_word.startswith("LOST"):
+        return its_word
+    if its_word.startswith("NOT BEGUN"):
+        if not crashed(folder):
+            return its_word
+        its_word = f"NOT HELD: the order was sent, or the server crashed by itself. Without that: {its_word}"
+    why = loss(folder) if panicked(folder) else None
+    return f"LOST: {why}. Without that: {its_word}" if why else its_word
 
 
 def word(folder):

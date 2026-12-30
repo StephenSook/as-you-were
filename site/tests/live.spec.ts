@@ -104,6 +104,37 @@ test('news grow old on an open page, and the end of the plan comes without news 
   await expect(words(page).last()).toHaveText('no news')
 })
 
+test('after the end of the plan it asks on until the last news are there, and then no more', async ({ page }) => {
+  const [end, done] = [Date.parse('2027-01-04T06:00:00Z'), its({ state: 'ended', playing: null, at_utc: '2027-01-04T05:55:00Z' })]
+  let news = its()
+  const asked = await open(page, () => news, end - 30_000)
+  const times = () => asked.filter((url) => url === newsURL).length
+  await expect(words(page).nth(1)).toHaveText('LOST')
+  for (const n of [2, 3, 4]) {
+    await page.clock.runFor(60_000)
+    await expect.poll(times).toBe(n)
+  }
+  await expect(page.getByRole('status')).toHaveText('Ended')
+  news = its({ ...done, rounds: [...example.rounds, { ...example.rounds[0], slot_utc: '2027-01-04T04:00:00Z', files: 'results/live-1/round-33' }] })
+  await page.clock.runFor(60_000)
+  await expect(words(page).last()).toHaveText('HELD')
+  await page.clock.runFor(180_000)
+  expect(times()).toBe(5)
+})
+
+test('when they never come it gives up after an hour, and does not say then that it tries again', async ({ page }) => {
+  const asked = await open(page, () => null, Date.parse('2027-01-04T06:00:00Z'))
+  const times = () => asked.filter((url) => url === newsURL).length
+  await expect(page.locator('#fault')).toHaveText('The data could not be loaded. This page tries again every minute.')
+  for (let n = 2; n <= 61; n++) {
+    await page.clock.runFor(60_000)
+    await expect.poll(times).toBe(n)
+  }
+  await expect(page.locator('#fault')).toHaveText('The data could not be loaded.')
+  await page.clock.runFor(180_000)
+  expect(times()).toBe(61)
+})
+
 for (const [name, body] of [['is broken off', JSON.stringify(example).slice(0, 900)], ['has a field that is none', JSON.stringify(its({ note: 1 }))], ['hides a loss', JSON.stringify(its({ lost: 0 }))]] as const)
   test(`of a file that ${name} it shows nothing but that it is not readable`, async ({ page }) => {
     let now: string | Its = body
@@ -148,7 +179,9 @@ test('the folder of a round is a name and no link, because its files are not the
   const others = ways.filter((to) => !to.startsWith(baseURL!))
   expect(others[0]).toBe('https://github.com/StephenSook/as-you-were')
   expect(others[1]).toMatch(/^https:\/\/github\.com\/StephenSook\/as-you-were\/blob\/[0-9a-f]{40}\/results\/live-1\/before\.md#the-words$/)
-  expect(others).toHaveLength(2)
+  expect(others[2]).toMatch(/^https:\/\/github\.com\/StephenSook\/as-you-were\/blob\/[0-9a-f]{40}\/results\/live-1\/changes\.txt$/)
+  expect(others).toHaveLength(3)
+  await expect(page.getByRole('link', { name: 'What I added to it' })).toHaveAttribute('href', others[2]!)
   const sign = await page.locator('head > link[rel="icon"]').evaluate((link: HTMLLinkElement) => link.href)
   expect([sign, (await page.request.get(sign)).status()]).toEqual([`${baseURL}favicon.svg`, 200])
 })
