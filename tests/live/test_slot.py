@@ -485,7 +485,14 @@ class Before(Played):
         with self.stops_while_it_waits(lambda: now.unsafe(self.live, "private")):
             self.not_begun(now.SAFETY["private"])
 
+    def test_a_server_that_crashed_by_itself_before_the_order_is_not_called_not_begun(self):
+        real = slot.settings  # The look at the console says a panic here, before the program of the round has started.
+        with mock.patch.object(slot, "settings", lambda *words: (real(*words), now.unsafe(self.live, "private"))):
+            self.assertEqual(self.play(), 1)
+        self.assertEqual(self.entry()["result"], "NOT HELD")
+
     def test_a_stop_that_comes_right_before_the_round_begins(self):
+        made.says(self.programs, panics="")
         real = slot.settings
         with mock.patch.object(slot, "settings", lambda *words: (real(*words), now.unsafe(self.live, "private"))):
             self.not_begun(now.SAFETY["private"])
@@ -496,6 +503,7 @@ class Before(Played):
         self.assertTrue((self.live / "safety.txt").exists())
 
     def test_the_last_moment_for_the_order_goes_by(self):
+        made.says(self.programs, panics="")
         real = slot.settings
         with mock.patch.object(slot, "settings", lambda *words: (real(*words), setattr(self, "at", AT[0] + slot.LATE + 1), self.sign())):
             self.not_begun("too late")
@@ -509,7 +517,7 @@ class Before(Played):
             self.not_begun("from where")
 
     def test_the_look_at_the_console_ends_at_once(self):
-        made.says(self.programs, looks_for=0)
+        made.says(self.programs, looks_for=0, panics="")
         real = slot.time.sleep
         with mock.patch.object(slot.time, "sleep", lambda seconds: real(max(seconds, 1))):
             self.not_begun("look at the console")
