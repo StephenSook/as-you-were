@@ -31,7 +31,8 @@ look at the console has ended by then. A system without locks or pidfds cannot s
 As soon as the round's program has ended, and before anything else, `another` asks whether there may ever be another crash. Every doubt says no:
 errors of the hardware, a port that was open to others or of which that is not known, a program that a signal ended or that took too long, and
 one that ended without its own last line or was told to end, a look at the console that ended before the round, a counter that broke off or took too
-long, and a server that was not protected or had another build when the round asked again. So does all that breaks here after the round began, and a private word on the console. Then no slot is played any more, and now.json says
+long, a server that was not protected or had another build when the round asked again, and an order that was sent without a panic that anybody saw. So
+does all that breaks here after the round began, and a private word on the console. Then no slot is played any more, and now.json says
 why. Nothing takes that back but a person.
 
 Then all three counters count, and `word` gives the word by the rules of word.sh of results/rented-13, with one crash in the place of two. There a
@@ -285,7 +286,7 @@ def another(live, out, code):
         elif code == 3:  # The loop ends so when the console has errors of the hardware.
             why = "hardware"
         elif code in (0, 1, 2) and LAST_LINE.search(said):
-            why = next((name for words, name in UNSAFE if words in said), None)
+            why = next((name for words, name in UNSAFE if words in said), "broke" if news.crashed(out) and not news.panicked(out) else None)
     finally:
         if why:
             now.unsafe(live, why)
@@ -375,14 +376,14 @@ def word(out, code, second, its, load, third, third_code):
     """word.sh of results/rented-13, for a round of one crash. The first that fits, from above. Two things are asked more strictly: a counter that said
     HELD has to end with 0, and whether anything crashed is said by all that news.crashed asks."""
     each = f"the loop {code}, the second counter {second}, the third counter {third_code}: {third}, the server {its}, the load {load}"
-    ordered = news.crashed(out)
+    ordered, seen = news.crashed(out), news.panicked(out)
     ended = (out / "stopped.txt").read_text(encoding="utf-8").splitlines()[:1] if (out / "stopped.txt").exists() else []
     said = (out / "second-count.txt").read_text(encoding="utf-8", errors="replace").splitlines()
     if (code, second, its, third_code, load, third) == (0, 0, 0, 0, "HELD", "HELD through 1"):
         return "HELD"
     if not ordered and ended and ended[0].startswith("NOT BEGUN "):
         return f"NOT BEGUN: {ended[0].removeprefix('NOT BEGUN ')}"
-    if ordered and (third.startswith("LOST") or load == "LOST" or any(line.startswith("LOST") for line in said)):
+    if seen and (third.startswith("LOST") or load == "LOST" or any(line.startswith("LOST") for line in said)):
         return f"LOST: {each}"
     return f"NOT HELD: {each}"
 

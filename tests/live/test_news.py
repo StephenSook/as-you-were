@@ -114,15 +114,23 @@ class Entry(Room):
                 for word in ("HELD", "NOT HELD: slot.py broke off"):
                     told = news.outcome(folder, word)
                     self.assertTrue(told.startswith("LOST: ") and told.endswith(word), told)
-                self.assertEqual(news.outcome(folder, "NOT BEGUN: x"), "NOT BEGUN: x")
+                self.assertTrue(news.outcome(folder, "NOT BEGUN: x").startswith("LOST: "))
 
     def test_without_a_crash_nothing_is_lost_by_one(self):
-        for number, (more, crash) in enumerate((({}, False), ({"ordered.txt": "12:00\n"}, False), ({"panicked.txt": "12:00\n"}, True), ({"panics.txt": "1 2 A\n"}, True), ({"console-A.txt": "[ 1.0] Kernel panic - not syncing: x\n"}, True),
+        for number, (more, crash) in enumerate((({}, False), ({"ordered.txt": "12:00\n"}, False), ({"ordered.txt": "12:00\n", "sent.txt": "12:00\n"}, False), ({"panicked.txt": "12:00\n"}, True), ({"panics.txt": "1 2 A\n"}, True), ({"console-A.txt": "[ 1.0] Kernel panic - not syncing: x\n"}, True),
                                                 ({"console-A.txt": "[ 1.0] ---[ end Kernel panic - not syncing: x ]---\n"}, False), ({"../7.panics": "1 2 A\n"}, True))):
             folder = made.crashed(self.room / ("7" if "../7.panics" in more else str(number)), asks=made.rows(0, RESET), panics=0, console=[])
             for name, text in more.items():
                 (folder / name).write_text(text, encoding="utf-8")
             self.assertEqual(news.outcome(folder, "NOT HELD: x").startswith("LOST: "), crash, more)
+
+    def test_a_round_whose_order_was_sent_is_never_called_not_begun(self):
+        for number, (files, want) in enumerate((((), "NOT BEGUN"), (("ordered.txt",), "NOT BEGUN"), (("ordered.txt", "sent.txt"), "NOT HELD"), (("ordered.txt", "sent.txt", "panicked.txt"), "LOST"))):
+            folder = made.crashed(self.room / str(number), its_load=made.load(rows=2929), panics=0, console=[])
+            for name in files:
+                (folder / name).write_text("12:00\n", encoding="utf-8")
+            self.assertEqual(news.outcome(folder, "NOT BEGUN: x").split(":")[0], want, files)
+            self.assertEqual((news.crashed(folder), news.panicked(folder)), ("sent.txt" in files, "panicked.txt" in files))
 
     def test_only_an_error_of_the_connection_is_the_end_of_one(self):
         errors = ("ConnectionResetError: [Errno 104] Connection reset by peer", "ConnectionError: closed by the other side", "ConnectionError: no line came until the end", "BrokenPipeError: [Errno 32] Broken pipe",

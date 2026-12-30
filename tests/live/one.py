@@ -14,8 +14,9 @@
     safety check has failed since, whether my computer still signs, and whether the hashes of the private words are there. It also asks whether
     slot.py and the look at the console are still there ($ALIVE). Without them nobody would write down what came of the crash. When one of these is
     not so, no crash is ordered, and the round did not begin.
- 6. Then it writes ordered.txt into the round's folder, asks all of that once more, because the disk can take its time, and orders the crash. When it
-    has seen the panic, it writes panicked.txt. So ordered.txt says what was wanted, and panicked.txt what came.
+ 6. It writes three files into the round's folder. ordered.txt says what is wanted. Then it asks all of that once more, because the disk can take its
+    time. When nothing speaks against it, it writes sent.txt and orders the crash. For that file it does not wait for the disk, or the last look would
+    be old again: the file is there also when this program is killed. When it has seen the panic, it writes panicked.txt.
 
 That there is one crash and not two is said to round.py with --crashes 1, and the settings of the server come from $SERVER_JSON, as it wants
 them. $PROGRAMS is the folder of round.py."""
@@ -84,11 +85,12 @@ def falls(self, n, processor):
     return real_falls(self, n, processor)
 
 
-def note(self, name):
+def note(self, name, wait=True):
     with (Path(self.folder) / name).open("a", encoding="utf-8") as file:
         file.write(time.strftime("%FT%TZ\n", time.gmtime()))
         file.flush()
-        os.fsync(file.fileno())
+        if wait:
+            os.fsync(file.fileno())
 
 
 def ordered(self, n, processor):
@@ -96,6 +98,7 @@ def ordered(self, n, processor):
     if why := why_not():
         self.crashed = False  # The loop says so before it orders. Nothing has crashed, so the round did not begin.
         raise real.Incomplete(f"no crash is ordered: {why}")
+    note(self, "sent.txt", wait=False)
     seen = real_crash(self, n, processor)  # It comes back when the panic is on the console.
     note(self, "panicked.txt")
     return seen

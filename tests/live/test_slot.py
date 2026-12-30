@@ -140,6 +140,7 @@ class One(Played):
         self.makes(its_load=made.load(rows=2929))
         self.assertEqual(self.play(), 1)
         self.assertEqual((self.entry()["result"], self.entry()["confirmed_missing"]), ("LOST", 1))
+        self.assertTrue(all((self.live / "rounds/round-1" / name).exists() for name in ("ordered.txt", "sent.txt", "panicked.txt")))
         self.assertTrue(self.word().startswith("LOST: "))
 
     def test_held_by_the_counters_and_not_by_the_files_is_not_held(self):
@@ -286,6 +287,16 @@ class After(Played):
                 self.stopped("broke")
                 self.anew()
                 made.says(self.programs)
+
+    def test_an_order_that_was_sent_and_no_panic_that_was_seen(self):
+        shutil.rmtree(self.programs / "made")
+        made.crashed(self.programs / "made", its_load=made.load(rows=2929), panics=0, console=[])
+        made.says(self.programs, breaks="no panic", panics="")
+        self.play()
+        out = self.live / "rounds/round-1"
+        self.assertEqual([(out / name).exists() for name in ("ordered.txt", "sent.txt", "panicked.txt")], [True, True, False])
+        self.assertEqual(self.entry()["result"], "NOT HELD")
+        self.stopped("broke")
 
     def test_a_counter_whose_last_line_is_cut(self):
         real = slot.run
@@ -566,6 +577,14 @@ class RightBefore(Played):
                 pass
         self.assertFalse((self.programs / "fallen.txt").exists())
         self.assertFalse((self.live / "rounds/round-1/ordered.txt").exists())
+
+    def test_an_order_that_is_refused_at_the_last_look_did_not_begin_and_stops_nothing(self):
+        made.says(self.programs, panics="")
+        with mock.patch.dict(os.environ, WHILE_IT_WRITES="unsigned"), mock.patch.object(slot, "ONE", self.shim):
+            self.assertEqual(self.play(), 3)
+        out = self.live / "rounds/round-1"
+        self.assertFalse((self.programs / "fallen.txt").exists() or (self.live / "safety.txt").exists() or (out / "sent.txt").exists())
+        self.assertIn("does not sign", self.word())
 
     def test_a_stop_that_comes_while_the_order_is_written_down_still_comes_before_it(self):
         made.says(self.programs, panics="")

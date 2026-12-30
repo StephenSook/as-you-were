@@ -214,19 +214,30 @@ def loss(folder):
     return None
 
 
-def crashed(folder):
-    """Whether the server crashed in this round. one.py writes panicked.txt when it has seen the panic, panics.py writes each one down, at first beside the
-    folder, and the console says it. ordered.txt alone is no proof: it is written before the order."""
+def panicked(folder):
+    """Whether a panic of the server was seen in this round. one.py writes panicked.txt when it has seen it, panics.py writes each one down, at first beside
+    the folder, and the console says it."""
     folder = Path(folder)
     seen = [of(lambda: path.read_text(encoding="utf-8")) for path in (folder / "panics.txt", folder.with_name(folder.name + ".panics"))]
     return (folder / "panicked.txt").exists() or any(text and text.strip() for text in seen) or bool(PANIC.search(console_of(folder)))
 
 
+def crashed(folder):
+    """Whether the server may have crashed in this round: a panic was seen, or the order was sent. one.py writes sent.txt when nothing speaks against the
+    order any more, right before it. ordered.txt is written before that last look, so it says only what was wanted."""
+    return (Path(folder) / "sent.txt").exists() or panicked(folder)
+
+
 def outcome(folder, its_word):
-    """The word of a round, held against its files. A round without a crash has lost nothing by one, also when a connection ended in it."""
-    if its_word.startswith(("LOST", "NOT BEGUN")) or not crashed(folder):
+    """The word of a round, held against its files. Without a panic nothing was lost by one, also when a connection ended. And a round whose order was sent
+    did begin, whatever was said of it."""
+    if its_word.startswith("LOST"):
         return its_word
-    why = loss(folder)
+    if its_word.startswith("NOT BEGUN"):
+        if not crashed(folder):
+            return its_word
+        its_word = f"NOT HELD: the order was sent, or the server crashed by itself. Without that: {its_word}"
+    why = loss(folder) if panicked(folder) else None
     return f"LOST: {why}. Without that: {its_word}" if why else its_word
 
 
