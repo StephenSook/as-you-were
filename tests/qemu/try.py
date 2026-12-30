@@ -5,8 +5,11 @@
 ./try plain [<how>]          only the first half, the control
 ./try ours [<how>]           only the second half
 ./try doctor                 only says what this computer lacks, all at once, with one line that repairs it
-./try check [<folder>...]    counts again what the raw files of a round show; without a folder, all that the README's table has
-                             that are recorded in results/. It needs only Python, also on a Mac or on Windows
+./try check [<folder>...]    counts the named rounds again from their raw files. Without a folder it checks results/plain-*,
+                             try-*, ours-*, github-ours/job-?, vx and the 8 real-server crashes in docs/EARLIER-BUILDS.md.
+                             It also runs counted.py of rented-11, rented-12 and rented-13, which asks one of their three
+                             counters again of the raw files, and compares each output with its counted.txt.
+                             It says which counts it skips. The two judges for vx need Linux, Python 3.12 and Go
 ./try forget                 takes the server and its disk away
 
 How:
