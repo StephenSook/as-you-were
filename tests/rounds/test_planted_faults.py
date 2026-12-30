@@ -85,9 +85,26 @@ def test_what_the_page_says_of_a_dying_linux_stands_on_its_console(tmp_path):
 
 def test_the_page_of_the_tests_counts_the_rows_of_the_table_of_planted_faults():
     root = RECORDED.parents[1]
-    table = (root / "docs/PLANTED.md").read_text(encoding="utf-8").split("\n| --- |")[1].split("\n\n")[0].splitlines()[1:]
+    table = (root / "docs/PLANTED.md").read_text(encoding="utf-8").split("\n| What I spoilt |")[1].split("\n\n")[0].splitlines()[2:]
     # The rows that begin with a bold word are those in which a check missed the fault at least once, and they come first.
     bold = [row.startswith("| **") for row in table]
     assert bold == sorted(bold, reverse=True) and 0 < sum(bold) < len(bold)
     said = f"I planted {len(bold)} kinds of faults. In {sum(bold)} of them a check missed one at least once, and [the table](PLANTED.md) begins with those."
     assert said in (root / "docs/MORE-TESTS.md").read_text(encoding="utf-8")
+
+
+def test_the_short_table_has_the_words_of_the_files_that_it_names():
+    """Each row: the words in backquotes stand in the file that the row names last, and the test that said them is there, with its kind."""
+    root = RECORDED.parents[1]
+    page = (root / "docs/PLANTED.md").read_text(encoding="utf-8")
+    rows = page.split("\n| Without this step |")[1].split("\n\n")[0].splitlines()[2:]
+    assert len(rows) == 9 and page.count("**Nine of them in short.**") == 1
+    for row in rows:
+        step, words, where = (cell.strip() for cell in row.strip("|").split(" | "))
+        said, = re.findall(r"`([^`]+)`", words)
+        *tests, file = [root / "docs" / to for to in re.findall(r"\]\(([^)]+)\)", where)]
+        # A console can end in the middle of a letter.
+        assert said in file.read_text(encoding="utf-8", errors="replace"), step
+        assert tests and all(test.is_file() for test in tests), step
+        for kind in re.findall(r"its kind `([^`]+)`", where):
+            assert re.search(rf"(?<![\w-]){re.escape(kind)}(?![\w-])", tests[0].read_text(encoding="utf-8")), step

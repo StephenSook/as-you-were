@@ -50,6 +50,29 @@ I published the [plan](../results/rented-cost-1/before.md) first. On the rented 
 
 Waiting for the drive may explain the slower writes. I [didn't measure that wait separately](../results/rented-cost-1/README.md). With [a later build](../results/rented-cost-2/README.md) a synced write took 1.716 times as long for a machine that is not kept, and 1.748 times for one that is. <!-- fact: rented-cost-2-write-sync-stock, rented-cost-2-write-keep-stock -->
 
+**Where my build loses.** Each thing that the rule of [the plan](../results/rented-cost-1/before.md) calls slower than with virtax v0.1.19 alone, in both measurements. The slow writes are here too, although that rule does not look at them. It calls nothing faster.
+
+| What was timed | virtax alone | My build | Mine takes | Build, and where |
+| --- | ---: | ---: | ---: | --- |
+| A synced write, the middle one | 130 microseconds | 258 microseconds, and 228 microseconds in the second start | 1.8 times as long | 59704e324c85, `results/rented-cost-1` <!-- fact: rented-cost-1-write-makers-us, rented-cost-1-write-before-us, rented-cost-1-write-after-us, rented-cost-1-write-ratio --> |
+| The same, for a machine that is kept | 128 microseconds | 227 microseconds | 1.748 times as long | 592c7376d606, a lab commit, `results/rented-cost-2` <!-- fact: rented-cost-2-write-stock-us, rented-cost-2-write-keep-us, rented-cost-2-write-keep-stock --> |
+| The same, for one that is not kept | 128 microseconds | 222 microseconds | 1.716 times as long | the same <!-- fact: rented-cost-2-write-stock-us, rented-cost-2-write-sync-us, rented-cost-2-write-sync-stock --> |
+| Synced writes that took over a millisecond | 0 of 18,000 | 67 of 36,000 | - | 59704e324c85 <!-- fact: rented-cost-1-write-makers-over-1-ms, rented-cost-1-write-over-1-ms --> |
+| The same, for a machine that is kept | 3 of 36,000 | 23 of 18,000 | - | 592c7376d606 <!-- fact: rented-cost-2-write-stock-over-1-ms, rented-cost-2-write-keep-over-1-ms --> |
+| The same, for one that is not kept | 3 of 36,000 | 30 of 18,000 | - | the same <!-- fact: rented-cost-2-write-stock-over-1-ms, rented-cost-2-write-sync-over-1-ms --> |
+| One CPUID exit and return, the middle one | 1.45 microseconds | 1.54 microseconds, and 1.53 microseconds in the second start | 1.06 times as long | 59704e324c85 <!-- fact: rented-cost-1-exit-makers-us, rented-cost-1-exit-before-us, rented-cost-1-exit-after-us, rented-cost-1-exit-ratio --> |
+| The same, for a machine that is kept | 1.46 microseconds | 1.55 microseconds | 1.058 times as long | 592c7376d606 <!-- fact: rented-cost-2-exit-stock-us, rented-cost-2-exit-keep-us, rented-cost-2-exit-keep-stock --> |
+
+Three more are not in the table, because they were measured in other ways:
+
+- **The storage server by itself,** asked by a program of the test on a busy server. A write took 23.3 microseconds with the kept folder, and 8.0 microseconds without it, as virtax runs it ([its file](../results/disk-write-time/latency.txt)). <!-- fact: disk-write-kept-median, disk-write-plain-median -->
+- **A new page of memory.** One from the kept region took 1.108 times as long at the first touch as one of the kernel's, and 1.311 times at a copy on write, on a busy server ([what else is known of it](LIMITS.md#the-module-that-keeps-the-memory)). <!-- fact: first-touch-kept-before-the-crash-ratio, copy-up-kept-before-the-crash-ratio -->
+- **On virtual computers of others** a machine of mine needs much longer until its first answer ([the table](LIMITS.md#what-try-does-and-does-not-show)).
+
+**Where the two are even.** For a synced write I measured no size and no load at which they are. Each of these writes had 4096 bytes and began when the one before had ended, and only one machine worked at a time. I did not measure larger writes, or many at once. <!-- fact: rented-cost-1-write-bytes -->
+
+For four other things the rule saw no difference in either measurement: a question and its answer, the start of a small program, the same start later in the turn, and counting on one processor. That does not mean that they cost nothing. How large a difference could still be is in the tables of [the first](../results/rented-cost-1/README.md) and [the second](../results/rented-cost-2/README.md). A CPUID exit of a machine that is not kept took 1.014 times as long, and the rule does not call that slower. <!-- fact: rented-cost-2-exit-sync-stock -->
+
 ## What is in the two seconds of silence
 
 In the three counted crashes of the rented server with 59704e324c85 (`results/rented-2`) the caller heard nothing for 1,931, 2,029 and 2,019 ms. `tests/rounds/two_seconds.py` takes them apart from the files of the rounds. Each line begins where the one above it ends. <!-- not a result: what the table shows -->
