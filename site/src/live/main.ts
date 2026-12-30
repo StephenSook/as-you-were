@@ -24,7 +24,7 @@ function put(id: string, text: string): void {
 
 function show(): void {
   const its = view(news, Date.now())
-  for (const id of ['status', 'stopped', 'paused', 'tally'] as const) put(id, its[id])
+  for (const id of ['headline', 'status', 'stopped', 'paused', 'after', 'tally'] as const) put(id, its[id])
   say(get('when'), its.when)
   say(get('countdown'), its.countdown)
   get('next').hidden = !its.when

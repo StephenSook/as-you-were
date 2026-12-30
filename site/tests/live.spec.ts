@@ -31,10 +31,12 @@ async function open(page: Page, news: () => unknown = its, time = Date.parse(exa
 test('it shows the news, the round that is played now, and each crash of the plan', async ({ page }) => {
   await open(page)
   await expect(page.getByRole('status')).toHaveText('Live, last news 20:10 UTC')
+  await expect(page.locator('h1')).toHaveText('I crash a real server every two hours.')
   await expect(page.getByText('News can reach this page up to 10 minutes late.')).toBeVisible()
+  await expect(page.locator('#after')).toHaveText('Crashes from 3 January, 00:00 UTC, come after the hand-in: their results are only on this page and in its data file.')
   await expect(words(page)).toHaveText(['HELD', 'LOST', 'NOT HELD', 'NOT BEGUN', 'being played', ...planned(28)])
   await expect(page.locator('tbody th')).toHaveText(slots.map((slot) => new Date(slot).toISOString().slice(0, 16).replace('T', ' ')))
-  await expect(page.locator('tbody td').nth(1)).toContainText('longest wait not known, 2 of 3 connections open, missing numbers not known')
+  await expect(page.locator('tbody td').nth(1)).toContainText('longest silence not known, 2 of 3 connections open, missing numbers not known')
   await expect(page.locator('#tally')).toHaveText('Crashes so far: 3. HELD: 1. NOT HELD: 1. LOST: 1.')
   await expect(page.locator('#latest')).toContainText('2027-01-01 16:00 UTC: NOT HELD')
   expect(await page.locator('#console').textContent()).toBe(example.rounds[2]!.console.join('\n'))
@@ -59,6 +61,8 @@ test('it asks one other address and no more, keeps nothing, and has nothing to p
 test('after two losses in a row it says why it stopped, and that no other crash will be played', async ({ page }) => {
   await open(page, () => halted, Date.parse(halted.at_utc) + 60_000)
   await expect(page.getByRole('status')).toHaveText('Ended')
+  await expect(page.locator('h1')).toHaveText('I crashed a real server every two hours, until I stopped.')
+  await expect(page.locator('#after')).toBeHidden()
   await expect(page.locator('#stopped')).toHaveText('I stopped the crashes: two rounds in a row were lost.')
   await expect(words(page)).toHaveText(['HELD', 'LOST', 'LOST', 'not played: I stopped', ...planned(29, 'will not be played: I stopped')])
   await expect(page.locator('#tally')).toHaveText('Crashes so far: 3. HELD: 1. NOT HELD: 0. LOST: 2.')
@@ -156,6 +160,7 @@ test('without scripts, and when its script does not come, it shows the plan and 
   // The texts of a noscript are left out by every locator that looks for words, so this is what stands on the page.
   expect(await still.locator('main').innerText()).toContain('With scripts off, this page shows only the schedule.')
   await expect(words(still)).toHaveText(planned(33))
+  await expect(still.locator('h1')).toHaveText('I crash a real server every two hours.')
   expect(await still.title()).toBe('A real server crashes every two hours: As You Were, live')
   expect(await still.locator('main').innerHTML()).not.toContain('<!--live')
   await plain.close()

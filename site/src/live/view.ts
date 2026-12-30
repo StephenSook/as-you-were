@@ -4,6 +4,8 @@ import * as words from './words.ts'
 
 const FRESH = 20 * 60_000 // ms. Older news is not called live, and does not say any more what happens now.
 
+const HAND_IN = Date.parse('2027-01-03T00:00:00Z') // The first crash of the plan that comes after it.
+
 export type Row = { word: string; numbers: string }
 
 export function view(news: News | undefined, clock: number) {
@@ -36,6 +38,9 @@ export function view(news: News | undefined, clock: number) {
   const next = news && !over ? slots.find((slot) => slot > now) : undefined
   return {
     status,
+    headline: over ? words.headlineEnded : words.page.headline,
+    // It is left out when I stopped before the first of those crashes. The news go on after a stop, so their time does not say when that was.
+    after: news?.stopped && told < HAND_IN ? '' : words.page.after,
     stopped: news?.stopped ? words.stopped(news.stopped) : '',
     paused: status === words.paused ? words.whyPaused : '',
     when: next ? words.utc(next) : '',

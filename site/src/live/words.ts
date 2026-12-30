@@ -18,10 +18,13 @@ export const page = {
   console: "The server's console",
   schedule: 'Crash schedule',
   planLink: 'My plan, with the meaning of each word',
-  after: 'The crashes from 3 January, 00:00 UTC, on come after the hand-in. Their results are only on this page and in its data file.',
+  after: 'Crashes from 3 January, 00:00 UTC, come after the hand-in: their results are only on this page and in its data file.',
   time: 'Time (UTC)',
   result: 'Result',
 }
+
+// The headline once it has ended.
+export const headlineEnded = 'I crashed a real server every two hours, until I stopped.'
 
 // What stands in the row of a crash. The first four come with the data.
 export const results = ['HELD', 'NOT HELD', 'LOST', 'NOT BEGUN'] as const
@@ -52,7 +55,7 @@ export const unreached = 'The data could not be loaded. This page tries again ev
 export const which = (slot: number, result: string) => `${utc(slot)}: ${result}`
 export const tally = (crashes: number, held: number, notHeld: number, lost: number) => `Crashes so far: ${crashes}. HELD: ${held}. NOT HELD: ${notHeld}. LOST: ${lost}.`
 export const files = (path: string) => `The raw files come into ${path} when the judging is over.`
-export const wait = (ms: number | null) => (ms === null ? 'longest wait not known' : `longest wait ${(ms / 1000).toFixed(2)} s`)
+export const wait = (ms: number | null) => (ms === null ? 'longest silence not known' : `longest silence ${(ms / 1000).toFixed(2)} s`)
 export const open = (its: number | null, total: number) => (its === null ? 'open connections not known' : `${its} of ${total} connections open`)
 export const lacking = (numbers: number | null) => (numbers === null ? 'missing numbers not known' : `${numbers} confirmed numbers missing`)
 export const countdown = (seconds: number) => [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map((n) => String(n).padStart(2, '0')).join(':')

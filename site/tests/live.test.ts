@@ -24,9 +24,9 @@ test('each crash of the plan has its row, with its word and its numbers', () => 
   expect(slots).toHaveLength(33)
   expect(words(its())).toEqual(['HELD', 'LOST', 'NOT HELD', 'NOT BEGUN', 'being played', ...Array(28).fill('planned')])
   expect(said(its()).rows.map(({ numbers }) => numbers).slice(0, 5)).toEqual([
-    'longest wait 2.03 s, 3 of 3 connections open, 0 confirmed numbers missing',
-    'longest wait not known, 2 of 3 connections open, missing numbers not known',
-    'longest wait 3.50 s, 3 of 3 connections open, 0 confirmed numbers missing', '', ''])
+    'longest silence 2.03 s, 3 of 3 connections open, 0 confirmed numbers missing',
+    'longest silence not known, 2 of 3 connections open, missing numbers not known',
+    'longest silence 3.50 s, 3 of 3 connections open, 0 confirmed numbers missing', '', ''])
   expect(said(its()).tally).toBe('Crashes so far: 3. HELD: 1. NOT HELD: 1. LOST: 1.')
   // The last crash is the last one that came: the round after it did not begin, and the next one is still played.
   expect(said(its()).latest).toMatchObject({ which: '2027-01-01 16:00 UTC: NOT HELD', console: example.rounds[2]!.console.join('\n') })
@@ -69,6 +69,31 @@ test('once it has ended nothing is being played: the round without a word is bei
   // Also when the reading of the file had let it through, and when only the clock says that all is over.
   for (const [more, clock] of [[{ state: 'ended', stopped: 'x' }, at], [{}, Date.parse('2027-01-04T06:00:00Z')]] as const)
     expect(view({ ...readNews(its()), ...more, at: clock }, clock).rows.map(({ word }) => word)).not.toContain('being played')
+})
+
+const crashes = 'I crash a real server every two hours.'
+const crashed = 'I crashed a real server every two hours, until I stopped.'
+
+test('the headline says that I crash a server as long as I do, and that I did once it has ended', () => {
+  const end = Date.parse('2027-01-04T06:00:00Z')
+  for (const [value, clock] of [[its(), at], [its({ state: 'paused' }), at], [its(), at + 60 * MINUTE], [its(), end - 1]] as const) expect(said(value, clock).headline).toBe(crashes)
+  for (const [value, clock] of [[halted as Its, at], [its(), end]] as const) expect(said(value, clock).headline).toBe(crashed)
+  expect([view(undefined, end - 1).headline, view(undefined, end).headline]).toEqual([crashes, crashed])
+})
+
+test('that later results are only on this page is said until a stop before 3 January, 00:00 UTC, and not after it', () => {
+  const line = 'Crashes from 3 January, 00:00 UTC, come after the hand-in: their results are only on this page and in its data file.'
+  const [first, before] = [Date.parse('2027-01-03T00:00:00Z'), Date.parse('2027-01-02T22:00:00Z')]
+  // The news go on after a stop, so their own time does not say when it was. The last crash that was played does.
+  const stop = (last: number, now: number, more: object = {}): Its =>
+    its({ at_utc: utc(now), state: 'ended', stopped: 'three rounds were lost', playing: null, lost: 0, rounds: [{ ...example.rounds[0], slot_utc: utc(last), files: `results/live-1/round-${slots.indexOf(last) + 1}` }], ...more })
+  for (const value of [its(), its({ state: 'paused' })]) expect(said(value).after).toBe(line)
+  expect(view(undefined, at).after).toBe(line)
+  for (const now of [before + MINUTE, first + 20 * 60 * MINUTE]) expect(said(stop(before, now), now).after).toBe('')
+  expect(said(stop(first, first + MINUTE), first + MINUTE).after).toBe(line)
+  expect(said(stop(before, first + MINUTE, { judging: utc(first) }), first + MINUTE).after).toBe(line)
+  // The plan came to its end by itself.
+  expect(said(stop(slots[32]!, slots[32]! + 10 * MINUTE, { stopped: null }), slots[32]! + 10 * MINUTE).after).toBe(line)
 })
 
 test('at the end of the plan it has ended, whatever the last news say, and without news it says so', () => {
