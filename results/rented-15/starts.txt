@@ -3,3 +3,4 @@ Each start of this plan's parts. The line is public before the start, and the en
 start   part                 written                begins at the earliest   ended                  what came of it
 1       part 3, the trial    2026-12-30T22:50:02Z   2026-12-30T22:51:00Z
         Written 2026-12-30T22:58:41Z: round 35289505 of the beacon draws the processors of the five rounds. It is due at 2026-12-30T23:04:39Z
+2       part 3, rounds 1-5   2026-12-30T23:04:55Z   2026-12-30T23:05:00Z
