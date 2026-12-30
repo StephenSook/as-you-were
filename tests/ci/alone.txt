@@ -12,3 +12,5 @@ virtax-storage	--test server	stop_stall::a_machine_writing_through_the_stop_neit
 virtax-control	--test usage_reports	a_cluster_whose_receiver_refuses_works_as_always
 virtax-storage	--test engine	a_place_kept_for_a_put_and_granted_again_here_keeps_what_its_new_holder_wrote
 virtax-worker	--bin virtax-worker	work::tests::waits::a_wait_for_what_the_storage_server_says_makes_no_view_of_the_cluster
+virtax-control	--test usage_reports	a_cluster_whose_receiver_never_answers_works_as_always
+virtax-worker	--bin virtax-worker	work::tests::giving_up::a_left_over_kept_while_others_are_swept_does_not_wait_for_their_removal
