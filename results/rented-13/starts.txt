@@ -9,3 +9,4 @@ start   part                 written                begins at the earliest   end
         Written 2026-12-30T07:54:53Z: round 35271429 of the beacon draws the processors of the 50 rounds. It is due at 2026-12-30T08:00:51Z
 6       part 3, 50 rounds    2026-12-30T07:55:10Z   2026-12-30T08:02:00Z
 7       part 4, no crash     2026-12-30T15:31:16Z   2026-12-30T15:32:00Z
+8       part 4, crash 1      2026-12-30T15:40:33Z   2026-12-30T15:41:00Z
