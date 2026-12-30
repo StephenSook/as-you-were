@@ -39,6 +39,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # tests/rounds/test_arms.py compares the published build with its commit, which only the whole history has.
+          fetch-depth: ${{ matrix.part == 'a-to-d' && '0' || '1' }}
           persist-credentials: false
       - run: python3 -m pip install --require-hashes -r requirements.txt
       - id: part
