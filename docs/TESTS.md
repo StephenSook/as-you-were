@@ -26,7 +26,7 @@ I published the [plan](../results/rented-2/before.md) before I ordered any crash
 
 My script stopped the [initial control](../results/rented-controls-2/README.md) before the order to crash. I ran it again with the same seed. The log shows both starts. My plan says of a control that ends because of my own script that it is not replaced. That page says why I played this one all the same: no order to crash had been written yet.
 
-The [table of that server](EARLIER-BUILDS.md#on-a-real-server) counts the writes that were confirmed when the panic showed on the server's console. The [independent count](../tests/second-count/README.md) compares the final file length with the blocks expected for the whole round. The counts agree on which machines went on.
+The [table of that server](EARLIER-BUILDS.md#on-a-real-server) counts the writes that were confirmed when the panic showed on the server's console. The [second count](../tests/second-count/README.md), a program of mine written apart from both judges, compares the final file length with the blocks expected for the whole round. The counts agree on which machines went on.
 
 On a machine beside the judged one, an old connection [kept answering for ten minutes](../results/rented-2/README.md) after the crash in all three runs. It did so again in [the three runs](../results/rented-3/README.md) with the 100-round build. I did not count that machine. <!-- not a result: old.txt of the rounds in results/rented-2 and results/rented-3 -->
 
