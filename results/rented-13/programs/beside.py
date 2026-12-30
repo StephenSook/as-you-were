@@ -3,7 +3,8 @@
 """One crash seen by two machines with Postgres on the same server: one is kept, and one is not. On the server that asks, with psql on the PATH.
 
   beside.py play <folder> <the order that crashes the server> ...   nothing after <folder>: a round in which nothing is crashed
-                                                                    It ends with 4 when it is too late, and with 5
+                                                                    It ends with 4 when it is too late or when the 50
+                                                                    rounds are not all held (series.py), and with 5
                                                                     when a machine has not confirmed enough numbers
   beside.py judge <folder>                                          the word of each machine and of the round, out of the files alone
 
@@ -22,6 +23,8 @@ import subprocess
 import sys
 import threading
 import time
+
+import series
 
 BOTH, PAUSE, MOST, BEFORE, AFTER = ("kept", "plain"), 0.1, float(os.environ.get("MOST", 240)), float(os.environ.get("BEFORE", 10)), 20
 FIRST_NUMBERS = 20
@@ -75,7 +78,7 @@ class Talk:
 class Machine:
     def __init__(self, folder, name):
         self.name, self.where, self.file = name, (folder / f"{name}.where").read_text().split(), (folder / f"{name}.jsonl").open("x")
-        self.lock, self.over, self.confirmed, self.n = threading.Lock(), threading.Event(), None, 0
+        self.lock, self.over, self.confirmed, self.n, self.many = threading.Lock(), threading.Event(), None, 0, 0
 
     def tell(self, what, **more):
         with self.lock:
@@ -102,7 +105,7 @@ class Machine:
                     back = talk.ask(f"INSERT INTO number VALUES ({self.n + 1}) RETURNING n", MOST)
                     if back != [str(self.n + 1)]:
                         raise Ended("; ".join(back))
-                    self.n, self.confirmed = self.n + 1, time.monotonic()
+                    self.n, self.many, self.confirmed = self.n + 1, self.many + 1, time.monotonic()
                     self.tell("confirmed", n=self.n)
                     time.sleep(PAUSE)
                 except Ended as why:
@@ -146,6 +149,9 @@ def play(folder, order):
     if order and time.time() > moments()[0]:
         print("no round begins any more")
         return 4
+    if order and (why := series.not_whole()):  # This plan orders no crash after a series that ended early.
+        print(f"no crash is ordered: {why}")
+        return 4
     both, ordered, threads = [Machine(folder, name) for name in BOTH], threading.Event(), []
     for machine in both:
         machine.where = tuple(machine.where)
@@ -159,8 +165,8 @@ def play(folder, order):
     for thread in threads:
         thread.start()
     time.sleep(BEFORE)
-    if order and any(machine.n < FIRST_NUMBERS for machine in both):  # Or the silence before the commit would show nothing.
-        print(f"no crash is ordered: the numbers confirmed so far are {[machine.n for machine in both]}, and each machine needs {FIRST_NUMBERS}", flush=True)
+    if order and any(machine.many < FIRST_NUMBERS for machine in both):  # Or the silence before the commit would show nothing.
+        print(f"no crash is ordered: the numbers confirmed so far are {[machine.many for machine in both]}, and each machine needs {FIRST_NUMBERS}", flush=True)
         os._exit(5)  # Both machines are taken away and made anew before the next start, so nothing is put in order here.
     if order and time.time() > moments()[1]:  # Asked once more, right before it. Without the order nothing is crashed.
         order = []

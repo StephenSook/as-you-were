@@ -1,6 +1,43 @@
 What the tests say of the programs that changes.txt names. tests.txt stays as it was when the plan became public
 
-== python3 test_series.py: series.py, and pair.sh with all the programs around it played
+== python3 test_series.py: series.py, pair.sh with all the programs around it played, and what beside.py wants before its order
+ok  (1) ended by force while the logins are read: there is no word
+ok  (1) and no other round begins
+ok  (2) a foreign login, and none of the server that asks in the journal
+ok  (2) a foreign login, and the journal could not be read to its end
+ok  (2) only the first reading of the journal has the foreign login, and it broke off
+ok  (3) the server's clock is 40 seconds behind
+ok  (3) a login with another key right before the round is not one of the round
+ok  (4) the folder of a round is there, and the ledger is not
+ok  (4) a lost round's folder was taken away, and the ledger knows it
+ok  (4) the ledger is shorter than the folders show
+ok  (6) a lost round beside a held one, with a zero before its number
+ok  (6) a start with a zero before its number
+ok  (7) round 0 does not make a series that has begun
+ok  (7) a first start whose time is too late is none
+ok  (5) part 4 orders no crash when nothing says that the 50 rounds were held
+ok  (5) nor after 49
+ok  (5) nor when the ledger has 50 and a folder is missing
+ok  after 50 it does
+ok  (8) numbers that were sent and not confirmed do not count
+ok  a round that is held
+ok  the ledger has its begin and its word, each with its time
+ok  the next one goes on from there
+ok  no address and no fingerprint is in the file with the logins
+ok  a login with another key while it ran
+ok  it is named in the file, without its fingerprint
+ok  a journal without any login of the round: the word stays, and it is written down
+ok  when the logins cannot be read before the round, it does not begin
+ok  another key does not make a lost round better
+ok  one crash only in rounds.jsonl
+ok  no rounds.jsonl
+ok  a third counter that says held and ends with 1
+ok  the repaired counter decides nothing
+ok  before any crash
+ok  its next start waits until its folder has another name
+ok  and then it begins
+ok  a round out of its turn is not begun
+ok  nor one after a lost one
 ok  the first round
 ok  at 12:30 UTC of the last day it may still begin
 ok  a second later the series does not begin at all
@@ -9,36 +46,22 @@ ok  also one whose first round did not begin
 ok  no round begins after 17:45 UTC
 ok  the fiftieth
 ok  there is no fifty-first
-ok  after 'NOT HELD: x' nothing begins
-ok  after 'LOST: x' nothing begins
-ok  after 'NOT BEGUN: x' nothing begins
-ok  after 'a round without a word' nothing begins
-ok  after 'a round without a word' nothing begins
+ok  after NOT HELD nothing begins
+ok  after LOST nothing begins
+ok  after a round without a word nothing begins
 ok  a second start of a round that did not begin
 ok  a third one
 ok  no fourth one
-ok  a lost round cannot be put aside as one that did not begin
-ok  nor can one be left out
-ok  nor a start be left out
-ok  a round that is held
-ok  a login with another key while it ran
-ok  a journal without any login: the word stays, and it is written down
-ok  the journal is asked from the begin of the round on
-ok  another key does not make a lost round better
-ok  one crash only in rounds.jsonl
-ok  no rounds.jsonl
-ok  a third counter that says held and ends with 1
-ok  the repaired counter decides nothing
-ok  before any crash
-ok  a round out of its turn is not begun
-ok  nor one after a lost one
-31 cases, 0 RED
+ok  a round that was left out
+ok  a round after the lost one
+ok  another line in the ledger
+54 cases, 0 RED
 
 == python3 test_database.py: bench.py, beside.py and database-checks.sh, with two real Postgres 16.16. The crash is played by stopping and by killing them
 ok  nothing is crashed: both went on
 ok  one goes on and the other one starts anew: as said
-kept: WENT ON {"confirmed": 212, "missing": 0, "silent_before_the_commit_s": 1.06, "longest_silence_s": 3.1, "same_postgres": true, "open_row_is_there": true, "connections_ended": 0}
-plain: STARTED ANEW {"confirmed": 206, "missing": 0, "silent_before_the_commit_s": 1.07, "longest_silence_s": 3.7, "same_postgres": false, "open_row_is_there": false, "connections_ended": 2, "new_connection_after_s": 3.7}
+kept: WENT ON {"confirmed": 216, "missing": 0, "silent_before_the_commit_s": 1.16, "longest_silence_s": 3.1, "same_postgres": true, "open_row_is_there": true, "connections_ended": 0}
+plain: STARTED ANEW {"confirmed": 211, "missing": 0, "silent_before_the_commit_s": 1.06, "longest_silence_s": 3.6, "same_postgres": false, "open_row_is_there": false, "connections_ended": 2, "new_connection_after_s": 3.6}
 BOTH AS SAID
 ok  the silence of the kept one is the 3 seconds, and no connection of it ended
 ok  the other one lost both connections and the open row, and no confirmed number
