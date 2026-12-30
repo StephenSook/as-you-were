@@ -24,6 +24,7 @@ sys.path.append(str(HERE.parent.parent / "tests/hundred"))
 from rounds import whole  # noqa: E402
 
 COMMIT = "969a6ec051156c0d8bfe14d3482b19eb4f185a34"
+PROTECTED = 240  # s after a panic in which raise status has to say yes, by before.md. A later yes is not held.
 ASLEEP = "does not wake: Device or resource busy"
 USB = "0000:07:00.3 "  # the controller for which the second Linux waits; the last word of its line in after-devices.txt is its driver, or none
 PICTURE = "0000:07:00.0 "  # the graphics unit, which offers no reset
@@ -41,7 +42,7 @@ def of(folder):
         sys.exit(f"{folder.name}: its word is {one['word']}, and the raw files say {second}")
     if len(one["rows"]) != 2 or not all(one["log"]):
         sys.exit(f"{folder.name}: {len(one['rows'])} crashes, and a kernel's log after {sum(one['log'])} of them")
-    held = (one["word"], second, one["third"]) == ("HELD", "HELD", "HELD through 2") and not any(row["reasons"] for row in one["rows"])
+    held = (one["word"], second, one["third"]) == ("HELD", "HELD", "HELD through 2") and not any(row["reasons"] for row in one["rows"]) and all(row["after_panic_ms"]["protected"] <= PROTECTED * 1000 for row in one["rows"])
     cards = (folder / "after-devices.txt").read_text(encoding="utf-8").splitlines()
     usb, picture = ([line.split() for line in cards if line.startswith(name)] for name in (USB, PICTURE))
     said = re.split(r"^== after crash \d\n", (folder / "after-raise-status.txt").read_text(encoding="utf-8"), flags=re.M)[1:]

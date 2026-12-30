@@ -268,6 +268,19 @@ def test_a_round_that_the_third_counter_does_not_know_is_not_held_in_the_first_s
     assert third == ["HELD through 1"] * 24 and 'the third one says "HELD through 1" in all 24.' in page
 
 
+@pytest.mark.parametrize("ms, held", [(240000, True), (241000, False)])
+def test_a_first_yes_later_than_the_plan_allows_is_not_held(tmp_path, ms, held):
+    """The loop left no reason in the row for that: round.py says it apart, in the word of the round. So the count asks for the time itself."""
+    assert "**`raise status` has to say yes within 240 seconds after the panic.** A later yes is not held" in (RESULTS / "rented-13/before.md").read_text(encoding="utf-8")
+    path = planted("rented-13", tmp_path, "round-4") / "round-4/rounds.jsonl"
+    rows = [json.loads(line) for line in lines(path)]
+    rows[1]["after_panic_ms"]["protected"] = ms
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    again = said(RESULTS / "rented-13/counted.py", tmp_path).splitlines()
+    assert again[3].startswith("round-4  held: " if held else "round-4  not held: ")
+    assert [json.loads(line[5:])["value"] for line in again if '"rented-13-rounds-held"' in line] == [50 if held else 49]
+
+
 def two_rounds(folder):
     """Two rounds of the trial as if its plan had two: the first, and the ninth as the second."""
     for name, of in (("round-1", "round-1"), ("round-2", "round-9")):
