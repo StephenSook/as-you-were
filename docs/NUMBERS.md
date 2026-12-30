@@ -246,7 +246,7 @@ In a fork, enable **Actions**, choose **try**, then **Run workflow**. It uses no
 
 ## Count the crashes again
 
-Without a server, count crashes again from their saved files, on any computer with Python 3.12. On my PC each of these counts takes 5 seconds or less. First the build that I hand in, out of the raw files: the ten rounds of its trial, two crashes in each. This is one of the three counting programs. [`counted.py`](../results/rented-11/counted.py) beside the rounds asks it as well, and reads what the other two wrote down. The one here ends with `HELD`: <!-- not a result: times of one PC, and what the command counts -->
+Without a server, count crashes again from their saved files, on any computer with Python 3.12. On my PC each of these counts takes 5 seconds or less. First the build that I hand in, out of the raw files: the ten rounds of its trial, two crashes in each. This is one of the three counting programs. [`counted.py`](../results/rented-11/counted.py) beside the rounds asks it as well, and reads what the other two wrote down. The one here ends with `HELD`. How many rounds there have to be it reads from the plan, and when one is missing it counts nothing and ends with 2: <!-- not a result: times of one PC, and what the command counts -->
 
 ```sh
 python3 tests/hundred/rounds.py results/rented-11
