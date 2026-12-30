@@ -1,0 +1,58 @@
+# The public release build-969a6ec05115, and the program raise that is installed from it
+sha256 6753a167ad973368ebf44bce71a041a737b3e9f2afb799915011596063cecbe8 release.txt
+sha256 a662793cd9b7f4f875c83c2e54f6d018cf9c6513018cdc6f367b29214650b03c raise
+# virtax alone in part 2: the package 0.1.19 of its makers, as in results/rented-cost-1
+# The image of Postgres in parts 2 and 4
+docker.io/library/postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+# The programs in this folder. server.json is as it is before the server exists, and changes once
+sha256 f1522f83c227b95ed15a5594454b0f56d33a6703f4873e7b1c971520d94ee0b8 programs/alike.sh
+sha256 dd72b6c3d416d1ac244a61e9ab4f28ccdf438991b1fbe59212fd122fb3762344 programs/bench.py
+sha256 7344ae38bb0c6c2c676c9654b9727ff30c7af6b56c067b7fb903419f92371e25 programs/beside.py
+sha256 fe37daddbb0d1119d2b342f74511d2f66b6d4473c011cc7544e59e998e0d1bc7 programs/both-readings.py
+sha256 dad895d91041724649e0039f5d61e17e7eb800e6a7dc34228ae04e4a453fb3b9 programs/database-checks.sh
+sha256 2fb9bee086932868262d233ecda3e80dd9b2c0fd3d506a8c77b4a7e9737eccad programs/database.sh
+sha256 9d46889c60e09e09c527439f7b6e03b84062644ef2ab4913f50be826fbac1a26 programs/look.py
+sha256 0907bdb87927af94dbf8e8397e79147ab8d38ba9d99448323e8d7fd9f72938d0 programs/order.py
+sha256 7e3fca222dc3d2260e6020764156089c14675e3f382e7d4b728fb7af4a6057a4 programs/pair.sh
+sha256 61f3234f65098cba3d7b353d3174be3b03ce3783fa0bd5664279177278af9997 programs/practice_round.py
+sha256 d71818e10f566dfd8b8e4dbe6e3b3f8a6da971bca5067a4307987e6dcf315673 programs/round.py
+sha256 a3043dcbec134e20825ab81341cd59446bc0a26529c1539f752e877c69340b36 programs/server.json
+sha256 6a1d341838f093ec105d4bdd76d7a671dc8033e2426bb4cbd8e961bd446256bd programs/test_database.py
+sha256 ba53fb7974c1590b6831dba792460d930c0de5c92dd13b0c8bbcbf91861c571d programs/test_round.py
+sha256 cf0d0cc9c6833a513ba08aff77205b5da6ad6b3a4667a620e136b3accd07aac3 programs/test_third.py
+sha256 bbf606d57c27763ef76adcaa8be69e25257f05714d3015817272c3cee0fd50fa programs/third-repaired.py
+sha256 004913013971a5675cd2ec37ab1afbddfa6bc8b61ae00f9e37f993f99dbc7009 programs/word.sh
+# The programs of results/rented-11 that they stand on
+sha256 a3d8f70575a257d0ead53eadde7b8e34ad1c9d0ef387e2b57086662fd20cd379 ../rented-11/programs/trial.py
+sha256 071931c0ea87d25b860d8b811a028e7028cd67816fff98c886aa8342aa81765f ../rented-11/programs/checks-116.sh
+sha256 96a73d4712a675e8412909de6349115994e86eececf0b01b31a7824c8055e27f ../rented-11/programs/test_trial.py
+sha256 bebaa927e0ff3803fd5fe8355ed44d72fb4b88c45fee8c2d5138151dc69bcee8 ../rented-11/programs/practice_trial.py
+sha256 d0e5d0df2939edbcedab5226a7a972b87424f9563df503507c210549334e2717 ../rented-11/programs/show.py
+# The programs of results/rented-9 that they stand on
+sha256 b30d592b7d5605ef8b26477f8450b8c574cc3dbf2852dd84e5f78d80277c4ef4 ../rented-9/programs/real.py
+sha256 6bfe46566d65b7dbf39cbc84ed11ae5a95a3a5f0c498db8b0b82f3be625ae01b ../rented-9/programs/real.sh
+sha256 222190a5460537cb9dafbda21d0b87ec8f35706979ed4487f337e79b454c14c2 ../rented-9/programs/servermem.py
+sha256 f8a5a40d6bb96586f900ba2878093a8cd7240826ce4a115e9be1c36a410fe15e ../rented-9/programs/loads.py
+sha256 6db879b4ffaf829f0459f46e5885656e0432ec2f4439bd2313cf0a832cb5469d ../rented-9/programs/draws.py
+sha256 f12ec2062610bb5a3099cc960263917bbc3bf1395b6469b32f7d29126ea54cd0 ../rented-9/programs/test_real.py
+sha256 6da82cf8155fbe403cc58a3cd831b65ac8e3bf064c7abfaa73db95cb48a33bd2 ../rented-9/programs/practice.py
+sha256 135e318540262e6de67c63c581afc29d9f0546e127be4de3f5ee2f950741e169 ../rented-9/programs/gate.py
+# The programs of the price, as in results/rented-cost-1
+sha256 3b1328b6835e2cc5bcf6e9a117656d636632855f44c1e23e03dbfb917bd2ecd2 ../rented-cost-1/measure.py
+sha256 25070ad0a75f1be4070e318510953b1acbcff747a66d5de98d49a83ee0027bd2 ../rented-cost-1/inside.py
+sha256 cf009438070403cd073551ddc5ee041c355d0c48e85fa7afac4043aef0110c20 ../rented-cost-1/number.py
+# The tests that all this stands on, as in results/rented-9: those of commit 16489dd1d84fb7ed09f0051b56c1d65605829d38
+sha256 174286e2c141f8e72d554ea99522ee7f265a6f68a7a22eea1746d8531d04f40c tests/chain/beacon.py
+sha256 06323bf3d0ea8d7f3ac2475ad782109778caac2aa99cbe1a724294e32ca2b40a tests/chain/chain.py
+sha256 4f9f909b4bbf46c299f1f3fb911013dd9f2f30b8d0098a2b278786e96d99f158 tests/hundred/loop.py
+sha256 d717dd706566a1f2293821a371df01ba18c67a2f88666c520fbdeb2d0e63fc3c tests/hundred/machine.py
+sha256 4e00ac78d53ccd25d54061179f8ca669109c4de47650076d83e7bac8217f3c19 tests/hundred/panics.py
+sha256 8d51e74209e9d5173b3c6758d42aff6a307ccd7e8cac584207dcec005f4fafc9 tests/hundred/count.py
+sha256 2796eb076de3ec72bf297607e0b608d1453d096e205608f1e084190c1de9bd32 tests/rounds/elsewhere.py
+sha256 1e71ca41063dfbe86b85b93a9b092923c0bc58b7c717c37047a61fc73d9a09d3 tests/rounds/packets.py
+sha256 6da93971fb56fcc7783c50a62c6f6a8b9aad6c13c920b5066f7b90175e1bc7c6 tests/rounds/next/whole.py
+sha256 4ec52a01608a5a0d12f2c13a3c8e5ebf67b7dea960dec373a4b23e9b1906cdd0 tests/metal/server.sh
+sha256 6c8adf7e05438de7c2d18431393754be909e2b3dec81030f2223be7c644cfec8 tests/metal/watchdog.py
+# The third counter, which decides, unchanged: tests/hundred-count/count.py on the branch wip/hundred-third-count. It lies beside the programs as third.py. programs/third-repaired.py decides nothing
+sha256 d75b104be66be58419581383e87a80e4a01f5f0f6537e083c756aba420b23854 count.py of that branch
+# The list of the orders that gate.py lets through: its sum comes here when it is made. It has one order for each processor of a server that does not exist yet
