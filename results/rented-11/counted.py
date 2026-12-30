@@ -15,14 +15,14 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.append(str(HERE.parent.parent / "tests/hundred"))
 sys.dont_write_bytecode = True
-from rounds import RAW, last_word, whole  # noqa: E402
+from rounds import RAW, crashes_of, last_word, whole  # noqa: E402
 COMMIT = "969a6ec051156c0d8bfe14d3482b19eb4f185a34"
 
 
-def of(folder):
+def of(folder, many):
     word = (folder / "word.txt").read_text(encoding="utf-8").strip()
     second = subprocess.run([sys.executable, "-B", HERE.parent.parent / "tests/hundred/count.py", folder], capture_output=True, text=True, encoding="utf-8")
-    second = last_word(second)
+    second = last_word(second, many)
     third = ((folder / "third-count.txt").read_text(encoding="utf-8").strip().splitlines() or ["nothing"])[-1]
     crashes = [json.loads(line) for line in (folder / "rounds.jsonl").read_text(encoding="utf-8").splitlines()]
     looks = [json.loads(line) for line in (folder / "checks.txt").read_text(encoding="utf-8").splitlines() if line.startswith("[{")]
@@ -30,7 +30,7 @@ def of(folder):
         sys.exit(f"{folder.name}: the loop says {word}, and the raw files say {second}")
     if len(looks) != len(crashes):
         sys.exit(f"{folder.name}: {len(crashes)} crashes, and {len(looks)} looks into the interrupt controllers")
-    held = (word, second, third) == ("HELD", "HELD", "HELD through 2") and len(crashes) == 2 and not any(crash["reasons"] for crash in crashes)
+    held = (word, second, third) == ("HELD", "HELD", f"HELD through {many}") and len(crashes) == many and not any(crash["reasons"] for crash in crashes)
     return dict(held=held, third=third, crashes=crashes, ended=[any(one["ended"] for one in look) for look in looks])
 
 
@@ -39,7 +39,8 @@ def main(folder):
         print("FACT " + json.dumps({"id": f"rented-11-{name}", "value": value, "unit": unit, "n": n, "worst": worst, "commit": COMMIT, "run": "python3 results/rented-11/counted.py"}))
 
     paths, plan = whole(folder, files=("word.txt", "third-count.txt", "rounds.jsonl", "checks.txt", *RAW))
-    all_ = [of(path) for path in paths]
+    many = crashes_of(folder)
+    all_ = [of(path, many) for path in paths]
     for path, one in zip(paths, all_):
         print(f"{path.name:8} {'held' if one['held'] else 'not held'}: " + ", ".join(
             f"crash {crash['panic_utc'][:8]} on processor {crash['processor']} of {crash['of']}, silent {crash['silent_ms']} and {crash['listener_silent_ms']} ms, "

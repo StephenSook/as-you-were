@@ -200,7 +200,7 @@ def test_the_build_that_i_hand_in_held_fifty_rounds_on_a_third_server(tmp_path):
     lost = tmp_path / "rented-13"
     for name in ("round-1", "round-2", "pgbench", "both-1", "both-2", "both-3"):
         shutil.copytree(folder / name, lost / name)
-    (lost / "before.md").write_text("**The number is 2, fixed here,** for this test.\n", encoding="utf-8")
+    (lost / "before.md").write_text("# 2 rounds of two crashes\n\n**The number is 2, fixed here,** for this test.\n", encoding="utf-8")
     (lost / "round-2/third-count.txt").write_text("NOT KNOWN\n", encoding="utf-8")
     again = said(folder / "counted.py", lost).splitlines()
     assert again[0].startswith("round-1  held: ") and again[1].startswith("round-2  not held: ")
@@ -353,6 +353,20 @@ def test_a_plan_that_says_two_numbers_ends_the_count_with_two(tmp_path):
     (tmp_path / "before.md").write_text(plan.replace("**The number is 50, fixed here,**", "**The number is 49, fixed here,**"), encoding="utf-8")
     for program in (RESULTS / "rented-13/counted.py", ROOT / "tests/hundred/rounds.py"):
         assert "the plan (before.md) says 49 and 50 rounds, so nothing is counted" in said(program, tmp_path, code=2)
+
+
+@pytest.mark.parametrize("panics, word", [(2, "HELD"), (1, "LOST: 1 panic in its files, and the plan has 2"), (3, "LOST: 3 panics in its files, and the plan has 2")])
+def test_a_round_with_another_number_of_panics_than_its_plan_is_not_held(tmp_path, panics, word):
+    """count.py holds each panic against a silence of its own, so a round with one crash was held where the plan has two."""
+    shutil.copyfile(ROOT / "tests/hundred/rounds.py", tmp_path / "rounds.py")
+    (tmp_path / "count.py").write_text(f"print('The machine looked at its memory 20 times.')\nprint('The servers panicked {panics} times: A {panics}.')\nprint('HELD')\n", encoding="utf-8")
+    series = tmp_path / "series"
+    series.mkdir()
+    two_rounds(series)
+    last = said(tmp_path / "rounds.py", series, code=0 if panics == 2 else 1).splitlines()
+    assert last[0] == f"round-1: {word}. The servers panicked {panics} times: A {panics}." and last[-1] == f"{2 if panics == 2 else 0} of 2 rounds: {'HELD' if panics == 2 else 'LOST'}"
+    (series / "before.md").write_text("# Plan of two rounds with crashes\n", encoding="utf-8")
+    assert "does not say in one number how many crashes a round has, so nothing is counted" in said(tmp_path / "rounds.py", series, code=2)
 
 
 def two_rounds(folder):

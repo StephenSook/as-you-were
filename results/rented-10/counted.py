@@ -17,7 +17,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.append(str(HERE.parent.parent / "tests/hundred"))
 sys.dont_write_bytecode = True
-from rounds import RAW, last_word, need, whole  # noqa: E402
+from rounds import RAW, crashes_of, last_word, need, whole  # noqa: E402
 WAYS = ("oops", "irq", "vcpu", "lockup", "write")
 
 
@@ -26,10 +26,10 @@ def read(path):
     return lzma.open(packed, "rt", encoding="utf-8").read() if packed.exists() else path.read_text(encoding="utf-8")
 
 
-def second(folder, way):
+def second(folder, way, many):
     """What tests/hundred/count.py says, with the first line of this way's death in the place of the usual panic (programs/as_way.py)."""
     done = subprocess.run([sys.executable, "-B", HERE / "programs/as_way.py", way, "count", folder.resolve()], cwd=HERE.parent.parent, capture_output=True, text=True)
-    return last_word(done)
+    return last_word(done, many)
 
 
 def hang(folder):
@@ -39,7 +39,7 @@ def hang(folder):
     return round(float(panic[1]) - float(line[1]), 1) if line and panic else None
 
 
-def of(folder, name):
+def of(folder, name, many):
     """What became of one round."""
     way = name.split("-")[0]
     word = (folder / "word.txt").read_text(encoding="utf-8").strip()
@@ -51,7 +51,7 @@ def of(folder, name):
     first = word.startswith("HELD, ")
     if first:
         need(folder, "rounds.jsonl", "third-count.txt", "way-word.txt", *RAW, *(["way.txt"] if way == "lockup" else []))
-    if first and (one is None or second(folder, way) != "HELD"):
+    if first and (one is None or second(folder, way, many) != "HELD"):
         sys.exit(f"{name}: its word says held, and the raw files do not")
     held = first and read(folder / "third-count.txt").strip().endswith("\nHELD through 1")
     return dict(name=name, way=way, came="held" if held else "not held", held=held, this_way=this_way, one=one, hang=hang(folder) if way == "lockup" else None)
@@ -66,7 +66,8 @@ def main(folder):
 
     order = [line.split()[1] for line in (folder / "order.txt").read_text(encoding="utf-8").splitlines() if re.match(r" *\d+ ", line)]
     paths, plan = whole(folder, order, WAYS, ("word.txt",))
-    all_ = [of(path, path.name) for path in paths]
+    many = crashes_of(folder)
+    all_ = [of(path, path.name, many) for path in paths]
     for number, one in enumerate(all_, 1):
         row = one.get("one")
         print(f"round {number:2} {one['name']:9} {one['came']}" + ("" if one["held"] is None or one["this_way"] else ", another way") +

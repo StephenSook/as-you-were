@@ -4,11 +4,11 @@
 
   rounds.py <folder>
 
-One line for each round-<n>: HELD, or what is not so. count.py counts trials without a crash too. Here a round is held only when its files
-have a panic, no other silence is as long as one at a panic, and the machine looked at its memory. How many rounds there have to be stands in the
-plan of the folder, before.md, which was public before the first one. The last line says how many there are, and ends with HELD when each of them is
-held, else with LOST. Exit code: 0 all held, 1 not all, 2 a round of the plan is not here or lacks a file, there is
-one that the plan does not have, no plan is here or it says two numbers, or a round has a file that cannot be read."""
+One line for each round-<n>: HELD, or what is not so. count.py counts trials without a crash too. Here a round is held only when its files have as
+many panics as the plan has crashes for a round, no other silence is as long as one at a panic, and the machine looked at its memory. How many rounds
+there have to be stands in the plan of the folder, before.md, which was public before the first one. The last line says how many there are, and ends
+with HELD when each of them is held, else with LOST. Exit code: 0 all held, 1 not all, 2 a round of the plan is not here or lacks a file, there is one
+that the plan does not have, no plan is here or it says two numbers, or a round has a file that cannot be read."""
 from pathlib import Path
 import re
 import subprocess
@@ -19,6 +19,8 @@ COUNT = Path(__file__).resolve().with_name("count.py")
 RAW = ("console-*.txt", "asks.txt", "listens.txt", "asks.pcap", "listens.pcap", "numbers.txt", "panics.txt")
 # Where the plans of results/rented-10 to rented-13 say how many rounds they have. A plan can say it more than once, and then it has to say the same.
 PLAN = re.compile(r"^(?:# Plan of (\w+) (?:more )?(?:rounds|crashes)\b|\*\*The number is (\w+), fixed here,\*\*|#.*?\b(\w+) rounds of \w+ crashes\b)", re.M)
+# And how many crashes a round has.
+CRASHES = re.compile(r"^(?:#.*?\b\w+ rounds of (\w+) crashes\b|- Each round has (\w+) crash\b)", re.M)
 WORDS = "one two three four five six seven eight nine ten".split()
 
 
@@ -37,6 +39,14 @@ def planned(folder):
     plan = Path(folder) / "before.md"
     said = {number(next(filter(None, words))) for words in PLAN.findall(plan.read_text(encoding="utf-8"))} if plan.is_file() else set()
     return sorted(said - {None})
+
+
+def crashes_of(folder):
+    """How many crashes each round has by the folder's own plan. Ends the program with 2 when it does not say one number."""
+    said = {number(next(filter(None, words))) for words in CRASHES.findall((Path(folder) / "before.md").read_text(encoding="utf-8"))}
+    if len(said) != 1 or None in said:
+        refuse(f"{folder}: the plan (before.md) does not say in one number how many crashes a round has, so nothing is counted")
+    return said.pop()
 
 
 def lacking(folder, files):
@@ -76,20 +86,24 @@ def whole(folder, names=None, kinds=("round",), files=()):
     return [folder / name for name in names], f"The plan has {many} rounds, and all {len(names)} are here."
 
 
-def last_word(done):
-    """The last word that count.py said, when it ended with 0. What stands before another end is no word."""
+def last_word(done, many):
+    """The last word that count.py said, when it ended with 0 and the round has what it has to have. What stands before another end is no word."""
     words = done.stdout.split()
-    return words[-1] if done.returncode == 0 and words else f"no word, count.py ended with {done.returncode}"
+    if done.returncode or not words:
+        return f"no word, count.py ended with {done.returncode}"
+    return ", ".join(lacks(done.stdout, many)) or words[-1]
 
 
-def lacks(said):
-    """What a round with crashes has to have, and count.py does not ask for."""
-    found = []
-    if not int(re.search(r"^The servers panicked (\d+) times", said, re.M)[1]):
+def lacks(said, many):
+    """What a round with so many crashes has to have, and count.py does not ask for."""
+    found, panics = [], int((re.search(r"^The servers panicked (\d+) times", said, re.M) or [0, 0])[1])
+    if not panics:
         found.append("no panic in its files")
     elif any(map(int, re.findall(r" and (\d+) of them were over \d+ ms", said))):
         found.append("a long silence without a panic")
-    if not int(re.search(r" looked at its memory (\d+) times", said)[1]):
+    if panics and panics != many:
+        found.append(f"{panics} panic{'s' if panics > 1 else ''} in its files, and the plan has {many}")
+    if not int((re.search(r" looked at its memory (\d+) times", said) or [0, 0])[1]):
         found.append("no look at the memory")
     return found
 
@@ -99,7 +113,7 @@ def main(folder):
         print(f"{folder}: no folder round-<n>")
         return 2
     rounds, plan = whole(folder, files=RAW)
-    held = 0
+    held, many = 0, crashes_of(folder)
     for path in rounds:
         done = subprocess.run([sys.executable, "-B", str(COUNT), str(path)], capture_output=True, text=True, encoding="utf-8")
         if done.returncode not in (0, 1):
@@ -107,7 +121,7 @@ def main(folder):
             return 2
         said = done.stdout.splitlines()
         panics = next(line for line in said if line.startswith("The servers panicked "))
-        missing = lacks(done.stdout)
+        missing = lacks(done.stdout, many)
         held += done.returncode == 0 and not missing
         print(f"{path.name}: {'LOST: ' + ', '.join(missing) if missing else said[-1]}. {panics}")
     print(plan)
