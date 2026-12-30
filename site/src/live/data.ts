@@ -43,6 +43,8 @@ function round(value: unknown, number: number): Round {
   const total = count(one.connections_total)
   const [silence, open, missing] = [orNull(one.longest_silence_ms, count), orNull(one.connections_open, (n) => count(n, total)), orNull(one.confirmed_missing, count)]
   need(result !== 'HELD' || (silence !== null && open === total && missing === 0))
+  // What the plan calls a loss is told as one.
+  need(result === 'LOST' || ((open === null || open === total) && !missing))
   need(result !== 'NOT BEGUN' || (silence === null && open === null && missing === null && lines.length === 0))
   return { result, silence, open, total, missing, console: lines, files: one.files }
 }

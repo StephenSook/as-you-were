@@ -50,6 +50,15 @@ test('old news are not called live, and do not say that a round is played now', 
   expect(said(its({ state: 'paused' }), at + 20 * MINUTE)).toMatchObject({ status: 'No news since 2027-01-01 20:10 UTC', paused: '' })
 })
 
+test('a round is played, or judged after a stop, for 30 minutes at most, also while fresh news still name it', () => {
+  const [slot, late] = [slots[4]!, 30 * MINUTE]
+  for (const more of [{}, { state: 'ended', stopped: 'three rounds were lost', playing: null, judging: example.playing }]) {
+    const word = (after: number) => words(its({ ...more, at_utc: utc(slot + after - MINUTE) }), slot + after)[4]
+    expect(word(late - 1000)).toMatch(/^being (played|judged)$/)
+    expect(word(late)).toBe('no news')
+  }
+})
+
 test('a pause and a stop say why', () => {
   expect(said(its({ state: 'paused' }))).toMatchObject({ status: 'Paused', stopped: '', when: '2027-01-01 22:00 UTC' })
   expect(said(its({ state: 'paused' })).paused).toContain('My own computer does not answer.')
@@ -124,6 +133,7 @@ test('a file that says something else than now.py can say is refused as a whole'
     'a count that is none': its(round({ connections_total: 2.5 })), 'more open than there are': its(round({ connections_open: 4 })), 'a time below 0': its(round({ longest_silence_ms: -1 })),
     'a console that is text': its(round({ console: 'x' })), 'a line that is a number': its(round({ console: [1] })), 'files elsewhere': its(round({ files: 'https://example.org/' })),
     'held with a number missing': its(round({ confirmed_missing: 1 })), 'held with a connection closed': its(round({ connections_open: 2 })), 'held without its wait': its(round({ longest_silence_ms: null })),
+    'a connection that ended, and no loss': its(round({ result: 'NOT HELD', connections_open: 2 })), 'a number that is missing, and no loss': its(round({ result: 'NOT HELD', confirmed_missing: 1 })),
     'not begun with numbers': its({ rounds: [{ ...one, result: 'NOT BEGUN' }], lost: 0 }), 'played and judged': its({ playing: one.slot_utc }), 'played before its time': its({ playing: '2027-01-01T22:00:00Z' }),
     'played at no slot': its({ playing: '2027-01-01T20:00:01Z' }), 'played after the end': its({ state: 'ended', stopped: 'x' }), 'judged and still live': its({ playing: null, judging: example.playing }),
     'judged twice': its({ state: 'ended', stopped: 'x', playing: null, judging: one.slot_utc }), 'played as a word': its({ playing: true }),

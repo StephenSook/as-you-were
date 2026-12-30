@@ -3,7 +3,8 @@ import { end, slots, type News } from './data.ts'
 import * as words from './words.ts'
 
 const FRESH = 20 * 60_000 // ms. Older news is not called live, and does not say any more what happens now.
-
+// ms after its time. The plan lets the order come 20 minutes late, and the round is over some minutes after it. What takes longer is not called played.
+const PLAYED = 30 * 60_000
 const HAND_IN = Date.parse('2027-01-03T00:00:00Z') // The first crash of the plan that comes after it.
 
 export type Row = { word: string; numbers: string }
@@ -25,7 +26,7 @@ export function view(news: News | undefined, clock: number) {
   const word = (slot: number): string => {
     const one = news?.rounds.get(slot)
     if (one) return one.result
-    if (news && (slot === news.playing || slot === news.judging)) return !fresh ? words.unheard : over ? words.judging : words.playing
+    if (news && (slot === news.playing || slot === news.judging)) return !fresh || now - slot >= PLAYED ? words.unheard : over ? words.judging : words.playing
     if (news?.stopped && slot > told) return slot > now ? words.willNotBePlayed : words.notPlayed
     if (slot > now) return words.planned
     // News from before this crash cannot know of it.
