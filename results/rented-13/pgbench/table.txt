@@ -1,0 +1,12 @@
+| Clients | virtax on the server | Transactions a second: each run | Median | Worst | Average time, median and worst | 99 of 100 within, median and worst | The longest one |
+|---|---|---|---|---|---|---|---|
+| 1 | c-ours-1 | 2312, 2318, 2328 | 2318 | 2312 | 0.43 and 0.43 ms | 0.91 and 1.04 ms | 88 ms |
+| 1 | c-makers | 2508, 2536, 2385 | 2508 | 2385 | 0.40 and 0.42 ms | 0.57 and 0.57 ms | 62 ms |
+| 1 | c-ours-2 | 2310, 2391, 2425 | 2391 | 2310 | 0.42 and 0.43 ms | 0.88 and 1.04 ms | 97 ms |
+| 8 | c-ours-1 | 4112, 3877, 3803 | 3877 | 3803 | 2.06 and 2.10 ms | 4.60 and 4.86 ms | 63 ms |
+| 8 | c-makers | 6982, 6684, 6537 | 6684 | 6537 | 1.20 and 1.22 ms | 2.41 and 2.47 ms | 41 ms |
+| 8 | c-ours-2 | 4147, 3897, 3851 | 3897 | 3851 | 2.05 and 2.08 ms | 4.55 and 4.64 ms | 68 ms |
+
+1 client: the makers' virtax does 1.079 times the transactions of mine. The control, mine before divided by mine after: 0.969. NOT SEEN: the runs overlap, the control is as far from 1, or the number is less than 3 of 100 away from it
+
+8 clients: the makers' virtax does 1.720 times the transactions of mine. The control, mine before divided by mine after: 0.995. more in each of their three runs than in any of my six

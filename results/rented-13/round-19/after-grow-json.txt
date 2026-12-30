@@ -1,0 +1,362 @@
+== after crash 1
+{
+  "cpus": 15,
+  "memory_kb": 15158448,
+  "micros": 1407523,
+  "from_kb": 6376732,
+  "dead_kb": 16086816,
+  "place": [
+    55029268480,
+    6576668672
+  ],
+  "low": [
+    1879048192,
+    268435456
+  ],
+  "holes": [
+    110592,
+    22
+  ],
+  "left": [
+    {
+      "at": 0,
+      "bytes": 126877696,
+      "why": "this Linux woke in a part of it",
+      "by": "928f944b-d6a2-4f7d-8273-b1fcb7c85bcc",
+      "free": [
+        [
+          1048576,
+          78643200
+        ],
+        [
+          81788928,
+          46137344
+        ]
+      ]
+    },
+    {
+      "at": 134217728,
+      "bytes": 118353920,
+      "why": "Reserved is in it",
+      "by": "928f944b-d6a2-4f7d-8273-b1fcb7c85bcc",
+      "free": [
+        [
+          144703488,
+          17821696
+        ],
+        [
+          167772160,
+          2097152
+        ],
+        [
+          170000384,
+          98435072
+        ]
+      ]
+    },
+    {
+      "at": 1476395008,
+      "bytes": 67108864,
+      "why": "this Linux woke in a part of it",
+      "by": "928f944b-d6a2-4f7d-8273-b1fcb7c85bcc",
+      "free": [
+        [
+          1476395008,
+          67108864
+        ]
+      ]
+    },
+    {
+      "at": 1744830464,
+      "bytes": 64745472,
+      "why": "this Linux woke in a part of it",
+      "by": "928f944b-d6a2-4f7d-8273-b1fcb7c85bcc",
+      "free": [
+        [
+          1811939328,
+          27758592
+        ],
+        [
+          1842061312,
+          36986880
+        ]
+      ]
+    },
+    {
+      "at": 2147483648,
+      "bytes": 134213632,
+      "why": "Reserved is in it",
+      "by": "928f944b-d6a2-4f7d-8273-b1fcb7c85bcc",
+      "free": [
+        [
+          2147483648,
+          3260416
+        ],
+        [
+          2150748160,
+          130953216
+        ]
+      ]
+    },
+    {
+      "at": 2281701376,
+      "bytes": 3665920,
+      "why": "Reserved is in it",
+      "by": "928f944b-d6a2-4f7d-8273-b1fcb7c85bcc",
+      "free": [
+        [
+          2281701376,
+          3665920
+        ]
+      ]
+    },
+    {
+      "at": 2550136832,
+      "bytes": 27246592,
+      "why": "Reserved is in it",
+      "by": "928f944b-d6a2-4f7d-8273-b1fcb7c85bcc",
+      "free": [
+        [
+          2556424192,
+          27238400
+        ]
+      ]
+    },
+    {
+      "at": 61605937152,
+      "bytes": 16777216,
+      "why": "this Linux woke in a part of it",
+      "by": "928f944b-d6a2-4f7d-8273-b1fcb7c85bcc",
+      "free": [
+        [
+          61605937152,
+          16777216
+        ]
+      ]
+    },
+    {
+      "at": 68048388096,
+      "bytes": 15204352,
+      "why": "this Linux woke in a part of it",
+      "by": "928f944b-d6a2-4f7d-8273-b1fcb7c85bcc",
+      "free": [
+        [
+          68132274176,
+          15204352
+        ]
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "what": "looked",
+      "micros": 354526
+    },
+    {
+      "what": "marked",
+      "micros": 354707
+    },
+    {
+      "what": "place",
+      "micros": 447448
+    },
+    {
+      "what": "enough",
+      "micros": 447479
+    },
+    {
+      "what": "loaded",
+      "micros": 1028167
+    },
+    {
+      "what": "memory",
+      "micros": 1184335
+    },
+    {
+      "what": "checked",
+      "micros": 1407523
+    }
+  ],
+  "reasons": []
+}
+== after crash 2
+{
+  "cpus": 15,
+  "memory_kb": 15094972,
+  "micros": 1435253,
+  "from_kb": 6444308,
+  "dead_kb": 15459647,
+  "place": [
+    48452599808,
+    6576668672
+  ],
+  "low": [
+    1476395008,
+    268435456
+  ],
+  "holes": [
+    90112,
+    19
+  ],
+  "left": [
+    {
+      "at": 0,
+      "bytes": 126877696,
+      "why": "this Linux woke in a part of it",
+      "by": "928f944b-d6a2-4f7d-8273-b1fcb7c85bcc",
+      "free": [
+        [
+          1048576,
+          78643200
+        ],
+        [
+          81788928,
+          46137344
+        ]
+      ]
+    },
+    {
+      "at": 134217728,
+      "bytes": 118353920,
+      "why": "Reserved is in it",
+      "by": "928f944b-d6a2-4f7d-8273-b1fcb7c85bcc",
+      "free": [
+        [
+          144703488,
+          17821696
+        ],
+        [
+          167772160,
+          2097152
+        ],
+        [
+          170000384,
+          98435072
+        ]
+      ]
+    },
+    {
+      "at": 1744830464,
+      "bytes": 64745472,
+      "why": "this Linux woke in a part of it",
+      "by": "928f944b-d6a2-4f7d-8273-b1fcb7c85bcc",
+      "free": [
+        [
+          1811939328,
+          27758592
+        ],
+        [
+          1842061312,
+          36986880
+        ]
+      ]
+    },
+    {
+      "at": 2147483648,
+      "bytes": 134213632,
+      "why": "Reserved is in it",
+      "by": "928f944b-d6a2-4f7d-8273-b1fcb7c85bcc",
+      "free": [
+        [
+          2147483648,
+          3260416
+        ],
+        [
+          2150748160,
+          130953216
+        ]
+      ]
+    },
+    {
+      "at": 2281701376,
+      "bytes": 3665920,
+      "why": "Reserved is in it",
+      "by": "928f944b-d6a2-4f7d-8273-b1fcb7c85bcc",
+      "free": [
+        [
+          2281701376,
+          3665920
+        ]
+      ]
+    },
+    {
+      "at": 2550136832,
+      "bytes": 27246592,
+      "why": "Reserved is in it",
+      "by": "928f944b-d6a2-4f7d-8273-b1fcb7c85bcc",
+      "free": [
+        [
+          2556424192,
+          27238400
+        ]
+      ]
+    },
+    {
+      "at": 68048388096,
+      "bytes": 15204352,
+      "why": "this Linux woke in a part of it",
+      "by": "928f944b-d6a2-4f7d-8273-b1fcb7c85bcc",
+      "free": [
+        [
+          68132274176,
+          15204352
+        ]
+      ]
+    },
+    {
+      "at": 1744830464,
+      "bytes": 67108864,
+      "why": "Reserved is in it",
+      "by": "17a458c0-7876-41de-8ac9-39ee66c0f22b",
+      "free": [
+        [
+          1744830464,
+          67108864
+        ]
+      ]
+    },
+    {
+      "at": 68048388096,
+      "bytes": 83886080,
+      "why": "Reserved is in it",
+      "by": "17a458c0-7876-41de-8ac9-39ee66c0f22b",
+      "free": [
+        [
+          68048388096,
+          83886080
+        ]
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "what": "looked",
+      "micros": 368702
+    },
+    {
+      "what": "marked",
+      "micros": 368885
+    },
+    {
+      "what": "place",
+      "micros": 465601
+    },
+    {
+      "what": "enough",
+      "micros": 465631
+    },
+    {
+      "what": "loaded",
+      "micros": 1036010
+    },
+    {
+      "what": "memory",
+      "micros": 1196218
+    },
+    {
+      "what": "checked",
+      "micros": 1435253
+    }
+  ],
+  "reasons": []
+}

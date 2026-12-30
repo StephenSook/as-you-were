@@ -4,21 +4,24 @@ sha256 a662793cd9b7f4f875c83c2e54f6d018cf9c6513018cdc6f367b29214650b03c raise
 # virtax alone in part 2: the package 0.1.19 of its makers, as in results/rented-cost-1
 # The image of Postgres in parts 2 and 4
 docker.io/library/postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
-# The programs in this folder. server.json is as it is before the server exists, and changes once
+# The programs in this folder. server.json is as it was filled in on 30 December 2026. Before the server existed it was a3043dcbec134e20825ab81341cd59446bc0a26529c1539f752e877c69340b36. changes.txt says which others were changed or added on that day, and why
 sha256 f1522f83c227b95ed15a5594454b0f56d33a6703f4873e7b1c971520d94ee0b8 programs/alike.sh
 sha256 dd72b6c3d416d1ac244a61e9ab4f28ccdf438991b1fbe59212fd122fb3762344 programs/bench.py
-sha256 7344ae38bb0c6c2c676c9654b9727ff30c7af6b56c067b7fb903419f92371e25 programs/beside.py
+sha256 92ebbf4690ae2eb46d80834288273e1b65552398b66e53661d1c575ce2c97f05 programs/beside.py
 sha256 fe37daddbb0d1119d2b342f74511d2f66b6d4473c011cc7544e59e998e0d1bc7 programs/both-readings.py
 sha256 dad895d91041724649e0039f5d61e17e7eb800e6a7dc34228ae04e4a453fb3b9 programs/database-checks.sh
 sha256 2fb9bee086932868262d233ecda3e80dd9b2c0fd3d506a8c77b4a7e9737eccad programs/database.sh
+sha256 15abae7d5a4542b2201eb6321d37b5e12ed8f242fb62a3dacaaa652afbebb7ff programs/logins.py
 sha256 9d46889c60e09e09c527439f7b6e03b84062644ef2ab4913f50be826fbac1a26 programs/look.py
 sha256 0907bdb87927af94dbf8e8397e79147ab8d38ba9d99448323e8d7fd9f72938d0 programs/order.py
-sha256 7e3fca222dc3d2260e6020764156089c14675e3f382e7d4b728fb7af4a6057a4 programs/pair.sh
+sha256 73fcde1e39b5aee45e3f1a59cfa70a31009dc95de09e33c26070879c2912fea6 programs/pair.sh
 sha256 61f3234f65098cba3d7b353d3174be3b03ce3783fa0bd5664279177278af9997 programs/practice_round.py
 sha256 d71818e10f566dfd8b8e4dbe6e3b3f8a6da971bca5067a4307987e6dcf315673 programs/round.py
-sha256 a3043dcbec134e20825ab81341cd59446bc0a26529c1539f752e877c69340b36 programs/server.json
-sha256 6a1d341838f093ec105d4bdd76d7a671dc8033e2426bb4cbd8e961bd446256bd programs/test_database.py
+sha256 68ea1c90afdcbe33232afa628dfc1bafca13bf5a937a2b82936a635042844946 programs/series.py
+sha256 fe30488c1784af90d981503b1bf3de5ef4b4c8bc506b1ea26c07283f0e25a8c9 programs/server.json
+sha256 3f09b983879e1d0fd0c77f3d2f110abd9fee3b47fb6da7e5993ed565e55d89bf programs/test_database.py
 sha256 ba53fb7974c1590b6831dba792460d930c0de5c92dd13b0c8bbcbf91861c571d programs/test_round.py
+sha256 8caca7791f90fb91b9caf4fb8f5c5710883763decd4f23e23f695066c6b354b0 programs/test_series.py
 sha256 cf0d0cc9c6833a513ba08aff77205b5da6ad6b3a4667a620e136b3accd07aac3 programs/test_third.py
 sha256 bbf606d57c27763ef76adcaa8be69e25257f05714d3015817272c3cee0fd50fa programs/third-repaired.py
 sha256 004913013971a5675cd2ec37ab1afbddfa6bc8b61ae00f9e37f993f99dbc7009 programs/word.sh
@@ -55,4 +58,5 @@ sha256 4ec52a01608a5a0d12f2c13a3c8e5ebf67b7dea960dec373a4b23e9b1906cdd0 tests/me
 sha256 6c8adf7e05438de7c2d18431393754be909e2b3dec81030f2223be7c644cfec8 tests/metal/watchdog.py
 # The third counter, which decides, unchanged: tests/hundred-count/count.py on the branch wip/hundred-third-count. It lies beside the programs as third.py. programs/third-repaired.py decides nothing
 sha256 d75b104be66be58419581383e87a80e4a01f5f0f6537e083c756aba420b23854 count.py of that branch
-# The list of the orders that gate.py lets through: its sum comes here when it is made. It has one order for each processor of a server that does not exist yet
+# The list of the orders that gate.py lets through in part 3. It is that of results/rented-11 with two differences: a panic may be ordered on each of 16 processors and not of 12, and the logins since a moment may be read
+sha256 ff735915b697e498c1b3453cae56ee945a9325bf222305eb9d27956d26e9e377 gate.json

@@ -14,11 +14,19 @@ import tempfile
 import time
 
 HERE, BIN, ROOM = Path(__file__).resolve().parent, Path(sys.argv[1]).resolve(), Path(tempfile.mkdtemp())
-os.environ.update(PATH=f"{BIN}:{os.environ['PATH']}", MOST="40", BEFORE="3", SECONDS_EACH="2", LC_ALL="C.UTF-8")
+os.environ.update(PATH=f"{BIN}:{os.environ['PATH']}", MOST="40", BEFORE="5", SECONDS_EACH="2", LC_ALL="C.UTF-8")
 PORTS, AT, cases, red = dict(kept="5541", plain="5542"), {}, [], 0
 MOMENTS = ROOM / "server.json"
 os.environ["SERVER_JSON"] = str(MOMENTS)
 MOMENTS.write_text(json.dumps(dict(last_begin=time.time() + 7200, last_order=time.time() + 7200)))
+# beside.py orders no crash before all 50 rounds are held, so it is played from a place that has them.
+PLACE = ROOM / "programs"
+for number in range(1, 51):
+    (PLACE / f"round-{number}").mkdir(parents=True)
+    (PLACE / f"round-{number}" / "word.txt").write_text("HELD\n")
+(ROOM / "rented-13-series.txt").write_text("".join(f"2026-12-30T05:00:00Z round-{n} begins\n2026-12-30T05:00:00Z round-{n} ended: HELD\n" for n in range(1, 51)))
+for program in ("beside.py", "series.py"):
+    shutil.copy(HERE / program, PLACE)
 WHOLE = "ended with 0\nTHE DATABASE'S OWN CHECKS FIND NOTHING\n"
 
 
@@ -64,7 +72,7 @@ def anew(name):
 
 
 def judged(folder):
-    done = subprocess.run([sys.executable, HERE / "beside.py", "judge", folder], capture_output=True, text=True)
+    done = subprocess.run([sys.executable, PLACE / "beside.py", "judge", folder], capture_output=True, text=True)
     return done.returncode, done.stdout
 
 
@@ -77,7 +85,7 @@ def played(number, **what):
         (folder / f"{name}.where").write_text(f"127.0.0.1 {port}\n")
         (folder / f"{name}-checks.txt").write_text(WHOLE)  # What the checks say of a real one stands further down
     order = ["bash", "-c", " & ".join(f"({one(name)})" for name, one in what.items()) + "; wait"] if what else []
-    subprocess.run([sys.executable, HERE / "beside.py", "play", folder, *order], check=True)
+    subprocess.run([sys.executable, PLACE / "beside.py", "play", folder, *order], check=True)
     return folder, judged(folder)
 
 
@@ -122,10 +130,17 @@ try:
     case("there is no answer at the end, and nothing is said of its commit", changed(folder, "plain", "at the end", lambda e: None), lambda b: b[0] == 1 and "plain: NOT KNOWN" in b[1] and "TOO EARLY" not in b[1] and b[1].strip().endswith("NOT AS SAID"))
     case("the kept one starts anew too: not as said", last(played(3, kept=anew, plain=anew)[1]), (1, "NOT AS SAID"))
     case("the one that is not kept goes on: not as said", last(played(4, kept=goes_on, plain=goes_on)[1]), (1, "NOT AS SAID"))
+    fresh()
+    folder = ROOM / "round-6"
+    folder.mkdir()
+    for name, port in PORTS.items():
+        (folder / f"{name}.where").write_text(f"127.0.0.1 {port}\n")
+    done = subprocess.run([sys.executable, PLACE / "beside.py", "play", folder, "touch", ROOM / "ordered"], capture_output=True, text=True, env=os.environ | dict(BEFORE="0.3"))
+    case("before each machine has confirmed enough numbers no crash is ordered", (done.returncode, done.stdout.startswith("no crash is ordered"), (ROOM / "ordered").exists()), (5, True, False))
     MOMENTS.write_text(json.dumps(dict(last_begin=time.time() + 7200, last_order=time.time() - 1)))
     case("too late for the order: nothing is ordered, and it is not begun", last(played(5, kept=goes_on, plain=anew)[1]), lambda b: b == (3, "NOT BEGUN: it was too late for the order"))
     MOMENTS.write_text(json.dumps(dict(last_begin=time.time() - 1, last_order=time.time() + 7200)))
-    case("too late for a round: nothing is asked of the machines", subprocess.run([sys.executable, HERE / "beside.py", "play", ROOM / "none", "true"], capture_output=True, text=True), lambda b: (b.returncode, b.stdout.strip()) == (4, "no round begins any more"))
+    case("too late for a round: nothing is asked of the machines", subprocess.run([sys.executable, PLACE / "beside.py", "play", ROOM / "none", "true"], capture_output=True, text=True), lambda b: (b.returncode, b.stdout.strip()) == (4, "no round begins any more"))
 
     fresh()
     os.environ["INSIDE"] = f"env PGHOST={ROOM} PGPORT={PORTS['kept']}"

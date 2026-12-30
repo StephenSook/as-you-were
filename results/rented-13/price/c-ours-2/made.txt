@@ -1,0 +1,39 @@
+│ Waiting for the disk dsk_c19744bb4d6ea4bd7574…
+│ Waiting for the machine mch_e0ce90a4f06fdfa84158 to be running…
+06:32:22 K1 made, a folder in /keep/machines: yes
+│ Waiting for the disk dsk_581a13366a56bd66aaae…
+│ Waiting for the machine mch_3457d4edde3e27b3361f to be running…
+06:32:22 K2 made, a folder in /keep/machines: yes
+│ Waiting for the disk dsk_92f2e32f7a4d9adb0771…
+│ Waiting for the machine mch_5f536f6fc2e9cad258a2 to be running…
+06:32:23 K3 made, a folder in /keep/machines: yes
+│ Waiting for the disk dsk_36be92a0e7c522b1d540…
+│ Waiting for the machine mch_8ec8dff19f59535ffc0d to be running…
+06:32:24 K4 made, a folder in /keep/machines: yes
+│ Waiting for the disk dsk_32e3bf7509262fc5b369…
+│ Waiting for the machine mch_fa04d393e50766ec0635 to be running…
+06:32:24 K5 made, a folder in /keep/machines: yes
+│ Waiting for the disk dsk_0a7dfd5b5786b357673b…
+│ Waiting for the machine mch_99a0c63d9f74d071aae7 to be running…
+06:32:25 K6 made, a folder in /keep/machines: yes
+ID                        NAME     KIND  PHASE    CPUS  MEMORY   WORKER
+mch_e0ce90a4f06fdfa84158  cost-k1  oci   running  2     512 MiB  worker-0
+mch_3457d4edde3e27b3361f  cost-k2  oci   running  2     512 MiB  worker-0
+mch_5f536f6fc2e9cad258a2  cost-k3  oci   running  2     512 MiB  worker-0
+mch_8ec8dff19f59535ffc0d  cost-k4  oci   running  2     512 MiB  worker-0
+mch_fa04d393e50766ec0635  cost-k5  oci   running  2     512 MiB  worker-0
+mch_99a0c63d9f74d071aae7  cost-k6  oci   running  2     512 MiB  worker-0
+== K1 folder yes
+nothing is said of protection
+== K2 folder yes
+nothing is said of protection
+== K3 folder yes
+nothing is said of protection
+== K4 folder yes
+nothing is said of protection
+== K5 folder yes
+nothing is said of protection
+== K6 folder yes
+nothing is said of protection
+made
+

@@ -1,0 +1,7 @@
+free 13361 MiB, taken 8192 MiB
+filled after 12.8 s
+look 1 after 16.0 s: 0 of 8192 pieces wrong
+look 2 after 22.2 s: 0 of 8192 pieces wrong
+WRONG piece 4096: 1 bytes from 0x1267 to 0x1267, first 90560d00a8ca6ac094b79d95280ae329 for 91560d00a8ca6ac094b79d95280ae329
+look 3 after 28.5 s: 1 of 8192 pieces wrong
+END: 3 looks at 8192 MiB in 31 s, 1 pieces wrong

@@ -1,0 +1,4 @@
+---- after crash 0, 0.4 s after the panic
+69.50 s after this Linux woke
+[    8.199630] ccp 0000:07:00.2: tee enabled
+[    8.199965] ccp 0000:07:00.2: psp enabled

@@ -1,0 +1,14 @@
+# The build and virtax alone are those of results/rented-13/what.txt
+sha256 6753a167ad973368ebf44bce71a041a737b3e9f2afb799915011596063cecbe8 release.txt
+sha256 a662793cd9b7f4f875c83c2e54f6d018cf9c6513018cdc6f367b29214650b03c raise
+# The image of Postgres
+docker.io/library/postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+# The programs in this folder
+sha256 f783736477c94c96bef3d632ee00698bd8c3aa6aa5caacc5db1a63b5856df344 programs/measure.py
+sha256 d186286e84af5f3be6b5183913507dbbcfeaea9aace09ee26583c8dec7b1b1ff programs/test_measure.py
+# The programs of results/rented-cost-1 and results/rented-13 that it uses as they are
+sha256 25070ad0a75f1be4070e318510953b1acbcff747a66d5de98d49a83ee0027bd2 ../rented-cost-1/inside.py
+sha256 cf009438070403cd073551ddc5ee041c355d0c48e85fa7afac4043aef0110c20 ../rented-cost-1/number.py
+sha256 f1522f83c227b95ed15a5594454b0f56d33a6703f4873e7b1c971520d94ee0b8 ../rented-13/programs/alike.sh
+sha256 dd72b6c3d416d1ac244a61e9ab4f28ccdf438991b1fbe59212fd122fb3762344 ../rented-13/programs/bench.py
+sha256 2fb9bee086932868262d233ecda3e80dd9b2c0fd3d506a8c77b4a7e9737eccad ../rented-13/programs/database.sh

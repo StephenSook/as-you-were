@@ -1,0 +1,6 @@
+ok  no drive is put in order
+ok  what Ubuntu does by itself is paused
+ok  no machine is there
+ok  this Linux began the usual way
+up for 26 s, load 0.21 0.05 0.02, 13469 MiB free, 7.0.0-44-generic
+alike.sh ended with 0

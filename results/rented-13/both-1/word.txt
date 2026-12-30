@@ -1,0 +1,3 @@
+kept: WENT ON {"confirmed": 300, "missing": 0, "silent_before_the_commit_s": 1.05, "longest_silence_s": 14.4, "same_postgres": true, "open_row_is_there": true, "connections_ended": 0}
+plain: STARTED ANEW {"confirmed": 178, "missing": 0, "silent_before_the_commit_s": 1.06, "longest_silence_s": 28.8, "same_postgres": false, "open_row_is_there": false, "connections_ended": 2, "new_connection_after_s": 29.5}
+BOTH AS SAID

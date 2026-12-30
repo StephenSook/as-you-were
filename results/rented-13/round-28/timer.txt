@@ -1,0 +1,13 @@
+== after crash 1, 16.5 s after the panic, 12:08:41.999 UTC
+[    0.005150] ACPI: LAPIC_NMI (acpi_id[0xff] high edge lint[0x1])
+[    0.034177] Spurious LAPIC timer interrupt on cpu 0
+[    0.035514] ..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
+[    0.201332] ACPI: Unable to map lapic to logical cpu number
+[    5.719486] raise-first: the local APIC of processors 0-1,8-14 (xAPIC, version 0x81050010): no interrupt of the dead Linux was left in it
+== after crash 2, 7.3 s after the panic, 12:10:23.117 UTC
+[    0.005185] ACPI: LAPIC_NMI (acpi_id[0xff] high edge lint[0x1])
+[    0.034108] Spurious LAPIC timer interrupt on cpu 0
+[    0.034110] No irq handler for 0.35
+[    0.039411] ..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
+[    0.193429] ACPI: Unable to map lapic to logical cpu number
+[    0.460974] raise-first: the local APIC of processors 0-1,8-14 (xAPIC, version 0x81050010): no interrupt of the dead Linux was left in it

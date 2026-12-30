@@ -1,0 +1,13 @@
+2026-12-30T15:37:45Z
+protected against a crash of this server's Linux: yes, except 1 machine
+protected against the loss of the whole server: no
+NOT PROTECTED: the machine mch_d65a2e7a2e2245d8f93e: nothing is written of it while it runs
+this server keeps machines: 1 now
+Linux 7.0.0-44-generic started 2026-12-30T15:36:47Z, in the usual way
+since then it was 16.7 s without a second Linux
+whole looks of raise-watch since then: 1, the last one because it was the first time since the start
+comebacks written down: 100; the last crash 2026-12-30T15:27:38Z: it went on in a second Linux with 2 of 2 machines. It died of: Kernel panic - not syncing: sysrq triggered crash
+ID                        NAME   KIND  PHASE    CPUS  MEMORY  WORKER    WAITING FOR
+mch_d65a2e7a2e2245d8f93e  plain  oci   running  2     1 GiB   worker-0  not protected: nothing is written of it while it runs
+mch_9efb0cefee199e527e4a  kept   oci   running  2     1 GiB   worker-0
+

@@ -1,0 +1,6 @@
+  1  panic 09:53:46.322 on processor 9 of 16, silent 14,452 and 7,830 ms, tee enabled: yes, protected again after 23.9 s, 15 processors, 14,803 MiB, 548 MiB stays away, lines to 1,508 and 1,075, 4,097 numbers and 2,504 MiB of the load, END: 8 looks at 8192 MiB in 63 s, 0 pieces wrong
+  2  panic 09:55:31.738 on processor 0 of 15, silent 3,679 and 2,452 ms, tee enabled: yes, protected again after 15.0 s, 15 processors, 14,741 MiB, 612 MiB stays away, lines to 2,939 and 2,046, 8,399 numbers and 4,968 MiB of the load, END: 8 looks at 8192 MiB in 63 s, 0 pieces wrong
+the load: HELD 8,411 numbers confirmed over one connection by one start of the program, all on the disk and none wrong, beside 4,976 MiB written
+asks: HELD: 2,945 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+listens: HELD: 2,051 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+2 of 2 rounds, ended as planned

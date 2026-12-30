@@ -1,0 +1,41 @@
+What was changed after this plan was public, and why
+
+before.md says: "No program is changed after this plan is public, in no part. If one has to be, that part does not begin before the change is
+public with its reason, and the page tells it at its top." These changes are such ones. They were made on 30 December 2026, before part 3 and
+part 4 began. Three outside readings had named the gaps: one of the plan's files, and two of the changes themselves. What the first two changes
+had made of these programs was public too (commits cc1fa51f6 and a50c1ac67) and played no round. Part 2 had begun by then, and nothing of it is changed.
+
+  file                         before             now
+  programs/pair.sh             7e3fca222dc3d226   73fcde1e39b5aee4
+  programs/beside.py           7344ae38bb0c6c2c   92ebbf4690ae2eb4
+  programs/test_database.py    6a1d341838f093ec   3f09b983879e1d0f
+  programs/series.py           was not there      68ea1c90afdcbe33
+  programs/logins.py           was not there      15abae7d5a4542b2
+  programs/test_series.py      was not there      8caca7791f90fb91
+
+1. series.py is new. It holds the rules on when the 50 rounds begin, go on and end: not after 31 December, 12:30 UTC, not after a round that
+   was not held, a round that did not begin at most twice again, no fifty-first. pair.sh asks it and begins no other round than the one that it
+   names. Until now these rules stood in before.md and in a script of mine that is not published, because it names the servers.
+2. series.py keeps a ledger, in a file outside the folder of the rounds: one line with the time when a round begins and one with its word. The
+   folders and the ledger have to say the same, or no round begins. So a lost round whose folder is taken away or renamed still ends the
+   series, and so does a round that was ended by force: it has a begin and no word. One program at a time writes in it, and the time that it
+   writes is the one that it held against the last moment for a begin. The ledger is published with the rounds.
+3. pair.sh looks at who logged in to the server while a round ran, and logins.py, which is new, compares. The server's own journal is asked
+   before the round and after it, and each new line counts, so a difference of the clocks does not matter. A login with another key than that
+   of the server that asks makes a held round NOT HELD, as before.md says, whatever else the journal shows. No program had looked at that.
+   logins.txt of each round has these lines and says whether the journal's continuity held: read to its end, each line from before the round
+   still there, and the asking server's own logins there before each crash and after the last. When not, it says NOT KNOWN and the word of the
+   round stays. A crash can take the journal's lines of the seconds before it, and that alone shows in no way.
+4. pair.sh wants two crashes in rounds.jsonl when the loop ended well, and a third counter that ended with 0. It writes the word last of all.
+5. beside.py orders no crash in part 4 before each of the two machines has 20 numbers confirmed. Without that the silence before the commit
+   would show nothing. And it orders none when the ledger does not have 50 held rounds.
+6. gate.py lets one order more through, the one that reads the logins. what.txt has the sum of the list.
+
+What the readings named too, and what stays as it is:
+
+- The judge in beside.py takes a writer that never had a number confirmed as silent. before.md says that the judge is not changed, for no
+  reason. Point 5 keeps such a round from its crash.
+- word.sh asks for HELD before it asks for LOST. HELD needs every counter to say so, so a loss cannot hide behind it.
+- order.py takes a signature without asking the beacon. That way is for whoever checks the draw later. I ask the beacon.
+- bench.py measures "farther from 1" by the ratio. By the difference it can be another one when the two lie near each other. Part 2 has begun,
+  so the program stays. The page of the results gives both readings, and says "not seen" when they do not agree.

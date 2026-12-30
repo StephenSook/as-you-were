@@ -1,0 +1,18 @@
+== after crash 1, 16.8 s after the panic, 14:15:00.543 UTC
+possible 0-14, online 0-14, first program: 0-14
+monitor 256: 0-14
+monitor 257: 0-14
+monitor 2194: 0-14
+monitor 2210: 0-14
+raise-first: the local APIC of processors 0-1,8-14 (xAPIC, version 0x81050010): no interrupt of the dead Linux was left in it
+[{"processor":0,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null},{"processor":1,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null},{"processor":8,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null},{"processor":9,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null},{"processor":10,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null},{"processor":11,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null},{"processor":12,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null},{"processor":13,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null},{"processor":14,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null}]
+ALL SO
+the checks ended with 0
+== after crash 2, 7.7 s after the panic, 14:16:36.901 UTC
+possible 0-14, online 0-14, first program: 0-14
+monitor 252: 0-14
+monitor 253: 0-14
+raise-first: the local APIC of processors 0-1,8-14 (xAPIC, version 0x81050010): no interrupt of the dead Linux was left in it
+[{"processor":0,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null},{"processor":1,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null},{"processor":8,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null},{"processor":9,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null},{"processor":10,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null},{"processor":11,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null},{"processor":12,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null},{"processor":13,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null},{"processor":14,"way":"xAPIC","version":2164588560,"ended":[],"stuck":null,"wrong":null}]
+ALL SO
+the checks ended with 0

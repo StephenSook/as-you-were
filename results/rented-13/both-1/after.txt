@@ -1,0 +1,15 @@
+2026-12-30T15:47:43Z
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 2 now
+Linux 7.0.0-44-generic started 2026-12-30T15:47:01Z, as a second Linux after a crash
+since then it was 8.4 s without a second Linux
+whole looks of raise-watch since then: 1, the last one because it was the first time since the start
+comebacks written down: 101; the last crash 2026-12-30T15:47:06Z: it went on in a second Linux with 1 of 1 machines. It died of: Kernel panic - not syncing: sysrq triggered crash
+note: card 0000:07:00.0 (1002:13c0, no driver) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+ID                        NAME   KIND  PHASE    CPUS  MEMORY  WORKER    WAITING FOR
+mch_51977df088c8ed338797  plain  oci   running  2     1 GiB   worker-0  started again from its disks: this server's Linux ended and the machine was not brought back; it was not protected: nothing is written of it while it runs, 2026-12-30T15:47:19Z
+mch_9d43b32be94f0b1e0b4b  kept   oci   running  2     1 GiB   worker-0
+raise.boot=3855862d-e25d-4a58-9998-69d4d575dc26
+[    5.571547] pci 0000:07:00.3: xHCI HW not ready after 5 sec (HC bug?) status = 0xffffffff
+

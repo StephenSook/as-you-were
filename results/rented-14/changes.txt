@@ -1,0 +1,21 @@
+What is done around this plan after it was public
+
+before.md and the programs are as they were. This file has what they do not say, with dates. Each block is public before what it tells.
+
+==== Written on 30 December 2026, 15:37 UTC: one line on the server is changed for the time of the measurements
+
+The server that asks has a key of its own for the measured server. In part 3 and part 4 of rented-13 that key may give the orders of one list
+and no others (gate.py there). measure.py needs something else: it reads KVM's numbers through one fixed program, exits.sh of
+results/rented-cost-1, which reads and changes nothing. So:
+
+- When rented-13 has come to its end, the line of that key gets this one program in the place of gate.py. It is the same line as in part 2 of
+  rented-13. While it stands there, the key can give no order at all, so it cannot crash the server either.
+- When the last of the three measurements is over, gate.py comes back with the same list. Its SHA-256 has to be the one that what.txt of
+  rented-13 names, ff735915b697e498c1b3453cae56ee945a9325bf222305eb9d27956d26e9e377.
+- The server's own journal is asked for its logins before and after each measurement, as in the 50 rounds. logins.txt of each has them,
+  without addresses.
+
+The times of both changes are written below when they are made.
+
+Written on 30 December 2026, 16:17 UTC: the first change was made at 2026-12-30T16:13:31Z. Tried right after it: the numbers can be read, and an order
+for something else gives nothing. The measurements began after it, with the try of one turn.

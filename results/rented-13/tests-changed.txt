@@ -1,0 +1,118 @@
+What the tests say of the programs that changes.txt names. tests.txt stays as it was when the plan became public
+
+== python3 test_series.py: series.py, logins.py, pair.sh with all the programs around it played, and what beside.py wants before its order
+ok  (1) ended by force while the logins are read: there is no word
+ok  a pair.sh that ends before it comes to the logins does not hold these tests up
+ok  (1) and no other round begins
+ok  (2) a foreign login, and none of the server that asks in the journal
+ok  (2) a foreign login, and the journal could not be read to its end
+ok  (2) only the first reading of the journal has the foreign login, and it broke off
+ok  (3) the server's clock is 40 seconds behind, so a login of the round seems older than those before it
+ok  (3) a login with another key right before the round is not one of the round
+ok  (4) the folder of a round is there, and the ledger is not
+ok  (4) a lost round's folder was taken away, and the ledger knows it
+ok  (4) the ledger is shorter than the folders show
+ok  (6) a lost round beside a held one, with a zero before its number
+ok  (6) a start with a zero before its number
+ok  (7) round 0 does not make a series that has begun
+ok  (7) a first start whose time is too late is none
+ok  (1) the journal has the lines from before the round, and own logins in each part of it
+ok  (1) the own logins before the first crash are lost: HELD stays, and the file says that it is not known
+ok  (1) those between the two crashes
+ok  (1) a line from before the round is lost
+ok  (1) a journal with a gap and a foreign login: not held
+ok  a word for a round that did not begin
+ok  (2) the begin waits while another one writes in the ledger
+ok  (2) so does the word
+ok  (3) the time in the ledger is the one that was held against the last moment
+ok  (4) a folder round-1.old beside the rounds
+ok  (4) a folder round-1.panics.old beside the rounds
+ok  (4) a folder Round-1 beside the rounds
+ok  (4) a folder old-round-1 beside the rounds
+ok  (4) a folder round_1 beside the rounds
+ok  (4) what pair.sh itself puts there does not stand in the way
+ok  (5) part 4 orders no crash when nothing says that the 50 rounds were held
+ok  (5) nor after 49
+ok  (5) nor when the ledger has 50 and a folder is missing
+ok  after 50 it does
+ok  (8) numbers that were sent and not confirmed do not count
+ok  a round that is held
+ok  the ledger has its begin and its word, each with its time
+ok  the next one goes on from there
+ok  no address and no fingerprint is in the file with the logins
+ok  a login with another key while it ran
+ok  it is named in the file, without its fingerprint
+ok  a journal without any login of the round: the word stays, and it is written down
+ok  when the logins cannot be read before the round, it does not begin
+ok  another key does not make a lost round better
+ok  one crash only in rounds.jsonl
+ok  no rounds.jsonl
+ok  a third counter that says held and ends with 1
+ok  the repaired counter decides nothing
+ok  before any crash
+ok  its next start waits until its folder has another name
+ok  and then it begins
+ok  a round out of its turn is not begun
+ok  nor one after a lost one
+ok  the first round
+ok  at 12:30 UTC of the last day it may still begin
+ok  a second later the series does not begin at all
+ok  a series that has begun goes on then
+ok  also one whose first round did not begin
+ok  no round begins after 17:45 UTC
+ok  the fiftieth
+ok  there is no fifty-first
+ok  after NOT HELD nothing begins
+ok  after LOST nothing begins
+ok  after a round without a word nothing begins
+ok  a second start of a round that did not begin
+ok  a third one
+ok  no fourth one
+ok  a round that was left out
+ok  a round after the lost one
+ok  another line in the ledger
+70 cases, 0 RED
+
+== python3 test_database.py: bench.py, beside.py and database-checks.sh, with two real Postgres 16.16. The crash is played by stopping and by killing them
+ok  nothing is crashed: both went on
+ok  one goes on and the other one starts anew: as said
+kept: WENT ON {"confirmed": 218, "missing": 0, "silent_before_the_commit_s": 1.06, "longest_silence_s": 3.0, "same_postgres": true, "open_row_is_there": true, "connections_ended": 0}
+plain: STARTED ANEW {"confirmed": 212, "missing": 0, "silent_before_the_commit_s": 1.06, "longest_silence_s": 3.6, "same_postgres": false, "open_row_is_there": false, "connections_ended": 2, "new_connection_after_s": 3.6}
+BOTH AS SAID
+ok  the silence of the kept one is the 3 seconds, and no connection of it ended
+ok  the other one lost both connections and the open row, and no confirmed number
+ok  no address is in the files that are kept
+ok  both commits were sent after a second of silence
+ok  a commit that was sent before the silence is told
+ok  Postgres's own checks say nothing: not as said
+ok  Postgres's own checks find something: not as said
+ok  the checks of one are not there: not as said
+ok  a confirmed number is missing in the kept one
+ok  so too in the other one, and it is not called as said
+ok  another process answers the open transaction
+ok  the commit has no answer
+ok  there is no answer at the end, and nothing is said of its commit
+ok  the kept one starts anew too: not as said
+ok  the one that is not kept goes on: not as said
+ok  before each machine has confirmed enough numbers no crash is ordered
+ok  too late for the order: nothing is ordered, and it is not begun
+ok  too late for a round: nothing is asked of the machines
+ok  pgbench: three arms are played
+ok  the same machine is not measured twice
+ok  six runs, one client and 8 in turn
+ok  average, 99 of 100 and the longest one are in their order
+ok  the table has six rows and two numbers
+ok  each of theirs is above all of mine
+ok  each of theirs is below all of mine
+ok  one of theirs lies among mine
+ok  each is above, but by less than 3 of 100
+ok  mine before and mine after are farther apart
+ok  without an arm there is no number
+ok  nor with an arm that has no runs
+ok  nor with a run missing
+ok  a run is read
+ok  a failed transaction is refused
+ok  a log with fewer lines is refused
+ok  the database's own checks find nothing in a whole one
+ok  one bit changed in the file of a table is found
+38 cases, 0 RED
