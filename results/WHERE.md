@@ -36,6 +36,7 @@ The last column gives exact text to find in each linked file.
 | [`rented-12`](rented-12/) | The same five ways and 25 crashes with the build that is handed in. | [README.md](rented-12/README.md) | `25 crashes of a real server in five other ways, with the build that is handed in: 23 held, 2 not` |
 | [`film-take`](film-take/) | One shot for the film: a transaction that was open while its server crashed. | [README.md](film-take/README.md) | `One shot of the film: a transaction that was open while its server crashed` |
 | [`rented-13`](rented-13/) | The plan names a third rented server, and nothing has run on it yet. | [before.md](rented-13/before.md) | `Plan for a third rented server` |
+| [`rented-14`](rented-14/) | The plan names the third rented server, and nothing has run on it for this plan yet. | [before.md](rented-14/before.md) | `on the third rented server` |
 | [`rented-cluster`](rented-cluster/) | The plan names two rented servers, and they crashed at once. | [plan.txt](rented-cluster/plan.txt)<br>[meta.json](rented-cluster/real-1/1-live/meta.json) | `two rented servers of one cluster`<br>`"rig":"metal"` |
 | [`rented-cluster-practices`](rented-cluster-practices/) | The practice rounds ran on the same rented servers. | [README.md](rented-cluster-practices/README.md) | `same rented servers` |
 | [`rented-commit-1`](rented-commit-1/) | The rented server's Linux panicked during a database session. | [README.md](rented-commit-1/README.md) | `on the rented server` |
