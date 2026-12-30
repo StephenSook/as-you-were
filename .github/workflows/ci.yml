@@ -28,11 +28,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [crash, plain, a-to-d, rest, root]
+        part: [crash, plain, a-to-d, e-to-r, rest, root]
     outputs:
       crash: ${{ steps.part.outputs.crash }}
       plain: ${{ steps.part.outputs.plain }}
       a-to-d: ${{ steps.part.outputs.a-to-d }}
+      e-to-r: ${{ steps.part.outputs.e-to-r }}
       rest: ${{ steps.part.outputs.rest }}
       root: ${{ steps.part.outputs.root }}
     steps:

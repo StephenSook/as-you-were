@@ -7,7 +7,7 @@
 # witness.sh listed [name]    the names of the tests of one part, or of all tests, without running one. In the list of all, a line has the
 #                             number that `whole` calls its place
 #   crash, plain   the files named here: they take the longest
-#   a-to-d         the others of tests/rounds whose names begin so. They take as long as all that come after them
+#   a-to-d, e-to-r the others of tests/rounds whose names begin so. In December 2026 the second of these took about as long as the rest
 #   rest           every other test below tests/rounds, plus tests/pictures, tests/second-count, tests/k3s-count, tests/hundred and
 #                  tests/commit
 #   root           those of tests/qemu, on a throwaway machine: they make a network namespace and look at what is left of it
@@ -15,7 +15,7 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 stop() { echo "witness: $1"; exit 1; }
-parts=(crash plain a-to-d rest root)
+parts=(crash plain a-to-d e-to-r rest root)
 crash=(test_crash.py test_crash_round.py test_deaf.py test_row.py test_row_beside.py)
 plain=(test_accept.py test_again.py test_form.py test_judge.py test_plain.py test_provenance.py)
 # A name here that no file has any more would be left out without a word.
@@ -24,12 +24,16 @@ for file in "${crash[@]}" "${plain[@]}"; do
 done
 crash=("${crash[@]/#/tests/rounds/}") plain=("${plain[@]/#/tests/rounds/}")
 named=("${crash[@]}" "${plain[@]}")
-# These files by name, for two parts: what the first one takes the second one leaves out. A pattern would not do, because it means
+# These files by name, for three parts: what the first two take the last one leaves out. A pattern would not do, because it means
 # more files to pytest than to this shell.
-early=()
+early=() middle=()
 for file in tests/rounds/test_[a-d]*.py; do
   [ -f "$file" ] || stop 'no file of tests/rounds is for the part a-to-d'
   case " ${named[*]} " in *" $file "*) ;; *) early+=("$file") ;; esac
+done
+for file in tests/rounds/test_[e-r]*.py; do
+  [ -f "$file" ] || stop 'no file of tests/rounds is for the part e-to-r'
+  case " ${named[*]} " in *" $file "*) ;; *) middle+=("$file") ;; esac
 done
 # conftest.py lays the files of a test into memory. Those of a test that passed go at once: all of them together do not fit
 # into the memory of a small computer, and then hundreds of tests fail for want of room.
@@ -46,7 +50,8 @@ tests_of() { # tests_of <part>. Two files of one name cannot be read in one call
     crash) run "${keep[@]}" "${crash[@]}" ;;
     plain) run "${keep[@]}" "${plain[@]}" ;;
     a-to-d) run "${keep[@]}" "${early[@]}" ;;
-    rest) others "${named[@]}" "${early[@]}" ;;
+    e-to-r) run "${keep[@]}" "${middle[@]}" ;;
+    rest) others "${named[@]}" "${early[@]}" "${middle[@]}" ;;
     root) run tests/qemu --ignore=tests/qemu/test_try.py ;; # needs QEMU: test_try.py is in the job text
     all) others; tests_of root ;;
   esac
