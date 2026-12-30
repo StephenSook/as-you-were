@@ -124,7 +124,7 @@
   }
 
   :root:has(.handed) {
-    --line: 27px;
+    --line: 30px;
   }
 
   :root:has(.stage[data-servers='1']) {
@@ -158,14 +158,19 @@
     --flat: calc(338px + var(--line));
     --round: 30;
     --beam-h: 56px;
-    /* The words over the bars keep clear of the servers. */
-    --front: calc(var(--h) * 0.56 + var(--u) * 11.4);
+    /* The words over the bars keep clear of the servers. The line under the headline makes the servers lower by 1/1.5 of its room, and
+       the ground is not to sink with them. */
+    --front: calc(var(--h) * 0.56 + var(--u) * 11.4 + var(--line) * 0.374);
     --type-number-size: 21;
+  }
+
+  :root:has(.handed) {
+    --line: 36px;
   }
 
   :root:has(.stage[data-servers='1']) {
     --round: 32;
-    --front: calc(var(--h) * 0.56 + var(--u) * 12.4);
+    --front: calc(var(--h) * 0.56 + var(--u) * 12.4 + var(--line) * 0.374);
     --type-number-size: 22;
   }
 }
