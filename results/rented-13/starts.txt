@@ -2,9 +2,9 @@ Each start of this plan's four parts. The line is public before the start, and t
 
 start   part                 written                begins at the earliest   ended                  what came of it
 1       part 1, the install  2026-12-30T04:10:54Z   2026-12-30T04:15:00Z     2026-12-30T04:34:28Z   WITH GAPS: raise status said yes after 18 min 31 s, and two things were missing on the pages
-2       part 2, c-ours-1     2026-12-30T04:48:44Z   2026-12-30T04:50:00Z
-3       part 2, c-makers     2026-12-30T06:08:29Z   2026-12-30T06:09:00Z
-4       part 2, c-ours-2     2026-12-30T06:26:05Z   2026-12-30T06:27:00Z
-5       part 3, the trial    2026-12-30T07:45:05Z   2026-12-30T07:46:00Z
+2       part 2, c-ours-1     2026-12-30T04:48:44Z   2026-12-30T04:50:00Z     2026-12-30T06:03:12Z   whole: 1,680 rows, and six runs of pgbench
+3       part 2, c-makers     2026-12-30T06:08:29Z   2026-12-30T06:09:00Z     2026-12-30T06:25:29Z   BROKE OFF before its first turn, at 06:15:21, with no row: it was not clear which monitor a machine had. Its six runs of pgbench are whole
+4       part 2, c-ours-2     2026-12-30T06:26:05Z   2026-12-30T06:27:00Z     2026-12-30T07:40:33Z   whole: 1,680 rows, and six runs of pgbench
+5       part 3, the trial    2026-12-30T07:45:05Z   2026-12-30T07:46:00Z     2026-12-30T07:53:05Z   THE TRIAL WENT THROUGH, on its first try
         Written 2026-12-30T07:54:53Z: round 35271429 of the beacon draws the processors of the 50 rounds. It is due at 2026-12-30T08:00:51Z
 6       part 3, 50 rounds    2026-12-30T07:55:10Z   2026-12-30T08:02:00Z

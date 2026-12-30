@@ -1,0 +1,2 @@
+1 clients: number 1.0795, control 0.9695, all on one side False, 3 of 100 or more True, farther from 1: {'ratio': True, 'difference': True, 'difference_turned': True}, NOT SEEN, or not in every reading
+8 clients: number 1.7195, control 0.9949, all on one side True, 3 of 100 or more True, farther from 1: {'ratio': True, 'difference': True, 'difference_turned': True}, SEEN in every reading

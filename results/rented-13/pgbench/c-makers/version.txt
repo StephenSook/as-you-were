@@ -1,0 +1,9 @@
+postgres (PostgreSQL) 16.16
+pgbench (PostgreSQL) 16.16
+data_checksums|on
+fsync|on
+full_page_writes|on
+max_wal_size|1024
+shared_buffers|16384
+synchronous_commit|on
+wal_sync_method|fdatasync
