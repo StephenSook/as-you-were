@@ -1,0 +1,728 @@
+
+[2026-12-30T04:15:17Z] /root# uname -r
+6.8.0-155-generic
+
+
+[2026-12-30T04:15:19Z] /root# lsb_release -ds; uname -m; uname -r; ls -l /dev/kvm; free -h; ip -br -4 addr | sed "s/[0-9.]*\/[0-9]*/(address)/g"
+Ubuntu 24.04.5 LTS
+x86_64
+6.8.0-155-generic
+crw-rw---- 1 root kvm 10, 232 Dec 30 03:56 /dev/kvm
+               total        used        free      shared  buff/cache   available
+Mem:            60Gi       6.5Gi        53Gi       4.4Mi       564Mi        53Gi
+Swap:          8.0Gi          0B       8.0Gi
+lo               UNKNOWN        (address)
+enp1s0f0np0      UP             (address)
+
+
+[2026-12-30T04:15:34Z] /root# apt-cache policy linux-generic-hwe-24.04 linux-image-generic-hwe-24.04; apt-cache depends linux-image-generic-hwe-24.04; ls -la --time-style=long-iso /var/lib/apt/lists | sed -n 2,6p; apt-cache policy linux-image-7.0.0-56-generic linux-image-6.17.0-42-generic linux-image-7.0.0-44-generic | grep -v "^  *[0-9 ]*http"
+linux-generic-hwe-24.04:
+  Installed: (none)
+  Candidate: 7.0.0-44.44~24.04.1
+  Version table:
+     7.0.0-44.44~24.04.1 500
+        500 http://(the provider's mirror) noble-updates/main amd64 Packages
+        500 http://security.ubuntu.com/ubuntu noble-security/main amd64 Packages
+     6.8.0-31.31 500
+        500 http://(the provider's mirror) noble/main amd64 Packages
+linux-image-generic-hwe-24.04:
+  Installed: (none)
+  Candidate: 7.0.0-44.44~24.04.1
+  Version table:
+     7.0.0-44.44~24.04.1 500
+        500 http://(the provider's mirror) noble-updates/main amd64 Packages
+        500 http://security.ubuntu.com/ubuntu noble-security/main amd64 Packages
+     6.8.0-31.31 500
+        500 http://(the provider's mirror) noble/main amd64 Packages
+linux-image-generic-hwe-24.04
+  Depends: linux-image-7.0.0-44-generic
+  Depends: linux-modules-7.0.0-44-generic
+  Depends: linux-main-modules-zfs-7.0.0-44-generic
+  Depends: linux-main-modules-v4l2loopback-7.0.0-44-generic
+  Depends: linux-firmware
+    linux-firmware-minimal
+  Depends: intel-microcode
+  Depends: amd64-microcode
+  Recommends: thermald
+drwxr-xr-x 4 root root    12288 2026-12-16 22:54 .
+drwxr-xr-x 5 root root     4096 2026-12-16 22:58 ..
+drwxr-xr-x 2 _apt root     4096 2026-09-09 06:37 auxfiles
+-rw-r----- 1 root root        0 2026-09-09 06:37 lock
+drwx------ 2 _apt root     4096 2026-12-16 22:57 partial
+linux-image-6.17.0-42-generic:
+  Installed: (none)
+  Candidate: 6.17.0-42.42+1
+  Version table:
+     6.17.0-42.42+1 500
+linux-image-7.0.0-44-generic:
+  Installed: (none)
+  Candidate: 7.0.0-44.44~24.04.1
+  Version table:
+     7.0.0-44.44~24.04.1 500
+
+
+[2026-12-30T04:15:53Z] /root# sudo apt install -y linux-generic-hwe-24.04
+
+WARNING: apt does not have a stable CLI interface. Use with caution in scripts.
+
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following additional packages will be installed:
+  libdebuginfod-common libdebuginfod1t64 libllvm19
+  linux-headers-7.0.0-44-generic linux-headers-generic-hwe-24.04
+  linux-hwe-7.0-headers-7.0.0-44 linux-hwe-7.0-tools-7.0.0-44
+  linux-image-7.0.0-44-generic linux-image-generic-hwe-24.04
+  linux-main-modules-v4l2loopback-7.0.0-44-generic
+  linux-main-modules-zfs-7.0.0-44-generic linux-modules-7.0.0-44-generic
+  linux-tools-7.0.0-44-generic
+Suggested packages:
+  linux-hwe-7.0-tools
+The following NEW packages will be installed:
+  libdebuginfod-common libdebuginfod1t64 libllvm19 linux-generic-hwe-24.04
+  linux-headers-7.0.0-44-generic linux-headers-generic-hwe-24.04
+  linux-hwe-7.0-headers-7.0.0-44 linux-hwe-7.0-tools-7.0.0-44
+  linux-image-7.0.0-44-generic linux-image-generic-hwe-24.04
+  linux-main-modules-v4l2loopback-7.0.0-44-generic
+  linux-main-modules-zfs-7.0.0-44-generic linux-modules-7.0.0-44-generic
+  linux-tools-7.0.0-44-generic
+0 upgraded, 14 newly installed, 0 to remove and 0 not upgraded.
+Need to get 244 MB of archives.
+After this operation, 484 MB of additional disk space will be used.
+Get:1 http://(the provider's mirror) noble-updates/main amd64 libdebuginfod-common all 0.190-1.1ubuntu0.2 [14.8 kB]
+Get:2 http://(the provider's mirror) noble-updates/main amd64 libdebuginfod1t64 amd64 0.190-1.1ubuntu0.2 [17.1 kB]
+Get:3 http://(the provider's mirror) noble-updates/main amd64 libllvm19 amd64 1:19.1.1-1ubuntu1~24.04.2 [28.7 MB]
+Get:4 http://(the provider's mirror) noble-updates/main amd64 linux-main-modules-zfs-7.0.0-44-generic amd64 7.0.0-44.44~24.04.1 [2,400 kB]
+Get:5 http://(the provider's mirror) noble-updates/main amd64 linux-main-modules-v4l2loopback-7.0.0-44-generic amd64 7.0.0-44.44~24.04.1 [36.4 kB]
+Get:6 http://(the provider's mirror) noble-updates/main amd64 linux-modules-7.0.0-44-generic amd64 7.0.0-44.44~24.04.1 [166 MB]
+Get:7 http://(the provider's mirror) noble-updates/main amd64 linux-image-7.0.0-44-generic amd64 7.0.0-44.44~24.04.1 [16.8 MB]
+Get:8 http://(the provider's mirror) noble-updates/main amd64 linux-image-generic-hwe-24.04 amd64 7.0.0-44.44~24.04.1 [2,672 B]
+Get:9 http://(the provider's mirror) noble-updates/main amd64 linux-hwe-7.0-headers-7.0.0-44 all 7.0.0-44.44~24.04.1 [15.1 MB]
+Get:10 http://(the provider's mirror) noble-updates/main amd64 linux-headers-7.0.0-44-generic amd64 7.0.0-44.44~24.04.1 [4,470 kB]
+Get:11 http://(the provider's mirror) noble-updates/main amd64 linux-headers-generic-hwe-24.04 amd64 7.0.0-44.44~24.04.1 [2,538 B]
+Get:12 http://(the provider's mirror) noble-updates/main amd64 linux-generic-hwe-24.04 amd64 7.0.0-44.44~24.04.1 [1,724 B]
+Get:13 http://(the provider's mirror) noble-updates/main amd64 linux-hwe-7.0-tools-7.0.0-44 amd64 7.0.0-44.44~24.04.1 [9,544 kB]
+Get:14 http://(the provider's mirror) noble-updates/main amd64 linux-tools-7.0.0-44-generic amd64 7.0.0-44.44~24.04.1 [1,636 B]
+debconf: unable to initialize frontend: Dialog
+debconf: (Dialog frontend will not work on a dumb terminal, an emacs shell buffer, or without a controlling terminal.)
+debconf: falling back to frontend: Readline
+debconf: unable to initialize frontend: Readline
+debconf: (This frontend requires a controlling tty.)
+debconf: falling back to frontend: Teletype
+dpkg-preconfigure: unable to re-open stdin:
+Fetched 244 MB in 3s (73.9 MB/s)
+Selecting previously unselected package libdebuginfod-common.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 93522 files and directories currently installed.)
+Preparing to unpack .../00-libdebuginfod-common_0.190-1.1ubuntu0.2_all.deb ...
+Unpacking libdebuginfod-common (0.190-1.1ubuntu0.2) ...
+Selecting previously unselected package libdebuginfod1t64:amd64.
+Preparing to unpack .../01-libdebuginfod1t64_0.190-1.1ubuntu0.2_amd64.deb ...
+Unpacking libdebuginfod1t64:amd64 (0.190-1.1ubuntu0.2) ...
+Selecting previously unselected package libllvm19:amd64.
+Preparing to unpack .../02-libllvm19_1%3a19.1.1-1ubuntu1~24.04.2_amd64.deb ...
+Unpacking libllvm19:amd64 (1:19.1.1-1ubuntu1~24.04.2) ...
+Selecting previously unselected package linux-main-modules-zfs-7.0.0-44-generic.
+Preparing to unpack .../03-linux-main-modules-zfs-7.0.0-44-generic_7.0.0-44.44~24.04.1_amd64.deb ...
+Unpacking linux-main-modules-zfs-7.0.0-44-generic (7.0.0-44.44~24.04.1) ...
+Selecting previously unselected package linux-main-modules-v4l2loopback-7.0.0-44-generic.
+Preparing to unpack .../04-linux-main-modules-v4l2loopback-7.0.0-44-generic_7.0.0-44.44~24.04.1_amd64.deb ...
+Unpacking linux-main-modules-v4l2loopback-7.0.0-44-generic (7.0.0-44.44~24.04.1) ...
+Selecting previously unselected package linux-modules-7.0.0-44-generic.
+Preparing to unpack .../05-linux-modules-7.0.0-44-generic_7.0.0-44.44~24.04.1_amd64.deb ...
+Unpacking linux-modules-7.0.0-44-generic (7.0.0-44.44~24.04.1) ...
+Selecting previously unselected package linux-image-7.0.0-44-generic.
+Preparing to unpack .../06-linux-image-7.0.0-44-generic_7.0.0-44.44~24.04.1_amd64.deb ...
+Unpacking linux-image-7.0.0-44-generic (7.0.0-44.44~24.04.1) ...
+Selecting previously unselected package linux-image-generic-hwe-24.04.
+Preparing to unpack .../07-linux-image-generic-hwe-24.04_7.0.0-44.44~24.04.1_amd64.deb ...
+Unpacking linux-image-generic-hwe-24.04 (7.0.0-44.44~24.04.1) ...
+Selecting previously unselected package linux-hwe-7.0-headers-7.0.0-44.
+Preparing to unpack .../08-linux-hwe-7.0-headers-7.0.0-44_7.0.0-44.44~24.04.1_all.deb ...
+Unpacking linux-hwe-7.0-headers-7.0.0-44 (7.0.0-44.44~24.04.1) ...
+Selecting previously unselected package linux-headers-7.0.0-44-generic.
+Preparing to unpack .../09-linux-headers-7.0.0-44-generic_7.0.0-44.44~24.04.1_amd64.deb ...
+Unpacking linux-headers-7.0.0-44-generic (7.0.0-44.44~24.04.1) ...
+Selecting previously unselected package linux-headers-generic-hwe-24.04.
+Preparing to unpack .../10-linux-headers-generic-hwe-24.04_7.0.0-44.44~24.04.1_amd64.deb ...
+Unpacking linux-headers-generic-hwe-24.04 (7.0.0-44.44~24.04.1) ...
+Selecting previously unselected package linux-generic-hwe-24.04.
+Preparing to unpack .../11-linux-generic-hwe-24.04_7.0.0-44.44~24.04.1_amd64.deb ...
+Unpacking linux-generic-hwe-24.04 (7.0.0-44.44~24.04.1) ...
+Selecting previously unselected package linux-hwe-7.0-tools-7.0.0-44.
+Preparing to unpack .../12-linux-hwe-7.0-tools-7.0.0-44_7.0.0-44.44~24.04.1_amd64.deb ...
+Unpacking linux-hwe-7.0-tools-7.0.0-44 (7.0.0-44.44~24.04.1) ...
+Selecting previously unselected package linux-tools-7.0.0-44-generic.
+Preparing to unpack .../13-linux-tools-7.0.0-44-generic_7.0.0-44.44~24.04.1_amd64.deb ...
+Unpacking linux-tools-7.0.0-44-generic (7.0.0-44.44~24.04.1) ...
+Setting up libllvm19:amd64 (1:19.1.1-1ubuntu1~24.04.2) ...
+Setting up libdebuginfod-common (0.190-1.1ubuntu0.2) ...
+debconf: unable to initialize frontend: Dialog
+debconf: (Dialog frontend will not work on a dumb terminal, an emacs shell buffer, or without a controlling terminal.)
+debconf: falling back to frontend: Readline
+debconf: unable to initialize frontend: Readline
+debconf: (This frontend requires a controlling tty.)
+debconf: falling back to frontend: Teletype
+Setting up linux-hwe-7.0-headers-7.0.0-44 (7.0.0-44.44~24.04.1) ...
+Setting up libdebuginfod1t64:amd64 (0.190-1.1ubuntu0.2) ...
+Setting up linux-hwe-7.0-tools-7.0.0-44 (7.0.0-44.44~24.04.1) ...
+Setting up linux-headers-7.0.0-44-generic (7.0.0-44.44~24.04.1) ...
+Setting up linux-tools-7.0.0-44-generic (7.0.0-44.44~24.04.1) ...
+Setting up linux-headers-generic-hwe-24.04 (7.0.0-44.44~24.04.1) ...
+Setting up linux-image-7.0.0-44-generic (7.0.0-44.44~24.04.1) ...
+I: /boot/vmlinuz is now a symlink to vmlinuz-7.0.0-44-generic
+I: /boot/initrd.img is now a symlink to initrd.img-7.0.0-44-generic
+Setting up linux-main-modules-v4l2loopback-7.0.0-44-generic (7.0.0-44.44~24.04.1) ...
+Setting up linux-main-modules-zfs-7.0.0-44-generic (7.0.0-44.44~24.04.1) ...
+Setting up linux-modules-7.0.0-44-generic (7.0.0-44.44~24.04.1) ...
+Setting up linux-image-generic-hwe-24.04 (7.0.0-44.44~24.04.1) ...
+Setting up linux-generic-hwe-24.04 (7.0.0-44.44~24.04.1) ...
+Processing triggers for libc-bin (2.39-0ubuntu8.13) ...
+Processing triggers for man-db (2.12.0-4build2) ...
+Processing triggers for linux-image-7.0.0-44-generic (7.0.0-44.44~24.04.1) ...
+/etc/kernel/postinst.d/initramfs-tools:
+update-initramfs: Generating /boot/initrd.img-7.0.0-44-generic
+/etc/kernel/postinst.d/zz-update-grub:
+Sourcing file `/etc/default/grub'
+Generating grub configuration file ...
+Found linux image: /boot/vmlinuz-7.0.0-44-generic
+Found initrd image: /boot/initrd.img-7.0.0-44-generic
+Found linux image: /boot/vmlinuz-6.8.0-155-generic
+Found initrd image: /boot/initrd.img-6.8.0-155-generic
+Warning: os-prober will not be executed to detect other bootable partitions.
+Systems on them will not be added to the GRUB boot configuration.
+Check GRUB_DISABLE_OS_PROBER documentation entry.
+Adding boot menu entry for UEFI Firmware Settings ...
+done
+debconf: unable to initialize frontend: Dialog
+debconf: (Dialog frontend will not work on a dumb terminal, an emacs shell buffer, or without a controlling terminal.)
+debconf: falling back to frontend: Readline
+debconf: unable to initialize frontend: Readline
+debconf: (This frontend requires a controlling tty.)
+debconf: falling back to frontend: Teletype
+
+The processor microcode seems to be up-to-date.
+
+No services need to be restarted.
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+Pending kernel upgrade
+----------------------
+
+Newer kernel available
+
+The currently running kernel version is 6.8.0-155-generic which is not the
+expected kernel version 7.0.0-44-generic.
+
+Restarting the system to load the new kernel will not be handled automatically,
+so you should consider rebooting.
+
+
+
+[2026-12-30T04:16:26Z] /root# sudo reboot
+
+
+[2026-12-30T04:21:03Z] (waited 276 s for the restart)
+
+[2026-12-30T04:21:04Z] /root# uname -r
+7.0.0-44-generic
+
+
+[2026-12-30T04:21:31Z] /root# systemd-analyze | head -3; journalctl -b -1 -o short-iso --no-pager | tail -4 | cut -c1-140; journalctl -b 0 -o short-iso --no-pager | head -2 | cut -c1-120; systemd-analyze blame | head -5; journalctl --list-boots --no-pager | cat; ls /boot/vmlinuz-*
+Startup finished in 4min 5.247s (firmware) + 5.464s (loader) + 5.710s (kernel) + 10.604s (userspace) = 4min 27.026s
+graphical.target reached after 10.457s in userspace.
+2026-12-30T04:16:29+00:00 (the server) systemd-shutdown[1]: Syncing filesystems and block devices.
+2026-12-30T04:16:29+00:00 (the server) systemd-shutdown[1]: Sending SIGTERM to remaining processes...
+2026-12-30T04:16:29+00:00 (the server) systemd-journald[469]: Received SIGTERM from PID 1 (systemd-shutdow).
+2026-12-30T04:16:29+00:00 (the server) systemd-journald[469]: Journal stopped
+2026-12-30T04:20:50+00:00 (the server) kernel: Linux version 7.0.0-44-generic (buildd@lcy02-amd64-109) (x86_64-linux-gnu-gcc-13
+2026-12-30T04:20:50+00:00 (the server) kernel: Command line: BOOT_IMAGE=/boot/vmlinuz-7.0.0-44-generic root=UUID=(id)
+6.356s cloud-init-local.service
+2.155s systemd-modules-load.service
+1.641s ufw.service
+1.195s systemd-networkd-wait-online.service
+ 288ms boot-efi.mount
+IDX BOOT ID                          FIRST ENTRY                 LAST ENTRY
+ -1 (boot id) Wed 2026-12-30 03:56:29 UTC Wed 2026-12-30 04:16:29 UTC
+  0 (boot id) Wed 2026-12-30 04:20:50 UTC Wed 2026-12-30 04:21:34 UTC
+/boot/vmlinuz-6.8.0-155-generic
+/boot/vmlinuz-7.0.0-44-generic
+
+
+[2026-12-30T04:21:49Z] /root# mkdir -p as-you-were && cd as-you-were
+
+
+[2026-12-30T04:21:52Z] /root/as-you-were# curl -fsSLO https://github.com/StephenSook/as-you-were/releases/download/build-969a6ec05115/release.txt && cat release.txt
+# Made by tests/qemu/release.sh. <SHA-256> <length> <file>
+commit 969a6ec051156c0d8bfe14d3482b19eb4f185a34
+virtax f7d58c2c3c8af16deeaa924f5e8eefdfeea42947
+glibc 2.39-0ubuntu8.14
+from https://github.com/StephenSook/as-you-were/releases/download/build-969a6ec05115
+file 841e07282021fdd8151bf1e328038cd478b748d894d27c6641c3de8f2bc228b6 46616708 as-you-were-969a6ec05115-x86_64.tar.xz
+file 97d71e130a1675b42b7bdfa1c70e70ba546afc12ba9c659df958c981ca995c26 119553118 as-you-were-969a6ec05115-source.tar.gz
+file 278390fa557eca32a931dadf6aa7831444d96d36829c1c38989d6e768b2213c7 19066880 as-you-were-969a6ec05115-glibc-2.39-0ubuntu8.14-source.tar
+
+
+[2026-12-30T04:21:55Z] /root/as-you-were# curl -fsSLO https://github.com/StephenSook/as-you-were/releases/download/build-969a6ec05115/as-you-were-969a6ec05115-x86_64.tar.xz && ls -l
+total 45532
+-rw-r--r-- 1 root root 46616708 Dec 30 04:21 as-you-were-969a6ec05115-x86_64.tar.xz
+-rw-r--r-- 1 root root      638 Dec 30 04:21 release.txt
+
+
+[2026-12-30T04:21:59Z] /root/as-you-were# sha256sum *.tar.xz release.txt
+841e07282021fdd8151bf1e328038cd478b748d894d27c6641c3de8f2bc228b6  as-you-were-969a6ec05115-x86_64.tar.xz
+6753a167ad973368ebf44bce71a041a737b3e9f2afb799915011596063cecbe8  release.txt
+
+
+[2026-12-30T04:22:16Z] /root/as-you-were# tar -xf as-you-were-969a6ec05115-x86_64.tar.xz && ls -la
+total 217840
+drwxr-xr-x 5 root root     4096 Dec 29 01:09 .
+drwx------ 5 root root     4096 Dec 30 04:21 ..
+-rw-r--r-- 1 root root 46616708 Dec 30 04:21 as-you-were-969a6ec05115-x86_64.tar.xz
+-rw-r--r-- 1 root root     1392 Dec 29 01:09 LICENSE
+drwxr-xr-x 2 root root     4096 Dec 29 01:09 LICENSES
+-rw-r--r-- 1 root root    10697 Dec 29 01:09 manifest.json
+-rw-r--r-- 1 root root     1106 Dec 29 01:09 NOTICE
+drwxr-xr-x 7 root root     4096 Dec 29 01:09 raise
+-rw-r--r-- 1 root root      638 Dec 30 04:21 release.txt
+-rw-r--r-- 1 root root  1512515 Dec 29 01:09 THIRD-PARTY-rust-library.html
+-rw-r--r-- 1 root root   861400 Dec 29 01:09 THIRD-PARTY.txt
+-rwxr-xr-x 1 root root 35949128 Dec 29 01:09 virtax-control
+-rw-r--r-- 1 root root   196968 Dec 29 01:09 virtax-host-dkms_0.1.19+ayw.3957f02277f4_all.deb
+-rwxr-xr-x 1 root root 36850760 Dec 29 01:09 virtax-ingress
+-rwxr-xr-x 1 root root 10127472 Dec 29 01:09 virtax-install
+drwxr-xr-x 3 root root     4096 Dec 29 01:09 virtax-licences
+-rwxr-xr-x 1 root root  9635320 Dec 29 01:09 virtax-vmm
+-rwxr-xr-x 1 root root 67253176 Dec 29 01:09 virtax-worker
+-rwxr-xr-x 1 root root 13995976 Dec 29 01:09 vx
+
+
+[2026-12-30T04:22:21Z] /root/as-you-were# find . -maxdepth 3 -not -name "*.html" | head -60
+.
+./NOTICE
+./as-you-were-969a6ec05115-x86_64.tar.xz
+./virtax-install
+./virtax-vmm
+./raise
+./raise/bin
+./raise/bin/raise
+./raise/bin/release
+./raise/bin/raise-next
+./raise/bin/raise-net
+./raise/bin/raise-first
+./raise/bin/raise-state
+./raise/image
+./raise/image/devices
+./raise/image/build.sh
+./raise/install
+./raise/install/raise-watch.service
+./raise/install/raise-watchdog.service
+./raise/install/names.rules
+./raise/install/raise-remember.service
+./raise/install/remove.sh
+./raise/install/processor.sh
+./raise/install/raise-arm.service
+./raise/install/packages.sh
+./raise/install/restart.sh
+./raise/install/names.sh
+./raise/install/watchdog.sh
+./raise/install/place.sh
+./raise/install/raise-watch.timer
+./raise/install/list.sh
+./raise/install/menu-without.sh
+./raise/install/menu.sh
+./raise/install/role.sh
+./raise/install/kept.sh
+./raise/install/raise-came-up.service
+./raise/install/install.sh
+./raise/install/dumps.sh
+./raise/install/panic.conf
+./raise/install/arm.sh
+./raise/install/generator.sh
+./raise/install/watchdog.conf
+./raise/install/apic.sh
+./raise/install/came-up.sh
+./raise/install/start.sh
+./raise/install/preflight.sh
+./raise/install/any-card.conf
+./raise/install/writes.sh
+./raise/install/keep.sh
+./raise/install/raise-keep.service
+./raise/install/virtax-worker.conf
+./raise/install/size.sh
+./raise/install/boot.sh
+./raise/install/keep.mount
+./raise/storage
+./raise/storage/keep.conf
+./raise/net
+./raise/net/raise-net.service
+./raise/net/image.sh
+./LICENSES
+
+
+[2026-12-30T04:22:23Z] /root/as-you-were# head -c 900 manifest.json 2>/dev/null || find . -name manifest.json | xargs head -c 900
+{
+  "what": "virtax v0.1.19 with the changes of As You Were. Not a release of virtax's makers.",
+  "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+  "virtax_tree": "f7d58c2c3c8af16deeaa924f5e8eefdfeea42947",
+  "cluster": "f4b34be023851dd2",
+  "applies": {
+    "from": 5,
+    "to": 9
+  },
+  "glibc": "2.34",
+  "module": "source; each server builds it for its own Linux, here 7.0.0-56-generic",
+  "made_with": [
+    "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "zig 0.17.1"
+  ],
+  "files": {
+    "raise/bin/raise": {
+      "length": 1594408,
+      "sha256": "a662793cd9b7f4f875c83c2e54f6d018cf9c6513018cdc6f367b29214650b03c",
+      "licence": "Apache-2.0"
+    },
+    "raise/bin/raise-first": {
+      "length": 1054264,
+      "sha256": "1f212feb6b221872ec99f4d7f056d4c001b0cdb9726481b61a1cfac7bb61ec78",
+      "licence": "Apache-2.0"
+    },
+    "raise/bin/raise-net": {
+      "length": 5110720,
+
+
+[2026-12-30T04:22:40Z] /root/as-you-were# bash raise/install/preflight.sh --region 32 --keep 8 --programs raise/bin
+FAIL  keeps         virtax is not installed here, so nothing says what this server has to keep
+failures: 1
+
+
+[2026-12-30T04:23:37Z] /root/as-you-were# mkdir -p ~/virtax-one && cd ~/virtax-one
+
+
+[2026-12-30T04:23:39Z] /root/virtax-one# cp ~/as-you-were/virtax-install ~/as-you-were/vx . && ./virtax-install --version
+
+error: unexpected argument '--version' found
+
+Usage: virtax-install <COMMAND>
+
+For more information, try '--help'.
+
+[2026-12-30T04:23:41Z] /root/virtax-one# ./virtax-install init --example single-node
+Wrote starter cluster config to cluster.toml
+Edit it with your host, then run:
+  virtax-install up cluster.toml --dry-run
+
+
+[2026-12-30T04:23:43Z] /root/virtax-one# grep -vE "^ *(#|$)" cluster.toml; echo ======; sed -n "/release/,/version/p" cluster.toml | head -40
+[release]
+url = "https://storage.googleapis.com/virtax-releases"
+version = "latest"
+[cluster]
+ssh = "ubuntu@192.0.2.10"
+at = "192.0.2.10"
+name_servers = ["1.1.1.1", "8.8.8.8"]
+[[cluster.ranges]]
+name = "ports"
+use = "ports"
+blocks = ["192.0.2.10/32"]
+only = [{ from = 30000, to = 32767 }]
+[[cluster.ranges]]
+name = "hosts"
+use = "hosts"
+blocks = ["192.0.2.10/32"]
+[cluster.worker]
+outside = "eth0"
+[[control]]
+name = "ctl-0"
+[[worker]]
+name = "worker-0"
+[worker.storage.pools.local]
+file = "/var/lib/virtax/pool.img"
+size = "64GiB"
+[[ingress]]
+name = "ingress-0"
+addresses = ["192.0.2.10"]
+======
+# releases, the newest one.
+[release]
+url = "https://storage.googleapis.com/virtax-releases"
+# "latest", or a release such as "0.1.13".
+version = "latest"
+
+
+[2026-12-30T04:23:44Z] /root/virtax-one# ip route get 1.1.1.1 | sed -E "s/([0-9]+\.){3}[0-9]+/(address)/g"
+(address) via (address) dev enp1s0f0np0 src (address) uid 0
+    cache
+
+
+[2026-12-30T04:24:17Z] /root/virtax-one# A=$(ip route get 1.1.1.1 | grep -oP "src \K\S+"); sed -i "s/ubuntu@192.0.2.10/root@$A/; s/192\.0\.2\.10/$A/g; s/^outside = \"eth0\"/outside = \"enp1s0f0np0\"/" cluster.toml; grep -c "192.0.2" cluster.toml; grep "^outside" cluster.toml
+0
+outside = "enp1s0f0np0"
+
+
+[2026-12-30T04:24:21Z] /root/virtax-one# sed -i "s#^url = .*#url = \"https://github.com/StephenSook/as-you-were/releases/download\"#; s#^version = .*#version = \"build-969a6ec05115\"#" cluster.toml; grep -E "^(url|version)" cluster.toml
+url = "https://github.com/StephenSook/as-you-were/releases/download"
+version = "build-969a6ec05115"
+
+
+[2026-12-30T04:24:24Z] /root/virtax-one# ./virtax-install up cluster.toml --dry-run
+virtax-install: the cluster file is cluster.toml, and its state is in ./.virtax-state
+virtax-install dry run succeeded!
+  release: https://github.com/StephenSook/as-you-were/releases/download (build-969a6ec05115)
+  state:   ./.virtax-state
+  control: 1 node(s)
+  worker:  1 node(s)
+  ingress: 1 node(s)
+  firewall: root@(address of the server): not looked at in a dry run; every node is reached at this one target, and a single node's run says its firewall's lines from its own network
+  forwarding: turned on where it is off on each worker's and ingress node's host (net.ipv4.ip_forward = 1, kept by /etc/sysctl.d/60-virtax-forward.conf); a host that forwards already is left as it is
+virtax-install: a dry run reaches no host: the hosts were not looked at, nor whether each service runs its file's program, and the cluster's rules were not asked, so whether the release can follow them is not known
+
+
+[2026-12-30T04:24:45Z] /root/virtax-one# ./virtax-install up cluster.toml
+virtax-install: the cluster file is cluster.toml, and its state is in ./.virtax-state
+
+2026-12-30T04:24:48.776052Z ERROR virtax_install: unexpected HTTP status fetching https://github.com/StephenSook/as-you-were/releases/download/releases/build-969a6ec05115/manifest.json: HTTP status client error (404 Not Found) for url (https://github.com/StephenSook/as-you-were/releases/download/releases/build-969a6ec05115/manifest.json)
+
+[2026-12-30T04:25:27Z] /root/virtax-one# cd ~/as-you-were && curl -fsSLO https://github.com/StephenSook/as-you-were/releases/download/build-969a6ec05115/as-you-were-969a6ec05115-source-public.tar.gz && sha256sum as-you-were-969a6ec05115-source-public.tar.gz
+e9053b8ed95facaa78e7130e81acd4429f6dc44b3466652f7d3574288f1732a1  as-you-were-969a6ec05115-source-public.tar.gz
+
+
+[2026-12-30T04:25:31Z] /root/as-you-were# tar -xzf as-you-were-969a6ec05115-source-public.tar.gz && ls -d */ && ls */tests/metal | xargs
+as-you-were-969a6ec05115/
+LICENSES/
+raise/
+virtax-licences/
+after.sh clean.py clocks.py cluster.sh hear.py listen.py pair.py practice.sh raise.sh README.md server.sh speak.sh targets.py test_server.sh ufw.sh virtax.sh watchdog.py wire
+
+
+[2026-12-30T04:25:35Z] /root/as-you-were# command -v jq python3 dpkg-deb curl git; df -h / | tail -1
+/usr/bin/jq
+/usr/bin/python3
+/usr/bin/dpkg-deb
+/usr/bin/curl
+/usr/bin/git
+/dev/nvme1n1p2  1.7T   13G  1.6T   1% /
+
+
+[2026-12-30T04:26:02Z] /root/as-you-were# bash as-you-were-969a6ec05115/tests/metal/virtax.sh ~/as-you-were
+image: downloading virtax 0.1.19, 93 MB
+image: putting virtax-control virtax-worker virtax-vmm virtax-ingress virtax-install vx virtax-host-dkms_0.1.19+ayw.3957f02277f4_all.deb into virtax 0.1.19
+runs, 897 s left
+curl: (7) Failed to connect to 127.0.0.1 port 46039 after 0 ms: Couldn't connect to server
+│ Waiting for the disk dsk_ae5bc38b5fe01ad566a7…
+error: the disk could not be made
+  disk: dsk_ae5bc38b5fe01ad566a7
+  why: no such image: python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc\x0a"docker.io/library/$guest public.ecr.aws/docker/library/$guest mirror.gcr.io/library/$guest": could not parse reference: python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc\x0a"docker.io/library/$guest public.ecr.aws/docker/library/$guest mirror.gcr.io/library/$guest"
+
+
+[2026-12-30T04:27:04Z] /root/as-you-were# python3 -I as-you-were-969a6ec05115/tests/metal/watchdog.py off
+off
+
+
+[2026-12-30T04:27:06Z] /root/as-you-were# vx version; vx node list; vx disk list; tail -5 /root/cluster/install.txt | sed -E "s/([0-9]+\.){3}[0-9]+/(address)/g"; grep -n "^guest=" as-you-were-969a6ec05115/tests/qemu/server.sh; grep -c GLIBC /dev/null; systemctl list-units "virtax*" --no-legend | cut -c1-110
+vx 0.1.19+ayw.969a6ec05115, built from 969a6ec051156c0d8bfe14d3482b19eb4f185a34.
+NAME       KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        10.255.255.251                                 f4b34be023851dd2  5-9
+ingress-0  ingress                10.255.255.250  serving                dead
+worker-0   worker   x86-64        10.255.255.249  serving     included   alive   f4b34be023851dd2  5-9
+ID                        NAME    SIZE  STATE   IMAGE
+dsk_ae5bc38b5fe01ad566a7  python  0 B   failed
+  joined learners: 2
+  state directory: ./.virtax-state
+  operator API key: ./.virtax-state/api-key
+  control API for callers: (address):7400
+  web console: http://(address):7480
+457:guest=python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc
+458:guest="docker.io/library/$guest public.ecr.aws/docker/library/$guest mirror.gcr.io/library/$guest"
+0
+  virtax-console.service     loaded active running Virtax web console
+  virtax-control.service     loaded active running Virtax control plane
+  virtax-ingress.service     loaded active running Virtax ingress node
+  virtax-single-node.service loaded active exited  Virtax: a single node's network, the ingress node set apart
+  virtax-storage.service     loaded active running Virtax worker storage server
+  virtax-worker.service      loaded active running Virtax worker node
+
+
+[2026-12-30T04:27:44Z] /root/as-you-were# bash as-you-were-969a6ec05115/tests/metal/virtax.sh keep
+
+
+[2026-12-30T04:27:51Z] /root/as-you-were# grep -i "warning" /root/cluster/install.txt | sed -E "s/([0-9]+\.){3}[0-9]+(\/[0-9]+)?/(address)/g"; ufw status verbose | head -12
+  warning: root@(address): ufw is on: with its defaults it drops, with no word, the API's callers, what reaches the public ports and hosts, and what machines send out; allow them: ufw allow 7400/tcp; ufw allow 80/tcp; ufw allow 443/tcp; ufw allow 30000:32767/tcp; ufw allow 30000:32767/udp; ufw allow in on vx-ing; ufw allow from (address); ufw route allow in on vx-ing; ufw route allow out on vx-ing; ufw route allow from (address); ufw route allow to (address)
+  warning: root@(address): the host forwards nothing unless a rule lets it (iptables' FORWARD policy is DROP, as Docker or ufw sets it), so machines reach nothing outside; let them, in the FORWARD chain: iptables -I FORWARD -s (address) -j ACCEPT; iptables -I FORWARD -d (address) -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT. Rules added so are gone at the host's next start unless kept (iptables-persistent, or the firewall's own files)
+Status: active
+Logging: on (low)
+Default: deny (incoming), allow (outgoing), deny (routed)
+New profiles: skip
+
+To                         Action      From
+--                         ------      ----
+22/tcp                     ALLOW IN    Anywhere
+22/tcp (v6)                ALLOW IN    Anywhere (v6)
+
+
+
+[2026-12-30T04:28:14Z] /root/as-you-were# ufw allow in on vx-ing && ufw route allow in on vx-ing && ufw route allow out on vx-ing
+Rule added
+Rule added (v6)
+Rule added
+Rule added (v6)
+Rule added
+Rule added (v6)
+
+
+[2026-12-30T04:28:22Z] /root/as-you-were# vx node list
+NAME       KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        10.255.255.251                                 f4b34be023851dd2  5-9
+ingress-0  ingress                10.255.255.250  serving                dead
+worker-0   worker   x86-64        10.255.255.249  serving     included   alive   f4b34be023851dd2  5-9
+
+
+[2026-12-30T04:28:24Z] /root/as-you-were# bash raise/install/preflight.sh --region 32 --keep 8 --programs raise/bin
+ok    keeps         machines
+ok    kernel        7.0.0-44-generic (machines are kept on: 7.0.0-56-generic, 7.0.0-44-generic, 6.17.0-42-generic)
+ok    options       missing: none
+ok    lockdown      [none] (wanted: none, kept memory is read by its address)
+ok    secure boot   0 (wanted: 0 or not there, it locks kept memory)
+ok    crash path    crash_kexec_post_notifiers is N (wanted: N, nothing may run before the second Linux)
+ok    /dev/kvm      there
+ok    processor     AMD EPYC 4345P 8-Core Processor
+ok    encryption    not switched on (wanted: off, the second Linux has another key)
+ok    virtax        0.1.19+ayw.0d54466d345b (wanted: 0.1.19, or our build of it)
+ok    one build     virtax and these programs were made together
+ok    crash dumps   as it has to be
+note  interrupts    the processors of this server run the interrupt controllers of the machines themselves (kvm_amd avic=Y) (the installer switches it off)
+note  rdma          irdma lets other computers write into this one's memory, so nothing would be loaded. When nothing here uses RDMA: printf 'blacklist %s\n' irdma > /etc/modprobe.d/no-rdma.conf, update-initramfs -u and a restart
+ok    own system    its drive can be brought back after a crash
+ok    boot menu     GRUB with /etc/default/grub.d, and python3
+ok    way back      GRUB notes on ext2 that a start failed
+ok    memory        wants 40 GiB for the kept areas, 6208 MiB for the second Linux and 2 GiB for this one; has 60 GiB
+ok    kernel line   areas of others on it: none
+ok    second Linux  6208 MiB (at least 6208 MiB: 576 for the tables of virtax's network + 768 for Linux, its own programs and virtax's + 256 for 16 processors + 128 for a kept disk of 8 GiB + 128 for a region of 32 GiB + 4096 for 128 machines + 256 to spare)
+failures: 0
+
+
+[2026-12-30T04:28:46Z] /root/as-you-were# printf 'blacklist %s\n' irdma > /etc/modprobe.d/no-rdma.conf && update-initramfs -u
+update-initramfs: Generating /boot/initrd.img-7.0.0-44-generic
+
+
+[2026-12-30T04:28:50Z] /root/as-you-were# bash raise/install/install.sh --region 32 --keep 8 --programs raise/bin
+ok    keeps         machines
+ok    kernel        7.0.0-44-generic (machines are kept on: 7.0.0-56-generic, 7.0.0-44-generic, 6.17.0-42-generic)
+ok    options       missing: none
+ok    lockdown      [none] (wanted: none, kept memory is read by its address)
+ok    secure boot   0 (wanted: 0 or not there, it locks kept memory)
+ok    crash path    crash_kexec_post_notifiers is N (wanted: N, nothing may run before the second Linux)
+ok    /dev/kvm      there
+ok    processor     AMD EPYC 4345P 8-Core Processor
+ok    encryption    not switched on (wanted: off, the second Linux has another key)
+ok    virtax        0.1.19+ayw.0d54466d345b (wanted: 0.1.19, or our build of it)
+ok    one build     virtax and these programs were made together
+ok    crash dumps   as it has to be
+note  interrupts    the processors of this server run the interrupt controllers of the machines themselves (kvm_amd avic=Y) (the installer switches it off)
+note  rdma          irdma lets other computers write into this one's memory, so nothing would be loaded. When nothing here uses RDMA: printf 'blacklist %s\n' irdma > /etc/modprobe.d/no-rdma.conf, update-initramfs -u and a restart
+ok    own system    its drive can be brought back after a crash
+ok    boot menu     GRUB with /etc/default/grub.d, and python3
+ok    way back      GRUB notes on ext2 that a start failed
+ok    memory        wants 40 GiB for the kept areas, 6208 MiB for the second Linux and 2 GiB for this one; has 60 GiB
+ok    kernel line   areas of others on it: none
+ok    second Linux  6208 MiB (at least 6208 MiB: 576 for the tables of virtax's network + 768 for Linux, its own programs and virtax's + 256 for 16 processors + 128 for a kept disk of 8 GiB + 128 for a region of 32 GiB + 4096 for 128 machines + 256 to spare)
+failures: 0
+/etc/modprobe.d/zz-raise-kvm.conf switches it off. It counts from the next load of KVM on, at the latest after a restart.
+At the next start 32 GiB at 0x100000000 and 8 GiB at 0x900000000 are kept, and 6208 MiB are set aside for the second Linux.
+Restart this server now. The kept disk is made then.
+If that start does not come up, press reset once: the start after it is as before the installation.
+
+
+[2026-12-30T04:28:56Z] /root/as-you-were# vx node list
+NAME       KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        10.255.255.251                                 f4b34be023851dd2  5-9
+ingress-0  ingress  x86-64        10.255.255.250  serving                alive   f4b34be023851dd2  5-9
+worker-0   worker   x86-64        10.255.255.249  serving     included   alive   f4b34be023851dd2  5-9
+
+
+[2026-12-30T04:29:13Z] /root/as-you-were# systemctl reboot
+
+
+[2026-12-30T04:33:46Z] (waited 271 s for the restart)
+
+[2026-12-30T04:33:46Z] /root# raise status; echo "raise status ended with $?"
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 0 now
+Linux 7.0.0-44-generic started 2026-12-30T04:33:31Z, in the usual way
+since then it was 18.1 s without a second Linux
+no crash is written down
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+raise status ended with 0
+
+
+[2026-12-30T04:34:19Z] /root# vx node list; NET=$(vx network create --name web --json | jq -r .id); BOOT=$(vx disk from-image docker.io/library/busybox:1.37 --name web-boot --json | jq -r .id); vx disk wait "$BOOT"; M=$(vx machine create "$BOOT" --name web-1 --net "eth0=$NET" --json -- httpd -f -p 8080 | jq -r .id); vx machine wait "$M" running; echo "hello from web-1" | vx machine fs write "$M" /index.html; echo "NET=$NET BOOT=$BOOT M=$M" > ~/first-machine; cat ~/first-machine
+NAME       KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        10.255.255.251                                 f4b34be023851dd2  5-9
+ingress-0  ingress  x86-64        10.255.255.250  serving                alive   f4b34be023851dd2  5-9
+worker-0   worker   x86-64        10.255.255.249  serving     included   alive   f4b34be023851dd2  5-9
+│ Waiting for the disk dsk_102bfb6e7156ed34d755…
+The disk dsk_102bfb6e7156ed34d755 is ready.
+│ Waiting for the machine mch_7073098be1d00d3cf4f7 to be running…
+          ID: mch_7073098be1d00d3cf4f7
+        Name: web-1
+        Kind: oci
+Architecture: x86-64
+       Phase: running
+      Worker: worker-0
+  Processors: 1 of at most 1
+      Memory: 1 GiB of at most 1 GiB
+     Devices: boot  block  dsk_102bfb6e7156ed34d755
+              eth0  net  net_1194a6415b81b804f241  10.64.0.2  out: everything
+     Command: httpd -f -p 8080
+   Variables: PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+Wrote 17 B to /index.html.
+NET=net_1194a6415b81b804f241 BOOT=dsk_102bfb6e7156ed34d755 M=mch_7073098be1d00d3cf4f7
+
+
+[2026-12-30T04:34:23Z] /root# . ~/first-machine; PORT=$(vx port allocate ports tcp --to "${M}:eth0:8080" --name web --from "${SSH_CONNECTION%% *}/32" --json | jq -r .id); echo "PORT=$PORT" >> ~/first-machine; vx port get "$PORT" | sed -E "s/([0-9]+\.){3}[0-9]+/(address)/g"; vx port get "$PORT" --json | jq -r ".port"
+     ID: prt_428e9326c730b629b78e
+   Name: web
+Address: (address):31485/tcp
+  Range: ports
+     To: mch_7073098be1d00d3cf4f7:eth0:8080
+   From: (address)/32
+
+31485
+
+
+[2026-12-30T04:34:26Z] /root# raise status
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 1 now
+Linux 7.0.0-44-generic started 2026-12-30T04:33:32Z, in the usual way
+since then it was 18.1 s without a second Linux
+whole looks of raise-watch since then: 1, the last one because it was the first time since the start
+no crash is written down
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+
+
+[2026-12-30T04:35:06Z] /root# systemd-analyze | head -1; unattended-upgrades --help > /dev/null 2>&1 && systemctl is-active apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service; systemctl list-timers "apt*" --no-pager | cat; cat /sys/module/kvm_amd/parameters/avic; grep -c irdma /proc/modules; cat /proc/cmdline | tr " " "\n" | grep -E "memmap|crashkernel|panic|kho"; free -m | sed -n 2p
+Startup finished in 4min 4.056s (firmware) + 5.618s (loader) + 5.650s (kernel) + 13.712s (userspace) = 4min 29.037s
+active
+active
+active
+NEXT                            LEFT LAST                        PASSED UNIT                    ACTIVATES
+Wed 2026-12-30 06:11:25 UTC 1h 36min Wed 2026-12-30 04:28:55 UTC      - apt-daily-upgrade.timer apt-daily-upgrade.service
+Wed 2026-12-30 10:54:24 UTC       6h Wed 2026-12-16 22:55:22 UTC      - apt-daily.timer         apt-daily.service
+
+2 timers listed.
+Pass --all to see loaded but inactive timers, too.
+N
+0
+memmap=32768M$0x100000000
+memmap=8192M!0x900000000
+crashkernel=6208M
+panic=10
+kho=off
+Mem:           15158        1552       12964          15         933       13606
+

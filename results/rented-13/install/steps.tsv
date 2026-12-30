@@ -1,0 +1,47 @@
+step	begin	end	seconds	exit	where from	command
+1	2026-12-30T04:15:17Z	2026-12-30T04:15:18Z	1	0	INSTALL.md:62	uname -r
+2	2026-12-30T04:15:19Z	2026-12-30T04:15:20Z	0	0	VIRTAX:setup/install/one-server#what-the-server-needs	lsb_release -ds; uname -m; uname -r; ls -l /dev/kvm; free -h; ip -br -4 addr | sed "s/[0-9.]*\/[0-9]*/(address)/g"
+3	2026-12-30T04:15:34Z	2026-12-30T04:15:35Z	0	0	LOOK	apt-cache policy linux-generic-hwe-24.04 linux-image-generic-hwe-24.04; apt-cache depends linux-image-generic-hwe-24.04; ls -la --time-style=long-iso /var/lib/apt/lists | sed -n 2,6p; apt-cache policy linux-image-7.0.0-56-generic linux-image-6.17.0-42-generic linux-image-7.0.0-44-generic | grep -v "^  *[0-9 ]*http"
+4	2026-12-30T04:15:53Z	2026-12-30T04:16:07Z	13	0	VIRTAX:setup/install/servers#what-you-need	sudo apt install -y linux-generic-hwe-24.04
+5	2026-12-30T04:16:26Z	2026-12-30T04:16:26Z	0	0	VIRTAX:setup/install/servers#what-you-need	sudo reboot
+6	2026-12-30T04:16:27Z	2026-12-30T04:21:03Z	276	0	WAIT	waiting for the restart
+7	2026-12-30T04:21:04Z	2026-12-30T04:21:07Z	2	0	INSTALL.md:62	uname -r
+8	2026-12-30T04:21:31Z	2026-12-30T04:21:33Z	2	0	LOOK	systemd-analyze | head -3; journalctl -b -1 -o short-iso --no-pager | tail -4 | cut -c1-140; journalctl -b 0 -o short-iso --no-pager | head -2 | cut -c1-120; systemd-analyze blame | head -5; journalctl --list-boots --no-pager | cat; ls /boot/vmlinuz-*
+9	2026-12-30T04:21:49Z	2026-12-30T04:21:51Z	1	0	RELEASE:the page, its files	mkdir -p as-you-were && cd as-you-were
+10	2026-12-30T04:21:52Z	2026-12-30T04:21:53Z	1	0	RELEASE:the page, release.txt	curl -fsSLO https://github.com/StephenSook/as-you-were/releases/download/build-969a6ec05115/release.txt && cat release.txt
+11	2026-12-30T04:21:55Z	2026-12-30T04:21:58Z	3	0	RELEASE:the page, the programs	curl -fsSLO https://github.com/StephenSook/as-you-were/releases/download/build-969a6ec05115/as-you-were-969a6ec05115-x86_64.tar.xz && ls -l
+12	2026-12-30T04:21:59Z	2026-12-30T04:22:00Z	1	0	RELEASE:release.txt	sha256sum *.tar.xz release.txt
+13	2026-12-30T04:22:16Z	2026-12-30T04:22:19Z	3	0	INSTALL.md:11	tar -xf as-you-were-969a6ec05115-x86_64.tar.xz && ls -la
+14	2026-12-30T04:22:21Z	2026-12-30T04:22:22Z	1	0	LOOK	find . -maxdepth 3 -not -name "*.html" | head -60
+15	2026-12-30T04:22:23Z	2026-12-30T04:22:25Z	1	0	LOOK	head -c 900 manifest.json 2>/dev/null || find . -name manifest.json | xargs head -c 900
+16	2026-12-30T04:22:40Z	2026-12-30T04:22:42Z	1	1	INSTALL.md:13	bash raise/install/preflight.sh --region 32 --keep 8 --programs raise/bin
+17	2026-12-30T04:23:37Z	2026-12-30T04:23:38Z	1	0	VIRTAX:setup/install/one-server#1-get-virtax-install	mkdir -p ~/virtax-one && cd ~/virtax-one
+18	2026-12-30T04:23:39Z	2026-12-30T04:23:40Z	1	2	INSTALL.md:51	cp ~/as-you-were/virtax-install ~/as-you-were/vx . && ./virtax-install --version
+19	2026-12-30T04:23:41Z	2026-12-30T04:23:42Z	1	0	VIRTAX:setup/install/one-server#2-write-clustertoml	./virtax-install init --example single-node
+20	2026-12-30T04:23:43Z	2026-12-30T04:23:43Z	0	0	LOOK	grep -vE "^ *(#|$)" cluster.toml; echo ======; sed -n "/release/,/version/p" cluster.toml | head -40
+21	2026-12-30T04:23:44Z	2026-12-30T04:23:45Z	0	0	VIRTAX:setup/install/one-server#2-write-clustertoml	ip route get 1.1.1.1 | sed -E "s/([0-9]+\.){3}[0-9]+/(address)/g"
+22	2026-12-30T04:24:17Z	2026-12-30T04:24:18Z	1	0	VIRTAX:setup/install/one-server#2-write-clustertoml	A=$(ip route get 1.1.1.1 | grep -oP "src \K\S+"); sed -i "s/ubuntu@192.0.2.10/root@$A/; s/192\.0\.2\.10/$A/g; s/^outside = \"eth0\"/outside = \"enp1s0f0np0\"/" cluster.toml; grep -c "192.0.2" cluster.toml; grep "^outside" cluster.toml
+23	2026-12-30T04:24:21Z	2026-12-30T04:24:22Z	1	0	INSTALL.md:51	sed -i "s#^url = .*#url = \"https://github.com/StephenSook/as-you-were/releases/download\"#; s#^version = .*#version = \"build-969a6ec05115\"#" cluster.toml; grep -E "^(url|version)" cluster.toml
+24	2026-12-30T04:24:24Z	2026-12-30T04:24:25Z	1	0	VIRTAX:setup/install/one-server#3-check-it-with-a-dry-run	./virtax-install up cluster.toml --dry-run
+25	2026-12-30T04:24:45Z	2026-12-30T04:24:47Z	1	1	VIRTAX:setup/install/one-server#4-install	./virtax-install up cluster.toml
+26	2026-12-30T04:25:27Z	2026-12-30T04:25:30Z	2	0	GAP:how virtax is installed from this release. virtax-install wants a release in the layout of its makers, and the release page has none	cd ~/as-you-were && curl -fsSLO https://github.com/StephenSook/as-you-were/releases/download/build-969a6ec05115/as-you-were-969a6ec05115-source-public.tar.gz && sha256sum as-you-were-969a6ec05115-source-public.tar.gz
+27	2026-12-30T04:25:31Z	2026-12-30T04:25:33Z	2	0	GAP:how virtax is installed from this release. virtax-install wants a release in the layout of its makers, and the release page has none	tar -xzf as-you-were-969a6ec05115-source-public.tar.gz && ls -d */ && ls */tests/metal | xargs
+28	2026-12-30T04:25:35Z	2026-12-30T04:25:36Z	1	0	LOOK	command -v jq python3 dpkg-deb curl git; df -h / | tail -1
+29	2026-12-30T04:26:02Z	2026-12-30T04:26:43Z	41	4	GAP:how virtax is installed from this release. virtax-install wants a release in the layout of its makers, and the release page has none	bash as-you-were-969a6ec05115/tests/metal/virtax.sh ~/as-you-were
+30	2026-12-30T04:27:04Z	2026-12-30T04:27:05Z	1	0	GAP:the script broke off before it had stopped the hardware watchdog, which would have restarted the server. Its own source says the command	python3 -I as-you-were-969a6ec05115/tests/metal/watchdog.py off
+31	2026-12-30T04:27:06Z	2026-12-30T04:27:07Z	1	0	LOOK	vx version; vx node list; vx disk list; tail -5 /root/cluster/install.txt | sed -E "s/([0-9]+\.){3}[0-9]+/(address)/g"; grep -n "^guest=" as-you-were-969a6ec05115/tests/qemu/server.sh; grep -c GLIBC /dev/null; systemctl list-units "virtax*" --no-legend | cut -c1-110
+32	2026-12-30T04:27:44Z	2026-12-30T04:27:46Z	2	0	GAP:how virtax is installed from this release. virtax-install wants a release in the layout of its makers, and the release page has none	bash as-you-were-969a6ec05115/tests/metal/virtax.sh keep
+33	2026-12-30T04:27:51Z	2026-12-30T04:27:55Z	3	0	LOOK	grep -i "warning" /root/cluster/install.txt | sed -E "s/([0-9]+\.){3}[0-9]+(\/[0-9]+)?/(address)/g"; ufw status verbose | head -12
+34	2026-12-30T04:28:14Z	2026-12-30T04:28:15Z	1	0	SAID:virtax-install's warning on ufw	ufw allow in on vx-ing && ufw route allow in on vx-ing && ufw route allow out on vx-ing
+35	2026-12-30T04:28:22Z	2026-12-30T04:28:23Z	0	0	VIRTAX:setup/install/one-server#5-connect	vx node list
+36	2026-12-30T04:28:24Z	2026-12-30T04:28:25Z	1	0	INSTALL.md:13	bash raise/install/preflight.sh --region 32 --keep 8 --programs raise/bin
+37	2026-12-30T04:28:46Z	2026-12-30T04:28:49Z	2	0	SAID:preflight.sh, its note on rdma	printf 'blacklist %s\n' irdma > /etc/modprobe.d/no-rdma.conf && update-initramfs -u
+38	2026-12-30T04:28:50Z	2026-12-30T04:28:53Z	3	0	INSTALL.md:14	bash raise/install/install.sh --region 32 --keep 8 --programs raise/bin
+39	2026-12-30T04:28:56Z	2026-12-30T04:28:57Z	1	0	VIRTAX:setup/install/one-server#5-connect	vx node list
+40	2026-12-30T04:29:13Z	2026-12-30T04:29:14Z	0	0	INSTALL.md:15	systemctl reboot
+41	2026-12-30T04:29:15Z	2026-12-30T04:33:46Z	271	0	WAIT	waiting for the restart
+42	2026-12-30T04:33:46Z	2026-12-30T04:33:48Z	1	0	INSTALL.md:16	raise status; echo "raise status ended with $?"
+43	2026-12-30T04:34:19Z	2026-12-30T04:34:22Z	2	0	VIRTAX:setup/install/one-server#6-a-first-machine	vx node list; NET=$(vx network create --name web --json | jq -r .id); BOOT=$(vx disk from-image docker.io/library/busybox:1.37 --name web-boot --json | jq -r .id); vx disk wait "$BOOT"; M=$(vx machine create "$BOOT" --name web-1 --net "eth0=$NET" --json -- httpd -f -p 8080 | jq -r .id); vx machine wait "$M" running; echo "hello from web-1" | vx machine fs write "$M" /index.html; echo "NET=$NET BOOT=$BOOT M=$M" > ~/first-machine; cat ~/first-machine
+44	2026-12-30T04:34:23Z	2026-12-30T04:34:24Z	1	0	VIRTAX:setup/install/one-server#6-a-first-machine	. ~/first-machine; PORT=$(vx port allocate ports tcp --to "${M}:eth0:8080" --name web --from "${SSH_CONNECTION%% *}/32" --json | jq -r .id); echo "PORT=$PORT" >> ~/first-machine; vx port get "$PORT" | sed -E "s/([0-9]+\.){3}[0-9]+/(address)/g"; vx port get "$PORT" --json | jq -r ".port"
+45	2026-12-30T04:34:26Z	2026-12-30T04:34:27Z	1	0	INSTALL.md:16	raise status
+46	2026-12-30T04:35:06Z	2026-12-30T04:35:07Z	1	0	LOOK	systemd-analyze | head -1; unattended-upgrades --help > /dev/null 2>&1 && systemctl is-active apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service; systemctl list-timers "apt*" --no-pager | cat; cat /sys/module/kvm_amd/parameters/avic; grep -c irdma /proc/modules; cat /proc/cmdline | tr " " "\n" | grep -E "memmap|crashkernel|panic|kho"; free -m | sed -n 2p
