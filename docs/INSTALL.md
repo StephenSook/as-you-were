@@ -33,7 +33,7 @@ The first line loads the file of the release and virtax v0.1.19 from its makers,
 2. Set `url = "http://<address>:8000"` and `version` to what `ls` printed.
 3. `./virtax-install up cluster.toml` brings virtax to the server, or changes the one that is there to this one. Stop the machines of a server that has virtax already before that, as [below](#a-newer-release-over-this-one).
 
-The same steps are in [`tests/metal/virtax.sh`](../tests/metal/virtax.sh), for one server that does all of it itself. The build of [`results/rented-8`](../results/rented-8/README.md) came onto its rented server with that script.
+The same steps are in [`tests/metal/virtax.sh`](../tests/metal/virtax.sh), for one server that does all of it itself. The build of [`results/rented-8`](../results/rented-8/README.md) came onto its rented server with that script. With the file that is published now I called the commands above on my PC, and `./virtax-install up cluster.toml --dry-run`, which reaches no server.
 
 ### Then my programs
 
