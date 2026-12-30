@@ -4,7 +4,7 @@
 # pair.sh of results/rented-11 with four differences: it plays round.py, what the repaired third counter says stands beside the word of the
 # third one and decides nothing, it has the two words NOT BEGUN and LOST, and it begins no round but the one that series.py names. It ends with
 # 0 when the round was held, with 3 when it did not begin, and with 4 when no such round may begin.
-# Added on 30 December 2026, before the first round, after two outside readings (changes.txt): series.py keeps the ledger of the rounds, two crashes
+# Added on 30 December 2026, before the first round, after three outside readings (changes.txt): series.py keeps the ledger of the rounds, two crashes
 # have to be in rounds.jsonl, the third counter has to end with 0, and a login on the server with another key than that of this one makes a held
 # round NOT HELD. The word is written last of all, so a round that was ended by force has none
 set -uo pipefail
@@ -15,7 +15,7 @@ python3 -B "${PROGRAM:-round.py}" may-begin || exit 4
 may=$(python3 -B series.py next) || { echo "$may"; exit 4; }; [ "$may" = "$out" ] || { echo "the next round is $may"; exit 4; }
 own=$(ssh-keygen -lf "$(bash tests/metal/server.sh show 2 | sed -n 's/^login_file=//p')" | cut -d' ' -f2); [[ $own == SHA256:* ]] || { echo 'which key does this server log in with?'; exit 2; }
 # All logins on the server since half an hour before now, as its own journal has them. They are asked for before the round and after it, and every
-# line that is new is one of the round, unless its clock was half an hour behind. A crash can take the journal's lines of the seconds before it
+# line that is new is one of the round (logins.py), unless the server's clock was half an hour behind
 since=$(($(date +%s) - 1800))
 logins() { bash tests/metal/server.sh ssh 2 "journalctl -q --no-pager -o short-unix -t sshd -t sshd-session -t login --since=@$since -g '^(Accepted |ROOT LOGIN|LOGIN ON)'" 2> /dev/null; }
 for _ in $(seq 5); do before=$(logins) && grep -qF "$own" <<< "$before" && break; before=; sleep 3; done
@@ -37,14 +37,11 @@ code=0; python3 -I third.py "$out" > "$out/third-count.txt" 2>&1 || code=$?; thi
 python3 -I third-repaired.py "$out" > "$out/third-count-repaired.txt" 2>&1  # Printed beside it. It decides nothing.
 load=$(cut -d' ' -f1 "$out/load/word.txt" 2> /dev/null)
 word=$(bash word.sh "$out" "$rc" "$count" "$its" "${load:-without a word}" "${third:-no word}")
-new=
-for _ in $(seq 5); do  # What any of these readings shows counts, also when it broke off
-  whole=1; after=$(logins) || whole=; new=$(grep -vxFf <(echo "$before") <<< "$new"$'\n'"$after" | grep . | sort -u)
-  [ -z "$whole" ] || ! grep -qF "$own" <<< "$new" || break; sleep 3
+all=
+for _ in $(seq 5); do  # What any of these readings shows counts, also when it broke off. logins.py says whether the journal's continuity held
+  ended=whole; all+=$'\n'$(logins) || ended='broke off'
+  others=$(python3 -I logins.py "$own" "$out" "$ended" <(echo "$before") <(echo "$all")) && break; sleep 3
 done
-others=$(grep -vF "$own" <<< "$new" | grep -cE 'Accepted |ROOT LOGIN|LOGIN ON')
-{ sed -E 's/ from [^ ]+ port/ from (address) port/; s|SHA256:[A-Za-z0-9+/=]+|(ANOTHER KEY)|' <<< "${new//"$own"/(the key of the server that asks)}"
-  [ -n "$whole" ] && grep -qF "$own" <<< "$new" || echo 'NOT KNOWN: the journal could not be read, or it does not even have the logins of the server that asks. One by hand could be missing here too'; } > "$out/logins.txt"
 [ "$others" = 0 ] || [ "$word" != HELD ] || word="NOT HELD: $others login(s) with another key than that of the server that asks. The counters say HELD"
 echo "$word" > "$out/word.part" && mv "$out/word.part" "$out/word.txt" && python3 -B series.py ended "$out" || exit 1
 echo "$word"

@@ -11,6 +11,7 @@ The ledger is rented-13-series.txt, in the folder above the one of this program.
 and nothing is ever taken out of it. The rounds are folders beside this program: round-<n>, and round-<n>-not-begun-<k> for a start that did not
 begin and was moved aside. The ledger and the folders have to say the same, or no round begins."""
 from datetime import datetime, timezone
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -42,10 +43,12 @@ def folders(here):
     """What the folders say: their names and their words."""
     found = {}
     for one in here.iterdir():
-        if one.name.startswith("round-") and "." not in one.name:
-            if not re.fullmatch(f"round-{NUMBER}(-not-begun-[1-{STARTS}])?", one.name):
-                raise Over(f"{one.name} is no name of a round")
+        if re.fullmatch(f"round-{NUMBER}(-not-begun-[1-{STARTS}])?", one.name):
             found[one.name] = word_of(one)
+        elif re.fullmatch(f"round-{NUMBER}[.](panics|beacon|said)", one.name):
+            continue  # pair.sh has them beside the folder while a round runs.
+        elif one.name.startswith("round-") or (one.is_dir() and "round" in one.name.lower()):
+            raise Over(f"{one.name} is no name of a round")
     return found
 
 
@@ -114,11 +117,10 @@ def not_whole(here=HERE, ledger=LEDGER):
     return None if held == ROUNDS else f"{held} of {ROUNDS} rounds are held"
 
 
-def write(what):
-    with LEDGER.open("a", encoding="utf-8") as file:
-        file.write(f"{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} {what}\n")
-        file.flush()
-        os.fsync(file.fileno())
+def write(file, now, what):
+    file.write(f"{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now))} {what}\n")
+    file.flush()
+    os.fsync(file.fileno())
 
 
 def main(what, name=None):
@@ -126,19 +128,28 @@ def main(what, name=None):
         why = not_whole()
         print(why or f"all {ROUNDS} rounds are held")
         return bool(why)
-    if what == "ended":
-        lines, word = LEDGER.read_text(encoding="utf-8").splitlines() if LEDGER.exists() else [], word_of(HERE / name)
+    last_begin = json.loads((HERE / "server.json").read_text(encoding="utf-8"))["last_begin"]
+    if what == "next":
+        name, why = may(HERE, LEDGER, time.time(), last_begin)
+        print(name or why)
+        return not name
+    # From the look at the ledger until its new line is on the disk nobody else writes in it, and one time is asked for both.
+    with LEDGER.open("a", encoding="utf-8") as file:
+        fcntl.flock(file, fcntl.LOCK_EX)
+        now = time.time()
+        if what == "begins":
+            next_one, why = may(HERE, LEDGER, now, last_begin)
+            if next_one != name:
+                print(next_one or why)
+                return 1
+            write(file, now, f"{name} begins")
+            return 0
+        lines, word = LEDGER.read_text(encoding="utf-8").splitlines(), word_of(HERE / name)
         if not lines or not lines[-1].endswith(f" {name} begins") or word not in ("HELD", "NOT BEGUN", "NOT HELD", "LOST"):
             print(f"{name} has not begun in the ledger, or it has no word: {word!r}")
             return 1
-        write(f"{name} ended: {word}")
+        write(file, now, f"{name} ended: {word}")
         return 0
-    next_one, why = may(HERE, LEDGER, time.time(), json.loads((HERE / "server.json").read_text(encoding="utf-8"))["last_begin"])
-    if what == "begins" and next_one == name:
-        write(f"{name} begins")
-        return 0
-    print(next_one or why)
-    return what == "begins" or not next_one
 
 
 if __name__ == "__main__":
