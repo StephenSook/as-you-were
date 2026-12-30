@@ -7,7 +7,7 @@ This page says of each folder here whether its server was a real one or a virtua
 | [A real server](#a-real-server) | 25 |
 | [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 19 |
 | [Virtual servers on test computers](#virtual-servers-on-test-computers) | 137 |
-| [No server at all](#no-server-at-all) | 12 |
+| [No server at all](#no-server-at-all) | 13 |
 | [The files do not say](#the-files-do-not-say) | 10 |
 
 A virtual server can show whether a machine and its open connections [survive a Linux panic](hundred/README.md).
@@ -224,6 +224,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`disk-takeover-waits-for-word`](disk-takeover-waits-for-word/) | The control used two processes and a test program. | [handover.txt](disk-takeover-waits-for-word/handover.txt) | `Both servers are processes` |
 | [`disk-write-time`](disk-write-time/) | The write timer used a folder in local Linux memory. | [latency.txt](disk-write-time/latency.txt) | `tmpfs` |
 | [`keep-calls-1`](keep-calls-1/) | The test compared monitor calls to the kernel. | [rounds.txt](keep-calls-1/rounds.txt) | `calls to vhost` |
+| [`live-1`](live-1/) | Only the plan is here. No server was crashed for it yet. | [before.md](live-1/before.md) | `This page is a plan` |
 | [`silent-monitor-1`](silent-monitor-1/) | One process ran the worker, cluster and storage code. | [README.txt](silent-monitor-1/README.txt) | `one test process` |
 | [`silent-monitor-2`](silent-monitor-2/) | The guest was a test program and only the worker restarted. | [README.md](silent-monitor-2/README.md) | `no virtual machine` |
 | [`state-1`](state-1/) | The test compared saved clock data on an EPYC 4345P. | [compared.txt](state-1/compared.txt)<br>[where.txt](state-1/where.txt) | `clock.host_tsc`<br>`EPYC 4345P` |

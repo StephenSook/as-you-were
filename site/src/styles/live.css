@@ -1,0 +1,82 @@
+/* The live page: the column, the table and the console are those of the evidence page. */
+.live [hidden],
+.live .notice:empty {
+  display: none;
+}
+
+.live .missing {
+  display: none;
+}
+
+.no-script .missing {
+  display: block;
+}
+
+.live h1 {
+  margin-bottom: var(--s-24);
+}
+
+.live > p + p {
+  margin-top: var(--s-12);
+}
+
+.live #countdown {
+  font-family: var(--type-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.live #which {
+  font-weight: 700;
+}
+
+.live pre {
+  max-height: 24rem;
+  overflow: auto;
+  font: var(--type-log) var(--type-mono);
+  overflow-wrap: anywhere;
+}
+
+.live table {
+  max-width: 900px;
+  font-variant-numeric: tabular-nums;
+}
+
+.live tbody tr:not(.control) :is(th, td) {
+  border-bottom: 1px solid var(--fog);
+}
+
+.live td > * {
+  display: block;
+}
+
+.live td > :first-child {
+  width: fit-content;
+}
+
+.live td > :last-child {
+  font: var(--type-label) var(--type-text);
+}
+
+.live :is([data-word='HELD'], [data-word='NOT HELD'], [data-word='LOST'], [data-word='NOT BEGUN'], [data-word='being played']) > :first-child {
+  font-weight: 700;
+}
+
+.live :is([data-word='LOST'], [data-word='NOT HELD']) > :first-child {
+  padding-inline: var(--s-8);
+  border-radius: var(--shape-sheet);
+  background: var(--amber);
+}
+
+.live [data-word='LOST'] > :first-child {
+  background: var(--coral);
+}
+
+@media (max-width: 420px) {
+  .live table {
+    font-size: 16px;
+  }
+
+  .live tbody th {
+    width: 6.5em;
+  }
+}

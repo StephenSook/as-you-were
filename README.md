@@ -22,6 +22,8 @@ I made a rented virtax server's own Linux panic, the one under all its machines.
 
 **In the first two rows the build that I hand in met 45 crashes, and both machines went on in each:** in 43 by all three of my counting programs, in 2 by two of them. The third could not tell, so those two rounds are not held. In round 5 of the trial I logged in once by hand, against its plan, and only read. <!-- not a result: counted by tests/rounds/test_readme.py -->
 
+[One square for each of these 45 crashes](docs/pictures/squares.svg) of the build that I hand in, coloured by the longer silence of the two callers. The two with an outline are the hangs that are not held. <!-- not a result: drawn from the files of each round by tests/pictures/squares.py -->
+
 **Raw lines of its trial,** round 9: [the second panic](results/rented-11/round-9/console-A.txt#L98), [the interrupt that was left, and ended](results/rented-11/round-9/console-A.txt#L142), [both machines went on](results/rented-11/round-9/console-A.txt#L190), and [the count of the caller that asks](results/rented-11/round-9/own-count.txt#L1).
 
 [Eight earlier tests](#history-the-earlier-builds): in one of them all was held. In each of the others something was lost, not held or did not pass.
