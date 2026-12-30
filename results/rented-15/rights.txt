@@ -1,0 +1,1095 @@
+2026-12-30T22:46:41Z
+== /keep
+700 root root directory /keep
+700 root root directory /keep/lost+found
+700 root root directory /keep/storage
+700 root root directory /keep/storage/fd420e7a74c910df75141bc39dd24c9d38cd5e0748cf10f1c9938fb5c50898e8
+600 root root regular file /keep/storage/fd420e7a74c910df75141bc39dd24c9d38cd5e0748cf10f1c9938fb5c50898e8/inflight
+644 root root regular file /keep/storage/fd420e7a74c910df75141bc39dd24c9d38cd5e0748cf10f1c9938fb5c50898e8/answer
+700 root root directory /keep/storage/marks
+644 root root regular file /keep/storage/marks/0520c5622f95532e714834d4e1e06d6fd6ad0f0a5b1fc51d08721680411e4c1f
+644 root root regular file /keep/storage/pools
+644 root root regular file /keep/storage/life
+700 root root directory /keep/machines
+755 root root directory /keep/machines/mch_6b53f65dddd6ecb6f1da
+644 root root regular file /keep/machines/mch_6b53f65dddd6ecb6f1da/order
+644 root root regular file /keep/machines/mch_6b53f65dddd6ecb6f1da/asset-2339e4269e65b5e938b345ca4e69216cf240e03061484094fa62f32f3b4b223f
+644 root root regular file /keep/machines/mch_6b53f65dddd6ecb6f1da/serial
+644 root root regular file /keep/machines/mch_6b53f65dddd6ecb6f1da/access
+644 root root regular file /keep/machines/mch_6b53f65dddd6ecb6f1da/asset-272533abfd9e03c438644331abd9390ddfda771116cf53d9ecd40c7c2d48ce50
+644 root root regular file /keep/machines/mch_6b53f65dddd6ecb6f1da/processors
+644 root root regular file /keep/machines/mch_6b53f65dddd6ecb6f1da/devices
+644 root root regular file /keep/machines/mch_6b53f65dddd6ecb6f1da/hotplug
+755 root root directory /keep/machines/.assets
+644 root root regular file /keep/machines/.assets/2339e4269e65b5e938b345ca4e69216cf240e03061484094fa62f32f3b4b223f
+644 root root regular file /keep/machines/.assets/272533abfd9e03c438644331abd9390ddfda771116cf53d9ecd40c7c2d48ce50
+700 root root directory /keep/raise
+600 root root regular file /keep/raise/spare
+600 root root regular empty file /keep/raise/net.lock
+600 root root regular file /keep/raise/net.json
+700 root root directory /keep/worker
+-- as a user who is not root (65534):
+cannot list the folder
+files that open: 0
+== /keep/machines
+700 root root directory /keep/machines
+755 root root directory /keep/machines/mch_6b53f65dddd6ecb6f1da
+644 root root regular file /keep/machines/mch_6b53f65dddd6ecb6f1da/order
+644 root root regular file /keep/machines/mch_6b53f65dddd6ecb6f1da/asset-2339e4269e65b5e938b345ca4e69216cf240e03061484094fa62f32f3b4b223f
+644 root root regular file /keep/machines/mch_6b53f65dddd6ecb6f1da/serial
+644 root root regular file /keep/machines/mch_6b53f65dddd6ecb6f1da/access
+644 root root regular file /keep/machines/mch_6b53f65dddd6ecb6f1da/asset-272533abfd9e03c438644331abd9390ddfda771116cf53d9ecd40c7c2d48ce50
+644 root root regular file /keep/machines/mch_6b53f65dddd6ecb6f1da/processors
+644 root root regular file /keep/machines/mch_6b53f65dddd6ecb6f1da/devices
+644 root root regular file /keep/machines/mch_6b53f65dddd6ecb6f1da/hotplug
+755 root root directory /keep/machines/.assets
+644 root root regular file /keep/machines/.assets/2339e4269e65b5e938b345ca4e69216cf240e03061484094fa62f32f3b4b223f
+644 root root regular file /keep/machines/.assets/272533abfd9e03c438644331abd9390ddfda771116cf53d9ecd40c7c2d48ce50
+-- as a user who is not root (65534):
+cannot list the folder
+files that open: 0
+== /keep/worker
+700 root root directory /keep/worker
+-- as a user who is not root (65534):
+cannot list the folder
+files that open: 0
+== /var/lib/virtax
+755 root root directory /var/lib/virtax
+644 root root regular file /var/lib/virtax/installed-server-version-worker
+755 root root directory /var/lib/virtax/worker
+755 root root directory /var/lib/virtax/worker/scratch
+644 root root regular file /var/lib/virtax/worker/ended.json
+755 root root directory /var/lib/virtax/worker/log
+755 root root directory /var/lib/virtax/worker/log/keyspaces
+755 root root directory /var/lib/virtax/worker/log/keyspaces/2
+755 root root directory /var/lib/virtax/worker/log/keyspaces/2/tables
+644 root root regular file /var/lib/virtax/worker/log/keyspaces/2/v0
+600 root root regular file /var/lib/virtax/worker/log/keyspaces/2/current
+755 root root directory /var/lib/virtax/worker/log/keyspaces/0
+755 root root directory /var/lib/virtax/worker/log/keyspaces/0/tables
+644 root root regular file /var/lib/virtax/worker/log/keyspaces/0/tables/0
+644 root root regular file /var/lib/virtax/worker/log/keyspaces/0/tables/1
+600 root root regular file /var/lib/virtax/worker/log/keyspaces/0/current
+644 root root regular file /var/lib/virtax/worker/log/keyspaces/0/v3
+755 root root directory /var/lib/virtax/worker/log/keyspaces/1
+755 root root directory /var/lib/virtax/worker/log/keyspaces/1/tables
+644 root root regular file /var/lib/virtax/worker/log/keyspaces/1/v0
+600 root root regular file /var/lib/virtax/worker/log/keyspaces/1/current
+644 root root regular empty file /var/lib/virtax/worker/log/lock
+644 root root regular file /var/lib/virtax/worker/log/0.jnl
+644 root root regular file /var/lib/virtax/worker/log/version
+644 root root regular empty file /var/lib/virtax/worker/state.rows.making.lock
+755 root root directory /var/lib/virtax/worker/state.rows
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/16
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/16/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/16/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/16/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/35
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/35/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/35/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/35/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/49
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/49/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/49/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/49/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/10
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/10/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/10/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/10/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/53
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/53/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/53/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/53/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/40
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/40/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/40/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/40/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/36
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/36/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/36/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/36/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/44
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/44/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/44/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/44/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/48
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/48/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/48/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/48/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/17
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/17/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/17/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/17/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/37
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/37/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/37/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/37/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/50
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/50/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/50/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/50/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/24
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/24/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/24/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/24/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/31
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/31/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/31/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/31/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/27
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/27/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/27/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/27/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/14
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/14/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/14/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/14/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/41
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/41/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/41/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/41/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/47
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/47/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/47/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/47/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/20
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/20/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/20/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/20/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/9
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/9/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/9/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/9/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/11
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/11/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/11/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/11/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/28
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/28/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/28/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/28/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/3
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/3/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/3/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/3/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/6
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/6/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/6/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/6/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/2
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/2/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/2/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/2/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/26
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/26/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/26/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/26/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/33
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/33/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/33/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/33/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/25
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/25/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/25/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/25/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/34
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/34/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/34/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/34/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/38
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/38/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/38/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/38/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/42
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/42/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/42/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/42/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/30
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/30/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/30/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/30/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/32
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/32/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/32/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/32/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/7
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/7/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/7/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/7/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/52
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/52/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/52/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/52/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/22
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/22/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/22/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/22/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/46
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/46/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/46/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/46/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/45
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/45/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/45/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/45/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/23
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/23/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/23/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/23/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/13
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/13/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/13/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/13/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/12
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/12/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/12/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/12/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/51
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/51/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/51/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/51/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/43
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/43/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/43/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/43/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/8
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/8/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/8/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/8/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/39
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/39/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/39/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/39/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/21
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/21/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/21/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/21/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/18
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/18/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/18/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/18/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/0
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/0/v81
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/0/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/0/tables/79
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/0/tables/78
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/0/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/1
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/1/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/1/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/1/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/5
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/5/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/5/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/5/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/15
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/15/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/15/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/15/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/4
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/4/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/4/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/4/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/54
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/54/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/54/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/54/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/19
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/19/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/19/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/19/current
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/29
+755 root root directory /var/lib/virtax/worker/state.rows/keyspaces/29/tables
+644 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/29/v0
+600 root root regular file /var/lib/virtax/worker/state.rows/keyspaces/29/current
+644 root root regular empty file /var/lib/virtax/worker/state.rows/lock
+644 root root regular file /var/lib/virtax/worker/state.rows/0.jnl
+644 root root regular file /var/lib/virtax/worker/state.rows/version
+644 root root regular empty file /var/lib/virtax/worker/log.making.lock
+644 root root regular file /var/lib/virtax/worker/held.json
+755 root root directory /var/lib/virtax/ingress
+755 root root directory /var/lib/virtax/ingress/log
+755 root root directory /var/lib/virtax/ingress/log/keyspaces
+755 root root directory /var/lib/virtax/ingress/log/keyspaces/2
+755 root root directory /var/lib/virtax/ingress/log/keyspaces/2/tables
+644 root root regular file /var/lib/virtax/ingress/log/keyspaces/2/v0
+600 root root regular file /var/lib/virtax/ingress/log/keyspaces/2/current
+755 root root directory /var/lib/virtax/ingress/log/keyspaces/0
+755 root root directory /var/lib/virtax/ingress/log/keyspaces/0/tables
+644 root root regular file /var/lib/virtax/ingress/log/keyspaces/0/tables/0
+644 root root regular file /var/lib/virtax/ingress/log/keyspaces/0/tables/1
+600 root root regular file /var/lib/virtax/ingress/log/keyspaces/0/current
+644 root root regular file /var/lib/virtax/ingress/log/keyspaces/0/v3
+755 root root directory /var/lib/virtax/ingress/log/keyspaces/1
+755 root root directory /var/lib/virtax/ingress/log/keyspaces/1/tables
+644 root root regular file /var/lib/virtax/ingress/log/keyspaces/1/v0
+600 root root regular file /var/lib/virtax/ingress/log/keyspaces/1/current
+644 root root regular empty file /var/lib/virtax/ingress/log/lock
+644 root root regular file /var/lib/virtax/ingress/log/0.jnl
+644 root root regular file /var/lib/virtax/ingress/log/version
+644 root root regular empty file /var/lib/virtax/ingress/state.rows.making.lock
+755 root root directory /var/lib/virtax/ingress/state.rows
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/16
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/16/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/16/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/16/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/35
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/35/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/35/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/35/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/49
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/49/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/49/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/49/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/10
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/10/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/10/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/10/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/53
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/53/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/53/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/53/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/40
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/40/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/40/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/40/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/36
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/36/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/36/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/36/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/44
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/44/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/44/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/44/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/48
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/48/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/48/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/48/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/17
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/17/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/17/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/17/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/37
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/37/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/37/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/37/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/50
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/50/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/50/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/50/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/24
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/24/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/24/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/24/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/31
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/31/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/31/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/31/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/27
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/27/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/27/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/27/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/14
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/14/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/14/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/14/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/41
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/41/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/41/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/41/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/47
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/47/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/47/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/47/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/20
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/20/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/20/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/20/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/9
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/9/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/9/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/9/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/11
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/11/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/11/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/11/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/28
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/28/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/28/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/28/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/3
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/3/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/3/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/3/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/6
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/6/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/6/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/6/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/2
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/2/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/2/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/2/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/26
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/26/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/26/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/26/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/33
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/33/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/33/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/33/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/25
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/25/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/25/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/25/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/34
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/34/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/34/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/34/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/38
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/38/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/38/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/38/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/42
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/42/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/42/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/42/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/30
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/30/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/30/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/30/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/32
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/32/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/32/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/32/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/7
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/7/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/7/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/7/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/52
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/52/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/52/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/52/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/22
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/22/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/22/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/22/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/46
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/46/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/46/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/46/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/45
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/45/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/45/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/45/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/23
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/23/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/23/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/23/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/13
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/13/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/13/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/13/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/12
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/12/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/12/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/12/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/51
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/51/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/51/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/51/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/43
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/43/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/43/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/43/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/8
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/8/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/8/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/8/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/39
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/39/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/39/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/39/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/21
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/21/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/21/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/21/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/18
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/18/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/18/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/18/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/0
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/0/v81
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/0/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/0/tables/79
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/0/tables/78
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/0/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/1
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/1/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/1/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/1/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/5
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/5/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/5/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/5/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/15
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/15/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/15/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/15/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/4
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/4/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/4/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/4/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/54
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/54/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/54/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/54/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/19
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/19/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/19/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/19/current
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/29
+755 root root directory /var/lib/virtax/ingress/state.rows/keyspaces/29/tables
+644 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/29/v0
+600 root root regular file /var/lib/virtax/ingress/state.rows/keyspaces/29/current
+644 root root regular empty file /var/lib/virtax/ingress/state.rows/lock
+644 root root regular file /var/lib/virtax/ingress/state.rows/0.jnl
+644 root root regular file /var/lib/virtax/ingress/state.rows/version
+644 root root regular empty file /var/lib/virtax/ingress/log.making.lock
+644 root root regular file /var/lib/virtax/installed-guest-version
+644 root root regular file /var/lib/virtax/installed-server-version-ingress
+644 root root regular file /var/lib/virtax/single-node.applied
+644 root root regular file /var/lib/virtax/installed-server-version-control
+644 root root regular file /var/lib/virtax/pool.img
+755 root root directory /var/lib/virtax/raised
+755 root root directory /var/lib/virtax/storage
+644 root root regular file /var/lib/virtax/storage/store
+755 root root directory /var/lib/virtax/storage/memory
+755 root root directory /var/lib/virtax/storage/layers
+755 root root directory /var/lib/virtax/storage/layers/lyr_0faf0520f8583cd031d2
+644 root root regular file /var/lib/virtax/storage/layers/lyr_0faf0520f8583cd031d2/pushed
+644 root root regular file /var/lib/virtax/storage/layers/lyr_0faf0520f8583cd031d2/layer
+600 root root regular file /var/lib/virtax/storage/layers/lyr_0faf0520f8583cd031d2/0
+600 root root regular file /var/lib/virtax/storage/layers/lyr_0faf0520f8583cd031d2/spare
+755 root root directory /var/lib/virtax/storage/layers/image-aa0fa572d0630601cc88d8f4-n2
+644 root root regular file /var/lib/virtax/storage/layers/image-aa0fa572d0630601cc88d8f4-n2/have
+644 root root regular file /var/lib/virtax/storage/layers/image-aa0fa572d0630601cc88d8f4-n2/layer
+644 root root regular file /var/lib/virtax/storage/layers/image-aa0fa572d0630601cc88d8f4-n2/0
+755 root root directory /var/lib/virtax/control
+755 root root directory /var/lib/virtax/control/log
+755 root root directory /var/lib/virtax/control/log/keyspaces
+755 root root directory /var/lib/virtax/control/log/keyspaces/2
+755 root root directory /var/lib/virtax/control/log/keyspaces/2/tables
+644 root root regular file /var/lib/virtax/control/log/keyspaces/2/v0
+600 root root regular file /var/lib/virtax/control/log/keyspaces/2/current
+755 root root directory /var/lib/virtax/control/log/keyspaces/0
+755 root root directory /var/lib/virtax/control/log/keyspaces/0/tables
+644 root root regular file /var/lib/virtax/control/log/keyspaces/0/tables/0
+644 root root regular file /var/lib/virtax/control/log/keyspaces/0/tables/1
+600 root root regular file /var/lib/virtax/control/log/keyspaces/0/current
+644 root root regular file /var/lib/virtax/control/log/keyspaces/0/v3
+755 root root directory /var/lib/virtax/control/log/keyspaces/1
+755 root root directory /var/lib/virtax/control/log/keyspaces/1/tables
+644 root root regular file /var/lib/virtax/control/log/keyspaces/1/v0
+600 root root regular file /var/lib/virtax/control/log/keyspaces/1/current
+644 root root regular empty file /var/lib/virtax/control/log/lock
+644 root root regular file /var/lib/virtax/control/log/0.jnl
+644 root root regular file /var/lib/virtax/control/log/version
+644 root root regular empty file /var/lib/virtax/control/state.rows.making.lock
+755 root root directory /var/lib/virtax/control/state.rows
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/16
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/16/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/16/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/16/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/35
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/35/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/35/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/35/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/49
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/49/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/49/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/49/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/10
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/10/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/10/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/10/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/53
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/53/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/53/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/53/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/40
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/40/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/40/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/40/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/36
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/36/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/36/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/36/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/44
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/44/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/44/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/44/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/48
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/48/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/48/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/48/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/17
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/17/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/17/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/17/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/37
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/37/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/37/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/37/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/50
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/50/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/50/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/50/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/24
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/24/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/24/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/24/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/31
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/31/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/31/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/31/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/27
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/27/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/27/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/27/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/14
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/14/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/14/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/14/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/41
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/41/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/41/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/41/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/47
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/47/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/47/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/47/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/20
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/20/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/20/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/20/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/9
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/9/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/9/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/9/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/11
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/11/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/11/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/11/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/28
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/28/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/28/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/28/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/3
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/3/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/3/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/3/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/6
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/6/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/6/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/6/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/2
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/2/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/2/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/2/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/26
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/26/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/26/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/26/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/33
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/33/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/33/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/33/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/25
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/25/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/25/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/25/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/34
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/34/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/34/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/34/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/38
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/38/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/38/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/38/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/42
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/42/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/42/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/42/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/30
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/30/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/30/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/30/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/32
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/32/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/32/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/32/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/7
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/7/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/7/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/7/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/52
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/52/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/52/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/52/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/22
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/22/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/22/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/22/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/46
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/46/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/46/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/46/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/45
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/45/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/45/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/45/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/23
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/23/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/23/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/23/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/13
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/13/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/13/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/13/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/12
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/12/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/12/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/12/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/51
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/51/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/51/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/51/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/43
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/43/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/43/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/43/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/8
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/8/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/8/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/8/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/39
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/39/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/39/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/39/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/21
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/21/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/21/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/21/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/18
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/18/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/18/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/18/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/0
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/0/v81
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/0/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/0/tables/79
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/0/tables/78
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/0/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/1
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/1/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/1/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/1/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/5
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/5/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/5/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/5/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/15
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/15/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/15/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/15/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/4
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/4/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/4/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/4/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/54
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/54/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/54/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/54/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/19
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/19/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/19/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/19/current
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/29
+755 root root directory /var/lib/virtax/control/state.rows/keyspaces/29/tables
+644 root root regular file /var/lib/virtax/control/state.rows/keyspaces/29/v0
+600 root root regular file /var/lib/virtax/control/state.rows/keyspaces/29/current
+644 root root regular empty file /var/lib/virtax/control/state.rows/lock
+644 root root regular file /var/lib/virtax/control/state.rows/0.jnl
+644 root root regular file /var/lib/virtax/control/state.rows/version
+644 root root regular empty file /var/lib/virtax/control/log.making.lock
+-- as a user who is not root (65534):
+can list the folder
+files that open: 224
+  /var/lib/virtax/installed-server-version-worker
+  /var/lib/virtax/worker/ended.json
+  /var/lib/virtax/worker/log/keyspaces/2/v0
+  /var/lib/virtax/worker/log/keyspaces/0/tables/0
+  /var/lib/virtax/worker/log/keyspaces/0/tables/1
+  /var/lib/virtax/worker/log/keyspaces/0/v3
+  /var/lib/virtax/worker/log/keyspaces/1/v0
+  /var/lib/virtax/worker/log/lock
+  /var/lib/virtax/worker/log/0.jnl
+  /var/lib/virtax/worker/log/version
+  /var/lib/virtax/worker/state.rows.making.lock
+  /var/lib/virtax/worker/state.rows/keyspaces/16/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/35/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/49/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/10/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/53/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/40/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/36/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/44/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/48/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/17/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/37/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/50/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/24/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/31/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/27/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/14/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/41/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/47/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/20/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/9/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/11/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/28/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/3/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/6/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/2/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/26/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/33/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/25/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/34/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/38/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/42/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/30/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/32/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/7/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/52/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/22/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/46/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/45/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/23/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/13/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/12/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/51/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/43/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/8/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/39/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/21/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/18/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/0/v81
+  /var/lib/virtax/worker/state.rows/keyspaces/0/tables/79
+  /var/lib/virtax/worker/state.rows/keyspaces/0/tables/78
+  /var/lib/virtax/worker/state.rows/keyspaces/1/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/5/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/15/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/4/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/54/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/19/v0
+  /var/lib/virtax/worker/state.rows/keyspaces/29/v0
+  /var/lib/virtax/worker/state.rows/lock
+  /var/lib/virtax/worker/state.rows/0.jnl
+  /var/lib/virtax/worker/state.rows/version
+  /var/lib/virtax/worker/log.making.lock
+  /var/lib/virtax/worker/held.json
+  /var/lib/virtax/ingress/log/keyspaces/2/v0
+  /var/lib/virtax/ingress/log/keyspaces/0/tables/0
+  /var/lib/virtax/ingress/log/keyspaces/0/tables/1
+  /var/lib/virtax/ingress/log/keyspaces/0/v3
+  /var/lib/virtax/ingress/log/keyspaces/1/v0
+  /var/lib/virtax/ingress/log/lock
+  /var/lib/virtax/ingress/log/0.jnl
+  /var/lib/virtax/ingress/log/version
+  /var/lib/virtax/ingress/state.rows.making.lock
+  /var/lib/virtax/ingress/state.rows/keyspaces/16/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/35/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/49/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/10/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/53/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/40/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/36/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/44/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/48/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/17/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/37/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/50/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/24/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/31/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/27/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/14/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/41/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/47/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/20/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/9/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/11/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/28/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/3/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/6/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/2/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/26/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/33/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/25/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/34/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/38/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/42/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/30/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/32/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/7/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/52/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/22/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/46/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/45/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/23/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/13/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/12/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/51/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/43/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/8/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/39/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/21/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/18/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/0/v81
+  /var/lib/virtax/ingress/state.rows/keyspaces/0/tables/79
+  /var/lib/virtax/ingress/state.rows/keyspaces/0/tables/78
+  /var/lib/virtax/ingress/state.rows/keyspaces/1/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/5/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/15/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/4/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/54/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/19/v0
+  /var/lib/virtax/ingress/state.rows/keyspaces/29/v0
+  /var/lib/virtax/ingress/state.rows/lock
+  /var/lib/virtax/ingress/state.rows/0.jnl
+  /var/lib/virtax/ingress/state.rows/version
+  /var/lib/virtax/ingress/log.making.lock
+  /var/lib/virtax/installed-guest-version
+  /var/lib/virtax/installed-server-version-ingress
+  /var/lib/virtax/single-node.applied
+  /var/lib/virtax/installed-server-version-control
+  /var/lib/virtax/pool.img
+  /var/lib/virtax/storage/store
+  /var/lib/virtax/storage/layers/lyr_0faf0520f8583cd031d2/pushed
+  /var/lib/virtax/storage/layers/lyr_0faf0520f8583cd031d2/layer
+  /var/lib/virtax/storage/layers/image-aa0fa572d0630601cc88d8f4-n2/have
+  /var/lib/virtax/storage/layers/image-aa0fa572d0630601cc88d8f4-n2/layer
+  /var/lib/virtax/storage/layers/image-aa0fa572d0630601cc88d8f4-n2/0
+  /var/lib/virtax/control/log/keyspaces/2/v0
+  /var/lib/virtax/control/log/keyspaces/0/tables/0
+  /var/lib/virtax/control/log/keyspaces/0/tables/1
+  /var/lib/virtax/control/log/keyspaces/0/v3
+  /var/lib/virtax/control/log/keyspaces/1/v0
+  /var/lib/virtax/control/log/lock
+  /var/lib/virtax/control/log/0.jnl
+  /var/lib/virtax/control/log/version
+  /var/lib/virtax/control/state.rows.making.lock
+  /var/lib/virtax/control/state.rows/keyspaces/16/v0
+  /var/lib/virtax/control/state.rows/keyspaces/35/v0
+  /var/lib/virtax/control/state.rows/keyspaces/49/v0
+  /var/lib/virtax/control/state.rows/keyspaces/10/v0
+  /var/lib/virtax/control/state.rows/keyspaces/53/v0
+  /var/lib/virtax/control/state.rows/keyspaces/40/v0
+  /var/lib/virtax/control/state.rows/keyspaces/36/v0
+  /var/lib/virtax/control/state.rows/keyspaces/44/v0
+  /var/lib/virtax/control/state.rows/keyspaces/48/v0
+  /var/lib/virtax/control/state.rows/keyspaces/17/v0
+  /var/lib/virtax/control/state.rows/keyspaces/37/v0
+  /var/lib/virtax/control/state.rows/keyspaces/50/v0
+  /var/lib/virtax/control/state.rows/keyspaces/24/v0
+  /var/lib/virtax/control/state.rows/keyspaces/31/v0
+  /var/lib/virtax/control/state.rows/keyspaces/27/v0
+  /var/lib/virtax/control/state.rows/keyspaces/14/v0
+  /var/lib/virtax/control/state.rows/keyspaces/41/v0
+  /var/lib/virtax/control/state.rows/keyspaces/47/v0
+  /var/lib/virtax/control/state.rows/keyspaces/20/v0
+  /var/lib/virtax/control/state.rows/keyspaces/9/v0
+  /var/lib/virtax/control/state.rows/keyspaces/11/v0
+  /var/lib/virtax/control/state.rows/keyspaces/28/v0
+  /var/lib/virtax/control/state.rows/keyspaces/3/v0
+  /var/lib/virtax/control/state.rows/keyspaces/6/v0
+  /var/lib/virtax/control/state.rows/keyspaces/2/v0
+  /var/lib/virtax/control/state.rows/keyspaces/26/v0
+  /var/lib/virtax/control/state.rows/keyspaces/33/v0
+  /var/lib/virtax/control/state.rows/keyspaces/25/v0
+  /var/lib/virtax/control/state.rows/keyspaces/34/v0
+  /var/lib/virtax/control/state.rows/keyspaces/38/v0
+  /var/lib/virtax/control/state.rows/keyspaces/42/v0
+  /var/lib/virtax/control/state.rows/keyspaces/30/v0
+  /var/lib/virtax/control/state.rows/keyspaces/32/v0
+  /var/lib/virtax/control/state.rows/keyspaces/7/v0
+  /var/lib/virtax/control/state.rows/keyspaces/52/v0
+  /var/lib/virtax/control/state.rows/keyspaces/22/v0
+  /var/lib/virtax/control/state.rows/keyspaces/46/v0
+  /var/lib/virtax/control/state.rows/keyspaces/45/v0
+  /var/lib/virtax/control/state.rows/keyspaces/23/v0
+  /var/lib/virtax/control/state.rows/keyspaces/13/v0
+  /var/lib/virtax/control/state.rows/keyspaces/12/v0
+  /var/lib/virtax/control/state.rows/keyspaces/51/v0
+  /var/lib/virtax/control/state.rows/keyspaces/43/v0
+  /var/lib/virtax/control/state.rows/keyspaces/8/v0
+  /var/lib/virtax/control/state.rows/keyspaces/39/v0
+  /var/lib/virtax/control/state.rows/keyspaces/21/v0
+  /var/lib/virtax/control/state.rows/keyspaces/18/v0
+  /var/lib/virtax/control/state.rows/keyspaces/0/v81
+  /var/lib/virtax/control/state.rows/keyspaces/0/tables/79
+  /var/lib/virtax/control/state.rows/keyspaces/0/tables/78
+  /var/lib/virtax/control/state.rows/keyspaces/1/v0
+  /var/lib/virtax/control/state.rows/keyspaces/5/v0
+  /var/lib/virtax/control/state.rows/keyspaces/15/v0
+  /var/lib/virtax/control/state.rows/keyspaces/4/v0
+  /var/lib/virtax/control/state.rows/keyspaces/54/v0
+  /var/lib/virtax/control/state.rows/keyspaces/19/v0
+  /var/lib/virtax/control/state.rows/keyspaces/29/v0
+  /var/lib/virtax/control/state.rows/lock
+  /var/lib/virtax/control/state.rows/0.jnl
+  /var/lib/virtax/control/state.rows/version
+  /var/lib/virtax/control/log.making.lock
+== /run/virtax
+755 root root directory /run/virtax
+755 root root directory /run/virtax/assets
+644 root root regular file /run/virtax/assets/5162d3a5216cc0bb9cf50bf623627445cd1e5a32dc67ec8c872b00835b2bcdd9.seen
+755 root root directory /run/virtax/assets/seen
+444 root root regular file /run/virtax/assets/seen/2339e4269e65b5e938b345ca4e69216cf240e03061484094fa62f32f3b4b223f.assets
+755 root root directory /run/virtax/vmm
+755 root root socket /run/virtax/vmm/vmm.18f6298af78a2a09.sock
+644 root root regular file /run/virtax/vmm/vmm.18f6298af78a2a09.log
+755 root root socket /run/virtax/vmm/vmm.18f62985039a782e.sock
+644 root root regular file /run/virtax/vmm/vmm.18f62985039a782e.log
+755 root root socket /run/virtax/vmm/vmm.18f62985023eec06.sock
+644 root root regular file /run/virtax/vmm/vmm.18f62985023eec06.log
+755 root root directory /run/virtax/storage
+755 root root directory /run/virtax/storage/vhost
+755 root root socket /run/virtax/storage/vhost/fd420e7a74c910df75141bc39dd24c9d.sock
+755 root root socket /run/virtax/storage/link.sock
+755 root root socket /run/virtax/storage/blocks.sock
+-- as a user who is not root (65534):
+can list the folder
+files that open: 5
+  /run/virtax/assets/5162d3a5216cc0bb9cf50bf623627445cd1e5a32dc67ec8c872b00835b2bcdd9.seen
+  /run/virtax/assets/seen/2339e4269e65b5e938b345ca4e69216cf240e03061484094fa62f32f3b4b223f.assets
+  /run/virtax/vmm/vmm.18f6298af78a2a09.log
+  /run/virtax/vmm/vmm.18f62985039a782e.log
+  /run/virtax/vmm/vmm.18f62985023eec06.log
+== /etc/virtax
+700 root root directory /etc/virtax
+644 root root regular file /etc/virtax/single-node.env
+644 root root regular file /etc/virtax/console.env
+600 root root regular file /etc/virtax/worker.toml
+600 root root regular file /etc/virtax/storage.toml
+644 root root regular file /etc/virtax/worker.env
+600 root root regular file /etc/virtax/ingress.toml
+644 root root regular file /etc/virtax/ingress.env
+600 root root regular file /etc/virtax/control.toml
+-- as a user who is not root (65534):
+cannot list the folder
+files that open: 0
+== /var/lib/virtax/put-away
+is not there

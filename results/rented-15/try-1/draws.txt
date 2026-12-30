@@ -1,0 +1,17 @@
+Traceback (most recent call last):
+  File "(the folder)/draws.py", line 21, in <module>
+    sys.exit(beacon.main() or bool(faults))
+             ^^^^^^^^^^^^^
+  File "(the folder)/tests/chain/beacon.py", line 143, in main
+    return check(Path(words[1]) / "draws.jsonl", ask if words[2:] else None)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "(the folder)/tests/chain/beacon.py", line 124, in check
+    draws, faults = [json.loads(line) for line in path.read_text().splitlines()], 0
+                                                  ^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/pathlib.py", line 1029, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/pathlib.py", line 1015, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'try-1/draws.jsonl'
