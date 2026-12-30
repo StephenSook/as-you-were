@@ -40,3 +40,15 @@ The plan, before.md, stays as it is, byte for byte. Its SHA-256 is 63df9d00466f2
 
   It is not one of the 33, and the live page does not show it. What came of it stands here below when it is over, whatever it is. When it is
   lost, or when something in the programs has to change, the change is told here before the first crash of the plan.
+
+2026-12-30 22:06 UTC, the trial round, before any crash of the plan was played:
+
+  HELD. The order was given at 22:00:04 UTC on 30 December, 4 seconds after its moment, on processor 5, and the panic was seen at 22:00:05.
+  All three connections went on. The longest silence was 14.3 seconds, no confirmed number is missing, and all three counters say HELD.
+  trial/ has its raw files, packed as those of results/rented-13. No program had to be changed after it.
+
+  What the live page will show because of it: on this server a client that asks is silent for about 14 seconds after a crash, and one that
+  listens for about 8. The second Linux waits 5 seconds for a USB controller there (results/rented-13/README.md).
+
+  Between this trial and the first crash of the plan the system of the server is installed anew, by its provider, and my build comes onto
+  it from the public install pages alone. results/rented-15/before.md says why. The programs of the live page stay the same.
