@@ -85,5 +85,28 @@ class Theirs(unittest.TestCase):
         self.assertEqual(out.getvalue(), f"theirs: there is no commit {'0' * 40} here\n")
 
 
+
+class Page(unittest.TestCase):
+    """The table of docs/TESTS.md of the tests that fail now and then: whose each one is, and that its line is one of that test's file."""
+
+    def test_the_tests_that_fail_now_and_then_are_whose_the_page_says(self):
+        page = (theirs.ROOT / 'docs/TESTS.md').read_text(encoding='utf-8')
+        section = page.split("\n## Tests that fail now and then on GitHub's runners\n")[1].split('\n## ')[0]
+        first = theirs.re.search(r'^Import commit: `([0-9a-f]{40})`', (theirs.ROOT / 'docs/VIRTAX-IMPORT.md').read_text(encoding='utf-8'), theirs.re.M)[1]
+        self.assertIn(f'commit `{first[:9]}`', section)
+        old, now = theirs.every(theirs.ROOT, first), theirs.every(theirs.ROOT, 'HEAD')
+        rows = theirs.re.findall(r"^\| `(\w+)`, \[([\w/.]+):(\d+)\]\(\.\./([^)#]+)#L(\d+)\) \| (virtax's own|Mine)\b.* \|$", section, theirs.re.M)
+        self.assertEqual(len(rows), 8)
+        for name, shown, line, path, link, whose in rows:
+            self.assertTrue(path.endswith(shown) and line == link, path)
+            lines = (theirs.ROOT / path).read_text(encoding='utf-8').splitlines()
+            self.assertRegex(lines[int(line) - 1], r'assert|unwrap\(\)', path)
+            if path.startswith('virtax/'):
+                where = theirs.crate(path), name
+                self.assertEqual({text for _, text in old.get(where, [])} == {text for _, text in now[where]}, whose == "virtax's own", name)
+            else:
+                self.assertTrue(whose == 'Mine' and any(f'fn {name}(' in one for one in lines), name)
+
+
 if __name__ == '__main__':
     unittest.main()
