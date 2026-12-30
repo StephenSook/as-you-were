@@ -1522,7 +1522,7 @@ witness_group() { # the parts of the witness, with tests that do nothing
     whole success .
   }
   n=$(find "$at/tests" -name 'test_*.py' | wc -l)
-  want 0 "5 parts, $n of $n tests" 'witness: each test is in one part, also one in a folder below' each
+  want 0 "6 parts, $n of $n tests" 'witness: each test is in one part, also one in a folder below' each
   want 1 "ended with 'failure'" 'witness: a part that went red' whole failure .
   want 1 'the part rest did not say' 'witness: a part that is missing' whole success 'del(.rest)'
   want 1 'ran in crash and in plain' 'witness: a part that ran the tests of another one' whole success '.plain = .crash'

@@ -28,16 +28,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [crash, plain, a-to-d, rest, root]
+        part: [crash, plain, a-to-d, e-to-r, rest, root]
     outputs:
       crash: ${{ steps.part.outputs.crash }}
       plain: ${{ steps.part.outputs.plain }}
       a-to-d: ${{ steps.part.outputs.a-to-d }}
+      e-to-r: ${{ steps.part.outputs.e-to-r }}
       rest: ${{ steps.part.outputs.rest }}
       root: ${{ steps.part.outputs.root }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # tests/rounds/test_arms.py compares the published build with its commit, which only the whole history has.
+          fetch-depth: ${{ matrix.part == 'a-to-d' && '0' || '1' }}
           persist-credentials: false
       - run: python3 -m pip install --require-hashes -r requirements.txt
       - id: part
@@ -95,6 +98,7 @@ jobs:
       - run: bash tests/ci/selftest.sh controls
       # The rented servers, played by a program on this computer.
       - run: bash tests/metal/test_server.sh
+      - run: bash tests/metal/test_virtax.sh
       # The live page's rounds, with small programs in the place of a server's.
       - run: python3 -B -m unittest discover -s tests/live
       # ./try without its round. As root, because these tests make accounts and network cards, and take KVM away.

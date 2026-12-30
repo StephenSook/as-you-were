@@ -5,6 +5,7 @@ The last answer is the last one before the silence, not before the panic: the cr
 stops the others the machine still answers. In this round the panic line was seen at 8,953 ms and the last answer came at 9,116 ms.
 
 It needs the whole history, so it runs in the job papers and not beside the tests of tests/rounds."""
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -108,6 +109,9 @@ class TheBuild(unittest.TestCase):
         listed = (ROOT / "docs/COMMITS.md").read_text(encoding="utf-8")
         # That page names each of them, and no other one.
         self.assertEqual(sorted(re.findall(r"^- `((?:virtax|raise)/[^`]+)`: ", listed, re.M)), sorted(changed))
+        # And image.sh has each with the sum that it has here.
+        sums = dict(line.split()[::-1] for line in (ROOT / "tests/qemu/differs.txt").read_text(encoding="utf-8").splitlines() if not line.startswith("#"))
+        self.assertEqual(sums, {path: hashlib.sha256(git("cat-file", "blob", f"HEAD:{path}").stdout).hexdigest() for path in changed})
         for first, public in ((lab, short), (lab_before, before)):
             tree = git("rev-parse", f"{public}^{{tree}}").stdout.decode()[:12]
             self.assertIn(f"| `{first}` | `{public}` | same files, tree `{tree}` |", listed)

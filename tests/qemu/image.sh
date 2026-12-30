@@ -378,6 +378,15 @@ sys.exit(not files)
 PY
 }
 
+as_listed() { # as_listed <tree> <tree>: they are both here, and no file differs but those of differs.txt, each with the sum that it has there
+  local names name sum
+  names=$(git -C "$here" diff --name-only --no-renames "$1" "$2" 2> /dev/null) || return
+  while read -r name; do
+    sum=$(git -C "$here" cat-file blob "$2:$name" 2> /dev/null | sha256sum | cut -d' ' -f1) || return
+    grep -qxF "$sum virtax/$name" "$here/differs.txt" 2> /dev/null || return
+  done <<< "$names"
+}
+
 ours() { # our build, as release.sh made it
   local list=$here/release.txt from='' sum='' name='' to work now
   [ -f "$list" ] || die 'no release of our build yet: make one with release.sh, or name a folder with your own'
@@ -385,7 +394,8 @@ ours() { # our build, as release.sh made it
   read -r sum name < <(sed -n 's/^file \([0-9a-f]\{64\}\) [0-9]* \(as-you-were-[0-9a-f]*-x86_64\.tar\.xz\)$/\1 \2/p' "$list") || die "$list names no build"
   # Somebody who changed virtax/ here and tries it does not want the build of before.
   now=$(git -C "$here" rev-parse --verify --quiet HEAD:virtax 2> /dev/null) || now=''
-  [ -z "$now" ] || grep -qx "virtax $now" "$list" || say 'virtax/ here is not what our build was made from. It is taken all the same: name a folder with your own build to try that'
+  [ -z "$now" ] || grep -qx "virtax $now" "$list" || as_listed "$(sed -n 's/^virtax //p' "$list")" "$now" ||
+    say 'virtax/ here is not what our build was made from. It is taken all the same: name a folder with your own build to try that'
   to=$cache/ours-${sum:0:12}
   if [ ! -d "$to" ]; then
     [ -f "$cache/$name" ] || say "downloading $name"

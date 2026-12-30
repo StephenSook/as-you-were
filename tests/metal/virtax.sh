@@ -26,10 +26,24 @@ if [ "$1" = keep ]; then
   exit
 fi
 [ "$1" = release ] || [ -d "$1" ] || die "$1 is not a folder"
-guest=$(sed -n 's/^guest=//p' "$here/../qemu/server.sh")
+guest=$(sed -n '/^guest=/{s///p;q}' "$here/../qemu/server.sh") # its first line has the one name, the next one three places for it
 from=$(bash "$here/../qemu/image.sh" virtax "$1")
 version=$(ls "$from/releases")
 
+# However this ends, the watchdog is not to restart a server that is well. One that virtax cut off it has to bring back, because
+# nobody can log in there any more.
+web=''
+ended() {
+  local code=$?
+  [ -z "$web" ] || kill "$web" 2> /dev/null || true # ignored: it has ended by itself
+  [ "$code" != 0 ] || return 0
+  if curl -sS --max-time 10 -o /dev/null https://storage.googleapis.com/ 2> /dev/null; then
+    python3 -I "$here/watchdog.py" off >&2 || echo "THE WATCHDOG MAY STILL RUN: call $here/watchdog.py off, or it restarts this server" >&2
+  else
+    echo "this server does not reach the outside: the watchdog runs on and restarts it within ${WATCHDOG:-900} s, without virtax" >&2
+  fi
+}
+trap ended EXIT
 python3 -I "$here/watchdog.py" crash "${WATCHDOG:-900}"
 : > "$may"
 for unit in "${units[@]}"; do
@@ -38,15 +52,14 @@ for unit in "${units[@]}"; do
 done
 systemctl daemon-reload
 
-card=$(ip -j route show default | jq -r '.[0].dev')
-address=$(ip -j -4 address show dev "$card" | jq -r '.[0].addr_info[0].local')
+card=$(ip -j route show default | jq -r '.[0].dev // empty')
+[ -z "$card" ] || address=$(ip -j -4 address show dev "$card" | jq -r '.[0].addr_info[0].local // empty')
 if [ -z "$card" ] || [ -z "$address" ]; then die 'this server has no way out by IPv4'; fi
 [ -d /root/cluster ] || mkdir -m 700 /root/cluster
 cd /root/cluster
 port=$(python3 -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
 python3 -I -m http.server --bind 127.0.0.1 --directory "$from" "$port" > web.txt 2>&1 &
 web=$!
-trap 'kill "$web"' EXIT
 curl -fsS --retry 20 --retry-connrefused --retry-delay 1 -o SHA256SUMS "http://127.0.0.1:$port/releases/$version/SHA256SUMS"
 install -m 755 "$from/releases/$version/virtax-install-linux-x86_64" virtax-install
 echo "$(sed -n 's/ .*virtax-install-linux-x86_64$//p' SHA256SUMS)  virtax-install" | sha256sum --check --quiet

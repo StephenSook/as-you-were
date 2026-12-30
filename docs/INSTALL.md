@@ -1,14 +1,43 @@
 # Installing it on a server
 
-The installer sets memory aside that a crash of this server's Linux leaves alone, and loads a second Linux that waits in it. After a crash that one starts, finds the machines in the kept memory and lets them go on. virtax has to run on the server before.
+The installer sets memory aside that a crash of this server's Linux leaves alone, and loads a second Linux that waits in it. After a crash that one starts, finds the machines in the kept memory and lets them go on. It works with the virtax of the same release alone, so [that comes first](#first-the-virtax-of-this-release).
 
 What it does was tried on virtual servers (`tests/qemu/install.sh`). On a rented real server it put on the build 59704e324c85 (`results/rented-2/trials.txt`) and then the 100-round build, `de53afe1b208` (`results/rented-3/trials.txt`), which went through the crashes of [`results/rented-3`](../results/rented-3/README.md) and [`results/rented-4`](../results/rented-4/README.md) there. Later builds ran on that server too ([`rented-5`](../results/rented-5/README.md), [`rented-6`](../results/rented-6/README.md), [`rented-7`](../results/rented-7/README.md)), and the last two on a second one: `16489dd1d84f` ([`rented-8`](../results/rented-8/README.md), [`rented-9`](../results/rented-9/README.md)) and the build that I hand in, `969a6ec05115`, public as `fb0fea232ff3`, the same tree ([`rented-11`](../results/rented-11/README.md), [`rented-12`](../results/rented-12/README.md)). `docs/LIMITS.md` says what was not tried.
 
 ## How to install
 
-To make a release yourself, call `bash tests/qemu/release.sh <commit> <folder>`. What it needs stands at the top of that file.
+[The release](https://github.com/StephenSook/as-you-were/releases/tag/build-969a6ec05115) has the programs of the build that I hand in: `as-you-were-969a6ec05115-x86_64.tar.xz`. To make them yourself, call `bash tests/qemu/release.sh <commit> <folder>`. What it needs stands at the top of that file.
 
-Take a release apart and call these in its folder, as root. The sizes are in GiB and fit a server with 64 GiB. What fits yours: "The two sizes" below. <!-- not a result: an example of sizes -->
+**Before you unpack that file, and before anything of it runs as root, compare it.** `tests/qemu/release.txt` has its SHA-256. Call this in the folder where the file is, with the path of your clone in place of `<clone>`:
+
+```sh
+sed -n 's/^file \([0-9a-f]\{64\}\) [0-9]* \(as-you-were-.*-x86_64\.tar\.xz\)$/\1  \2/p' <clone>/tests/qemu/release.txt | sha256sum --check
+```
+
+It prints the name of the file and `OK`. When it prints anything else, stop. This shows that the file is the one that this repository names, and no more than that: both come from the same place. The release's [`SOURCE.md`](https://github.com/StephenSook/as-you-were/releases/download/build-969a6ec05115/SOURCE.md) says what became of the source archive that `release.txt` names too.
+
+### First the virtax of this release
+
+My programs load nothing beside virtax as its makers publish it, v0.1.19 included: the installer sets everything up and says `Nothing is loaded before the virtax of this release is installed`. virtax's own installer brings virtax to a server, and it takes it from a web address. So put the release in order and offer it at one. Call this in your clone, on a Linux computer that the server reaches, in a network that you trust. `<address>` is that computer's own address there:
+
+```sh
+from=$(bash tests/qemu/image.sh virtax ours)
+ls "$from/releases"
+install -m 755 "$from"/releases/*/virtax-install-linux-x86_64 virtax-install
+python3 -m http.server --bind <address> --directory "$from" 8000
+```
+
+The first line loads the file of the release and virtax v0.1.19 from its makers, compares both with the SHA-256 in this repository, and puts my programs in the place of theirs. The second prints the version. The last one runs until you end it. Meanwhile, in another window:
+
+1. Take the `cluster.toml` of your servers. For one server that has no virtax yet, `./virtax-install init --example single-node` makes one, and its first lines say what to fill in.
+2. Set `url = "http://<address>:8000"` and `version` to what `ls` printed.
+3. `./virtax-install up cluster.toml` brings virtax to the server, or changes the one that is there to this one. Stop the machines of a server that has virtax already before that, as [below](#a-newer-release-over-this-one).
+
+For one server that does all of it itself, as root and in a clone there, [`bash tests/metal/virtax.sh <folder of the release>`](../tests/metal/virtax.sh) calls the same steps, and `bash tests/metal/virtax.sh keep` lets virtax start with the server from then on. Meanwhile it lets the server's own watchdog run, in case the network is cut off, so it needs a server with AMD's. The build of [`results/rented-8`](../results/rented-8/README.md) came onto its rented server with that script. With the file that is published now I called the commands above on my PC, and `./virtax-install up cluster.toml --dry-run`, which reaches no server.
+
+### Then my programs
+
+Take the release apart on the server and call these in its folder, as root. The sizes are in GiB and fit a server with 64 GiB. What fits yours: "The two sizes" below. <!-- not a result: an example of sizes -->
 
 1. `bash raise/install/preflight.sh --region 32 --keep 8 --programs raise/bin` says for each need whether this server has it. It changes nothing.
 2. `bash raise/install/install.sh --region 32 --keep 8 --programs raise/bin` installs it. When a need is not met it says which one and writes nothing.
@@ -48,7 +77,7 @@ virtax and my programs of a release belong together. While only one of the two i
 Does `cluster.toml` have an `overcommit` for this server that was the region divided by the rest of the memory? An earlier release needed that line, and with this one it would promise the region so many times. Take it out before step 2. The installer names it when it is still there.
 
 1. Stop the machines of this server: `vx machine stop <machine> --wait`. In a cluster with several control nodes let `VIRTAX_API` point at the one that leads, or this command [can wait for ever](LIMITS.md#the-whole-list). As long as one runs, step 2 changes nothing and says `stop or hibernate its machines`.
-2. Set `url` and `version` in `cluster.toml` to the new release, and call `./virtax-install up cluster.toml` with the `virtax-install` from there.
+2. Offer the new release [as above](#first-the-virtax-of-this-release), from a clone that names it in `tests/qemu/release.txt`. Set `url` and `version` in `cluster.toml` to it, and call `./virtax-install up cluster.toml` with the `virtax-install` from there. On one server `tests/metal/virtax.sh` does this step too.
 3. Take the new release apart and call the installer in its folder, as above and with the same sizes. It loads the new second Linux. Restart the server only if the installer says so.
 4. When `raise status` says yes, start the machines: `vx machine start <machine>`. They start from their disks. When virtax had promised more than the region has, the last of them wait until there is room.
 

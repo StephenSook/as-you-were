@@ -51,7 +51,7 @@ test('the bars are drawn from the answers of both rounds', () => {
   const made = mkdtempSync(join(tmpdir(), 'tape-'))
   execFileSync(process.execPath, [join(import.meta.dirname, '..', 'scripts', 'build-run.ts'), '--sample', '--out', made])
   const data = JSON.parse(readFileSync(join(made, 'three.json'), 'utf8')) as Run
-  const html = stageHtml(data, 'https://x.y/z', { proof: false, kernel: '', other: '', also: '' })
+  const html = stageHtml(data, 'https://x.y/z', { proof: false, kernel: '', other: '', also: '', handed: '' })
   const [ours, plain] = [...html.matchAll(/<div class="lane"><svg viewBox="0 0 (\d+) 1"[^>]*><path d="([^"]*)"/g)]
     .map(([, wide, path]) => ({ wide: Number(wide), parts: [...path!.matchAll(/M(-?[\d.]+) 0h([\d.]+)/g)].map(([, from, long]) => [Number(from), Number(from) + Number(long)] as const) }))
   const lead = Number(/<input type="range" min="(\d+)"/.exec(html)![1])

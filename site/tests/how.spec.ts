@@ -143,7 +143,7 @@ test('every number on it is one of the round or of a link to a line', async ({ p
   const text = (await said(page)).replace(/kept\.txt:\d+/g, '')
   expect(lines).toHaveLength(6)
   expect(numbersIn(text).length).toBeGreaterThan(12)
-  expect(unknown(text, sources(recorded, ['real-hundred']))).toEqual([])
+  expect(unknown(text, sources(recorded, ['real-hundred'], '/how/'))).toEqual([])
 })
 
 test('the other pages lead to it, and without scripts it is the same', async ({ page, browser, baseURL }) => {

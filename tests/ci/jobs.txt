@@ -26,6 +26,7 @@ module
 witness (crash)
 witness (plain)
 witness (a-to-d)
+witness (e-to-r)
 witness (rest)
 witness (root)
 witness

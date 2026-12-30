@@ -16,7 +16,7 @@ import { type Code, drawing, howHtml } from './src/how/page.ts'
 import plan from './live-plan.json' with { type: 'json' }
 import * as live from './src/live/words.ts'
 import { notesHtml, roadHtml } from './src/road/road.ts'
-import { alsoHtml, headline, hundredHtml, kernelHtml, kernelNote, otherHtml, stageHtml } from './src/stage/render.ts'
+import { alsoHtml, handedHtml, headline, hundredHtml, kernelHtml, kernelNote, otherHtml, stageHtml } from './src/stage/render.ts'
 
 const site = import.meta.dirname
 const { repository, homepage } = JSON.parse(readFileSync(join(site, 'package.json'), 'utf8')) as { repository: string; homepage: string }
@@ -114,7 +114,7 @@ function runPages(): Plugin {
       const long = proof ? series.find(isLong) : undefined
       const kernel = proof ? kernelHtml(kernels()) : ''
       return page
-        .replace('<!--stage-->', () => stageHtml(first, repository, { proof, kernel, other: proof ? otherHtml(series.filter(isRun)) : '', also: long ? alsoHtml(long, handed(series)) : '' }))
+        .replace('<!--stage-->', () => stageHtml(first, repository, { proof, kernel, other: proof ? otherHtml(series.filter(isRun)) : '', also: long ? alsoHtml(long, handed(series)) : '', handed: handedHtml(proof ? handed(series) : null) }))
         .replace('<!--road-->', () => roadHtml(first, repository, { proof, notes: proof ? notesHtml(kernelNote, long ? hundredHtml(long, handed(series)) : '') : '' }))
     },
   }
