@@ -8530,6 +8530,386 @@
     "value": 3964,
     "worst": 2123
   },
+  "rented-13-asleep": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 100,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:72",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "crashes of the third rented server after which one processor did not wake at the first call",
+    "value": 31,
+    "worst": null
+  },
+  "rented-13-both-kept": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 3,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:85",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "crashes of the third rented server after which the Postgres in the machine that is kept went on with its open transaction",
+    "value": 3,
+    "worst": null
+  },
+  "rented-13-both-kept-silent": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 3,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:86",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "s that a client of that Postgres heard nothing, the longest, worst: the shortest",
+    "value": 14.4,
+    "worst": 14.3
+  },
+  "rented-13-both-plain": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 3,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:87",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "of the same crashes after which the machine beside it, which is not kept, started anew from its disk",
+    "value": 3,
+    "worst": null
+  },
+  "rented-13-both-plain-new": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 3,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:88",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "s from the order to crash until a new connection to that machine was answered, the longest, worst: the shortest",
+    "value": 29.5,
+    "worst": 29.4
+  },
+  "rented-13-crashes-held": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 100,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:52",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "crashes of the third rented server in those rounds after which both machines and their three connections went on",
+    "value": 100,
+    "worst": null
+  },
+  "rented-13-first-asks": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 50,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:53",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "ms that the connection that asks heard nothing at the first crash of a round, the longest, worst: the shortest",
+    "value": 14692,
+    "worst": 7878
+  },
+  "rented-13-first-asks-half-s": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 50,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:55",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "s that the connection that asks heard nothing at the first crash of a round, the middle one",
+    "value": 14.4,
+    "worst": null
+  },
+  "rented-13-first-asks-s": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 50,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:54",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "s that the connection that asks heard nothing at the first crash of a round, the longest, worst: the shortest",
+    "value": 14.7,
+    "worst": 7.9
+  },
+  "rented-13-first-away": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 50,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:69",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "first crashes of a round after which that USB controller had no driver",
+    "value": 50,
+    "worst": null
+  },
+  "rented-13-first-listens": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 50,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:56",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "ms that the connection that listens heard nothing at the first crash of a round, the longest, worst: the shortest",
+    "value": 8382,
+    "worst": 7756
+  },
+  "rented-13-first-listens-half-s": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 50,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:58",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "s that the connection that listens heard nothing at the first crash of a round, the middle one",
+    "value": 7.9,
+    "worst": null
+  },
+  "rented-13-first-listens-s": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 50,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:57",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "s that the connection that listens heard nothing at the first crash of a round, the longest, worst: the shortest",
+    "value": 8.4,
+    "worst": 7.8
+  },
+  "rented-13-first-protected": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 50,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:59",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "s from the first crash of a round until raise status said yes again, the longest, worst: the shortest. The test asks for other things first",
+    "value": 25.2,
+    "worst": 20.4
+  },
+  "rented-13-first-waited": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 50,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:60",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "first crashes of a round after which the second Linux waited 5 s for a USB controller that did not answer",
+    "value": 50,
+    "worst": null
+  },
+  "rented-13-journal-whole": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 50,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:75",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "rounds in which the server's journal of its logins was whole",
+    "value": 47,
+    "worst": null
+  },
+  "rented-13-pgbench-1-apart": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 3,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:80",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "runs with 1 clients and the makers' virtax that were faster than each of my six",
+    "value": 2,
+    "worst": null
+  },
+  "rented-13-pgbench-1-makers": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 3,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:78",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "transactions a second with 1 clients and the makers' virtax, the middle run, worst: the slowest",
+    "value": 2508,
+    "worst": 2385
+  },
+  "rented-13-pgbench-1-mine": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 6,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:79",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "transactions a second with 1 clients and my build, the middle of both starts, worst: the slowest",
+    "value": 2323,
+    "worst": 2310
+  },
+  "rented-13-pgbench-1-ratio": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 9,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:77",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "times the transactions a second of pgbench with 1 clients that the makers' virtax does, against mine",
+    "value": 1.079,
+    "worst": null
+  },
+  "rented-13-pgbench-8-apart": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 3,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:84",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "runs with 8 clients and the makers' virtax that were faster than each of my six",
+    "value": 3,
+    "worst": null
+  },
+  "rented-13-pgbench-8-makers": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 3,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:82",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "transactions a second with 8 clients and the makers' virtax, the middle run, worst: the slowest",
+    "value": 6684,
+    "worst": 6537
+  },
+  "rented-13-pgbench-8-mine": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 6,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:83",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "transactions a second with 8 clients and my build, the middle of both starts, worst: the slowest",
+    "value": 3887,
+    "worst": 3803
+  },
+  "rented-13-pgbench-8-ratio": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 9,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:81",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "times the transactions a second of pgbench with 8 clients that the makers' virtax does, against mine",
+    "value": 1.72,
+    "worst": null
+  },
+  "rented-13-processors": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 100,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:74",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "processors that ran after a crash, the fewest, worst: before the first crash",
+    "value": 15,
+    "worst": 16
+  },
+  "rented-13-refused": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 50,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:76",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "rounds in which the load's first try for its connection was refused before the crash",
+    "value": 5,
+    "worst": null
+  },
+  "rented-13-rounds-held": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 50,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:51",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "rounds of two crashes of the third rented server in a row, under load, that are held by all counters: both machines and their three connections went on",
+    "value": 50,
+    "worst": null
+  },
+  "rented-13-second-asks": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 50,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:61",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "ms that the connection that asks heard nothing at the second crash of a round, the longest, worst: the shortest",
+    "value": 3686,
+    "worst": 3622
+  },
+  "rented-13-second-asks-half-s": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 50,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:63",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "s that the connection that asks heard nothing at the second crash of a round, the middle one",
+    "value": 3.7,
+    "worst": null
+  },
+  "rented-13-second-asks-s": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 50,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:62",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "s that the connection that asks heard nothing at the second crash of a round, the longest, worst: the shortest",
+    "value": 3.7,
+    "worst": 3.6
+  },
+  "rented-13-second-back": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 50,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:70",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "second crashes of a round after which it had its driver again, with no usual start in between",
+    "value": 50,
+    "worst": null
+  },
+  "rented-13-second-listens": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 50,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:64",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "ms that the connection that listens heard nothing at the second crash of a round, the longest, worst: the shortest",
+    "value": 3345,
+    "worst": 2386
+  },
+  "rented-13-second-listens-half-s": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 50,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:66",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "s that the connection that listens heard nothing at the second crash of a round, the middle one",
+    "value": 2.5,
+    "worst": null
+  },
+  "rented-13-second-listens-s": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 50,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:65",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "s that the connection that listens heard nothing at the second crash of a round, the longest, worst: the shortest",
+    "value": 3.3,
+    "worst": 2.4
+  },
+  "rented-13-second-protected": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 50,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:67",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "s from the second crash of a round until raise status said yes again, the longest, worst: the shortest. The test asks for other things first",
+    "value": 16.1,
+    "worst": 14.8
+  },
+  "rented-13-second-waited": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 50,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:68",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "second crashes of a round after which the second Linux waited 5 s for a USB controller that did not answer",
+    "value": 0,
+    "worst": null
+  },
+  "rented-13-soon": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 50,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:71",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "first crashes of a round at which the connection that asks was silent for less than 10 s",
+    "value": 4,
+    "worst": null
+  },
+  "rented-13-stale": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 100,
+    "run": "python3 results/rented-13/counted.py",
+    "source_line": "results/rented-13/counted.txt:73",
+    "source_sha256": "a764d9a0cdc91e17cf4194c6e851ac96a8cac352b8511cb7404c2cf7eea5e896",
+    "unit": "crashes of the third rented server after which an interrupt was left that the dead Linux had never ended",
+    "value": 0,
+    "worst": null
+  },
   "rented-2-b-1-within-answer": {
     "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
     "n": 1,

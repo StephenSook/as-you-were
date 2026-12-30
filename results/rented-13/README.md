@@ -220,6 +220,7 @@ My build can run a machine that it does not keep beside one that it keeps. So tw
 | [`starts.txt`](starts.txt), [`order.txt`](order.txt) | every start of a part, and the draw of the processors |
 | `round-1/` to `round-50/`, [`series.txt`](series.txt) | part 3: each round, and the ledger with the time of each begin and each word |
 | [`table.py`](table.py), [`counted-again.txt`](counted-again.txt) | make the table above out of the rounds; what the recount and the look through the logs gave |
+| [`counted.py`](counted.py), [`counted.txt`](counted.txt) | the numbers of this page that other pages name, made once more out of the files |
 | `try-1/` | the trial before the 50 rounds |
 | `both-dry/`, `both-1/` to `both-3/` | part 4 |
 
