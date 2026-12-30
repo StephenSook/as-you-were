@@ -13,7 +13,7 @@ arms.py readme [--check]     all recorded ones in results/, written between the 
                              The row on psql, redis-cli and curl is from results/stock, when those crashes were made with the
                              build of the column. Else there is a line on them below
                              With --check it only says whether that is what stands there
-arms.py check [<folder>...]  counts them again from their raw files, without a folder all that make the table
+arms.py check [<folder>...]  counts the named rounds again, or the recorded rounds and rented series listed in ./try help
 """
 import json
 import pathlib
@@ -264,9 +264,54 @@ def check(folders, results=ROOT / "results"):
                   + (f"not counted again here, {why}. This is what again.txt says" if why else "both judges were asked again and say so"))
             worst = max(worst, x["went_on"] != x["crashes"])
     if not named:
-        print(on_public_computers(results / "github-ours/all-rounds.txt"))
+        try:
+            print(on_public_computers(results / "github-ours/all-rounds.txt"))
+        except FileNotFoundError as error:
+            print(f"Missing: {error.filename}")
+            worst = max(worst, 1)
         worst = max(worst, on_the_real_server())
+        for name in ("rented-11", "rented-12", "rented-13"):
+            worst = max(worst, on_rented_server(results / name))
     return worst
+
+
+def on_rented_server(folder):
+    """Compare the whole output. Only rented-12 counts crashes separately for each way the server died."""
+    name = folder.name
+    if name == "rented-13" and sys.version_info < (3, 9):  # counted.py joins dictionaries with |
+        print(f"{name}: not counted again here, Python 3.9 is needed")
+        return 0
+    try:
+        # tests/hundred/count.py reads the compressed raw files in all three series.
+        import gzip  # noqa: F401
+        import lzma  # noqa: F401
+    except ImportError as error:
+        print(f"{name}: not counted again here, Python lacks {error.name}")
+        return 0
+
+    try:
+        run = subprocess.run([sys.executable, "-I", "-B", folder / "counted.py", folder], capture_output=True)
+        if run.returncode:
+            why = run.stderr.decode(errors="replace").strip().splitlines()
+            print(f"{name}: counted.py failed, " + (why[-1] if why else f"exit {run.returncode}"))
+            return 1
+        expected = (folder / "counted.txt").read_bytes()
+        same = run.stdout.replace(b"\r\n", b"\n") == expected.replace(b"\r\n", b"\n")
+        facts = [json.loads(line[5:]) for line in run.stdout.splitlines() if line.startswith(b"FACT ")]
+        if name == "rented-12":
+            held = [x for x in facts if re.fullmatch(r"rented-12-\w+-held", x["id"])]
+            if not held:
+                raise ValueError("no held counts")
+            count = f"{sum(x['value'] for x in held)} of {sum(x['n'] for x in held)} crashes"
+        else:
+            rounds, = [x for x in facts if x["id"] == f"{name}-rounds-held"]
+            count = f"{rounds['value']} of {rounds['n']} rounds"
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        print(f"{name}: could not check the count, {error}")
+        return 1
+    print(f"{name}: {count} held, one counter asked again of the raw files and two read from their words, "
+          + ("same as counted.txt" if same else "differs from counted.txt"))
+    return int(not same)
 
 
 REAL = {"with As You Were": ("b-1", "b-2", "b-3"), "virtax v0.1.19 alone": ("d-makers-1", "d-makers-2", "d-makers-3"),
@@ -274,8 +319,7 @@ REAL = {"with As You Were": ("b-1", "b-2", "b-3"), "virtax v0.1.19 alone": ("d-m
 
 
 def on_the_real_server(root=ROOT):
-    """The crashes of the table of the real server in docs/EARLIER-BUILDS.md, by the count that was written apart from both judges. It needs Python alone, and it
-    stands last, where whoever calls this looks first."""
+    """Count the real-server crashes in docs/EARLIER-BUILDS.md with Python alone, apart from both judges."""
     print("\nThe 8 crashes of the real server, counted from their raw files by a program that was written apart from both judges (tests/second-count):")
     if sys.version_info < (3, 11):
         print("  not counted here, Python 3.11 is needed")
