@@ -19,7 +19,7 @@ The plan asked for at least 3 judged rounds, in runs of 8 computers. One run was
 | 7 | AMD EPYC 7763 | INCOMPLETE, no verdict | not judged | |
 | 8 | Intel Xeon 6973P-C | not played | | |
 
-The counting program puts it like this: "4 rounds with virtax v0.1.21: 3 lost everything, 0 did not, 1 silent later", and "1 rounds have no result" (`counted.txt`). The table has every job of the run.
+The counting program puts it like this: "4 rounds with virtax v0.1.21: 3 lost everything, 0 did not, 1 silent later", and "1 rounds have no result" (`counted.txt`). The table has every job of the run. GitHub shows the run as red, because `./try` ends with 1 after a round like that of job 2, and with 2 when a round has no verdict, like that of job 7. The note that the workflow put beside job 2 there, that its machine "did not lose everything", is wrong: it lost everything and fell silent later.
 
 ## Which virtax it was
 
