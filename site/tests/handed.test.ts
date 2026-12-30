@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { handedIn } from '../src/data/handed.ts'
 import type { Long } from '../src/data/run.ts'
-import { alsoHtml, hundredHtml } from '../src/stage/render.ts'
+import { alsoHtml, handedHtml, hundredHtml } from '../src/stage/render.ts'
 
 const root = join(import.meta.dirname, '..', '..')
 const readme = readFileSync(join(root, 'README.md'), 'utf8')
@@ -25,6 +25,8 @@ test('what the pages say of the build that is handed in is what its facts and th
     expect(html.match(/<span>/g)).toHaveLength(rows)
     expect(html.replace(/<[^>]*>/g, '')).toBe('The build I hand in: 10 of 10 rounds held, and 23 of 25 crashes in five other ways')
   }
+  expect(handedHtml(handed)).toBe('<p class="handed"><a href="evidence/#handed-in">The build I hand in: 10 of 10 rounds, 23 of 25 crashes</a></p>')
+  expect(handedHtml(null)).toBe('')
 })
 
 test('the build stops when one of them says something else', () => {

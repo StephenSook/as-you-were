@@ -102,6 +102,45 @@ test('a screen without that room has them in two lines, the first ones under the
     }
 })
 
+test('a phone names the build that I hand in on its first screen, under the headline and clear of all else, and a wide screen does not say it twice', async ({ page, run }) => {
+  test.setTimeout(150_000)
+  for (const path of ['/', '/?run=three'])
+    for (const [width, height] of [[768, 1024], [640, 900], [430, 932], [414, 896], [390, 844], [390, 660], [375, 667], [360, 740], [320, 568]] as const) {
+      await page.setViewportSize({ width, height })
+      await page.goto(path)
+      await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
+      const said = page.locator('.handed a')
+      const at = `${path} at ${width} x ${height}`
+      await expect(said, at).toHaveText('The build I hand in: 10 of 10 rounds, 23 of 25 crashes')
+      await expect(said, at).toHaveAttribute('href', 'evidence/#handed-in')
+      await expect(said, at).toBeInViewport({ ratio: 1 })
+      for (const when of ['before', 'after']) {
+        // The end of the run is there at once by its address.
+        if (when === 'after') {
+          await page.goto('about:blank')
+          await page.goto(`${path}#at=999999999`)
+          await expect(page.locator('.after')).toBeVisible({ timeout: 10_000 })
+          await expect(page.locator('.count')).toHaveText(shown(run(path === '/' ? 'real-hundred' : 'three').samples.at(-1)![1]), { timeout: 15_000 })
+        }
+        const [line, title, count] = await boxes(page, ['.handed a', '.stage h1', '.stage .count'])
+        const told = `${when} the crash, ${at}: ${JSON.stringify({ line, title, count })}`
+        expect.soft(line!.left, told).toBeGreaterThanOrEqual(8)
+        expect.soft(line!.right, told).toBeLessThanOrEqual(width - 8)
+        expect.soft(line!.top, told).toBeGreaterThanOrEqual(title!.bottom - 4)
+        const number = await page.locator('.count').evaluate((el) => el.getBoundingClientRect().top)
+        expect.soft(number, `the number ${told}`).toBeGreaterThanOrEqual(line!.bottom - 2)
+      }
+      // A finger finds it.
+      expect.soft(await said.evaluate((el) => el.parentElement!.getBoundingClientRect().height), at).toBeGreaterThanOrEqual(24)
+    }
+  for (const [width, height] of [[1440, 900], [1100, 700]] as const) {
+    await page.setViewportSize({ width, height })
+    await page.goto('/')
+    await expect(page.locator('.also')).toBeVisible()
+    await expect(page.locator('.handed')).toBeHidden()
+  }
+})
+
 test('both ways lead to its part of the proof, which is the first one there, and the hundred crashes of an earlier build come after it', async ({ page, run }) => {
   await page.goto('/')
   await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
