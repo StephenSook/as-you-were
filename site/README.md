@@ -2,7 +2,7 @@
 
 A static page that shows recorded crashes: the servers fall at the times of the round, their memory stays lit, the caller's count goes on.
 Beside it stands the same crash on virtax as its makers publish it. Every number comes from a file under `results/`. No number is typed in.
-At `count/` the visitor's own browser counts the hundred crashes again.
+At `count/` the visitor's own browser counts the hundred crashes again. `live/` shows crashes that come on a public schedule.
 
 ## Commands
 
@@ -164,6 +164,22 @@ The visitor can then take one line out, send it twice or change the start that i
 What it cannot find: it reads what the caller wrote down, and neither the packets nor the machine's own file nor the consoles. `count.py` reads those too. A long wait without a panic is counted, but the page does not show it.
 The connection that asks has no word at its end. When its last line is gone, only the number of the original says so.
 The browser compares the hashes only over HTTPS or on the computer itself. Elsewhere the page says that it cannot read the recording.
+
+## The live page
+
+`live/` shows [33 planned crashes](../results/live-1/before.md) of a rented server. No other page links to it yet.
+Its rows come from `live-plan.json`, which `tests/live/plan.py` makes and the build writes into the page. So a crash has its row before its time, and without scripts too.
+What came of them is in one file, `now.json`, which [`tests/live/now.py`](../tests/live/README.md) makes. It is the only thing that a page of this site asks from another address. The page asks for it again every minute, until the plan is over.
+
+| File | What it does |
+|---|---|
+| `src/live/words.ts` | every word of the page. Only the reason of a stop and the lines of the console come with the data |
+| `src/live/data.ts` | the address of `now.json`, and what the page takes for one. A file with a field more, a field less or two things that do not go together is refused as a whole |
+| `src/live/view.ts` | what the page says at one time of the clock. The same news and the same time give the same words |
+| `src/live/main.ts` | asks, and writes what it got into the page, as text and never as HTML |
+
+When a file cannot be read or does not come, the page says so and keeps the last good one, with its time.
+A round whose time has come and that has no word yet stands in `playing` of `now.json`. The page says "being played" as long as that news is less than 20 minutes old. Once all has ended nothing is played: the round that is still counted then stands in `judging`, and `playing` is null.
 
 ## Drawings
 

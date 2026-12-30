@@ -1,5 +1,5 @@
 // The page as it goes out needs nobody else: no login, no cookie, nothing from another address. And when a file of it is
-// missing, it says which part does not work.
+// missing, it says which part does not work. The live page alone asks one other address, and tests/live.spec.ts holds it to that one.
 import type { Page } from '@playwright/test'
 import { expect, recorded, still, test } from './serve.ts'
 

@@ -132,6 +132,7 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 | [`rented-12`](rented-12/) | The same five ways and 25 crashes as `rented-10`, with the build that is handed in. **23 of 25 held.** The two others are hangs: both machines went on, and one of three counters could not tell, so by the plan they do not count. In them one connection was silent for up to 62 s | 969a6ec05115, a lab commit | counted |
 | [`film-take`](film-take/) | One shot for the film, no counted series: a transaction is open in `psql`, the server under that Postgres crashes, and the transaction is committed over the same connection. Two crashes, and the machine went on in both. One start before them crashed nothing, and the check did not see it | 969a6ec05115, a lab commit | not counted |
 | [`rented-13`](rented-13/) | **A plan, and nothing has been played yet:** a third rented server gets the build from the public pages alone. Then come its price, 50 rounds of two crashes, and the same crash for a machine that is not kept beside one that is | 969a6ec05115, a lab commit | not counted |
+| [`live-1`](live-1/) | The plan of the live page: 33 crashes of a rented server, one every two hours from 1 to 4 January 2027. No round of it is here yet | 969a6ec05115 | not counted |
 | [`rented-cost-2`](rented-cost-2/) | What keeping a machine costs by itself, beside a machine of the same build that is not kept and beside virtax v0.1.19 alone | 592c7376d606, a lab commit | measured |
 
 ## Two rented servers of one cluster
