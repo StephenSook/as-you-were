@@ -7,6 +7,7 @@ tests/hundred/count.py, which is asked once more here of the raw files, and the 
 third counter says (third-count-repaired.txt) is printed beside it for every round and decides nothing, as before.md has it. The times are those
 that the round wrote into rounds.jsonl. What the kernel said comes from the log after each crash. The transactions are those of pgbench/, and part 4
 is what each machine's judge said in both-1 to both-3."""
+from datetime import datetime
 import json
 from pathlib import Path
 import re
@@ -26,6 +27,10 @@ PICTURE = "0000:07:00.0 "  # the graphics unit, which offers no reset
 OFF = "card 0000:07:00.0 (1002:13c0) could not be reset after the crash, so it is kept off the bus and gets no driver"
 
 
+def clock(text):
+    return datetime.strptime(text, "%H:%M:%S.%f" if "." in text else "%H:%M:%S")
+
+
 def of(folder):
     one = table.one(folder)
     second = subprocess.run([sys.executable, "-B", HERE.parent.parent / "tests/hundred/count.py", folder], capture_output=True, text=True, encoding="utf-8").stdout.split()[-1]
@@ -38,7 +43,12 @@ def of(folder):
     usb, picture = ([line.split() for line in cards if line.startswith(name)] for name in (USB, PICTURE))
     said = re.split(r"^== after crash \d\n", (folder / "after-raise-status.txt").read_text(encoding="utf-8"), flags=re.M)[1:]
     off = [OFF in answer and words[-3:] == ["bus", "0", "none"] for answer, words in zip(said, picture, strict=True)]
-    return dict(one, held=held, asleep=[ASLEEP in table.log_after(folder, crash) for crash in (1, 2)], usb=[words[-1] for words in usb], off=off)
+    # The time that raise status gives for the crash, in whole seconds, against the panic by the clock of the server that asks, and against the start of
+    # the second Linux in the same answer. All rounds were played by day, so the hours of one day are enough.
+    told = [[clock(re.search(words + r" [\d-]+T([\d:]+)Z", answer, re.M)[1]) for words in ("the last crash", r"^Linux \S+ started")] for answer in said]
+    late = [(crash - clock(row["panic_utc"])).total_seconds() for (crash, _), row in zip(told, one["rows"], strict=True)]
+    return dict(one, held=held, asleep=[ASLEEP in table.log_after(folder, crash) for crash in (1, 2)], usb=[words[-1] for words in usb], off=off, late=late,
+                after_start=[crash > start for crash, start in told])
 
 
 def main(folder):
@@ -63,12 +73,16 @@ def main(folder):
             fact(f"{name}-{who}-half-s", round(median(waits) / 1000, 1), f"s that the connection that {who} heard nothing at the {name} crash of a round, the middle one", len(waits))
         ready = [round(row["after_panic_ms"]["protected"] / 1000, 1) for row in rows]
         fact(f"{name}-protected", max(ready), f"s from the {name} crash of a round until raise status said yes again, the longest, worst: the shortest. The test asks for other things first", len(ready), min(ready))
+        late = [one["late"][which] for one in rounds]
+        fact(f"{name}-told-late", round(max(late), 1), f"s from the {name} crash of a round, by the clock of the server that asks, until the time that raise status gives for it, the longest, worst: the shortest. That time has whole seconds", len(late), round(min(late), 1))
         fact(f"{name}-waited", sum(bool(one["waited"][which]) for one in rounds), f"{name} crashes of a round after which the second Linux waited 5 s for a USB controller that did not answer", len(rounds))
     fact("first-away", sum(one["usb"][:1] == ["none"] for one in rounds), "first crashes of a round after which that USB controller had no driver", len(rounds))
     fact("second-back", sum(one["usb"][1:] == ["xhci_hcd"] for one in rounds), "second crashes of a round after which it had its driver again, with no usual start in between", len(rounds))
     fact("picture-off", sum(one["off"] == [True, True] for one in rounds), "rounds in which the graphics unit, which offers no reset, was off the bus and without a driver after the first crash and after the second", len(rounds))
     fact("soon", sum(one["rows"][0]["silent_ms"] < 10000 for one in rounds), "first crashes of a round at which the connection that asks was silent for less than 10 s", len(rounds))
     fact("asleep", sum(sum(one["asleep"]) for one in rounds), f"crashes {server} after which one processor did not wake at the first call", len(crashes))
+    fact("told-late", sum(seconds > 0 for one in rounds for seconds in one["late"]), f"crashes {server} for which raise status gives a later time than that of the panic", len(crashes))
+    fact("told-after-start", sum(sum(one["after_start"]) for one in rounds), f"crashes {server} for which raise status gives a later time than for the start of the second Linux in the same answer", len(crashes))
     fact("stale", sum(sum(one["stale"]) for one in rounds), f"crashes {server} after which an interrupt was left that the dead Linux had never ended", len(crashes))
     fact("processors", min(row["processors"] for row in crashes), "processors that ran after a crash, the fewest, worst: before the first crash", len(crashes), rounds[0]["rows"][0]["of"])
     fact("journal-whole", sum(one["whole"] for one in rounds), "rounds in which the server's journal of its logins was whole", len(rounds))

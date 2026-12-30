@@ -161,6 +161,9 @@ def test_the_build_that_i_hand_in_held_fifty_rounds_on_a_third_server(tmp_path):
     assert (facts["first-away"]["value"], facts["second-back"]["value"], facts["stale"]["value"], facts["asleep"]["value"]) == (50, 50, 0, 31)
     assert (facts["picture-off"]["value"], facts["picture-off"]["n"]) == (50, 50)
     front, limits = ((ROOT / name).read_text(encoding="utf-8") for name in ("README.md", "docs/LIMITS.md"))
+    late, first, second, after = (facts[name] for name in ("told-late", "first-told-late", "second-told-late", "told-after-start"))
+    assert f"for {late['value']} of 100 crashes: by {first['worst']} to {first['value']} s after the first crash of a round" in limits and f"and by {second['value']} s at most after the second." in limits
+    assert f"For {after['value']} of 100 it is even later than the start" in limits and f"so the other {100 - late['value']} say nothing" in limits
     # The graphics unit of the second server, in the trial: raise status and the list of the devices say it after both crashes of each round.
     trial = sorted((RESULTS / "rented-11").glob("round-*"))
     off = "(1002:13c0) could not be reset after the crash, so it is kept off the bus and gets no driver"
