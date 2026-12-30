@@ -15,7 +15,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.append(str(HERE.parent.parent / "tests/hundred"))
 sys.dont_write_bytecode = True
-from rounds import last_word, whole  # noqa: E402
+from rounds import RAW, last_word, whole  # noqa: E402
 COMMIT = "969a6ec051156c0d8bfe14d3482b19eb4f185a34"
 
 
@@ -23,7 +23,7 @@ def of(folder):
     word = (folder / "word.txt").read_text(encoding="utf-8").strip()
     second = subprocess.run([sys.executable, "-B", HERE.parent.parent / "tests/hundred/count.py", folder], capture_output=True, text=True, encoding="utf-8")
     second = last_word(second)
-    third = (folder / "third-count.txt").read_text(encoding="utf-8").strip().splitlines()[-1]
+    third = ((folder / "third-count.txt").read_text(encoding="utf-8").strip().splitlines() or ["nothing"])[-1]
     crashes = [json.loads(line) for line in (folder / "rounds.jsonl").read_text(encoding="utf-8").splitlines()]
     looks = [json.loads(line) for line in (folder / "checks.txt").read_text(encoding="utf-8").splitlines() if line.startswith("[{")]
     if (word == "HELD") != (second == "HELD"):
@@ -38,7 +38,7 @@ def main(folder):
     def fact(name, value, unit, n, worst=None):
         print("FACT " + json.dumps({"id": f"rented-11-{name}", "value": value, "unit": unit, "n": n, "worst": worst, "commit": COMMIT, "run": "python3 results/rented-11/counted.py"}))
 
-    paths, plan = whole(folder)
+    paths, plan = whole(folder, files=("word.txt", "third-count.txt", "rounds.jsonl", "checks.txt", *RAW))
     all_ = [of(path) for path in paths]
     for path, one in zip(paths, all_):
         print(f"{path.name:8} {'held' if one['held'] else 'not held'}: " + ", ".join(

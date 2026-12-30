@@ -299,6 +299,62 @@ def test_a_second_counter_that_failed_or_said_nothing_is_no_word(tmp_path, folde
     assert done.returncode == 1 and "Traceback" not in done.stderr and "held: " not in done.stdout and re.search(r"the raw files (do not|say no word, count\.py ended with [03])$", done.stderr.strip()), done.stderr
 
 
+COUNTS = [("rented-10", "results/rented-10/counted.py"), ("rented-11", "results/rented-11/counted.py"), ("rented-11", "tests/hundred/rounds.py"),
+          ("rented-12", "results/rented-12/counted.py"), ("rented-13", "results/rented-13/counted.py"), ("rented-13", "tests/hundred/rounds.py")]
+
+
+@pytest.mark.parametrize("folder, program", COUNTS)
+def test_an_empty_round_or_one_without_a_file_ends_the_count_with_two(tmp_path, folder, program):
+    """An empty folder was a round that is here, and the program ended with a traceback."""
+    name = "round-7" if folder in ("rented-11", "rented-13") else "irq-2"
+    planted(folder, tmp_path, name)
+    (tmp_path / name / "listens.pcap.xz").unlink()
+    assert said(ROOT / program, tmp_path, code=2).strip() == f"{name}: without listens.pcap, so nothing is counted"
+    (tmp_path / name / "console-A.txt").unlink()
+    assert said(ROOT / program, tmp_path, code=2).strip() == f"{name}: without console-*.txt, listens.pcap, so nothing is counted"
+    shutil.rmtree(tmp_path / name)
+    (tmp_path / name).mkdir()
+    assert re.fullmatch(rf"{name}: without [\w.,* -]+, so nothing is counted", said(ROOT / program, tmp_path, code=2).strip())
+
+
+@pytest.mark.parametrize("folder, program", COUNTS)
+def test_one_round_more_than_the_plan_has_ends_the_count_with_two(tmp_path, folder, program):
+    for name in ("round-51", "oops-6") if folder in ("rented-10", "rented-12") else ("round-51",):
+        (tmp_path / name).mkdir()
+        planted(folder, tmp_path / name)
+        (tmp_path / name / name).symlink_to(RESULTS / folder / ("oops-1" if folder in ("rented-10", "rented-12") else "round-1"))
+        assert f" Nothing is counted. Not in the plan: {name}." in said(ROOT / program, tmp_path / name, code=2)
+
+
+@pytest.mark.parametrize("folder, name", [("rented-10", "irq-2"), ("rented-11", "round-7"), ("rented-12", "irq-2"), ("rented-13", "round-7")])
+def test_an_empty_third_count_is_not_held(tmp_path, folder, name):
+    planted(folder, tmp_path, name)
+    packed = tmp_path / name / "third-count.txt.xz"
+    (packed if packed.exists() else packed.with_suffix("")).write_bytes(lzma.compress(b"") if packed.exists() else b"")
+    line, = (line for line in said(RESULTS / folder / "counted.py", tmp_path).splitlines() if re.search(rf"^{name} |\b{name} ", line))
+    assert "not held" in line
+
+
+@pytest.mark.parametrize("folder", ["rented-10", "rented-12"])
+def test_an_order_that_names_a_round_twice_ends_the_count_with_two(tmp_path, folder):
+    """24 rounds were taken for 25 when one stood there twice."""
+    planted(folder, tmp_path)
+    order = (RESULTS / folder / "order.txt").read_text(encoding="utf-8")
+    (tmp_path / "order.txt").unlink()
+    (tmp_path / "order.txt").write_text(order.replace("lockup-2", "lockup-1"), encoding="utf-8")
+    assert said(RESULTS / folder / "counted.py", tmp_path, code=2).strip() == "The plan has 25 rounds, and the order has 25. Nothing is counted. Named twice: lockup-1. Not named: lockup-2."
+
+
+def test_a_plan_that_says_two_numbers_ends_the_count_with_two(tmp_path):
+    planted("rented-13", tmp_path)
+    plan = (RESULTS / "rented-13/before.md").read_text(encoding="utf-8")
+    assert plan.count("**The number is 50, fixed here,**") == 1
+    (tmp_path / "before.md").unlink()
+    (tmp_path / "before.md").write_text(plan.replace("**The number is 50, fixed here,**", "**The number is 49, fixed here,**"), encoding="utf-8")
+    for program in (RESULTS / "rented-13/counted.py", ROOT / "tests/hundred/rounds.py"):
+        assert "the plan (before.md) says 49 and 50 rounds, so nothing is counted" in said(program, tmp_path, code=2)
+
+
 def two_rounds(folder):
     """Two rounds of the trial as if its plan had two: the first, and the ninth as the second."""
     for name, of in (("round-1", "round-1"), ("round-2", "round-9")):

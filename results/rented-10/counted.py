@@ -17,7 +17,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.append(str(HERE.parent.parent / "tests/hundred"))
 sys.dont_write_bytecode = True
-from rounds import last_word, whole  # noqa: E402
+from rounds import RAW, last_word, need, whole  # noqa: E402
 WAYS = ("oops", "irq", "vcpu", "lockup", "write")
 
 
@@ -49,6 +49,8 @@ def of(folder, name):
     if word.startswith(("NOT PLAYED", "NOT CRASHED")):
         return dict(name=name, way=way, came=word.split(",")[0], held=None)
     first = word.startswith("HELD, ")
+    if first:
+        need(folder, "rounds.jsonl", "third-count.txt", "way-word.txt", *RAW, *(["way.txt"] if way == "lockup" else []))
     if first and (one is None or second(folder, way) != "HELD"):
         sys.exit(f"{name}: its word says held, and the raw files do not")
     held = first and read(folder / "third-count.txt").strip().endswith("\nHELD through 1")
@@ -63,7 +65,7 @@ def main(folder):
         print("FACT " + json.dumps({"id": f"rented-10-{name}", "value": value, "unit": unit, "n": n, "worst": worst, "commit": commit, "run": "python3 results/rented-10/counted.py"}))
 
     order = [line.split()[1] for line in (folder / "order.txt").read_text(encoding="utf-8").splitlines() if re.match(r" *\d+ ", line)]
-    paths, plan = whole(folder, order, "word.txt")
+    paths, plan = whole(folder, order, WAYS, ("word.txt",))
     all_ = [of(path, path.name) for path in paths]
     for number, one in enumerate(all_, 1):
         row = one.get("one")
