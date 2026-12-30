@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """The numbers of this page that another text may name, one FACT line for each, and a line for each of the 50 rounds. counted.py [<this folder>]
 
-Written after the series, on 30 December 2026. It gives no new verdict. A round is held when every counter says so: word.txt of the round,
-tests/hundred/count.py, which is asked once more here of the raw files, and the last lines of third-count.txt and third-count-repaired.txt,
-"HELD through 2". The times are those that the round wrote into rounds.jsonl. What the kernel said comes from the log after each crash. The
-transactions are those of pgbench/, and part 4 is what each machine's judge said in both-1 to both-3."""
+Written after the series, on 30 December 2026. It gives no new verdict. A round is held when all three counters say so: word.txt of the round,
+tests/hundred/count.py, which is asked once more here of the raw files, and the last line of third-count.txt, "HELD through 2". What the repaired
+third counter says (third-count-repaired.txt) is printed beside it for every round and decides nothing, as before.md has it. The times are those
+that the round wrote into rounds.jsonl. What the kernel said comes from the log after each crash. The transactions are those of pgbench/, and part 4
+is what each machine's judge said in both-1 to both-3."""
 import json
 from pathlib import Path
 import re
@@ -30,7 +31,7 @@ def of(folder):
         sys.exit(f"{folder.name}: its word is {one['word']}, and the raw files say {second}")
     if len(one["rows"]) != 2 or not all(one["log"]):
         sys.exit(f"{folder.name}: {len(one['rows'])} crashes, and a kernel's log after {sum(one['log'])} of them")
-    held = (one["word"], second, one["third"], one["repaired"]) == ("HELD", "HELD", "HELD through 2", "HELD through 2") and not any(row["reasons"] for row in one["rows"])
+    held = (one["word"], second, one["third"]) == ("HELD", "HELD", "HELD through 2") and not any(row["reasons"] for row in one["rows"])
     usb = [line.split() for line in (folder / "after-devices.txt").read_text(encoding="utf-8").splitlines() if line.startswith(USB)]
     return dict(one, held=held, asleep=[ASLEEP in table.log_after(folder, crash) for crash in (1, 2)], usb=[words[-1] for words in usb])
 
@@ -44,7 +45,7 @@ def main(folder):
         print(f"round-{one['number']:<2} {'held' if one['held'] else 'not held'}: " + ", ".join(
             f"crash {row['panic_utc'][:8]} on processor {row['processor']} of {row['of']}, silent {row['silent_ms']} and {row['listener_silent_ms']} ms, ready after {row['after_panic_ms']['protected'] / 1000:.1f} s"
             + (", waited for a USB controller" if waited else "") + (", a processor woke later" if asleep else "") + (", an interrupt was left" if stale else "")
-            for row, waited, asleep, stale in zip(one["rows"], one["waited"], one["asleep"], one["stale"])))
+            for row, waited, asleep, stale in zip(one["rows"], one["waited"], one["asleep"], one["stale"])) + f", beside it the repaired third counter: {one['repaired']}")
     crashes, server = [row for one in rounds for row in one["rows"]], "of the third rented server"
     fact("rounds-held", sum(one["held"] for one in rounds), f"rounds of two crashes {server} in a row, under load, that are held by all counters: both machines and their three connections went on", len(rounds))
     fact("crashes-held", sum(2 for one in rounds if one["held"]), f"crashes {server} in those rounds after which both machines and their three connections went on", len(crashes))

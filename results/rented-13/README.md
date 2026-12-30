@@ -207,6 +207,7 @@ My build can run a machine that it does not keep beside one that it keeps. So tw
 - **Part 2 has no price,** because one of its three measurements broke off (above). [`rented-14`](../rented-14/before.md) measures it once more, under its own plan.
 - **`bench.py` measures "farther from 1" by the ratio.** The plan can also be read as the difference. Both readings give the same words here.
 - **Ubuntu's own updates are off** since 30 December, 04:40:26 UTC (above, part 1).
+- **[`counted.py`](counted.py) had made the repaired counter decide too,** against [the plan](before.md#the-third-counter-and-a-repaired-one-beside-it), which says that it is printed beside the third one and decides nothing. I wrote that program after the series, for the numbers of other pages. **Changed on 30 December 2026, 20:14 UTC:** it prints what the repaired one says for every round, and only the three counters decide. No number changed by it, because both said "HELD through 2" in all 50 rounds.
 - **A round takes longer here than the plan reckoned,** because a usual restart takes about four and a half minutes. From one round to the next it was 8.9 minutes in the middle, and the plan had reckoned with 6.3 to 7.6. The 50 rounds still ended long before the last moment that the plan names.
 
 ## Files

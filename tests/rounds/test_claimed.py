@@ -179,6 +179,11 @@ def test_the_build_that_i_hand_in_held_fifty_rounds_on_a_third_server(tmp_path):
     again = said(folder / "counted.py", lost).splitlines()
     assert again[0].startswith("round-1  held: ") and again[1].startswith("round-2  not held: ")
     assert [json.loads(line[5:])["value"] for line in again if '"rented-13-rounds-held"' in line] == [1]
+    # The repaired counter is printed beside it and decides nothing, as the plan says: another word of it turns no round.
+    assert all(line.endswith(", beside it the repaired third counter: HELD through 2") for line in rounds)
+    (lost / "round-1/third-count-repaired.txt").write_text("NOT KNOWN\n", encoding="utf-8")
+    other = said(folder / "counted.py", lost).splitlines()
+    assert other[0] == again[0].removesuffix("HELD through 2") + "NOT KNOWN" and other[1:] == again[1:]
 
 
 def test_the_planted_interrupts_are_counted_from_their_files(tmp_path):
