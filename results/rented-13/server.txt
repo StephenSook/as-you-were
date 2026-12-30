@@ -4,3 +4,63 @@ This file gets its first dated block when the server is there and before anythin
 stands in it. The block comes below these lines, and they stay.
 
 Written on 30 December 2026, 01:38 UTC.
+
+==== The first block: the server is there, and nothing on it has been changed
+
+It is not of the kind of the two servers before. Those had an AMD EPYC 4245P with 6 cores and 12 processors. This one has an
+AMD EPYC 4345P with 8 cores and 16 processors. The server that asks is of this same kind.
+
+What it means for the plan, said before anything is measured or played:
+
+- Its kernel is 6.8.0-155-generic. My build protects machines on three other kernels only, and docs/INSTALL.md names them. So
+  one of those has to come onto it in part 1. Each command for that which no page told me is a gap.
+- The system lies on one drive. The other drive is empty, and there is no RAID. In rented-cost-1 the server had both drives as
+  a mirror. So the times of the writes in part 2 are those of one drive, with mine and with the makers' virtax alike.
+- It stands in Dallas, and the server that asks in Atlanta. 20 pings took 16.7 ms there and back. In part 2 each machine is
+  asked 750 questions in each turn, over this way. In rented-cost-1 the two servers stood in one place, and most answers took
+  less than 0.2 ms. So the row "one question and its answer" cannot show some microseconds more or less here, whatever comes
+  out, and one measurement takes about an hour and not five minutes. The counts stay as the plan has them.
+
+programs/server.json is filled in from the same look and is public with this block.
+
+What programs/look.py said, word for word:
+
+== 2026-12-30T03:58:11Z, as it was delivered, before anything was changed
+CPU(s):                                  16
+Vendor ID:                               AuthenticAMD
+Model name:                              AMD EPYC 4345P 8-Core Processor
+CPU family:                              26
+Model:                                   68
+Thread(s) per core:                      2
+Core(s) per socket:                      8
+Socket(s):                               1
+Stepping:                                0
+Virtualization:                          AMD-V
+NUMA node(s):                            1
+MemTotal:       63360212 kB
+board: Supermicro AS -3015MR-H8TNR 1.8.V1
+drives:
+NAME     SIZE ROTA MODEL
+nvme1n1  1.7T    0 KIOXIA KCD8XPUG1T92
+nvme0n1  1.7T    0 KIOXIA KCD8XPUG1T92
+devices:
+01:00.0 Ethernet controller [0200]: Intel Corporation Ethernet Controller E810-XXV for SFP [8086:159b] (rev 02)
+	Kernel driver in use: ice
+01:00.1 Ethernet controller [0200]: Intel Corporation Ethernet Controller E810-XXV for SFP [8086:159b] (rev 02)
+	Kernel driver in use: ice
+03:00.0 Non-Volatile memory controller [0108]: KIOXIA Corporation Device [1e0f:002b] (rev 01)
+	Kernel driver in use: nvme
+04:00.0 Non-Volatile memory controller [0108]: KIOXIA Corporation Device [1e0f:002b] (rev 01)
+	Kernel driver in use: nvme
+06:00.0 VGA compatible controller [0300]: ASPEED Technology, Inc. ASPEED Graphics Family [1a03:2000] (rev 52)
+	Kernel driver in use: ast
+07:00.0 VGA compatible controller [0300]: Advanced Micro Devices, Inc. [AMD/ATI] Device [1002:13c0] (rev c5)
+	Kernel driver in use: amdgpu
+07:00.3 USB controller [0c03]: Advanced Micro Devices, Inc. [AMD] Device [1022:15b6]
+	Kernel driver in use: xhci_hcd
+07:00.4 USB controller [0c03]: Advanced Micro Devices, Inc. [AMD] Device [1022:15b7]
+	Kernel driver in use: xhci_hcd
+system: Ubuntu 24.04.5 LTS | kernel 6.8.0-155-generic #155-Ubuntu SMP PREEMPT_DYNAMIC Wed Dec  2 12:32:28 UTC 2026
+boot line: BOOT_IMAGE=/boot/vmlinuz-6.8.0-155-generic root=(left out) ro (left out) consoleblank=0 mpt3sas.max_queue_depth=1000 ds=(left out) console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0
+firmware: UEFI | SecureBoot disabled Platform is in Setup Mode
+queues of the card: {'enp1s0f0np0': 16, 'enp1s0f1np1': 16}
