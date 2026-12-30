@@ -138,13 +138,15 @@ export async function openAt(page: Page, path: string, ready = '.crash'): Promis
 
 // What a page may take its numbers from: the runs that it names, or every run when it names none, then the list of allowed numbers.
 // A run brings the round of virtax alone with it.
-export function sources(built: string, runs: string[]) {
+export function sources(built: string, runs: string[], path: string) {
   const site = join(import.meta.dirname, '..')
   const data = join(built, 'data')
   const names = runs.length > 0 ? runs.map((id) => `${id}.json`) : readdirSync(data)
   const texts = names.map((n) => readFileSync(join(data, n), 'utf8'))
   // The evidence page quotes the page of limits as it is in the repository, and names the builds of the kernel on which machines are protected.
-  for (const file of ['docs/LIMITS.md', 'raise/state/src/kernels.rs']) texts.push(readFileSync(join(site, '..', file), 'utf8'))
+  // On no other page a number is right because the limits have it: they hold so many that one of them, the number of a report, was the same
+  // as one that a test had planted.
+  for (const file of [...(path.endsWith('/evidence/') ? ['docs/LIMITS.md'] : []), 'raise/state/src/kernels.rs']) texts.push(readFileSync(join(site, '..', file), 'utf8'))
   expect(texts.length).toBeGreaterThan(0)
   return known(texts, JSON.parse(readFileSync(join(site, 'tests', 'number-allow.json'), 'utf8')))
 }

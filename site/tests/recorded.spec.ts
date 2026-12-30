@@ -425,7 +425,7 @@ test('every number on it comes from a file of a round', async ({ page }) => {
     await expect(page.locator('h1')).toBeVisible()
     if (path !== '/evidence/') await expect(page.locator('.crash')).toBeEnabled()
     const text = await said(page)
-    expect(unknown(text, sources(recorded, await named(page))), path).toEqual([])
+    expect(unknown(text, sources(recorded, await named(page), path)), path).toEqual([])
     checked += numbersIn(text).length
   }
   expect(checked).toBeGreaterThan(100)

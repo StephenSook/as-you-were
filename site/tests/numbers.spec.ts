@@ -21,7 +21,7 @@ test('every number on every page comes from a run file, with and without scripts
     const texts: string[] = []
     const still = await plain.newPage()
     await still.goto(path)
-    const from = sources(dist, await named(still))
+    const from = sources(dist, await named(still), path)
     texts.push(await said(still))
     await page.goto(path)
     texts.push(await said(page))
@@ -65,7 +65,7 @@ test('one changed digit in the built page is found', async ({ browser, baseURL, 
   const [found, others]: [number[], string[]] = [[], []]
   for (to = 0; to <= 9; to++) {
     await page.goto('/')
-    const strange = unknown(await said(page), sources(dist, await named(page)))
+    const strange = unknown(await said(page), sources(dist, await named(page), '/'))
     if (String(to) === was) expect(strange).toEqual([])
     else if (beside.has(planted.replace(',', ''))) others.push(planted)
     else if (strange.length === 1) found.push(to)
