@@ -355,6 +355,19 @@ def test_a_plan_that_says_two_numbers_ends_the_count_with_two(tmp_path):
         assert "the plan (before.md) says 49 and 50 rounds, so nothing is counted" in said(program, tmp_path, code=2)
 
 
+@pytest.mark.parametrize("start, clients", [("c-ours-2", 8), ("c-makers", 1)])
+def test_the_price_needs_every_run_of_pgbench_that_the_plan_has(tmp_path, start, clients):
+    """Without the runs of one start it still gave a ratio, and compared with six where there were three."""
+    for name in ("rented-14", "rented-cost-1"):
+        shutil.copytree(RESULTS / name, tmp_path / name)
+    assert "One client and then 8, three times in turn" in (RESULTS / "rented-14/before.md").read_text(encoding="utf-8")
+    path = tmp_path / "rented-14/pgbench" / start / "runs.jsonl"
+    runs = lines(path)
+    for left, has in (([line for line in runs if json.loads(line)["clients"] != clients], []), ([line.replace('"run": 3', '"run": 2') if json.loads(line)["clients"] == clients else line for line in runs], [1, 2, 2])):
+        path.write_text("".join(line + "\n" for line in left), encoding="utf-8")
+        assert f" of pgbench for each start and each number of clients, and " in (words := said(tmp_path / "rented-14/facts.py", code=2)) and f"{start} has {has} with {clients}" in words and "Nothing is counted." in words
+
+
 @pytest.mark.parametrize("panics, word", [(2, "HELD"), (1, "LOST: 1 panic in its files, and the plan has 2"), (3, "LOST: 3 panics in its files, and the plan has 2")])
 def test_a_round_with_another_number_of_panics_than_its_plan_is_not_held(tmp_path, panics, word):
     """count.py holds each panic against a silence of its own, so a round with one crash was held where the plan has two."""
