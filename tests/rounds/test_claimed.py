@@ -162,6 +162,23 @@ def test_the_planted_interrupts_are_counted_from_their_files(tmp_path):
     assert [(fact["value"], fact["n"]) for fact in found] == [(10, 15), (0, 5)]
 
 
+def test_the_page_of_the_costs_names_what_the_rule_calls_slower_and_what_not():
+    """docs/NUMBERS.md says where my build loses and where the rule sees no difference: both measurements have to say the same."""
+    first = {line.split()[0]: line.split("   ")[-1].strip() for line in lines(RESULTS / "rented-cost-1/number.txt") if " ours / makers' " in line}
+    second, thing = {}, ""
+    for line in lines(RESULTS / "rented-cost-2/number.txt"):
+        if " first start / second: " in line:
+            thing = line.split()[0]
+        elif " keep / stock " in line:
+            second[thing] = line.split("   ")[-1].strip()
+    assert first == second == {"write": "slower", "exit": "slower", **dict.fromkeys(("answer", "start", "start-again", "loop"), "not seen")}
+    page = (ROOT / "docs/NUMBERS.md").read_text(encoding="utf-8")
+    loses, even = (page.split(f"**{head}**")[1] for head in ("Where my build loses.", "Where the two are even."))
+    assert "It calls nothing faster." in loses and "| A synced write, " in loses and "| One CPUID exit and return, " in loses
+    assert ("in either measurement: a question and its answer, the start of a small program, the same start later in the turn, "
+            "and counting on one processor.") in even
+
+
 def test_a_round_of_the_trial_that_is_not_whole_is_not_counted_as_held(tmp_path):
     """rounds.py asks count.py of each round. One round with a line taken out has to turn its last word."""
     for name in ("round-1", "round-9"):
