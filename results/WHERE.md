@@ -4,7 +4,7 @@ This page says of each folder here whether its server was a real one or a virtua
 
 | Where | Folders |
 | --- | ---: |
-| [A real server](#a-real-server) | 25 |
+| [A real server](#a-real-server) | 26 |
 | [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 19 |
 | [Virtual servers on test computers](#virtual-servers-on-test-computers) | 137 |
 | [No server at all](#no-server-at-all) | 13 |
