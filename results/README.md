@@ -260,6 +260,8 @@ This part is in work: the tests close the gate, and no worker does yet. [`docs/H
 | [`github-plain-0.1.24`](github-plain-0.1.24/) | The same crash with the newest virtax of 27 December: the machine was lost in 4 of 4 judged ones | virtax v0.1.24 alone | control |
 | [`lab-plain-0.1.26`](lab-plain-0.1.26/) | The same crash with the virtax of 29 December, once, on a virtual server of a test computer: the machine was lost | virtax v0.1.26 alone | control |
 | [`github-daily-silent-later`](github-daily-silent-later/) | The run of each day of 28 December: the machine lost everything, and the one that was started anew fell silent later | virtax v0.1.19 alone | not counted |
+| [`github-daily-silent-before`](github-daily-silent-before/) | The run of each day of 29 December: the machine fell silent before a crash was ordered, so there is no result | virtax v0.1.19 alone | not counted |
+| [`github-daily-silent-a-while`](github-daily-silent-a-while/) | The run of each day of 30 December: the machine lost everything, and the one that was started anew answered nothing for 29 s later | virtax v0.1.19 alone | not counted |
 | [`github-long`](github-long/) | The plan of a longer look. No round of it is here | 59704e324c85 | not counted |
 | [`first-answer`](first-answer/) | How long a new machine takes to its first answer there, and whether its program starts twice | 9201a574d, f8ffffaf5, and virtax v0.1.19 alone | not counted |
 | [`started-twice`](started-twice/) | The same on my test server with a slow drive | 9201a574d, and virtax v0.1.19 alone | not counted |
