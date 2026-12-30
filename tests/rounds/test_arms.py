@@ -332,6 +332,58 @@ def test_what_was_not_counted_again_is_not_said_to_be(tmp_path):
     assert "asked again" not in run.stdout
 
 
+@pytest.fixture
+def rented(tmp_path, monkeypatch):
+    """Small counters for a test of check, with the older counts out of the way."""
+    monkeypatch.setattr(program, "on_public_computers", lambda path: "public rounds")
+    monkeypatch.setattr(program, "on_the_real_server", lambda: 0)
+    for name, counts in (("rented-11", [("rounds", 2, 3), ("crashes", 4, 6)]),
+                         ("rented-12", [("oops", 1, 2), ("irq", 3, 3)]),
+                         ("rented-13", [("rounds", 4, 4), ("crashes", 8, 8)])):
+        folder = tmp_path / name
+        folder.mkdir()
+        said = "round A\n" + "".join("FACT " + json.dumps(dict(id=f"{name}-{what}-held", value=value, n=n)) + "\n"
+                                     for what, value, n in counts)
+        (folder / "counted.txt").write_bytes(said.encode())
+        (folder / "counted.py").write_text(
+            "import sys\nfrom pathlib import Path\n"
+            "assert sys.flags.isolated and sys.dont_write_bytecode\n"
+            "assert Path(sys.argv[1]) == Path(__file__).parent\n"
+            f"sys.stdout.buffer.write({said.encode()!r}.replace(b'\\n', b'\\r\\n'))\n")
+    return tmp_path
+
+
+def test_rented_series_are_counted_again_without_a_folder(rented, capsys):
+    assert program.check([], rented) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[-3:] == [f"{count} held, one counter asked again of the raw files and two read from their words, same as counted.txt" for count in
+                          ("rented-11: 2 of 3 rounds", "rented-12: 4 of 5 crashes", "rented-13: 4 of 4 rounds")]
+
+
+def test_rented_series_names_a_difference_of_one_character(rented, capsys):
+    path = rented / "rented-12/counted.txt"
+    path.write_bytes(path.read_bytes().replace(b"round A", b"round B", 1))
+    assert program.check([], rented) == 1
+    said = capsys.readouterr().out
+    assert "rented-12: " in said and "differs from counted.txt" in said and "rented-13: 4 of 4 rounds held" in said
+
+
+def test_rented_series_fails_even_if_a_failed_run_prints_the_right_count(rented, capsys):
+    with (rented / "rented-11/counted.py").open("a") as out:
+        out.write("raise SystemExit('a file is missing')\n")
+    assert program.check([], rented) == 1
+    assert "rented-11: " in (said := capsys.readouterr().out) and "a file is missing" in said
+
+
+def test_rented_series_report_a_missing_tool_without_failing(rented, monkeypatch, capsys):
+    monkeypatch.setitem(sys.modules, "lzma", None)
+    assert program.check([], rented) == 0
+    said = capsys.readouterr().out
+    for name in ("rented-11", "rented-12", "rented-13"):
+        assert f"{name}: not counted again here, " in said
+    assert "lzma" in said and "same as counted.txt" not in said
+
+
 def test_the_crashes_of_the_real_server_are_counted_again_without_a_folder(capsys):
     assert program.on_the_real_server() == 0
     said = capsys.readouterr().out
