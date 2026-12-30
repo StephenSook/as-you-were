@@ -18,13 +18,16 @@ virtax's makers also name this gap as one reason to pick [VMware vSphere](https:
 
 | Build | What was crashed | Held | Lost, or did not pass | Longest silence of a caller |
 | --- | --- | --- | --- | --- |
-| **The one that I hand in**, [`fb0fea232ff3`](https://github.com/StephenSook/as-you-were/commit/fb0fea232ff3f43ffaa124975815978608cbe777) | A rented server, twice in a row under load, ten times | [10 of 10](results/rented-11/README.md) rounds of a trial | None | 3,972 ms <!-- not a result: counted on its own page --> |
+| **The one that I hand in**, [`fb0fea232ff3`](https://github.com/StephenSook/as-you-were/commit/fb0fea232ff3f43ffaa124975815978608cbe777) | The second rented server, twice in a row under load, ten times | [10 of 10](results/rented-11/README.md) rounds of a trial | None | 3,972 ms <!-- not a result: counted on its own page --> |
 | The same, its counted series | That server, dying in five other ways, five times each | [23 of 25](results/rented-12/README.md) | 2 [**did not pass**](results/rented-12/README.md#what-was-not-held), both hangs: one of my three counting programs could not tell | 3,982 ms, and 61,962 ms with a hang <!-- not a result: counted on its own page --> |
-| virtax v0.1.19 alone, beside the earlier build | That rented server, one crash in each of three runs | - | [**Lost** in 3 of 3](results/rented-9/README.md#the-control-that-has-to-fail) | For good <!-- not a result: counted on its own page --> |
+| The same, its longest series | A third rented server, of another kind, twice in a row under load, fifty times | [50 of 50](results/rented-13/README.md) rounds | None | 14,692 ms after a first crash, and 3,686 ms after a second <!-- fact: rented-13-rounds-held, rented-13-first-asks, rented-13-second-asks --> |
+| virtax v0.1.19 alone, beside the earlier build | The second rented server, one crash in each of three runs | - | [**Lost** in 3 of 3](results/rented-9/README.md#the-control-that-has-to-fail) | For good <!-- not a result: counted on its own page --> |
 
 **In the first two rows the build that I hand in met 45 crashes, and both machines went on in each.** For the machine that is asked, all three of my counting programs say so in 43, and two of them in the other 2. The third could not tell, so those two rounds are not held. For the loaded machine [one check](results/rented-9/programs/loads.py) says so in all 45, and the three do not look at it. In round 5 of the trial I logged in once by hand, against its plan, and only read. <!-- not a result: counted by tests/rounds/test_readme.py -->
 
 [One square for each of these 45 crashes](docs/pictures/squares.svg) of the build that I hand in, coloured by the longer silence of the two callers. The two with an outline are the hangs that are not held. <!-- not a result: drawn from the files of each round by tests/pictures/squares.py -->
+
+**On the third server the 50 rounds, 100 crashes, are all held, and the callers waited longer.** After the first crash of a round the one who asks heard nothing for 14.4 s in the middle, and the one who only listens for 7.9 s. <!-- fact: rented-13-rounds-held, rented-13-crashes-held, rented-13-first-asks-half-s, rented-13-first-listens-half-s --> [The second Linux waits 5 s there](results/rented-13/README.md#why-the-first-silence-is-longer-here) for a USB controller that no longer answers, and until Linux starts again that controller is away. <!-- not a result: what its kernel says --> No stuck interrupt came, so these rounds show nothing about that repair. <!-- not a result: the fact rented-13-stale is 0 -->
 
 **Raw lines of its trial,** round 9: [the second panic](results/rented-11/round-9/console-A.txt#L98), [the interrupt that was left, and ended](results/rented-11/round-9/console-A.txt#L142), [both machines went on](results/rented-11/round-9/console-A.txt#L190), and [the count of the caller that asks](results/rented-11/round-9/own-count.txt#L1).
 
@@ -142,7 +145,7 @@ virtax's engineers confirmed all ten. I've seen them only in tests. On this one 
 
 The plans were public before their runs. A series that fails or is broken off keeps its row.
 
-The new build was put to the setup in which the earlier one was lost. Then it died in the five other ways, by [a plan](results/rented-12/before.md) that was public before the first crash. In the two hangs that are not held, both machines and their connections went on, by two of my three counting programs. Each of the 25 was a first crash after a usual start, so they say nothing of the fix. [All plans and outcomes](docs/EARLIER-BUILDS.md#the-build-right-before-the-one-that-i-hand-in)
+The new build was put to the setup in which the earlier one was lost. Then it died in the five other ways, by [a plan](results/rented-12/before.md) that was public before the first crash. In the two hangs that are not held, both machines and their connections went on, by two of my three counting programs. Each of the 25 was a first crash after a usual start, so they say nothing of the fix. Last it came onto a third server, from the public pages alone and with two gaps in them, and 50 of 50 rounds were held there, by [a plan](results/rented-13/before.md) that was public before anything on that server was changed. <!-- fact: rented-13-rounds-held --> [All plans and outcomes](docs/EARLIER-BUILDS.md#the-build-right-before-the-one-that-i-hand-in)
 
 ## More tests
 
@@ -154,7 +157,7 @@ An older build, `de53afe1b208`, on another rented server, with a restart before 
 
 ## History: the earlier builds
 
-The rented server is the one in the table at the top. The first row is an earlier form of the build that I hand in.
+The rented server is the second one of the table at the top. The first row is an earlier form of the build that I hand in.
 
 | Build | What was crashed | Held | Lost, or did not pass | Longest silence of a caller |
 | --- | --- | --- | --- | --- |
@@ -201,6 +204,12 @@ Then its 25 crashes in five other ways. One of my three counting programs counts
 
 ```sh
 python3 results/rented-12/counted.py
+```
+
+And the 50 rounds on the third server, with the same program as the first ones. It takes some seconds and ends with `HELD` too: <!-- not a result: what the command counts -->
+
+```sh
+python3 tests/hundred/rounds.py results/rented-13
 ```
 
 **Plant a mistake.** Copy round 9 of the trial, and take one line out of what the caller wrote down. The count of the round ends with `HELD`, that of the copy with `LOST`: <!-- not a result: what the commands say, held by tests/rounds/test_readme.py -->

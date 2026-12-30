@@ -4,7 +4,7 @@
 
 ## The rented server
 
-I rented a server and made its Linux panic, while a caller on another server talked to a machine on it.
+I rented a server and made its Linux panic, and later a second and a third one, while a caller on another server talked to a machine on it.
 
 I published the [plan](../results/rented-2/before.md) before I ordered any crash. I used the same three seeds for my build and for virtax alone. The judges followed one machine. They checked its memory, its open connections and the writes confirmed before the panic. <!-- not a result: test setup -->
 
@@ -12,6 +12,8 @@ I published the [plan](../results/rented-2/before.md) before I ordered any crash
 | --- | --- | --- |
 | [The build that I hand in, a crash and then a second one with no restart in between](../results/rented-11/README.md) | 20 of 20, in 10 of 10 rounds <!-- fact: rented-11-crashes-held, rented-11-rounds-held --> | A trial and no counted series. Two machines, under load. |
 | [The build that I hand in, dying in five other ways](../results/rented-12/README.md) | 23 of 25 <!-- not a result: counted on its own page --> | The two others are hangs. The machines went on, but one of my three counters could not tell. |
+| [The build that I hand in on a third server, a crash and then a second one, fifty times](../results/rented-13/README.md) | 100 of 100, in 50 of 50 rounds <!-- fact: rented-13-crashes-held, rented-13-rounds-held --> | Callers waited for longer after a first crash: up to 14,692 ms, because of a USB controller. <!-- fact: rented-13-first-asks --> No stuck interrupt came, so it shows nothing about that repair. |
+| [The same crash of that server for a machine that is kept, and for one beside it that is not](../results/rented-13/README.md#part-4-the-same-crash-with-and-without-the-keeping) | The kept one in 3 of 3, the other one in none <!-- fact: rented-13-both-kept, rented-13-both-plain --> | A Postgres in each. The kept one went on with its open transaction, silent for 14.3 to 14.4 s. The other one started anew from its disk, and a new connection was answered after 29.4 to 29.5 s. <!-- fact: rented-13-both-kept-silent, rented-13-both-plain-new --> |
 | [The build before it, eight crashes in a row](../results/rented-8/README.md) | 8 of 8 <!-- fact: rented-8-row-held --> | No restart in between. |
 | [The same build, 100 in a row under load](../results/rented-9/README.md) | **LOST** at the second <!-- not a result: counted on its own page --> | The next second Linux stopped in its own start. |
 | [The same build, dying in five other ways](../results/rented-10/README.md) | 24 of 25 <!-- not a result: counted on its own page --> | My own test stopped one round too early. |

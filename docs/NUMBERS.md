@@ -10,6 +10,7 @@ The build of a release is made once. Rounds were played while I built, so the nu
 | The session of `psql`, and those of `redis-cli` and `curl` | 35828c8be2ca | v0.1.19 | `results/stock` |
 | The small Kubernetes | de53afe1b208 | v0.1.19 | `results/k3s` |
 | The build that I hand in: ten rounds of two crashes of a real server, and 25 crashes that died in other ways | 969a6ec05115, a lab commit, public as `fb0fea232ff3`, the same tree | - | `results/rented-11`, `results/rented-12` | <!-- not a result: a row that names two folders -->
+| The same build on a third real server: 50 rounds of two crashes, `pgbench`, and the same crash with and without the keeping | 969a6ec05115 | v0.1.19, beside `pgbench` | `results/rented-13` | <!-- not a result: a row that names a folder -->
 | The build before it: eight crashes of a real server in a row, the row that was lost, and 25 crashes that died in other ways | 16489dd1d84f, a lab commit | v0.1.19, beside the lost row | `results/rented-8`, `results/rented-9`, `results/rented-10` | <!-- not a result: a row that names three folders -->
 | The 100 crashes of the real server | de53afe1b208 | - | `results/rented-4` | <!-- not a result: a row that names a folder -->
 | The real server with the same build, and with eight machines on it | de53afe1b208 | - | `results/rented-3`, `results/rented-traps-2` |
@@ -248,6 +249,12 @@ Then its 25 crashes in five other ways. It asks the second counter once more of 
 
 ```sh
 python3 results/rented-12/counted.py
+```
+
+And its 50 rounds of two crashes on a third server, with the program of the first ones. It ends with `HELD`: <!-- not a result: what the command counts -->
+
+```sh
+python3 tests/hundred/rounds.py results/rented-13
 ```
 
 Then the build right before it and its eight crashes in a row, out of the raw files alone. It ends with `HELD`: <!-- not a result: what the command counts -->
