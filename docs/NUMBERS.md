@@ -43,7 +43,7 @@ The 1,044 writes with virtax alone and the 920 with my build say nothing about s
 I published the [plan](../results/rented-cost-1/before.md) first. On the rented server, I measured my build, virtax alone, then mine again. The build was `59704e324c85`, an older one. Each comparison here is with virtax v0.1.19 alone. The writes came one at a time: each began when the one before had ended, so one long wait counts once.
 
 - **Synced writes** of 4096 bytes took **1.8 times as long** as with virtax alone. Median times were 258 and 228 microseconds against 130 microseconds. The 1.8 is not made from these three rounded middles. It is 1.809, made from each machine's own times ([`number.py`](../results/rented-cost-1/number.py)). <!-- fact: rented-cost-1-write-bytes, rented-cost-1-write-ratio, rented-cost-1-write-before-us, rented-cost-1-write-after-us, rented-cost-1-write-makers-us -->
-- **Slow writes.** With my build, 67 of 36,000 took over a millisecond. With virtax alone, none of 18,000 did. My longest took 43 milliseconds. <!-- fact: rented-cost-1-write-over-1-ms, rented-cost-1-write-longest-ms, rented-cost-1-write-makers-over-1-ms -->
+- **Slow writes.** With my build, 67 of 36,000 took over a millisecond. With virtax alone, none of 18,000 did. My longest took 43 milliseconds. <!-- fact: rented-cost-1-write-over-1-ms, rented-cost-1-write-longest-ms, rented-cost-1-write-makers-over-1-ms --> In [a later measurement](../results/rented-cost-2/README.md) 3 of 36,000 did with virtax alone. <!-- fact: rented-cost-2-write-stock-over-1-ms --> The longest of them took 3.3 milliseconds. <!-- not a result: rounded from the table there -->
 - **A CPUID exit and return** took **1.06 times as long**. I timed only that kind of exit. <!-- fact: rented-cost-1-exit-ratio -->
 - **Replies** took about 1 percent longer than with virtax alone in my test. I can't rule out a slowdown of about 7 percent. <!-- not a result: rounded from results/rented-cost-1/number.txt -->
 - **Memory.** I reserved 13,120 MiB of 32 GiB at boot, including 10 GiB of kept memory and 2,880 MiB for the second Linux. <!-- not a result: server settings in server.txt -->
@@ -215,7 +215,7 @@ In a fork, enable **Actions**, choose **try**, then **Run workflow**. It uses no
 
 ## Count the crashes again
 
-Without a server, count crashes again from their saved files, on any computer with Python 3.12. On my PC each of these counts takes 5 seconds or less. First the build that I hand in, out of the raw files: the ten rounds of its trial, two crashes in each. It ends with `HELD`: <!-- not a result: times of one PC, and what the command counts -->
+Without a server, count crashes again from their saved files, on any computer with Python 3.12. On my PC each of these counts takes 5 seconds or less. First the build that I hand in, out of the raw files: the ten rounds of its trial, two crashes in each. This is one of the three counting programs. [`counted.py`](../results/rented-11/counted.py) beside the rounds asks it as well, and reads what the other two wrote down. It ends with `HELD`: <!-- not a result: times of one PC, and what the command counts -->
 
 ```sh
 python3 tests/hundred/rounds.py results/rented-11
