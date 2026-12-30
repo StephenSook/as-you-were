@@ -74,6 +74,7 @@ The picture shows [an older build](docs/EARLIER-BUILDS.md), `59704e324c85`: its 
 | How do I run it? | [Try it](#try-it), or [install it](docs/INSTALL.md) |
 | Where is the code? | [Step by step](docs/DESIGN.md#how-a-comeback-goes), and [what I changed in virtax](docs/HOOKS.md#what-i-changed-in-it) |
 | What was hard? | [The hard parts](docs/DESIGN.md#the-hard-parts) |
+| Did I find faults in virtax? | [Ten](#faults-i-found-in-virtax). virtax's engineers confirmed all ten. Nine are repaired in virtax's releases, and 2172 in part |
 | What else is there? | [What to read next](docs/README.md) |
 
 ## Limits
@@ -184,7 +185,7 @@ git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./
 
 It needs x86-64 Linux with KVM, 9.4 GB of free memory and 11 GB of free disk. <!-- not a result: what ./try asks for, as docs/NUMBERS.md says --> It runs virtax alone first, then [the build that I hand in](https://github.com/StephenSook/as-you-were/releases/tag/build-969a6ec05115). That half needs an AMD processor. On Intel only the first one runs. [What it does](docs/NUMBERS.md#try-it) | [Install it on your server](docs/INSTALL.md)
 
-**Without such a computer:** fork this repository, enable **Actions**, choose [**try**](https://github.com/StephenSook/as-you-were/actions/workflows/try.yml) there, then **Run workflow**. GitHub's computers do the same test. GitHub picks the processor, and without a fitting AMD one only virtax alone runs. [What it played so far](docs/NUMBERS.md#try-it)
+**Without such a computer:** fork this repository, enable **Actions**, choose [**try**](https://github.com/StephenSook/as-you-were/actions/workflows/try.yml) there, then **Run workflow**. GitHub's computers do the same test. With virtax alone it took [4.2 to 13.3 minutes](docs/NUMBERS.md#the-ten-jobs-on-computers-of-github) in ten jobs. <!-- fact: try-public-shortest, try-public-longest --> The half with my build comes on top, and I did not time it there. GitHub picks the processor, and without a fitting AMD one only virtax alone runs. [What it played so far](docs/NUMBERS.md#try-it)
 
 ### Count its crashes again
 

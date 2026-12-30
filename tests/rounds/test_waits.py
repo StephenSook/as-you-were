@@ -166,3 +166,11 @@ def test_a_machine_that_saw_no_crash_is_no_number(run, stood, why):
     (one / "stood-1.json").write_text(json.dumps(dict(told_at=1030.0, now=130.0, stood=stood)))
     code, said = sums(run)
     assert code == 1 and why in said, said
+
+
+def test_the_help_says_that_the_server_loses_every_machine():
+    script = SUMS.parent.parent / "waits.sh"
+    away = script.read_text(encoding="utf-8").split("\naway() {")[1].split("\n}")[0]
+    assert "vx machine list --json" in away and "--disks all" in away  # not the machines of these rounds alone
+    said = subprocess.run(["bash", script], capture_output=True, text=True, encoding="utf-8")
+    assert said.returncode == 2 and "removes every machine on that server with its disks" in " ".join(said.stderr.split())
