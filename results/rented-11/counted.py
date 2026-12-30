@@ -4,7 +4,8 @@
 
 Written after the trial, on 29 December 2026. It gives no new verdict. A round is held when all three counters say so: word.txt of the loop,
 tests/hundred/count.py, which is asked once more here of the raw files, and third-count.txt, whose last line has to be "HELD through 2". The
-times are those that the loop wrote into rounds.jsonl, and what the build ended after a crash is from checks.txt."""
+times are those that the loop wrote into rounds.jsonl, and what the build ended after a crash is from checks.txt.
+How many rounds there have to be is read from before.md, the plan, and when one is not here, nothing is counted and the exit code is 2."""
 import json
 from pathlib import Path
 import re
@@ -12,6 +13,9 @@ import subprocess
 import sys
 
 HERE = Path(__file__).resolve().parent
+sys.path.append(str(HERE.parent.parent / "tests/hundred"))
+sys.dont_write_bytecode = True
+from rounds import whole  # noqa: E402
 COMMIT = "969a6ec051156c0d8bfe14d3482b19eb4f185a34"
 
 
@@ -33,7 +37,7 @@ def main(folder):
     def fact(name, value, unit, n, worst=None):
         print("FACT " + json.dumps({"id": f"rented-11-{name}", "value": value, "unit": unit, "n": n, "worst": worst, "commit": COMMIT, "run": "python3 results/rented-11/counted.py"}))
 
-    paths = sorted(folder.glob("round-*"), key=lambda path: int(re.search(r"\d+$", path.name)[0]))
+    paths, plan = whole(folder)
     all_ = [of(path) for path in paths]
     for path, one in zip(paths, all_):
         print(f"{path.name:8} {'held' if one['held'] else 'not held'}: " + ", ".join(
@@ -48,6 +52,7 @@ def main(folder):
     fact("silent", max(silent), "ms that one of the two callers heard nothing at a held crash, the longest, worst: the shortest", len(silent), min(silent))
     again = [round(crash["after_panic_ms"]["protected"] / 1000, 1) for crash in crashes]
     fact("protected", max(again), "s from the crash until raise status said yes again, the longest, worst: the shortest. The test asks for other things first", len(again), min(again))
+    print(plan)
 
 
 if __name__ == "__main__":

@@ -4,7 +4,8 @@
 
 A round is held when its word.txt says so, tests/hundred/count.py says HELD of its raw files once more, and way-word.txt says that the
 server died in the way of its series. The times are those that the loop wrote into rounds.jsonl. For `lockup` the time of the hang comes
-from the kernel's own clock on the console: from the module's line to the panic."""
+from the kernel's own clock on the console: from the module's line to the panic. How many rounds there have to be is read from before.md, the plan, 
+nd when one is not here, nothing is counted and the exit code is 2."""
 import json
 import lzma
 from pathlib import Path
@@ -13,6 +14,9 @@ import subprocess
 import sys
 
 HERE = Path(__file__).resolve().parent
+sys.path.append(str(HERE.parent.parent / "tests/hundred"))
+sys.dont_write_bytecode = True
+from rounds import whole  # noqa: E402
 WAYS = ("oops", "irq", "vcpu", "lockup", "write")
 
 
@@ -57,7 +61,8 @@ def main(folder):
         print("FACT " + json.dumps({"id": f"rented-10-{name}", "value": value, "unit": unit, "n": n, "worst": worst, "commit": commit, "run": "python3 results/rented-10/counted.py"}))
 
     order = [line.split()[1] for line in (folder / "order.txt").read_text(encoding="utf-8").splitlines() if re.match(r" *\d+ ", line)]
-    all_ = [of(folder / name, name) for name in order if (folder / name / "word.txt").exists()]
+    paths, plan = whole(folder, order, "word.txt")
+    all_ = [of(path, path.name) for path in paths]
     for number, one in enumerate(all_, 1):
         row = one.get("one")
         print(f"round {number:2} {one['name']:9} {one['came']}" + ("" if one["held"] is None or one["this_way"] else ", another way") +
@@ -73,6 +78,7 @@ def main(folder):
             fact(f"{way}-silent", max(silent), "ms that one of the two callers heard nothing at a held crash, the longest, worst: the shortest", len(rows), min(silent))
             again = [round(row["after_panic_ms"]["protected"] / 1000, 1) for row in rows]
             fact(f"{way}-protected", max(again), "s from the crash until raise status said yes again, the longest, worst: the shortest", len(rows), min(again))
+    print(plan)
 
 
 if __name__ == "__main__":

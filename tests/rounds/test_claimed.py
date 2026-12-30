@@ -185,6 +185,7 @@ def test_the_build_that_i_hand_in_held_fifty_rounds_on_a_third_server(tmp_path):
     lost = tmp_path / "rented-13"
     for name in ("round-1", "round-2", "pgbench", "both-1", "both-2", "both-3"):
         shutil.copytree(folder / name, lost / name)
+    (lost / "before.md").write_text("**The number is 2, fixed here,** for this test.\n", encoding="utf-8")
     (lost / "round-2/third-count.txt").write_text("NOT KNOWN\n", encoding="utf-8")
     again = said(folder / "counted.py", lost).splitlines()
     assert again[0].startswith("round-1  held: ") and again[1].startswith("round-2  not held: ")
@@ -228,17 +229,42 @@ def test_the_page_of_the_costs_names_what_the_rule_calls_slower_and_what_not():
             "and counting on one processor.") in even
 
 
+def two_rounds(folder):
+    """Two rounds of the trial as if its plan had two: the first, and the ninth as the second."""
+    for name, of in (("round-1", "round-1"), ("round-2", "round-9")):
+        shutil.copytree(RESULTS / "rented-11" / of, folder / name)
+    (folder / "before.md").write_text("# Plan of two rounds of two crashes\n", encoding="utf-8")
+
+
+@pytest.mark.parametrize("folder, program, gone", [("rented-11", "tests/hundred/rounds.py", "round-5"), ("rented-11", "results/rented-11/counted.py", "round-10"), ("rented-10", "results/rented-10/counted.py", "write-1"),
+                                                   ("rented-12", "results/rented-12/counted.py", "oops-1"), ("rented-13", "results/rented-13/counted.py", "round-7"), ("rented-13", "tests/hundred/rounds.py", "round-50")])
+def test_a_round_of_the_plan_that_is_not_here_ends_the_count(tmp_path, folder, program, gone):
+    """Without it nine of nine were held, and nothing said that there had been ten. The number comes from the plan that was public before the first one."""
+    for path in (RESULTS / folder).iterdir():
+        if path.name != gone:
+            (tmp_path / path.name).symlink_to(path)
+    many = 25 if folder in ("rented-10", "rented-12") else 10 if folder == "rented-11" else 50
+    assert said(ROOT / program, tmp_path, code=2).strip() == f"The plan has {many} rounds, and {many - 1} of the {many} that are named are here. Nothing is counted. Not here: {gone}."
+    # With all of them it says how many the plan has. Without a plan, or with a round that is not in it, nothing is counted either.
+    (tmp_path / gone).symlink_to(RESULTS / folder / gone)
+    assert f"\nThe plan has {many} rounds, and all {many} are here.\n" in said(ROOT / program, tmp_path)
+    if gone.startswith("round-"):
+        (tmp_path / "round-99").symlink_to(RESULTS / folder / gone)
+        assert "Nothing is counted. Not in the plan: round-99." in said(ROOT / program, tmp_path, code=2)
+    (tmp_path / "before.md").unlink()
+    assert "no plan (before.md) says here how many rounds there have to be, so nothing is counted" in said(ROOT / program, tmp_path, code=2)
+
+
 def test_a_round_of_the_trial_that_is_not_whole_is_not_counted_as_held(tmp_path):
     """rounds.py asks count.py of each round. One round with a line taken out has to turn its last word."""
-    for name in ("round-1", "round-9"):
-        shutil.copytree(RESULTS / "rented-11" / name, tmp_path / name)
+    two_rounds(tmp_path)
     program = ROOT / "tests/hundred/rounds.py"
     assert said(program, tmp_path).splitlines()[-1] == "2 of 2 rounds: HELD"
-    asks = tmp_path / "round-9/asks.txt.xz"
+    asks = tmp_path / "round-2/asks.txt.xz"
     kept = lzma.decompress(asks.read_bytes()).splitlines(True)
     asks.write_bytes(lzma.compress(b"".join(kept[:900] + kept[901:])))
     words = said(program, tmp_path, code=1).splitlines()
-    assert words[-1] == "1 of 2 rounds: LOST" and words[0].startswith("round-1: HELD. ") and words[1].startswith("round-9: LOST. ")
+    assert words[-1] == "1 of 2 rounds: LOST" and words[0].startswith("round-1: HELD. ") and words[1].startswith("round-2: LOST. ")
     assert "no folder round-<n>" in said(program, RESULTS / "rented-8", code=2)
     alone = said(ROOT / "tests/hundred/count.py", RESULTS / "rented-8/row")
     panics, looks = re.search(r"^The servers panicked (\d+) times", alone, re.M)[1], re.search(r"looked at its memory (\d+) times", alone)[1]
@@ -248,9 +274,8 @@ def test_a_round_of_the_trial_that_is_not_whole_is_not_counted_as_held(tmp_path)
 @pytest.mark.parametrize("plant", ("no panic", "one panic of two", "no look"))
 def test_a_round_whose_files_show_no_crash_or_no_look_at_the_memory_is_not_held(tmp_path, plant):
     """count.py also counts trials without a crash, so it calls each of these copies held. rounds.py is for rounds with crashes and must not."""
-    for name in ("round-1", "round-9"):
-        shutil.copytree(RESULTS / "rented-11" / name, tmp_path / name)
-    spoiled = tmp_path / "round-9"
+    two_rounds(tmp_path)
+    spoiled = tmp_path / "round-2"
     if plant == "no look":
         for name, pack, unpack in (("asks.txt.xz", lzma.compress, lzma.decompress), ("listens.txt.xz", lzma.compress, lzma.decompress), ("numbers.txt.gz", gzip.compress, gzip.decompress)):
             whole = unpack((spoiled / name).read_bytes()).decode()
@@ -266,7 +291,7 @@ def test_a_round_whose_files_show_no_crash_or_no_look_at_the_memory_is_not_held(
     assert said(ROOT / "tests/hundred/count.py", spoiled).splitlines()[-1] == "HELD"
     words = said(ROOT / "tests/hundred/rounds.py", tmp_path, code=1).splitlines()
     assert words[-1] == "1 of 2 rounds: LOST" and words[0].startswith("round-1: HELD. ")
-    assert words[1].startswith("round-9: LOST: " + {"no panic": "no panic in its files", "one panic of two": "a long silence without a panic", "no look": "no look at the memory"}[plant])
+    assert words[1].startswith("round-2: LOST: " + {"no panic": "no panic in its files", "one panic of two": "a long silence without a panic", "no look": "no look at the memory"}[plant])
 
 
 def test_the_build_that_i_hand_in_held_23_of_25_crashes_in_five_other_ways():

@@ -6,7 +6,8 @@ Written after the series, on 30 December 2026. It gives no new verdict. A round 
 tests/hundred/count.py, which is asked once more here of the raw files, and the last line of third-count.txt, "HELD through 2". What the repaired
 third counter says (third-count-repaired.txt) is printed beside it for every round and decides nothing, as before.md has it. The times are those
 that the round wrote into rounds.jsonl. What the kernel said comes from the log after each crash. The transactions are those of pgbench/, and part 4
-is what each machine's judge said in both-1 to both-3."""
+is what each machine's judge said in both-1 to both-3.
+How many rounds there have to be is read from before.md, the plan, and when one is not here, nothing is counted and the exit code is 2."""
 from datetime import datetime
 import json
 from pathlib import Path
@@ -19,6 +20,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
 import table  # noqa: E402
+sys.path.append(str(HERE.parent.parent / "tests/hundred"))
+from rounds import whole  # noqa: E402
 
 COMMIT = "969a6ec051156c0d8bfe14d3482b19eb4f185a34"
 ASLEEP = "does not wake: Device or resource busy"
@@ -55,7 +58,8 @@ def main(folder):
     def fact(name, value, unit, n, worst=None):
         print("FACT " + json.dumps({"id": f"rented-13-{name}", "value": value, "unit": unit, "n": n, "worst": worst, "commit": COMMIT, "run": "python3 results/rented-13/counted.py"}))
 
-    rounds = [of(path) for path in sorted(folder.glob("round-*"), key=lambda path: int(path.name.split("-")[1]))]
+    paths, plan = whole(folder)
+    rounds = [of(path) for path in paths]
     for one in rounds:
         print(f"round-{one['number']:<2} {'held' if one['held'] else 'not held'}: " + ", ".join(
             f"crash {row['panic_utc'][:8]} on processor {row['processor']} of {row['of']}, silent {row['silent_ms']} and {row['listener_silent_ms']} ms, ready after {row['after_panic_ms']['protected'] / 1000:.1f} s"
@@ -109,6 +113,7 @@ def main(folder):
     fact("both-plain", sum(one["word"] == "STARTED ANEW" and not one["same_postgres"] and not one["missing"] for one in both["plain"]), "of the same crashes after which the machine beside it, which is not kept, started anew from its disk", len(both["plain"]))
     anew = [one["new_connection_after_s"] for one in both["plain"]]
     fact("both-plain-new", max(anew), "s from the order to crash until a new connection to that machine was answered, the longest, worst: the shortest", len(anew), min(anew))
+    print(plan)
 
 
 if __name__ == "__main__":
