@@ -6,7 +6,7 @@ import { down, expect, recorded, shown, still, test } from './serve.ts'
 test.use({ built: recorded })
 test.skip(!!process.env.BASE, 'BASE names one built page, and it is the other one')
 
-const words = 'The build I hand in: 10 of 10 rounds held, and 23 of 25 crashes in five other ways'
+const words = 'The build I hand in held 10 of 10 and 50 of 50 rounds, and 23 of 25 crashes'
 
 // The letters of each line, and not the room that it has.
 const boxes = (page: Page, names: string[]) => page.evaluate((all) => all.map((name) => {
@@ -111,7 +111,7 @@ test('a phone names the build that I hand in on its first screen, under the head
       await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
       const said = page.locator('.handed a')
       const at = `${path} at ${width} x ${height}`
-      await expect(said, at).toHaveText('The build I hand in: 10 of 10 rounds, 23 of 25 crashes')
+      await expect(said, at).toHaveText('My entry: 10 of 10 and 50 of 50 rounds, 23 of 25 crashes')
       await expect(said, at).toHaveAttribute('href', 'evidence/#handed-in')
       await expect(said, at).toBeInViewport({ ratio: 1 })
       for (const when of ['before', 'after']) {
@@ -149,9 +149,10 @@ test('both ways lead to its part of the proof, which is the first one there, and
   await expect(page).toHaveURL(/\/evidence\/#handed-in$/)
   await expect(page.locator('#handed-in h2')).toBeInViewport()
   // Each count stands there with a link to its rounds.
-  await expect(page.locator('#handed-in a')).toHaveText(['10 of 10', '23 of 25'])
+  await expect(page.locator('#handed-in a')).toHaveText(['10 of 10', '23 of 25', '50 of 50', '14.7 s', '3.7 s'])
   await expect(page.locator('#handed-in a').first()).toHaveAttribute('href', /\/blob\/[0-9a-f]{40}\/results\/rented-11\/counted\.txt#L\d+$/)
-  await expect(page.locator('#handed-in a').last()).toHaveAttribute('href', /\/blob\/[0-9a-f]{40}\/results\/rented-12\/README\.md$/)
+  await expect(page.locator('#handed-in a').nth(1)).toHaveAttribute('href', /\/blob\/[0-9a-f]{40}\/results\/rented-12\/README\.md$/)
+  for (const i of [2, 3, 4]) await expect(page.locator('#handed-in a').nth(i)).toHaveAttribute('href', /\/blob\/[0-9a-f]{40}\/results\/rented-13\/counted\.txt#L\d+$/)
   const long = run('real-hundred') as unknown as Long
   const { value, kept, path, line } = long.went_on
   const count = page.locator('#handed-in + #real-hundred > p').first().locator('a').first()

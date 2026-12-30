@@ -261,23 +261,23 @@ export const wentOn = ({ went_on, of, real }: Pick<Long, 'went_on' | 'of' | 'rea
 
 // How the build that is handed in did, or else the count of the long series: beside the headline of a wide screen. The others have it in two
 // lines under the stage.
-const held = ({ rounds, ways }: HandedIn): [string, string, string] =>
-  [`${shown(rounds.value)} of ${shown(rounds.n)} rounds held,`, `and ${shown(ways.value)} of ${shown(ways.n)} crashes`, 'in five other ways']
+const share = ({ value, n }: { value: number; n: number }): string => `${shown(value)} of ${shown(n)}`
+const held = ({ rounds, third, ways }: HandedIn): [string, string, string] =>
+  [`held ${share(rounds)} and`, `${share(third)} rounds,`, `and ${share(ways)} crashes`]
 export function alsoHtml(long: Long, handed: HandedIn | null = null): string {
-  if (handed) return `<p class="also"><a href="evidence/#handed-in">${['The build I hand in:', ...held(handed)].map((row) => `<span>${row}</span>`).join(' ')}</a></p>`
+  if (handed) return `<p class="also"><a href="evidence/#handed-in">${['The build I hand in', ...held(handed)].map((row) => `<span>${row}</span>`).join(' ')}</a></p>`
   const [often, where, what] = wentOn(long)
   return `<p class="also"><a href="evidence/#${long.id}" data-tally="${long.id}"><span>${often}</span> <span>${where}</span> <span>${what},</span> <span>under ${loadsOf(long.loads)}</span></a></p>`
 }
 // A phone has no corner. There the same stands right under the headline, in one line.
 export const handedHtml = (handed: HandedIn | null): string => {
   if (!handed) return ''
-  const { rounds, ways } = handed
-  return `<p class="handed"><a href="evidence/#handed-in">The build I hand in: ${shown(rounds.value)} of ${shown(rounds.n)} rounds, ${shown(ways.value)} of ${shown(ways.n)} crashes</a></p>`
+  return `<p class="handed"><a href="evidence/#handed-in">My entry: ${share(handed.rounds)} and ${share(handed.third)} rounds, ${share(handed.ways)} crashes</a></p>`
 }
 export function hundredHtml(long: Long, handed: HandedIn | null = null): string {
   if (handed) {
-    const [rounds, ways, how] = held(handed)
-    return `<p class="hundred"><a href="evidence/#handed-in"><span>The build I hand in: ${rounds}</span> <span>${ways} ${how}</span></a></p>`
+    const [trial, third, ways] = held(handed)
+    return `<p class="hundred"><a href="evidence/#handed-in"><span>The build I hand in ${trial}</span> <span>${third} ${ways}</span></a></p>`
   }
   const [often, where, what] = wentOn(long)
   return `<p class="hundred"><a href="evidence/#${long.id}" data-tally="${long.id}"><span>${often} ${where}</span> <span>${what}, under ${loadsOf(long.loads)}</span></a></p>`

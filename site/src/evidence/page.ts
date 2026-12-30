@@ -136,12 +136,14 @@ function jobsHtml({ jobs, of, plain }: Tally, repo: string): string {
 }
 
 // The build that is handed in comes first. No page plays a crash of it.
-function handedHtml({ lab, twin, rounds, ways }: HandedIn): string {
+function handedHtml({ lab, twin, rounds, ways, third }: HandedIn): string {
   const share = ({ value, n, href }: HandedIn['rounds']): string => `<a href="${escape(href)}">${shown(value)} of ${shown(n)}</a>`
+  const [first, second] = third.waits.map(({ value, href }) => `<a href="${escape(href)}">${value} s</a>`)
   return `<section id="handed-in">
 <h2>The build that I hand in</h2>
 <p>I crashed one real server twice in a row under load, ten times. ${share(rounds)} rounds were held: its machines went on, with their memory and their open connections. That was a trial, and no counted series.</p>
 <p>Then the server died in five other ways, five times each. ${share(ways)} crashes were held. The others were hangs. The machines went on there too, by two of my three counting programs, and the third could not tell.</p>
+<p>Last I crashed another server, of another kind, twice in a row under load, fifty times. ${share(third)} rounds were held, which is ${shown(2 * third.value)} crashes. Callers waited longer there: up to ${first} after the first crash of a round, and up to ${second} after the second. After the first one its second Linux waits 5 s for a USB controller that does not answer, and that controller is away until Linux starts again.</p>
 <p>This is build ${lab}, public as ${twin}. The crashes that this page plays and counts below are of earlier builds, each named by its commit.</p>
 </section>`
 }
@@ -212,7 +214,7 @@ ${sample ? '<p class="sample-flag">Sample data. Not a run.</p>' : ''}
 <a href="${escape(e.repo)}">Code</a>
 </nav>
 </header>
-<h1>${e.handed ? `The build I hand in held ${shown(e.handed.rounds.value)} of ${shown(e.handed.rounds.n)} rounds and ${shown(e.handed.ways.value)} of ${shown(e.handed.ways.n)} crashes.` : long ? `${wentOn(long).join(' ')}.` : e.session ? 'An open Postgres transaction committed after the panic.' : 'The proof'}</h1>
+<h1>${e.handed ? `The build I hand in held ${shown(e.handed.rounds.value)} of ${shown(e.handed.rounds.n)} and ${shown(e.handed.third.value)} of ${shown(e.handed.third.n)} rounds, and ${shown(e.handed.ways.value)} of ${shown(e.handed.ways.n)} crashes.` : long ? `${wentOn(long).join(' ')}.` : e.session ? 'An open Postgres transaction committed after the panic.' : 'The proof'}</h1>
 ${long && isRun(long) ? besideHtml(long.plain, e.repo) : ''}<p class="lead">Each number in a table is a link. It leads to the line of the raw file that holds it.</p>
 ${e.handed ? `\n${handedHtml(e.handed)}\n` : ''}${long ? `\n${loadsHtml(long, e.repo, releaseIn(e.limits) ?? 'none', e.handed)}\n` : ''}${e.session ? `\n${sessionHtml(e.session, e.repo)}\n` : ''}${e.watched ? `\n${kubernetesHtml(e.watched, e.kubernetes, e.repo)}\n` : ''}
 <section>

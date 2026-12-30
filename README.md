@@ -25,9 +25,9 @@ virtax's makers also name this gap as one reason to pick [VMware vSphere](https:
 
 **In the first two rows the build that I hand in met 45 crashes, and both machines went on in each.** For the machine that is asked, all three of my counting programs say so in 43, and two of them in the other 2. The third could not tell, so those two rounds are not held. For the loaded machine [one check](results/rented-9/programs/loads.py) says so in all 45, and the three do not look at it. In round 5 of the trial I logged in once by hand, against its plan, and only read. <!-- not a result: counted by tests/rounds/test_readme.py -->
 
-[One square for each of these 45 crashes](docs/pictures/squares.svg) of the build that I hand in, coloured by the longer silence of the two callers. The two with an outline are the hangs that are not held. <!-- not a result: drawn from the files of each round by tests/pictures/squares.py -->
-
 **On the third server the 50 rounds, 100 crashes, are all held, and the callers waited longer.** After the first crash of a round the one who asks heard nothing for 14.4 s in the middle, and the one who only listens for 7.9 s. <!-- fact: rented-13-rounds-held, rented-13-crashes-held, rented-13-first-asks-half-s, rented-13-first-listens-half-s --> [The second Linux waits 5 s there](results/rented-13/README.md#why-the-first-silence-is-longer-here) for a USB controller that no longer answers, and until Linux starts again that controller is away. <!-- not a result: what its kernel says --> No stuck interrupt came, so these rounds show nothing about that repair. <!-- not a result: the fact rented-13-stale is 0 -->
+
+[One square for each of these 145 crashes](docs/pictures/squares.svg) of the build that I hand in, coloured by the longer silence of the two callers. The third server's 100 are a group of their own. The two with an outline are the hangs that are not held. <!-- not a result: drawn from the files of each round by tests/pictures/squares.py -->
 
 **Raw lines of its trial,** round 9: [the second panic](results/rented-11/round-9/console-A.txt#L98), [the interrupt that was left, and ended](results/rented-11/round-9/console-A.txt#L142), [both machines went on](results/rented-11/round-9/console-A.txt#L190), and [the count of the caller that asks](results/rented-11/round-9/own-count.txt#L1).
 
