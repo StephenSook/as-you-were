@@ -2,3 +2,4 @@ Each start of this plan's four parts. The line is public before the start, and t
 
 start   part                 written                begins at the earliest   ended                  what came of it
 1       part 1, the install  2026-12-30T04:10:54Z   2026-12-30T04:15:00Z     2026-12-30T04:34:28Z   WITH GAPS: raise status said yes after 18 min 31 s, and two things were missing on the pages
+2       part 2, c-ours-1     2026-12-30T04:48:44Z   2026-12-30T04:50:00Z
