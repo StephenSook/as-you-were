@@ -322,7 +322,7 @@ test('the proof says whose the longest wait on the real server was, and what the
 test('after the build that is handed in the hundred crashes of an earlier one open the proof, and can be read on every screen down to 320 px', async ({ page, run }) => {
   const { loads, version } = run('real-hundred') as unknown as Tally
   await page.goto('/evidence/')
-  await expect(page.locator('h1')).toHaveText('The build I hand in held 10 of 10 rounds and 23 of 25 crashes.')
+  await expect(page.locator('h1')).toHaveText('The build I hand in held 10 of 10 and 50 of 50 rounds, and 23 of 25 crashes.')
   await expect(page.locator('main > section').first()).toHaveAttribute('id', 'handed-in')
   await expect(page.locator('main > section').nth(1)).toHaveAttribute('id', 'real-hundred')
   // Its first round is the one that the first page plays. The moving picture is of an earlier round, and stands at that one alone.

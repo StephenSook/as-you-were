@@ -15,6 +15,14 @@ test('what the pages say of the build that is handed in is what its facts and th
   expect(readme).toContain(`\`${handed.lab}\` = \`${handed.twin}\``)
   expect(readme).toContain(`[${handed.rounds.value} of ${handed.rounds.n}](results/rented-11/README.md) rounds of a trial`)
   expect(readme).toContain(`[${handed.ways.value} of ${handed.ways.n}](results/rented-12/README.md)`)
+  expect(readme).toContain(`[${handed.third.value} of ${handed.third.n}](results/rented-13/README.md) rounds`)
+  // The page says beside it how long the callers waited there, as the README does, and each number leads to its own line.
+  const [first, second] = handed.third.waits
+  expect(readme).toMatch(new RegExp(`On the third server callers waited [\\d.]+ to ${first.value} seconds after the first crash of a round, and [\\d.]+ to ${second.value} after the second`))
+  for (const [{ href, value }, id] of [[handed.third, 'rounds-held'], [first, 'first-asks-s'], [second, 'second-asks-s']] as const) {
+    const [file, line] = href.slice(2).split('#L') as [string, string]
+    expect(readFileSync(join(root, file), 'utf8').split('\n')[Number(line) - 1]).toContain(`"id": "rented-13-${id}", "value": ${value}`)
+  }
   // The link of the trial leads to the line that holds its count.
   const [file, line] = handed.rounds.href.slice(2).split('#L') as [string, string]
   expect(readFileSync(join(root, file), 'utf8').split('\n')[Number(line) - 1]).toContain('"id": "rented-11-rounds-held", "value": 10')
@@ -35,6 +43,9 @@ test('the build stops when one of them says something else', () => {
   expect(handedIn(change('rented-12-oops-held', { value: 4 }), readme, at).ways.value).toBe(22)
   expect(() => handedIn(change('rented-12-oops-held', { commit: 'f'.repeat(40) }), readme, at)).toThrow('the facts name another one')
   expect(() => handedIn(change('rented-11-rounds-held', { n: 9 }), readme, at)).toThrow('the pages say ten rounds')
+  expect(() => handedIn(change('rented-13-first-asks-s', { commit: 'f'.repeat(40) }), readme, at)).toThrow('the facts name another one')
+  expect(() => handedIn(change('rented-13-rounds-held', { n: 49 }), readme, at)).toThrow('fifty rounds on a third server')
+  expect(handedIn(change('rented-13-rounds-held', { value: 49 }), readme, at).third.value).toBe(49)
   expect(() => handedIn(facts(), readme.replace('leaves 7 undecided', 'leaves some undecided'), at)).toThrow('does not say how')
   expect(() => handedIn(facts(), readme.replace('lab ids: ', ''), at)).toThrow('does not say how')
 })
