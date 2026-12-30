@@ -1,0 +1,91 @@
+02:39:15.457 UTC, the order: taskset -c 9 insmod /root/ayw-die/die.ko way=write least=16
+[  116.407838] die: write: on processor 9, in insmod (5233)
+[  116.515146] die: write: 131072 bytes go to nvme0n1 at sector 45280216 next, and 16 other writes are under way, over virtax-blk-io (4493)
+[  116.515173] Kernel panic - not syncing: die: right before a write
+[  116.535834] CPU: 8 UID: 0 PID: 4493 Comm: virtax-blk-io Kdump: loaded Tainted: G           OE       7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[  116.550990] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[  116.556978] Hardware name: Supermicro AS -3015MR-H10TNR/H13SRE-F, BIOS 2.6.V1 04/02/2026
+[  116.566089] Call Trace:
+[  116.568858]  <TASK>
+[  116.571243]  dump_stack_lvl+0x27/0xa0
+[  116.575382]  dump_stack+0x10/0x20
+[  116.579126]  vpanic+0x38c/0x450
+[  116.582682]  panic+0x5f/0x60
+[  116.585943]  handed_over+0x169/0x170 [die]
+[  116.590565]  ? _raw_spin_lock_irqsave+0xe/0x20
+[  116.595580]  ? __pfx_blk_mq_start_request+0x10/0x10
+[  116.601088]  kprobe_ftrace_handler+0x155/0x1e0
+[  116.606107]  ? blk_mq_start_request+0x5/0x1b0
+[  116.611025]  0xffffffffc0dea0f5
+[  116.614577] RIP: 0010:blk_mq_start_request+0x1/0x1b0
+[  116.620176] Code: e8 c4 e5 fe ff eb 88 e8 fd a4 b1 00 66 66 2e 0f 1f 84 00 00 00 00 00 66 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 e8 <bb> f2 e5 0f 55 48 89 e5 41 56 41 55 41 54 53 48 89 fb 4c 8b 27 0f
+[  116.641271] RSP: 0018:ffffcefdbc3a3128 EFLAGS: 00000246 ORIG_RAX: 0000000000000000
+[  116.649797] RAX: 0000000000000801 RBX: ffff8c779410a000 RCX: 0000000000000000
+[  116.657829] RDX: 0000000000000000 RSI: 0000000000000000 RDI: ffff8c779410a000
+[  116.665863] RBP: ffffcefdbc3a3140 R08: 0000000000000000 R09: 0000000000000000
+[  116.673895] R10: 0000000000000000 R11: 0000000000000000 R12: 0000000000000000
+[  116.681933] R13: 0000000000000000 R14: 0000000000000000 R15: ffff8c77907af780
+[  116.689967]  ? blk_mq_start_request+0x5/0x1b0
+[  116.694889]  ? nvme_prep_rq.part.0+0x16b/0x1f0 [nvme]
+[  116.700589]  ? blk_mq_start_request+0x5/0x1b0
+[  116.705504]  ? nvme_prep_rq.part.0+0x16b/0x1f0 [nvme]
+[  116.711204]  nvme_queue_rqs+0x111/0x22e [nvme]
+[  116.716219]  blk_mq_dispatch_queue_requests+0x5c/0x1b0
+[  116.722016]  blk_mq_flush_plug_list+0xbf/0x1e0
+[  116.727028]  blk_add_rq_to_plug+0x101/0x210
+[  116.731753]  blk_mq_submit_bio+0x6a3/0x8c0
+[  116.736378]  __submit_bio+0xaf/0x250
+[  116.740414]  submit_bio_noacct_nocheck+0xf5/0x1b0
+[  116.745723]  submit_bio_noacct+0x1fd/0x460
+[  116.750346]  flush_bio_list+0x75/0x110 [raid1]
+[  116.755361]  raid1_unplug+0x3c/0x100 [raid1]
+[  116.760177]  __blk_flush_plug+0xd3/0x160
+[  116.764607]  blk_finish_plug+0x30/0x50
+[  116.768839]  ext4_do_writepages+0x587/0x910
+[  116.773565]  ext4_writepages+0xc8/0x1b0
+[  116.777899]  ? ext4_writepages+0xc8/0x1b0
+[  116.782428]  do_writepages+0xc4/0x180
+[  116.786567]  filemap_writeback+0xd1/0x100
+[  116.791103]  file_write_and_wait_range+0x60/0xd0
+[  116.796312]  ext4_sync_file+0xab/0x310
+[  116.800550]  vfs_fsync_range+0x2d/0xa0
+[  116.804783]  ext4_buffered_write_iter+0xaa/0x140
+[  116.809997]  ext4_file_write_iter+0xaf/0x110
+[  116.814816]  do_iter_readv_writev+0x157/0x260
+[  116.819734]  vfs_writev+0x179/0x340
+[  116.823679]  do_pwritev+0x97/0xe0
+[  116.827426]  ? do_pwritev+0x97/0xe0
+[  116.831371]  __x64_sys_pwritev2+0x2b/0x60
+[  116.835896]  x64_sys_call+0x2428/0x26e0
+[  116.840233]  do_syscall_64+0xd9/0x5a0
+[  116.844374]  ? do_futex+0x18e/0x260
+[  116.848317]  ? __x64_sys_futex+0x129/0x200
+[  116.852944]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  116.859424]  ? do_syscall_64+0x116/0x5a0
+[  116.863855]  ? __pfx_futex_wake_mark+0x10/0x10
+[  116.868871]  ? futex_wait+0x72/0x120
+[  116.872916]  ? restore_fpregs_from_fpstate+0x3d/0xc0
+[  116.878513]  ? switch_fpu_return+0x62/0x110
+[  116.883229]  ? arch_exit_to_user_mode_prepare.isra.0+0xc3/0xe0
+[  116.889805]  ? do_syscall_64+0x116/0x5a0
+[  116.894241]  ? do_futex+0x18e/0x260
+[  116.898189]  ? __x64_sys_futex+0x129/0x200
+[  116.902818]  ? ksys_write+0xdb/0xf0
+[  116.906764]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  116.913244]  ? do_syscall_64+0x116/0x5a0
+[  116.917680]  ? exc_page_fault+0x92/0x1c0
+[  116.922113]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  116.927816] RIP: 0033:0x7f819fd261f1
+[  116.931856] Code: 5e 41 5f 5d c3 0f 1f 40 00 e8 7b 21 f7 ff 45 89 e1 45 31 c0 49 89 da 89 45 cc 44 89 f2 4c 89 fe 44 89 ef b8 48 01 00 00 0f 05 <48> 3d 00 f0 ff ff 77 57 8b 7d cc 48 89 45 c0 e8 cb 21 f7 ff 48 8b
+[  116.952964] RSP: 002b:00007f8084fe6070 EFLAGS: 00000246 ORIG_RAX: 0000000000000148
+[  116.961489] RAX: ffffffffffffffda RBX: 000000000157b000 RCX: 00007f819fd261f1
+[  116.969521] RDX: 0000000000000001 RSI: 00007f8084fe61d0 RDI: 000000000000003b
+[  116.977563] RBP: 00007f8084fe60b0 R08: 0000000000000000 R09: 0000000000000002
+[  116.985601] R10: 000000000157b000 R11: 0000000000000246 R12: 0000000000000002
+[  116.993643] R13: 000000000000003b R14: 0000000000000001 R15: 00007f8084fe61d0
+[  117.001679]  </TASK>
+[    0.029872] No irq handler for 0.34
+[    0.029873] No irq handler for 0.33
+[    0.183208] No irq handler for 1.37
+
+[    0.000000] 

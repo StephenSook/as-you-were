@@ -1,4 +1,4 @@
-// The count of the long series on a real server: beside the headline of a wide screen, and in the first two lines under the stage of the others.
+// How the build that is handed in did on a real server: beside the headline of a wide screen, and in the first two lines under the stage of the others.
 import type { Page } from '@playwright/test'
 import type { Long } from '../src/data/run.ts'
 import { down, expect, recorded, shown, still, test } from './serve.ts'
@@ -6,7 +6,7 @@ import { down, expect, recorded, shown, still, test } from './serve.ts'
 test.use({ built: recorded })
 test.skip(!!process.env.BASE, 'BASE names one built page, and it is the other one')
 
-const words = ({ went_on, of }: Long): string => `${shown(went_on.value)} of ${shown(of.value)} crashes of a real server: the machine went on, under four loads`
+const words = 'The build I hand in: 10 of 10 rounds held, and 23 of 25 crashes in five other ways'
 
 // The letters of each line, and not the room that it has.
 const boxes = (page: Page, names: string[]) => page.evaluate((all) => all.map((name) => {
@@ -18,7 +18,6 @@ const boxes = (page: Page, names: string[]) => page.evaluate((all) => all.map((n
 
 for (const [path, id] of [['/', 'real-hundred'], ['/?run=three', 'three']] as const)
   test(`${path}: a wide screen has its count beside the headline, and it keeps clear of all else before and after the crash`, async ({ page, run }) => {
-    const long = run('real-hundred') as unknown as Long
     const sizes = [[1920, 1080], [1440, 900], [1366, 768], [1280, 720], [1180, 820], [1152, 720], [1100, 900], [1100, 700]] as const
     // The recorded run plays at its own length, once at each size.
     const plays = 10_000 + run(id).events.at(-1)!.t_ms
@@ -30,7 +29,7 @@ for (const [path, id] of [['/', 'real-hundred'], ['/?run=three', 'three']] as co
       const own = page.locator('.also a')
       // Once is enough.
       await expect(page.locator('.hundred')).toBeHidden()
-      await expect(own).toHaveText(words(long))
+      await expect(own).toHaveText(words)
       for (const when of ['before', 'after']) {
         if (when === 'after') {
           await page.locator('.crash').click()
@@ -54,7 +53,6 @@ for (const [path, id] of [['/', 'real-hundred'], ['/?run=three', 'three']] as co
 
 test('a screen without that room has them in two lines, the first ones under the stage, and the run keeps its place', async ({ page, run }) => {
   test.slow()
-  const long = run('real-hundred') as unknown as Long
   for (const path of ['/', '/?run=three'])
     for (const [width, height] of [[1024, 768], [768, 1024], [414, 896], [390, 844], [360, 740], [320, 568]] as const) {
       await page.setViewportSize({ width, height })
@@ -62,7 +60,7 @@ test('a screen without that room has them in two lines, the first ones under the
       await expect(page.locator('html.space[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
       await expect(page.locator('.also')).toBeHidden()
       const said = page.locator('.hundred a')
-      await expect(said).toHaveText(words(long))
+      await expect(said).toHaveText(words)
       const at = `${path} at ${width} x ${height}`
       // The arrow leads to where it can be read, over the heading and under the servers.
       await down(page)
@@ -104,18 +102,20 @@ test('a screen without that room has them in two lines, the first ones under the
     }
 })
 
-test('both ways lead to its part of the proof, which is the first one there', async ({ page, run }) => {
-  const long = run('real-hundred') as unknown as Long
-  expect(words(long)).toMatch(/^100 of 100 /)
+test('both ways lead to its part of the proof, which is the first one there, and the hundred crashes of an earlier build come after it', async ({ page, run }) => {
   await page.goto('/')
   await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
-  await expect(page.locator('.hundred a')).toHaveAttribute('href', 'evidence/#real-hundred')
+  await expect(page.locator('.hundred a')).toHaveAttribute('href', 'evidence/#handed-in')
   await page.locator('.also a').click()
-  await expect(page).toHaveURL(/\/evidence\/#real-hundred$/)
-  await expect(page.locator('#real-hundred h2')).toBeInViewport()
-  // The same count stands there, with its line.
+  await expect(page).toHaveURL(/\/evidence\/#handed-in$/)
+  await expect(page.locator('#handed-in h2')).toBeInViewport()
+  // Each count stands there with a link to its rounds.
+  await expect(page.locator('#handed-in a')).toHaveText(['10 of 10', '23 of 25'])
+  await expect(page.locator('#handed-in a').first()).toHaveAttribute('href', /\/blob\/[0-9a-f]{40}\/results\/rented-11\/counted\.txt#L\d+$/)
+  await expect(page.locator('#handed-in a').last()).toHaveAttribute('href', /\/blob\/[0-9a-f]{40}\/results\/rented-12\/README\.md$/)
+  const long = run('real-hundred') as unknown as Long
   const { value, kept, path, line } = long.went_on
-  const count = page.locator('#real-hundred > p').first().locator('a')
+  const count = page.locator('#handed-in + #real-hundred > p').first().locator('a').first()
   await expect(count).toHaveText(`${shown(value)} of ${shown(long.of.value)}`)
   await expect(count).toHaveAttribute('href', new RegExp(`/blob/${kept}/${path}#L${line}$`))
 })

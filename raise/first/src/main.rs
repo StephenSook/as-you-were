@@ -6,36 +6,39 @@ mod sys;
 
 use std::cell::Cell;
 use std::fs::{self, OpenOptions};
-use std::io::{Read, Write};
-use std::os::unix::fs::OpenOptionsExt;
+use std::io::Write;
 use std::path::Path;
 use std::process::Command;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use raise_dead::Vmcore;
+use raise_dead::{Vmcore, words};
 use raise_first::keeps::{self, Keeps};
 use raise_first::last::{LAST, Last};
 use raise_first::order::Order;
 use raise_first::went::Went;
 use raise_first::{
-    consoles, counted, devices, disks, host, last, limits, monitors, named, needed, order, processor, spare, still,
-    watchdogs, went,
+    apic, consoles, counted, devices, disks, hardware, host, last, limits, monitors, named, needed, order, processor,
+    spare, still, watchdogs, went,
 };
 use serde::Serialize;
 
 /// What the loader puts beside this program: the cards; the kept disk's place, size and id; the drivers of the
-/// watchdogs; how KVM was set and what it offered; and the words of virtax's own module.
+/// watchdogs; how KVM was set and what it offered; the words of virtax's own module; and where the dead kernel counts the
+/// processors that ended it for a machine check.
 const CARDS: &str = "/raise/cards";
 const KEEP: &str = "/raise/keep";
 const WATCHDOGS: &str = "/raise/watchdogs";
 const KVM: &str = "/raise/kvm";
 const HOST: &str = "/raise/host";
+const HARDWARE: &str = "/raise/hardware";
 /// And on a server without that module: where the dead kernel has what it counted at the stop.
 const COUNTED: &str = "/raise/counted";
 /// The image's kernel modules. Beside them is a list for each driver, with what it needs, in the order of loading.
 const MODULES: &str = "/modules";
 /// Whether a driver takes a card as soon as it loads.
 const TAKE_CARDS: &str = "/sys/bus/pci/drivers_autoprobe";
+/// Which processors run.
+const ONLINE: &str = "/sys/devices/system/cpu/online";
 /// What goes on with the machines. It runs only after every check here has passed.
 const NEXT: &str = "/next";
 /// Where that program mounts the server's own system, with everything that belongs under it. It is the only one that
@@ -81,6 +84,8 @@ struct Wake {
     /// The APIC id of the processor that sleeps until the server restarts: the one that a server starts with, when the
     /// crash was on another one. This Linux cannot use it.
     asleep: Option<u32>,
+    /// What the dead Linux left in the local APIC of each processor that runs.
+    interrupts: Vec<apic::Found>,
     cards: Vec<String>,
     /// Whether every card was found and can write no more.
     #[serde(skip)]
@@ -92,6 +97,10 @@ struct Wake {
     /// What virtax's module found in the kept memory. Empty when it was not loaded, because there was a reason before.
     found: Option<host::Found>,
     went_on: bool,
+    /// Why nothing says what ended the dead Linux, so that a person looks at the hardware.
+    unclear: Option<String>,
+    /// How long it took to look at that.
+    looked_us: Option<u128>,
     /// Why the machines may not go on; empty when they may.
     reasons: Vec<String>,
 }
@@ -120,6 +129,7 @@ fn main() {
         }
     }
     let same = if machines { same_processor(&mut wake) } else { Ok(()) };
+    let sound = no_error_of_the_hardware(&mut wake);
     // Without the kept disk or the boot id nothing is known about disks, and the reason for that is there already.
     let leave = if machines && kept.is_ok() && !wake.boot.is_empty() {
         let give = || disks::give_leave(Path::new(disks::KEPT), Path::new(disks::LEAVE), &wake.boot);
@@ -127,7 +137,8 @@ fn main() {
     } else {
         Ok(())
     };
-    wake.reasons.extend([keeps.map(drop), begun, wound, kept.clone(), same, leave].into_iter().filter_map(Result::err));
+    wake.reasons
+        .extend([keeps.map(drop), begun, wound, kept.clone(), same, sound, leave].into_iter().filter_map(Result::err));
     if machines && wake.reasons.is_empty() {
         match machine_devices() {
             Ok(found) => wake.found = Some(found),
@@ -150,7 +161,7 @@ fn main() {
         }
         let why = sys::usual(|| go_on(&wake));
         say(&format!("{why}; the server starts again"));
-        note(&wake, Some(&why), None);
+        note(&wake, Some(&why), None, Vec::new());
         why
     } else {
         say("nothing goes on; the server starts again in the old way");
@@ -178,6 +189,16 @@ fn main() {
     sys::restart()
 }
 
+/// The loader's lists for `raise grow`: which cards there were, and what earlier ones left of the memory. A server's
+/// first Linux has left nothing.
+fn hand_on() -> std::io::Result<()> {
+    fs::create_dir_all("/run/raise")?;
+    [CARDS, "/raise/left.json"]
+        .into_iter()
+        .filter(|name| Path::new(name).exists())
+        .try_for_each(|name| fs::copy(name, format!("/run{name}")).map(drop))
+}
+
 /// Every check that needs nothing but memory and the bus, the most urgent one first.
 fn begin(wake: &mut Wake, machines: bool) -> Result<(), String> {
     sys::own_root()?;
@@ -194,7 +215,14 @@ fn begin(wake: &mut Wake, machines: bool) -> Result<(), String> {
         sys::mount(kind, to, kind, 0, options)?;
     }
     consoles::open();
-    for line in named::lines(kernel_log().iter().map(String::as_str)) {
+    // The first of all: until then no card and no serial port may be heard on this processor.
+    end_interrupts(wake);
+    // Without it nothing is taken from the machines.
+    let log = named::log().unwrap_or_else(|error| {
+        say(&error);
+        Vec::new()
+    });
+    for line in named::lines(log.iter().map(String::as_str)) {
         consoles::say(&line);
     }
 
@@ -208,6 +236,10 @@ fn begin(wake: &mut Wake, machines: bool) -> Result<(), String> {
     wake.quiet = !LEAVE_CARDS && list.is_ok() && quiet.reasons.is_empty();
     wake.cards = quiet.said;
     wake.reasons.extend(quiet.reasons);
+    // Without it `raise grow` takes nothing, and says so.
+    if let Err(error) = hand_on() {
+        say(&format!("the loader's lists cannot be handed on: {error}"));
+    }
     wake.reasons.extend(list.err());
 
     let line = read("/proc/cmdline")?;
@@ -228,6 +260,22 @@ fn begin(wake: &mut Wake, machines: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// Ends the interrupts of the dead Linux that nobody ended. After most crashes there is none, so a server on which that
+/// cannot be seen goes on all the same.
+fn end_interrupts(wake: &mut Wake) {
+    let online = read(ONLINE).unwrap_or_else(|error| error);
+    let (found, wrong) = apic::look(&online, || load("msr", ""));
+    // The first line is made of what is written down, so the one is not there without the other.
+    wake.interrupts = found;
+    for line in [apic::text(&wake.interrupts)].into_iter().chain(wrong) {
+        say(&line);
+        // From there the server's own system takes it into its journal.
+        if let Err(error) = fs::write("/dev/kmsg", format!("<6>raise-first: {line}")) {
+            say(&format!("/dev/kmsg: {error}"));
+        }
+    }
+}
+
 /// Every processor has written its answer to the stop into kept memory.
 fn answered(wake: &mut Wake, line: &str) -> Result<(), String> {
     let order = Order::read(line)?;
@@ -244,7 +292,7 @@ fn answered(wake: &mut Wake, line: &str) -> Result<(), String> {
 
 /// The dead kernel itself has counted how many of its processors still have to stop.
 fn counted_out(wake: &mut Wake) -> Result<(), String> {
-    let places = counted::Places::read(&read(COUNTED)?)?;
+    let places = counted::Places::read(&read(COUNTED)?, counted::NAMES)?;
     let (memory, told) = Vmcore::open()?;
     let processors = counted::judge(memory, &told, &places)?;
     wake.processors = Some(processors);
@@ -254,24 +302,6 @@ fn counted_out(wake: &mut Wake) -> Result<(), String> {
 
 fn read(path: &str) -> Result<String, String> {
     fs::read_to_string(path).map_err(|error| format!("{path}: {error}"))
-}
-
-/// The kernel's own log so far, a record each. An empty one takes nothing from the machines.
-fn kernel_log() -> Vec<String> {
-    let mut log = match OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK).open("/dev/kmsg") {
-        Ok(log) => log,
-        Err(error) => {
-            say(&format!("/dev/kmsg: {error}"));
-            return Vec::new();
-        }
-    };
-    // One read gives one record, and there is an error at the end of them.
-    let mut record = vec![0; 8192];
-    std::iter::from_fn(|| match log.read(&mut record) {
-        Ok(size @ 1..) => Some(String::from_utf8_lossy(&record[..size]).into_owned()),
-        _ => None,
-    })
-    .collect()
 }
 
 /// Loads a driver of this image and what it needs, each module with the settings that `settings` has for it.
@@ -318,6 +348,24 @@ fn same_processor(wake: &mut Wake) -> Result<(), String> {
             wake.differences[0]
         )),
     }
+}
+
+/// Nothing goes on after an error of the hardware that ended the dead Linux, no machine and no connection. When it is not
+/// known what ended it, or that cannot be read, they go on, and `raise status` says so afterwards.
+fn no_error_of_the_hardware(wake: &mut Wake) -> Result<(), String> {
+    let begun = Instant::now();
+    let count = || {
+        let places = counted::Places::read(&read(HARDWARE)?, hardware::NAMES)?;
+        let (memory, told) = Vmcore::open()?;
+        hardware::checks(memory, &told, &places)
+    };
+    let judged = hardware::judge(count(), words::last());
+    wake.looked_us = Some(begun.elapsed().as_micros());
+    wake.unclear = judged?;
+    if let Some(unclear) = &wake.unclear {
+        say(unclear);
+    }
+    Ok(())
 }
 
 /// Gets every device that machines need, virtax's own last: its module writes into kept memory, so it loads only when
@@ -390,8 +438,15 @@ fn go_on(wake: &Wake) -> String {
     if !Path::new(NEXT).exists() {
         return format!("nothing in this image goes on with the {}", wake.keeps);
     }
-    let kept = fs::read_dir(KEPT).map_or(0, Iterator::count);
-    let limit = LIMIT + EACH * u32::try_from(kept).unwrap_or(u32::MAX);
+    let folders = fs::read_dir(KEPT).map_or(0, Iterator::count);
+    let limit = LIMIT + EACH * u32::try_from(folders).unwrap_or(u32::MAX);
+    // Before anything goes on: the folder of one that ends later has nothing in it any more that says it was kept. On a
+    // server that keeps connections a folder can be left from before.
+    let kept = if wake.keeps == Keeps::Machines.name() { went::kept(Path::new(KEPT)) } else { Ok(Vec::new()) };
+    let kept = kept.unwrap_or_else(|why| {
+        say(&format!("{why}, so a machine that no step names is not counted"));
+        Vec::new()
+    });
     let mut next = Command::new(NEXT);
     let next = next.env("RAISE_BOOT", &wake.boot).env(keeps::VARIABLE, wake.keeps).spawn();
     let ended = next.and_then(|mut child| limits::ended(&mut child, limit));
@@ -407,7 +462,7 @@ fn go_on(wake: &Wake) -> String {
         Err(error) => Some(format!("{NEXT}: {error}")),
     };
     let mounted = is_mounted();
-    let living = if wrong.is_some() { living() } else { None };
+    let living = if wrong.is_some() || went::silent(&kept, &steps) { living() } else { None };
     match wrong {
         // A machine that runs again must not end because of something else, nor because nobody can say that it runs.
         Some(why) if mounted && living.as_ref().is_none_or(|living| !living.is_empty()) => {
@@ -418,15 +473,16 @@ fn go_on(wake: &Wake) -> String {
         None if !mounted => return format!("{NEXT} did not mount the server's own system on {REAL}"),
         None => {}
     }
-    note(wake, None, living);
+    note(wake, None, living, kept);
     say(&format!("the server's own system starts beside the {}", wake.keeps));
     consoles::finish();
     sys::switch(REAL, &["/dev", "/proc", "/sys", "/run", "/keep"], "/sbin/init")
 }
 
-/// Which machines run now. `NEXT` can have been ended between the start of a machine and its line about it, and a machine
-/// that has such a line can have ended since. So the monitors are asked, by a second start of that program. When this one
-/// does not get there either, every machine counts whose monitor listens. None when that cannot be found out as well.
+/// Which machines run now. `NEXT` can have been ended between the start of a machine and its line about it, that line can
+/// have found no room, and a machine that has one can have ended since. So the monitors are asked, by a second start of
+/// that program. When this one does not get there either, every machine counts whose monitor listens. None when that
+/// cannot be found out as well.
 fn living() -> Option<Vec<String>> {
     let ask = || -> std::io::Result<Option<String>> {
         let mut asking = Command::new(NEXT).arg("living").stdout(fs::File::create(LIVING)?).spawn()?;
@@ -451,12 +507,13 @@ fn living() -> Option<Vec<String>> {
 
 /// Writes down how it went on after the checks, or why it did not, and gives the steps to the kernel's log, from where
 /// the server's own system takes them into its journal.
-fn note(wake: &Wake, ended: Option<&str>, living: Option<Vec<String>>) {
+fn note(wake: &Wake, ended: Option<&str>, living: Option<Vec<String>>, kept: Vec<String>) {
     let steps = fs::read_to_string(STEPS).unwrap_or_default();
     let mut went = Went { boot: wake.boot.clone(), ended: ended.map(str::to_owned), ..Went::read(&steps) };
     if let Some(living) = living {
         went.only(living);
     }
+    went.whole(kept, &steps);
     say(&went.text());
     for line in steps.lines().map(str::trim_start).chain([&*went.text()]) {
         // Opened for each line: the kernel takes ten at once from an open file, and throws the next ones away.
@@ -503,4 +560,20 @@ fn tell(wake: &Wake, why: &str) -> Result<(), String> {
 
 fn say(text: &str) {
     consoles::say(&format!("raise-first: {text}"));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_the_local_apic_held_is_written_down_with_each_wake() -> Result<(), Box<dyn std::error::Error>> {
+        let wake = Wake { interrupts: vec![apic::Found::default()], ..Wake::default() };
+        let line: serde_json::Value = serde_json::from_str(&serde_json::to_string(&wake)?)?;
+        assert_eq!(
+            line["interrupts"],
+            serde_json::json!([{"processor": 0, "way": "", "version": 0, "ended": [], "stuck": null, "wrong": null}])
+        );
+        Ok(())
+    }
 }

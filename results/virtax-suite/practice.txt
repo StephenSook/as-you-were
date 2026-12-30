@@ -1,0 +1,30 @@
+The practice runs before the plan, 28 December 2026, times in UTC. None of them counts. All are of virtax's own tests (v0.1.19, unchanged)
+in one machine on one virtual server with the build 16489dd1d8, on my test computer. Most of them found something that I repaired for the next.
+
+began  server           machine  crashes  what came
+07:13  6,144 MiB        3 GiB    none     Stopped by me at program 203 of 243, to free memory. 53 tests had failed, 52 for want of things that the
+                                          machine did not have: virtax's own `cargo build` before the tests, cargo, pebble, /dev/net/tun open to
+                                          users
+07:25  12,544 MiB       4 GiB    five     The machine, both callers and all 243 programs went on through 5 of 5 panics. 4,349 tests passed and
+                                          362 failed: practice-failed.tsv names each one, with the reason. None failed because of a panic: 357 of
+                                          them passed in the run of 09:14 without a crash, and the other five failed there too
+07:51  6,144 MiB        3 GiB    none     To the end. The things from 07:13 were there now, and the tests that had wanted them passed. 312 tests of
+                                          virtax-worker failed, 305 of them with "No space left on device", as at 07:25: they need more than the
+                                          machine's /tmp in memory. The kernel ended one program for want of memory
+08:11  12,544 MiB       4 GiB    none     Stopped by me at program 170, because the worker tests could not have passed. 6 processors were no faster
+                                          than 4
+08:33  6,144 MiB        3 GiB    none     /tmp taken from memory to the disk. The machine's writes stood still: virtax's pool of 24 GiB keeps half of
+                                          itself for new disks. Since then the pool has 64 GiB
+08:39  12,544 MiB       4 GiB    none     The same, stopped by me
+08:46  12,544 MiB       4 GiB    none     The same with the larger pool. virtax's cluster tests took more than three times as long with their files on
+08:46  6,144 MiB        3 GiB    none     the disk. Both stopped by me. /tmp has been in memory again since then
+09:00  6,144 MiB        3 GiB    none     virtax-worker's tests alone, with their files on the disk. Stopped by me, to free memory for another test
+09:14  14,592 MiB       6 GiB    none     LIST. To the end in 49 minutes: 4,705 passed, 6 failed. The files of virtax-worker's tests were on the disk
+                                          in this run, and four of the six are those that had 60 s for a move
+09:18  6,144 MiB        3 GiB    none     All programs but the largest one of the storage. The machine's writes stood still for five minutes, until I
+                                          gave the server a larger drive: virtax's storage server keeps 20 GiB of it free
+10:20  15,616 MiB       7 GiB    none     LIST. virtax-worker's tests alone, all as in the plan: 876 passed, 2 failed, both with 60 s for a move
+10:47  15,616 MiB       7 GiB    one      The control of the plan: my second Linux was taken out before the panic. The machine started anew, both
+                                          connections were lost, and so were the tests
+10:51  15,616 MiB       7 GiB    five     Run 1 of the plan with the seed 20261228, which I had picked: 5 of 5 panics held, all 243 programs ended
+                                          with 0, and 4,703 of 4,703 tests of the list passed, in 46 minutes

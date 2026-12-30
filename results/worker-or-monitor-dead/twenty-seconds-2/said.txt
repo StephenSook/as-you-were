@@ -1,0 +1,18 @@
+04:25:12 server 6 is ready and keeps machines
+04:25:31.723 the other machine mch_ad44619bf2816d52bb88, its monitor: ['3314', 'vmm.18f59edf6c65a47f.log', 'vmm.18f59edf6c65a47f.sock', 'vmm.18f59edf6dd2b886.log', 'vmm.18f59edf6dd2b886.sock', 'vmm.18f59ee0f58f4172.log', 'vmm.18f59ee0f58f4172.sock', 'vmm.18f59ee313195898.log', 'vmm.18f59ee313195898.sock']
+04:25:32.477 raise status before: protected against a crash of this server's Linux: yes | this server keeps machines: 2 now | code 0
+04:25:52.667 stopped 3
+04:25:53.249 raise status with it dead: protected against a crash of this server's Linux: yes | this server keeps machines: 1 now | code 0
+04:25:53.774 raise loaded before the crash: yes
+  1  panic 04:25:54.323 on processor 0 of 4, silent 3,126 and 3,170 ms, protected again after 9.9 s, 4 processors, 3,715 MiB, 352 MiB stays away, lines to 922 and 473, up 53 s
+04:26:09.315 the judged machine and both connections went on
+04:26:19.889 raise status after: protected against a crash of this server's Linux: yes | this server keeps machines: 1 now | comebacks written down: 1; the last crash 2026-12-29T04:25:54Z: it went on in a second Linux with 1 of 1 machines. It died of: Kernel panic - not syncing: sysrq triggered crash | code 0
+04:26:20.449 the other machine: phase stopped, monitors on the server: 3, its uptime inside: error: the machine cannot do this in the phase it is in
+  phase: stopped
+04:26:23.173 a new machine was made and runs
+asks: HELD: 1,189 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+listens: HELD: 610 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+1 of 1 rounds, ended as planned
+S464 monitor-first: the judged machine HELD
+04:26:26 ended with 0, faults 0
+04:26:26 down

@@ -28,8 +28,9 @@ use virtax_control_api::cluster::cluster_server::{Cluster, ClusterServer};
 use virtax_control_api::cluster::{
     DiskReady, DrainRequest, Event, EventsRequest, LeadershipAnswer, LeadershipRequest,
     MachineCalledOff, MachinePhase, NodeAnswer, NodeRequest, NodesAnswer, NodesRequest,
-    PointFailed, PoolAnswer, PoolHandedTo, PoolRequest, PoolVolumeSeen, Raise, RaiseWaitsFor,
-    VersionAnswer, VersionRequest, event, machine_called_off, node_answer,
+    PointFailed, PoolAnswer, PoolHandedTo, PoolRequest, PoolVolumeSeen, Protection, Raise,
+    RaiseWaitsFor, VersionAnswer, VersionRequest, event, machine_called_off, node_answer,
+    protection::Answer,
 };
 use virtax_control_api::disk::disk_server::{Disk, DiskServer};
 use virtax_control_api::disk::{
@@ -81,6 +82,26 @@ fn control(name: &str, at: &str) -> Control {
         at: at.to_owned(),
         ..Default::default()
     }
+}
+
+/// What is known of whether a worker's machines would go on after a crash.
+fn protection(worker: &str) -> Option<Protection> {
+    let (answer, because) = match worker {
+        "w-7" => (Answer::Yes, None),
+        "w-8" => (Answer::No, Some("no second Linux is loaded")),
+        "w-9" => (
+            Answer::NotKnown,
+            Some("this server did not answer within 1 s"),
+        ),
+        _ => return None,
+    };
+    Some(Protection {
+        answer: answer.into(),
+        because: because.map(str::to_owned).into_iter().collect(),
+        machines: 2,
+        asked_ms_ago: (answer == Answer::Yes).then_some(6_400),
+        ..Default::default()
+    })
 }
 
 fn member(kind: learner::Kind, membership: Membership, placement: Option<Placement>) -> Member {
@@ -326,6 +347,7 @@ impl Cluster for Answers {
         }
         Ok(Response::new(NodeAnswer {
             node: Some(node_answer::Node::Member(found)),
+            protection: protection(&name),
         }))
     }
 

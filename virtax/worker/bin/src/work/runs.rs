@@ -405,6 +405,7 @@ mod tests {
             gently: None,
             held_still_at_most: None,
             arriving: arriving.map(NodeName::from),
+            called_off: Default::default(),
             begin: None,
         }
     }

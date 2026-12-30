@@ -8,6 +8,7 @@ import pytest
 
 import cluster_sum
 import died_sum
+from key_search import SCAN
 
 RECORDED = Path(__file__).resolve().parents[2] / "results/ways-to-die"
 SERIES = sorted(path.name for path in RECORDED.iterdir() if path.is_dir())
@@ -42,6 +43,40 @@ def test_the_recorded_runs_say_what_their_summary_says(series):
     """Every folder there, also one that has no summary yet."""
     assert {"ours", "ours-35828c8be", "plain"} <= set(SERIES)
     assert died_sum.summary(RECORDED / series) == (RECORDED / series / "summary.txt").read_text()
+
+
+@pytest.fixture
+def played_now(place):
+    """A run as it is played today: its control nodes said something else than those of any recorded one."""
+    def searched(word):
+        run = place / "ours/reset-1"
+        said = run / died_sum.MARK
+        said.write_text(said.read_text().rstrip("\n") + " \n")
+        if word:
+            (run / SCAN).write_text(word)
+        return place / "ours"
+    return searched
+
+
+def test_a_run_that_was_searched_counts(played_now):
+    assert "run reset-1, ordered as" in died_sum.summary(played_now('{"key_scan": "checked"}'))
+
+
+@pytest.mark.parametrize("word", [None, "", "[]", '{"key_scan": "unchecked"}', '{"key_scan": "FOUND"}'])
+def test_a_run_that_was_not_searched_or_holds_a_key_is_refused(played_now, tmp_path, word):
+    """Also before it is packed: a packed run is what others get."""
+    folder = played_now(word)
+    with pytest.raises(ValueError, match="reset-1: the search for keys of its servers says "):
+        died_sum.summary(folder)
+    with pytest.raises(ValueError, match="reset-1: the search for keys of its servers says "):
+        died_sum.pack(folder, tmp_path / "packed")
+    assert not (tmp_path / "packed").exists()
+
+
+def test_a_key_in_a_recorded_run_is_not_let_through(place):
+    (place / "ours/reset-1" / SCAN).write_text('{"key_scan": "FOUND"}')
+    with pytest.raises(ValueError, match="says FOUND"):
+        died_sum.summary(place / "ours")
 
 
 def test_what_goes_on_and_what_does_not(place):

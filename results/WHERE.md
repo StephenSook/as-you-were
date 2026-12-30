@@ -4,9 +4,9 @@ This page says of each folder here whether its server was a real one or a virtua
 
 | Where | Folders |
 | --- | ---: |
-| [A real server](#a-real-server) | 15 |
+| [A real server](#a-real-server) | 24 |
 | [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 19 |
-| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 110 |
+| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 137 |
 | [No server at all](#no-server-at-all) | 12 |
 | [The files do not say](#the-files-do-not-say) | 10 |
 
@@ -23,18 +23,27 @@ The last column gives exact text to find in each linked file.
 | [`metal`](metal/) | The tests crashed the kernels of two rented servers. | [README.md](metal/README.md) | `two rented servers` |
 | [`rented-1`](rented-1/) | The rented server itself crashed three times. | [README.md](rented-1/README.md)<br>[meta.json](rented-1/r-1/judged/1-live/meta.json) | `crashes of a rented server`<br>`"rig":"metal"` |
 | [`rented-2`](rented-2/) | The rented server crashed with two more machines on it. | [README.md](rented-2/README.md)<br>[meta.json](rented-2/b-1/judged/1-live/meta.json) | `crashes of the rented server`<br>`"rig":"metal"` |
-| [`rented-3`](rented-3/) | The release ran through crashes of the rented server. | [README.md](rented-3/README.md)<br>[meta.json](rented-3/e-1/judged/1-live/meta.json) | `crashes of the rented server`<br>`"rig":"metal"` |
-| [`rented-4`](rented-4/) | The release ran through 100 crashes of the rented server. | [README.md](rented-4/README.md)<br>[meta.json](rented-4/h-001/judged/1-live/meta.json) | `crashes of the rented server`<br>`"rig":"metal"` |
+| [`rented-3`](rented-3/) | The 100-round build ran through crashes of the rented server. | [README.md](rented-3/README.md)<br>[meta.json](rented-3/e-1/judged/1-live/meta.json) | `crashes of the rented server`<br>`"rig":"metal"` |
+| [`rented-4`](rented-4/) | The 100-round build ran through 100 crashes of the rented server. | [README.md](rented-4/README.md)<br>[meta.json](rented-4/h-001/judged/1-live/meta.json) | `crashes of the rented server`<br>`"rig":"metal"` |
 | [`rented-5`](rented-5/) | A later build ran through ten crashes of the rented server. | [README.md](rented-5/README.md)<br>[meta.json](rented-5/n-01/judged/1-live/meta.json) | `crashes of the same rented server`<br>`"rig":"metal"` |
 | [`rented-6`](rented-6/) | The rented server crashed twice with no restart in between. | [README.md](rented-6/README.md) | `Two crashes of a rented server in a row` |
 | [`rented-7`](rented-7/) | The rented server crashed six times in a row, and twice more in the control. | [README.md](rented-7/README.md) | `Six crashes of a rented server in a row` |
+| [`rented-8`](rented-8/) | A second rented server crashed eight times in a row, and twice more in the control. | [README.md](rented-8/README.md) | `Eight crashes of a second rented server in a row` |
+| [`rented-9`](rented-9/) | A row of 100 crashes of the same server under load, which was lost at its second crash. | [README.md](rented-9/README.md) | `A row of 100 crashes of a real server was lost at its second crash` |
+| [`rented-9-trials`](rented-9-trials/) | Trials after that row: what was seen of its cause, and six rounds with a repaired build. | [README.md](rented-9-trials/README.md) | `Trials after the loss of the row of 100: one cause that was seen once, and a repair that these rounds do not show` |
+| [`rented-10`](rented-10/) | 25 crashes of the same server that die in five other ways than the usual ordered one. | [README.md](rented-10/README.md) | `25 crashes of a real server that died in five other ways: 24 held, 1 not` |
+| [`rented-11`](rented-11/) | Ten rounds of two crashes of the same server with the repaired build. | [README.md](rented-11/README.md) | `10 rounds of two crashes of a real server with the repaired build: all held` |
+| [`rented-12`](rented-12/) | The same five ways and 25 crashes with the build that is handed in. | [README.md](rented-12/README.md) | `25 crashes of a real server in five other ways, with the build that is handed in: 23 held, 2 not` |
+| [`film-take`](film-take/) | One shot for the film: a transaction that was open while its server crashed. | [README.md](film-take/README.md) | `One shot of the film: a transaction that was open while its server crashed` |
+| [`rented-cluster`](rented-cluster/) | The plan names two rented servers, and they crashed at once. | [plan.txt](rented-cluster/plan.txt)<br>[meta.json](rented-cluster/real-1/1-live/meta.json) | `two rented servers of one cluster`<br>`"rig":"metal"` |
+| [`rented-cluster-practices`](rented-cluster-practices/) | The practice rounds ran on the same rented servers. | [README.md](rented-cluster-practices/README.md) | `same rented servers` |
 | [`rented-commit-1`](rented-commit-1/) | The rented server's Linux panicked during a database session. | [README.md](rented-commit-1/README.md) | `on the rented server` |
 | [`rented-controls-1`](rented-controls-1/) | The controls crashed the same rented server. | [README.md](rented-controls-1/README.md)<br>[meta.json](rented-controls-1/c-makers/judged/1-live/meta.json) | `same rented server`<br>`"rig":"metal"` |
 | [`rented-controls-2`](rented-controls-2/) | The controls crashed the same rented server. | [README.md](rented-controls-2/README.md)<br>[meta.json](rented-controls-2/d-makers-1/judged/1-live/meta.json) | `same rented server`<br>`"rig":"metal"` |
 | [`rented-cost-1`](rented-cost-1/) | The measurements used the same server as the rented crash tests. | [before.md](rented-cost-1/before.md)<br>[README.md](rented-cost-1/README.md) | `server-a`<br>`Nothing crashes here` |
 | [`rented-cost-2`](rented-cost-2/) | The measurements used the same server as the 100 crashes. | [before.md](rented-cost-2/before.md)<br>[README.md](rented-cost-2/README.md) | `the server of `<br>`Nothing crashes here` |
 | [`rented-traps-1`](rented-traps-1/) | Eight machines shared the rented server through four crashes. | [README.md](rented-traps-1/README.md) | `crashes of the rented server` |
-| [`rented-traps-2`](rented-traps-2/) | The rented server crashed with eight machines on the release. | [README.md](rented-traps-2/README.md) | `crash of the rented server` |
+| [`rented-traps-2`](rented-traps-2/) | The rented server crashed with eight machines on the 100-round build. | [README.md](rented-traps-2/README.md) | `crash of the rented server` |
 
 ## Virtual servers on GitHub's computers
 
@@ -66,11 +75,14 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 
 | Folder | Evidence | File | Find |
 | --- | --- | --- | --- |
+| [`again`](again/) | One virtual server crashed ten times with no restart. | [README.md](again/README.md) | `One virtual server` |
 | [`away`](away/) | Both ends of the move shared one computer. | [README.md](away/README.md) | `virtual servers on one computer` |
 | [`away-crash`](away-crash/) | One computer hosted both servers during the download. | [README.md](away-crash/README.md) | `virtual servers of one computer` |
 | [`bench-paired`](bench-paired/) | The paired runs used QEMU on an EPYC 4345P. | [meta.json](bench-paired/meta.json) | `"rig":"qemu"` |
 | [`bench-plain`](bench-plain/) | The speed test used QEMU on an EPYC 4345P. | [meta.json](bench-plain/meta.json) | `"rig":"qemu"` |
 | [`boot`](boot/) | QEMU ran Ubuntu on an EPYC 4345P. | [README.md](boot/README.md) | `QEMU 8.2.2` |
+| [`broken-pages`](broken-pages/) | QEMU reported the errors to one server of a virtual cluster. | [README.md](broken-pages/README.md) | `three virtual servers` |
+| [`callers-pauses`](callers-pauses/) | QEMU ran the server of each row. | [README.md](callers-pauses/README.md) | `virtual servers, 969a6ec05115` |
 | [`card-taken-away`](card-taken-away/) | The card belonged to a virtual server on an EPYC 4345P. | [README.md](card-taken-away/README.md) | `virtual server` |
 | [`cluster-ours`](cluster-ours/) | The cluster ran in QEMU on an EPYC 4245P. | [meta.json](cluster-ours/1/1-live/meta.json) | `"rig":"qemu"` |
 | [`cluster-ours-22907e04d`](cluster-ours-22907e04d/) | The crash log puts server 62 in QEMU. | [1.log](cluster-ours-22907e04d/1.log) | `planted crash on server 62, qemu` |
@@ -84,6 +96,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`crash-busy-1`](crash-busy-1/) | Linux reports a QEMU PC on an EPYC 4345P. | [console.txt](crash-busy-1/2-busy-1/console.txt) | `Hardware name: QEMU` |
 | [`crash-card-1`](crash-card-1/) | Linux reports a QEMU PC on an EPYC 4345P. | [console.txt](crash-card-1/1-busy-kvmclock-1/console.txt) | `Hardware name: QEMU` |
 | [`crash-controls-1`](crash-controls-1/) | Linux reports a QEMU PC on an EPYC 4345P. | [console.txt](crash-controls-1/2-busy-1/console.txt) | `Hardware name: QEMU` |
+| [`dead-timer`](dead-timer/) | QEMU ran each server, and its firmware's table planted the fault. | [qemu-dead](dead-timer/qemu-dead) | `qemu-system-x86_64` |
 | [`disk-control-answer-once`](disk-control-answer-once/) | The disk server ran in QEMU on an EPYC 4345P. | [1-frozen/1](disk-control-answer-once/1-frozen/1)<br>[meta](disk-control-answer-once/meta) | `Hardware name: QEMU`<br>`EPYC 4345P` |
 | [`disk-control-cached-writes`](disk-control-cached-writes/) | The disk server ran in QEMU on an EPYC 4345P. | [1-written/1](disk-control-cached-writes/1-written/1)<br>[meta](disk-control-cached-writes/meta) | `Hardware name: QEMU`<br>`EPYC 4345P` |
 | [`disk-control-pool-made-anew`](disk-control-pool-made-anew/) | The disk server ran in QEMU on an EPYC 4345P. | [1-no-pool/1](disk-control-pool-made-anew/1-no-pool/1)<br>[meta](disk-control-pool-made-anew/meta) | `Hardware name: QEMU`<br>`EPYC 4345P` |
@@ -102,6 +115,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`disk-refused-kept`](disk-refused-kept/) | The disk server ran in QEMU on an EPYC 4345P. | [1-refused-kept/1](disk-refused-kept/1-refused-kept/1)<br>[meta](disk-refused-kept/meta) | `Hardware name: QEMU`<br>`EPYC 4345P` |
 | [`disk-replugged`](disk-replugged/) | One shared computer hosted the virtual workers and disk pool. | [README.md](disk-replugged/README.md) | `one shared computer` |
 | [`disk-short-count`](disk-short-count/) | QEMU hosted the short log test on an EPYC 4345P. | [README.md](disk-short-count/README.md) | `QEMU 8.2.2` |
+| [`dozens`](dozens/) | One virtual server held 32 machines. | [README.md](dozens/README.md) | `The server is a virtual one` |
 | [`elsewhere`](elsewhere/) | A machine was given away from a crashed virtual server. | [README.md](elsewhere/README.md) | `Real servers: these are virtual ones` |
 | [`exchange-gap`](exchange-gap/) | QEMU ran the kernel exchange on an EPYC 4345P. | [README.md](exchange-gap/README.md) | `QEMU 8.2.2` |
 | [`first-crash`](first-crash/) | The test tracked QEMU memory across virtual crashes. | [README.md](first-crash/README.md) | `QEMU` |
@@ -109,22 +123,36 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`full-kept-disk`](full-kept-disk/) | The full disk crash ran in QEMU on an EPYC 4345P. | [README.md](full-kept-disk/README.md) | `QEMU 8.2.2` |
 | [`full-region`](full-region/) | QEMU hosted the memory test on an EPYC 4345P. | [README.md](full-region/README.md) | `QEMU 8.2.2` |
 | [`full-region-59704e324`](full-region-59704e324/) | A virtual server on an EPYC 4345P ran the memory test. | [README.md](full-region-59704e324/README.md) | `virtual server` |
+| [`hardware-refusal`](hardware-refusal/) | QEMU reported the fault to one server of a virtual cluster. | [README.md](hardware-refusal/README.md) | `rounds on virtual servers` |
+| [`hibernate-restart-wake`](hibernate-restart-wake/) | QEMU ran each server, and it was restarted between two crashes. | [README.md](hibernate-restart-wake/README.md) | `These are virtual servers` |
 | [`hooks`](hooks/) | QEMU hosted the kernel hooks on an EPYC 4345P. | [README.md](hooks/README.md) | `QEMU 8.2.2` |
 | [`hundred`](hundred/) | The two virtual servers shared one computer. | [README.md](hundred/README.md) | `two virtual servers` |
 | [`idle`](idle/) | QEMU ran the idle servers on an EPYC 4345P. | [README.md](idle/README.md) | `QEMU 8.2.2` |
+| [`images`](images/) | One virtual server held the six images. | [README.md](images/README.md) | `on a virtual server` |
 | [`k3s`](k3s/) | The Kubernetes round ran in QEMU on an EPYC 4345P. | [meta.json](k3s/1-ours/1-live/meta.json) | `"rig":"qemu"` |
 | [`kept-disk-refused`](kept-disk-refused/) | QEMU hosted the damaged disk on an EPYC 4345P. | [README.md](kept-disk-refused/README.md) | `QEMU 8.2.2` |
+| [`kernels`](kernels/) | QEMU ran the server with the other kernel on an EPYC 4345P. | [meta.json](kernels/installed-44-1/judged/1-panic/meta.json) | `"rig":"qemu"` |
+| [`lab-plain-0.1.26`](lab-plain-0.1.26/) | QEMU ran the server of the one round. | [README.md](lab-plain-0.1.26/README.md) | `in QEMU on a test computer` |
 | [`late-monitor`](late-monitor/) | The delayed monitor ran in QEMU on an EPYC 4345P. | [meta.json](late-monitor/new/judged/3111-live/meta.json) | `"rig":"qemu"` |
+| [`last-words`](last-words/) | QEMU ran the server whose Linux crashed. | [said.txt](last-words/said.txt) | `Hardware name: QEMU Standard PC` |
 | [`late-stop`](late-stop/) | The crash console shows QEMU and an EPYC 4345P. | [console.txt](late-stop/after/2-busy-late-1/console.txt) | `QEMU` |
 | [`left`](left/) | One virtual test server hosted the machines at an unnamed site. | [README.md](left/README.md) | `virtual test server` |
+| [`left-interrupt`](left-interrupt/) | QEMU ran each server, and a module of mine planted the fault. The file in `lab-3/` is from a real server. | [qemu-sata](left-interrupt/qemu-sata) | `qemu-system-x86_64` |
 | [`machine-check`](machine-check/) | QEMU reported the fault to one of three virtual servers. | [README.md](machine-check/README.md) | `QEMU` |
+| [`machines-refused`](machines-refused/) | QEMU ran the two plays on an EPYC 4345P. | [README.md](machines-refused/README.md) | `QEMU 8.2.2` |
+| [`missed-freeze`](missed-freeze/) | One computer hosted the virtual servers of each round. | [README.md](missed-freeze/README.md) | `on virtual servers` |
 | [`module`](module/) | The lab ran a virtual server inside a virtual computer. | [asked.txt](module/asked.txt) | `virtual server on a virtual computer` |
 | [`monitor-killed`](monitor-killed/) | QEMU ran one virtual server on an EPYC 4345P. | [README.md](monitor-killed/README.md) | `one virtual server` |
+| [`installer-halves`](installer-halves/) | QEMU ran a new virtual server of 8192 MiB for each run, on an EPYC 4345P. | [README.md](installer-halves/README.md) | `new virtual server of 8192 MiB` |
 | [`move-crash`](move-crash/) | One computer hosted four virtual servers during the moves. | [README.md](move-crash/README.md) | `four virtual servers` |
+| [`move-held`](move-held/) | One computer hosted the four virtual servers of each round. | [README.md](move-held/README.md) | `on virtual servers` |
 | [`net`](net/) | The rounds on the network used virtual servers in QEMU. | [README.md](net/README.md) | `on virtual servers with Ubuntu 24.04` |
 | [`new-worker`](new-worker/) | QEMU hosted the restarted worker on an EPYC 4345P. | [meta.json](new-worker/w7-worker-2/judged/1-live/meta.json) | `"rig":"qemu"` |
+| [`node-line`](node-line/) | Three virtual servers ran on one computer. | [README.md](node-line/README.md) | `Three virtual servers` |
+| [`nudge`](nudge/) | The crashed server and its caller were both virtual. | [README.md](nudge/README.md) | `two virtual servers on one test computer` |
 | [`one-of-three`](one-of-three/) | The cluster used QEMU on an EPYC 4245P. | [meta.json](one-of-three/ours/1/1-live/meta.json) | `"rig":"qemu"` |
 | [`outbound-reset`](outbound-reset/) | Each cluster used virtual servers on one computer. | [README.md](outbound-reset/README.md) | `virtual servers on one computer` |
+| [`panic-in-capture`](panic-in-capture/) | QEMU ran the server of each round. | [README.md](panic-in-capture/README.md) | `virtual servers, 969a6ec05115` |
 | [`place`](place/) | QEMU tried two board types on an EPYC 4345P. | [README.md](place/README.md) | `QEMU 8.2.2` |
 | [`plain-0.1.19-1`](plain-0.1.19-1/) | The console identifies a QEMU PC on an EPYC 4345P. | [console-1.txt](plain-0.1.19-1/console-1.txt) | `Hardware name: QEMU` |
 | [`plain-0.1.19-2`](plain-0.1.19-2/) | The console identifies a QEMU PC on an EPYC 4345P. | [console-1.txt](plain-0.1.19-2/console-1.txt) | `Hardware name: QEMU` |
@@ -134,11 +162,17 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`plain-2`](plain-2/) | The console identifies a QEMU PC on an EPYC 4345P. | [console-1.txt](plain-2/console-1.txt) | `Hardware name: QEMU` |
 | [`plain-3`](plain-3/) | The console identifies a QEMU PC on an EPYC 4345P. | [console-1.txt](plain-3/console-1.txt) | `Hardware name: QEMU` |
 | [`plain-calm`](plain-calm/) | The index places this EPYC control on one virtual server. | [meta.json](plain-calm/meta.json)<br>[results/README.md](README.md) | `EPYC 4345P`<br>`on one virtual server` |
+| [`planted-faults`](planted-faults/) | The faults were planted in one server of a virtual cluster. | [README.md](planted-faults/README.md) | `Three virtual servers` |
 | [`points`](points/) | One computer hosted the three servers of every round. | [README.md](points/README.md) | `virtual servers on one computer` |
 | [`processors`](processors/) | The processor tests used virtual servers on an EPYC 4345P. | [README.md](processors/README.md) | `virtual test servers` |
 | [`psql-pair`](psql-pair/) | Postgres ran on a virtual server and its client ran outside. | [README.md](psql-pair/README.md) | `Each server was a virtual one` |
+| [`region-in-use`](region-in-use/) | QEMU ran four turns on an EPYC 4345P: four plays, a cluster with a plain server, the installer, and a crash with two machines. | [README.md](region-in-use/README.md) | `QEMU 8.2.2` |
+| [`registers`](registers/) | Test servers in QEMU on an EPYC 4345P ran the odd machine. | [README.md](registers/README.md) | `The servers are virtual ones` |
 | [`release-gates`](release-gates/) | QEMU ran the release checks on an EPYC 4345P. | [README.md](release-gates/README.md) | `QEMU 8.2.2` |
+| [`release-gates-0c6fcfa0f8`](release-gates-0c6fcfa0f8/) | QEMU ran the release checks on an EPYC 4345P. | [README.md](release-gates-0c6fcfa0f8/README.md) | `QEMU 8.2.2` |
+| [`release-gates-daaf1fff1e`](release-gates-daaf1fff1e/) | QEMU ran the release checks on an EPYC 4345P. | [README.md](release-gates-daaf1fff1e/README.md) | `QEMU 8.2.2` |
 | [`release-gates-59704e324`](release-gates-59704e324/) | QEMU ran the release checks on an EPYC 4345P. | [README.md](release-gates-59704e324/README.md) | `QEMU 8.2.2` |
+| [`reports-replayed`](reports-replayed/) | Virtual servers ran five of the nine, and tests without a server ran the other four. | [README.md](reports-replayed/README.md) | `All servers were virtual ones` |
 | [`resized`](resized/) | A virtual server crashed after the resize. | [README.md](resized/README.md)<br>[console.txt](resized/console.txt) | `each with one crash of a virtual server`<br>`QEMU` |
 | [`restarted`](restarted/) | One virtual server was started again and then crashed. | [README.md](restarted/README.md) | `one virtual server on a shared computer` |
 | [`run-plain`](run-plain/) | The panic round used QEMU on an EPYC 4345P. | [meta.json](run-plain/meta.json) | `"rig":"qemu"` |
@@ -168,12 +202,14 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`two-builds`](two-builds/) | The comparison ran both builds on the EPYC 4345P under QEMU. | [new-1.log](two-builds/new-1.log)<br>[README.md](two-builds/README.md) | `planted crash on server 61, qemu`<br>`EPYC 4345P here` |
 | [`two-hooks`](two-hooks/) | QEMU made a fresh virtual server for the hooks. | [README.md](two-hooks/README.md) | `tests/qemu/server.sh` |
 | [`unlike-halves`](unlike-halves/) | QEMU gave one virtual server two different cache layouts. | [README.md](unlike-halves/README.md) | `QEMU` |
+| [`virtax-suite`](virtax-suite/) | One virtual server crashed under the tests on an EPYC 4345P. | [plan.txt](virtax-suite/plan.txt) | `One virtual server on my test computer` |
 | [`vx`](vx/) | The crash series used QEMU on an EPYC 4345P. | [meta.json](vx/h-1/judged/2001-live/meta.json) | `"rig":"qemu"` |
 | [`ways-to-die`](ways-to-die/) | The cluster used three virtual servers. | [README.md](ways-to-die/README.md) | `Three virtual servers` |
 | [`witness-checks`](witness-checks/) | The round record names QEMU and an EPYC 4345P. | [meta.json](witness-checks/1-live/meta.json) | `"rig":"qemu"` |
 | [`witness-packets`](witness-packets/) | The round record names QEMU and an EPYC 4345P. | [meta.json](witness-packets/1-live/meta.json) | `"rig":"qemu"` |
 | [`witness-packets-no-right`](witness-packets-no-right/) | The round record names QEMU and an EPYC 4345P. | [meta.json](witness-packets-no-right/1-live/meta.json) | `"rig":"qemu"` |
 | [`witness-silent`](witness-silent/) | The cut connection test used QEMU on an EPYC 4345P. | [meta.json](witness-silent/1-cut/meta.json) | `"rig":"qemu"` |
+| [`worker-or-monitor-dead`](worker-or-monitor-dead/) | QEMU ran the server of each round. | [README.md](worker-or-monitor-dead/README.md) | `virtual servers, 969a6ec05115` |
 | [`worker-restarts`](worker-restarts/) | One virtual server hosted all four machines on a shared computer. | [README.md](worker-restarts/README.md) | `One virtual server` |
 | [`zeros-at-the-start`](zeros-at-the-start/) | The UEFI test used a virtual server on an EPYC 4345P. | [README.md](zeros-at-the-start/README.md) | `virtual server` |
 

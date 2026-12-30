@@ -30,10 +30,12 @@ def pytest_configure(config):
         config.option.basetemp = config.played = tempfile.mkdtemp(prefix="ayw-rounds-", dir=MEMORY)
 
 
-def put_away(played, failed, kept="/var/tmp"):
+def put_away(played, failed, kept=None):
     """The files of a run go, and those of one that failed go to the disk: they show why. In memory they would stay
-    until somebody starts this computer again. An empty disk of a test stays empty there and takes no room."""
+    until somebody starts this computer again. An empty disk of a test stays empty there and takes no room.
+    AYW_KEPT_DIR names the folder for them, so that a computer can keep them off a drive that is nearly full."""
     if failed:
+        kept = kept or os.environ.get("AYW_KEPT_DIR", "/var/tmp")
         kept = tempfile.mkdtemp(prefix="ayw-rounds-", dir=kept)
         if subprocess.run(["cp", "-a", "--sparse=always", played, kept]).returncode:
             shutil.rmtree(kept, ignore_errors=True)
@@ -180,6 +182,17 @@ def without_packets():
         yield
 
 
+@pytest.fixture(autouse=True)
+def only_folders_that_are_there_are_shut():
+    """key_search.py and elsewhere.py shut the folder of a round until their program ends, and here one program runs all tests. pytest can
+    take the folder of a test away once it is over, and the next one gets another folder of the same name."""
+    yield
+    for name, known in (("key_search", "SHUT"), ("elsewhere", "OVER")):
+        if shut := getattr(sys.modules.get(name), known, None):
+            shut.intersection_update([folder for folder in shut if folder.exists()])
+            shut.add(Path(os.devnull) / "nothing")  # With none in it key_search.py would have Python watch once more.
+
+
 SEEDS = [350397805, 1596285792]  # The same rounds each time. The caller speaks first in the first one.
 
 
@@ -232,6 +245,24 @@ def played(tmp_path_factory):
 def silence(tmp_path_factory):
     """A server that comes back without its guest."""
     return play(tmp_path_factory.mktemp("silence"), 1, "panic", recovery=2) / "1-panic"
+
+
+@pytest.fixture(scope="session")
+def untold(tmp_path_factory):
+    """The guest starts anew after a crash, and the caller hears that its old connections are gone only when it has
+    given up. In `played` that comes after a while, and on a crowded computer the caller still waits by then."""
+    rigs, farewell = [], witness.Witness.farewell
+
+    def prepare(rig):
+        rig.tells = None
+        rigs.append(rig)
+
+    def given_up(caller):
+        rigs[0].children[-2].kill()
+        farewell(caller)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(witness.Witness, "farewell", given_up)
+        return play(tmp_path_factory.mktemp("untold"), 1, "panic", new=True, prepare=prepare) / "1-panic"
 
 
 @pytest.fixture(scope="session")

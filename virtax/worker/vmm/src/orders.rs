@@ -250,6 +250,7 @@ impl Held {
         kept.owned = Some(keep.owned());
         kept.seen.clone_from(&kept.fittings.seen);
         kept.came_back = true;
+        kept.handed_out = keep.handed_out();
         kept.keep = Some(keep.clone());
         Ok(Some(keep))
     }
@@ -1122,6 +1123,15 @@ impl Shared {
         }
         if held.kept.as_ref().is_some_and(|kept| kept.back.is_some()) {
             prepared.end_when_refused();
+        }
+        if held.kept.as_ref().is_some_and(|kept| kept.handed_out) {
+            if !paused {
+                held.prepared = Some((prepared, ended));
+                return Err(Status::failed_precondition(
+                    "the machine's state was handed out: it may run somewhere else, and comes back only held",
+                ));
+            }
+            prepared.stand();
         }
         match prepared.restore(&state, paused) {
             Ok(vm) => {

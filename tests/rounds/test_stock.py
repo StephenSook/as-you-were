@@ -2,6 +2,7 @@
 import json
 from contextlib import ExitStack, contextmanager
 import io
+from pathlib import Path
 import re
 import shlex
 import shutil
@@ -152,6 +153,21 @@ def fast(lines):
             line["t_ns"] = max(line["sent_ns"] + 400_000_000, ORDER + 1)
 
 
+def early(client, what, n=-1):
+    """This question was asked and answered within 23 ms after the order to crash, by the Linux that was about to end."""
+    def change(lines):
+        line, = those(client, what, n)(lines)
+        line.update({"t_ns": ORDER + 20_000_000}, **({"sent_ns": ORDER + 10_000_000} if "sent_ns" in line else {}))
+    return change
+
+
+# What is asked for the first time after the crash, or once more after it.
+AFTER = [*((client, "connection") for client in SESSIONS), ("redis-cli", "id"), ("redis-cli", "name"), ("curl", "id"),
+         ("another redis-cli", "server"), ("psql", "who"), ("psql", "rows"), ("another psql", "hidden"), ("psql", "commit"),
+         ("psql", "checkpoint"), ("psql", "later"), ("another psql", "table"), ("another psql", "writes"), ("another psql", "bench"),
+         ("another redis-cli", "count"), ("another redis-cli", "bench"), ("another redis-cli", "writes"), ("vx", "stop"),
+         ("vx", "start"), ("a later psql", "writes"), ("a later psql", "bench")]
+
 REASONS = [  # What is changed in the round that went on, and what the judge has to say then.
     ("FAIL", "psql_ended", ended("psql", "commit")),
     ("FAIL", "redis_cli_ended", ended("redis-cli", "name")),
@@ -194,6 +210,8 @@ REASONS = [  # What is changed in the round that went on, and what the judge has
     ("FAIL", "redis_started_again", say("another redis-cli", "server", 1, ["process_id:2", "run_id:" + "a" * 40])),
     ("FAIL", "curl_got_a_wrong_answer", say("curl", "ping", 1, ["$1", "1"])),
     ("INCOMPLETE", "no_question_met_the_crash", fast),
+    *(("INCOMPLETE", "asked_before_the_comeback", early(*asked)) for asked in AFTER if asked != ("psql", "who")),
+    ("INCOMPLETE", "asked_before_the_comeback", early("psql", "later", 0)),
     ("INCOMPLETE", "missing_sessions", lambda lines: [lines.remove(line) for line in those("curl", "id")(lines)]),
     ("INCOMPLETE", "missing_connections", lambda lines: lines.remove(those("curl", "connection", 1)(lines)[0])),
     ("INCOMPLETE", "missing_transaction", lambda lines: [lines.remove(line) for line in those("psql", "who")(lines)[1:]]),
@@ -211,6 +229,27 @@ def test_each_thing_that_can_be_wrong(judged, verdict, reason, change):
     said = judged(lines)
     assert said["verdict"] == verdict and reason in said["reasons"], said
     assert not stock_judge.expected(TRIAL, said)
+
+
+@pytest.mark.parametrize("name", ["1-ours", "2-ours", "3-ours"])
+def test_an_answer_of_the_dying_linux_in_a_counted_round_is_refused(tmp_path, name):
+    """tests/commit found that a Linux still answers for some ms after the order to crash. So one answer after the other of the counted
+    rounds is put there, in a copy. The round itself passes, and no copy does."""
+    run = stock_judge.unpacked(Path(__file__).resolve().parents[2] / "results/stock", tmp_path)[name]
+    if not run.is_relative_to(tmp_path):  # This one is a folder in results/stock, and that is left alone.
+        run = Path(shutil.copytree(run, tmp_path / "copy" / name))
+    passed = stock_judge.report(run, "panic")
+    assert passed["verdict"] == "PASS" and passed["reasons"] == ["sessions_went_on"]
+    talk, path = stock_judge.Talk(run, "panic"), stock_judge.places(run, "panic")[0] / "clients.jsonl"
+    order, whole = talk.ordered(), path.read_text()
+    for asked in AFTER:
+        lines = [json.loads(line) for line in whole.splitlines()]
+        line, = those(*asked, -1)(lines)
+        assert line["t_ns"] - order > 7 * 10**9
+        line.update({"t_ns": order + 20_000_000}, **({"sent_ns": order + 10_000_000} if "sent_ns" in line else {}))
+        path.write_text("".join(json.dumps(line) + "\n" for line in lines))
+        said = stock_judge.report(run, "panic")
+        assert said["verdict"] == "INCOMPLETE" and not stock_judge.expected(talk.trial, said), asked
 
 
 @pytest.mark.parametrize("line", [

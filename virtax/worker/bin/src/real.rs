@@ -6,7 +6,7 @@ use std::time::Duration;
 use tokio::sync::watch;
 use virtax_cluster::proto::{self as cluster, ChainLayer, chain_layer, segment, stored_layer_name};
 use virtax_cluster::state::{
-    ByHidden, Carried, Images, Makings, Points, PoolSizes, Pools, ReportedUpTo,
+    ByHidden, CallOff, CallsOff, Carried, Images, Makings, Points, PoolSizes, Pools, ReportedUpTo,
     Taken as PointsTaken,
 };
 use virtax_cluster::{Common, Usage};
@@ -16,9 +16,9 @@ use crate::cluster::Cluster;
 use crate::names::*;
 use crate::reported::{self, Reporting};
 use crate::state::{
-    self, AnyLayer, Boot, Change, Disk, InterruptController, Kept, Layer, LayerIs, Machine,
-    MemoryLayer, Most, Net, Phase, Placed, Places, Point, Refused, Region, Shape, Source, State,
-    Step, Stretch, Taken, Volume,
+    self, AnyLayer, Boot, CalledOff, Change, Disk, InterruptController, Kept, Layer, LayerIs,
+    Machine, MemoryLayer, Most, Net, Phase, Placed, Places, Point, Refused, Region, Shape, Source,
+    State, Step, Stretch, Taken, Volume,
 };
 
 /// How many of this worker's reports may be on their way before the writes of
@@ -128,7 +128,8 @@ pub struct Real {
     lending: tokio::sync::Mutex<()>,
     granted: Mutex<Granted>,
     usage: Mutex<BTreeMap<String, Nodes>>,
-    overcommit: std::sync::OnceLock<virtax_cluster::Overcommit>,
+    recorded: crate::measure::recorded::Taken,
+    overcommit: std::sync::OnceLock<(virtax_cluster::Overcommit, bool)>,
     /// What the host's speaker says, and the endpoint as configured, on a
     /// worker whose host has one.
     speaks: std::sync::OnceLock<(
@@ -424,9 +425,10 @@ impl Real {
     }
 
     /// How far this worker lets placement promise its memory, which it says
-    /// with every usage report; set once, from its own configuration.
-    pub fn overcommits(&self, overcommit: virtax_cluster::Overcommit) {
-        let _ = self.overcommit.set(overcommit);
+    /// with every usage report; set once, from its own configuration, and
+    /// whether it is `written` there.
+    pub fn overcommits(&self, overcommit: virtax_cluster::Overcommit, written: bool) {
+        let _ = self.overcommit.set((overcommit, written));
     }
 
     /// Has every usage report carry what the host's speaker says of its
@@ -466,7 +468,8 @@ impl Real {
     }
 
     fn overcommit(&self) -> virtax_cluster::Overcommit {
-        self.overcommit.get().copied().unwrap_or_default()
+        let (overcommit, written) = self.overcommit.get().copied().unwrap_or_default();
+        crate::measure::promises(overcommit, written)
     }
 
     pub async fn start(
@@ -533,6 +536,7 @@ impl Real {
             lending: tokio::sync::Mutex::new(()),
             granted: Mutex::new(Granted::default()),
             usage: Mutex::new(BTreeMap::new()),
+            recorded: crate::measure::recorded::Taken::default(),
             overcommit: std::sync::OnceLock::new(),
             speaks: std::sync::OnceLock::new(),
             flag_ignored: std::sync::atomic::AtomicBool::new(false),
@@ -1864,9 +1868,12 @@ fn answered_placement(
     match outcome {
         Outcome::Done(answer) => {
             let placed = answer.decode::<cluster::Placed>().ok()?;
+            let settled = placed.arriving.is_none()
+                && matches!(phase(placed.phase), Phase::Running | Phase::Paused);
             (placed.id == machine.0).then(|| crate::cluster::Placement::On {
                 on: placed.on.map(NodeName::from),
                 moving: placed.moving.map(NodeName::from),
+                settled,
             })
         }
         Outcome::Refused(refusal) => {
@@ -2799,6 +2806,33 @@ impl Cluster for Real {
         sending.join_all().await;
         tracing::debug!(?usage, "the usage is sent");
     }
+
+    async fn record(&self, told: Usage) {
+        let agreed = self.cluster.repository().agreed().1;
+        let off = agreed
+            .table::<virtax_cluster::state::Members>()
+            .get(&self.node.0)
+            .filter(|member| virtax_cluster::state::is_worker(member))
+            .and_then(|member| crate::measure::recorded::off(member, &told));
+        let Some(capacity) = self.recorded.due(off) else {
+            return;
+        };
+        let change = cluster::Change {
+            change: Some(cluster::change::Change::Capacity(cluster::Capacity {
+                node: self.node.0.clone(),
+                ..capacity.clone()
+            })),
+        };
+        match self.cluster.proposer().propose(change).await {
+            Ok((at, outcome)) => {
+                tracing::debug!(at = at.0, ?outcome, "this worker's memory is written down");
+                self.recorded.taken(capacity);
+            }
+            Err(error) => {
+                tracing::warn!(%error, "this worker's memory is not written down; the next report tries it again");
+            }
+        }
+    }
 }
 
 fn phase(value: i32) -> Phase {
@@ -3129,6 +3163,25 @@ fn taken_place(segment: &cluster::Segment) -> Option<(Placed, Option<AnyLayer>)>
     ))
 }
 
+/// What was called off of `machine` last, or `Unknown` where that does not tell
+/// whether the machine was on another worker since.
+fn last_call_off(agreed: &Agreed, machine: &str) -> CalledOff {
+    // Below the ninth rules the cluster's word does not tell it.
+    if !virtax_cluster::rules::ninth(agreed) {
+        return CalledOff::Unknown;
+    }
+    let calls = agreed.table::<CallsOff>();
+    match calls.get(&machine.to_owned()).map(CallOff::off) {
+        None => CalledOff::Never,
+        Some(off) => match &off.at {
+            // The report was given its time once, so no other one has both.
+            Some(at) => CalledOff::At(format!("{}: {}.{:09}", off.times, at.seconds, at.nanos)),
+            // A word without a time never counts as the same.
+            None => CalledOff::Unknown,
+        },
+    }
+}
+
 fn machine_of(
     agreed: &Agreed,
     placed: &cluster::Placed,
@@ -3159,6 +3212,7 @@ fn machine_of(
             .arriving
             .as_ref()
             .map(|arriving| NodeName::from(arriving.from.as_str())),
+        called_off: last_call_off(agreed, &placed.id),
         begin: begin(placed, secrets),
         regions: agreed
             .table::<virtax_cluster::state::Regions>()
@@ -3558,6 +3612,10 @@ mod unnamed_tests;
 #[cfg(test)]
 #[path = "real_held_tests.rs"]
 mod held_tests;
+
+#[cfg(test)]
+#[path = "real_left_tests.rs"]
+mod left_tests;
 
 #[cfg(test)]
 #[allow(deprecated, reason = "tests build and read agreed states whole")]

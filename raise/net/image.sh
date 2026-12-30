@@ -52,30 +52,46 @@ for holder in /sys/module/nf_tables/holders/*; do
   [ ! -e "$holder" ] || modules+=("$(basename "$holder")")
 done
 # The driver of each card. Some leave a part of the card to a driver of its own (phydev).
+cards=()
 for card in /sys/class/net/*/device; do
-  for driver in "$card/driver/module" "${card%/device}/phydev/driver/module"; do
-    [ ! -e "$driver" ] || modules+=("$(basename "$(readlink -f "$driver")")")
+  part=${card%/device}/phydev
+  for driver in "$card/driver/module" "$part/driver/module"; do
+    [ -e "$driver" ] || continue
+    name=$(basename "$(readlink -f "$driver")")
+    if [ -e "$part" ]; then modules+=("$name"); else cards+=("$name"); fi
   done
 done
 # How a card queues its packets.
 queue=sch_$(cat /proc/sys/net/core/default_qdisc)
 if modprobe --quiet --dry-run "$queue"; then modules+=("$queue"); fi
-modprobe --all --show-depends --ignore-install "${modules[@]}" | while read -r kind path words; do
-  [ "$kind" = insmod ] || continue
-  name=$(basename "${path%%.ko*}").ko
-  if [ ! -e "$out/modules/$name" ]; then
-    case $path in
-      *.zst) zstd -q -f -d -o "$out/modules/$name" "$path" ;;
-      *.xz) xz -d -c "$path" > "$out/modules/$name" ;;
-      *.gz) gzip -d -c "$path" > "$out/modules/$name" ;;
-      *) cp "$path" "$out/modules/$name" ;;
-    esac
-    echo "$name${words:+ $words}" >> "$out/modules/raise-net"
-  fi
-  modinfo -F firmware "$path" | while read -r file; do
-    for file in "/lib/firmware/$file"{,.zst,.xz}; do
-      [ ! -e "$file" ] || install -D -m 644 "$file" "$out$file"
+put() { # put <one more word for each, or nothing> <module ...>: these and what they need, in the order of loading
+  local more=$1 kind path words name file
+  shift
+  modprobe --all --show-depends --ignore-install "$@" | while read -r kind path words; do
+    [ "$kind" = insmod ] || continue
+    words+=${more:+${words:+ }$more}
+    name=$(basename "${path%%.ko*}").ko
+    if [ ! -e "$out/modules/$name" ]; then
+      case $path in
+        *.zst) zstd -q -f -d -o "$out/modules/$name" "$path" ;;
+        *.xz) xz -d -c "$path" > "$out/modules/$name" ;;
+        *.gz) gzip -d -c "$path" > "$out/modules/$name" ;;
+        *) cp "$path" "$out/modules/$name" ;;
+      esac
+      echo "$name${words:+ $words}" >> "$out/modules/raise-net"
+    fi
+    modinfo -F firmware "$path" | while read -r file; do
+      for file in "/lib/firmware/$file"{,.zst,.xz}; do
+        [ ! -e "$file" ] || install -D -m 644 "$file" "$out$file"
+      done
     done
   done
-done
+}
+put '' "${modules[@]}"
+# The kernel looks for these cards inside the loading, one port after the other, and all that time machines stand still. With
+# the word async_probe it would look for all of them at once, and that is faster. From 26 to 29 December 2026 it was there,
+# and then the driver ice ended two second Linuxes in 57 such starts of a card with two ports, both times while it set up one
+# port beside the other (ice_fdir_release_flows, address 0xdead000000000122). In 106 counted crashes before, with one port after
+# the other, that did not happen. These are few, and the builds were not the same: a hint, no proof.
+[ ${#cards[@]} = 0 ] || put '' "${cards[@]}"
 echo "$out: $(du -sb "$out" | cut -f1) bytes, modules $(tr '\n' ',' < "$out/modules/raise-net")"

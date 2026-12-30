@@ -1,0 +1,13 @@
+--- third.py
++++ third-held-back.py
+@@ -756,7 +756,9 @@
+         count += abs(step) > MS + normal + abs(wall)/10000
+         if abs(step) > abs(worst):
+             worst, index = step, j
+-        if step > SECOND + c.times[j-1] - c.sent[j-1]:
++        # A spoken line that was held back on its way arrives later than it was spoken. The next one can then carry a clock that is later by as much
++        held = max(0, (c.times[j-1] - c.times[0]) - (c.up[j-1] - c.up[0])) if c.name == "listens" else 0
++        if step > SECOND + held + c.times[j-1] - c.sent[j-1]:
+             c.report.unsure(c.name + " unexplained uptime jump", f"at #{c.numbers[j]}")
+     print(f"  adjacent differences outside allowance={count} worst={worst/MS:+.3f} ms"
+           f" at #{c.numbers[index]}")

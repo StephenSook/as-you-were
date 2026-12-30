@@ -1,0 +1,29 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s
+     Running tests/engine.rs (engine-6b2d27fa5fba3088)
+
+running 3 tests
+test a_disk_is_as_flushed_when_two_reads_fail_and_8_mib_are_written ... FAILED
+test a_disk_is_as_flushed_when_two_reads_fail_and_one_block_is_written ... FAILED
+test a_disk_is_as_flushed_when_the_pool_answers_every_read ... ok
+
+failures:
+
+---- a_disk_is_as_flushed_when_two_reads_fail_and_8_mib_are_written stdout ----
+
+thread 'a_disk_is_as_flushed_when_two_reads_fail_and_8_mib_are_written' (1339656) panicked at worker/storage/tests/engine.rs:10490:5:
+blocks not as flushed [zeros, other bytes, read errors]: [7642, 0, 0] of 8192 on worker-1 as it opened the disk; on worker-2 [0, 0, 0] of the 256 written on worker-1 and [7386, 0, 0] of the 7936 older ones
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- a_disk_is_as_flushed_when_two_reads_fail_and_one_block_is_written stdout ----
+
+thread 'a_disk_is_as_flushed_when_two_reads_fail_and_one_block_is_written' (1339657) panicked at worker/storage/tests/engine.rs:10490:5:
+blocks not as flushed [zeros, other bytes, read errors]: [7642, 0, 0] of 8192 on worker-1 as it opened the disk; on worker-2 [0, 1, 0] of the 1 written on worker-1 and [0, 0, 0] of the 8191 older ones
+
+
+failures:
+    a_disk_is_as_flushed_when_two_reads_fail_and_8_mib_are_written
+    a_disk_is_as_flushed_when_two_reads_fail_and_one_block_is_written
+
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 293 filtered out; finished in 8.04s
+
+error: test failed, to rerun pass `-p virtax-storage --test engine`

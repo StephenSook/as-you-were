@@ -1,0 +1,2 @@
+12:04:50 begins: the usual restart by hand, usual restarts so far: server 2 7, server 3 6, boots: d571338c-7b4b-4d96-8a23-92adb9ea6299 ef3eb53c-5ef2-4aa9-a837-6b56a9741e01 
+12:06:06 cluster.sh down ended with 0, usual restarts so far: server 2 8, server 3 7, boots: 66c7cea2-a208-4f0e-8177-fac54461f1d3 8917a5fc-d16b-4fee-82d8-0389c0fc0805 

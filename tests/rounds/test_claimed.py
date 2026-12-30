@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """What rows of CLAIMS.md say and no other test counts again: each is read here from the raw files."""
+import gzip
 import json
+import lzma
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 
@@ -118,3 +121,149 @@ def test_each_access_was_made_once_with_the_release_too():
 
 def test_the_costs_are_reckoned_again():
     assert said(RESULTS / "rented-cost-1/facts.py").splitlines() == lines(RESULTS / "rented-cost-1/facts.txt")
+
+
+def test_the_build_of_the_hand_in_held_eight_crashes_in_a_row():
+    """counted.py asks the second counter, which reads the raw files alone, and makes no number of a row that was not held."""
+    folder = RESULTS / "rented-8"
+    assert said(folder / "counted.py") == (folder / "counted.txt").read_text(encoding="utf-8")
+    assert lines(folder / "counted.txt")[-1].endswith("THE CONTROL FAILED AS IT HAS TO (the server whole again: no, see whole.txt)")
+    panics = {json.loads(line)["panic_utc"] for line in lines(folder / "row/rounds.jsonl")}
+    assert len(panics) == 8
+
+
+def test_the_same_build_held_crashes_in_five_other_ways():
+    """counted.py reads the raw files of the 25 rounds again. The one of them that is not held stays in the count."""
+    folder = RESULTS / "rented-10"
+    assert said(folder / "counted.py") == (folder / "counted.txt").read_text(encoding="utf-8")
+    rounds = [line for line in lines(folder / "counted.txt") if line.startswith("round ")]
+    assert len(rounds) == 25 and [line.split()[2] for line in rounds if " held, " not in line] == ["write-1"]
+    front, page = ((RESULTS.parent / name).read_text(encoding="utf-8") for name in ("README.md", "docs/EARLIER-BUILDS.md"))
+    assert front.count("[24 of 25](results/rented-10/README.md)") == 1 and "**HELD** in 24 of 25, not in one:" in page
+
+
+def test_the_build_that_i_hand_in_held_ten_rounds_of_two_crashes():
+    """counted.py asks the second counter of the raw files again, and reads what the two others said after each round."""
+    folder = RESULTS / "rented-11"
+    assert said(folder / "counted.py") == (folder / "counted.txt").read_text(encoding="utf-8")
+    rounds = [line for line in lines(folder / "counted.txt") if line.startswith("round-")]
+    assert len(rounds) == 10 and all(re.match(r"round-\d+ +held: ", line) and line.count(" on processor 0 of 11, ") == 1 for line in rounds)
+    assert [line.split()[0] for line in rounds if "an interrupt was left and ended" in line] == ["round-9"]
+
+
+def test_the_planted_interrupts_are_counted_from_their_files(tmp_path):
+    """Fifteen crashes with the repair, five without. A console on which one of them was not ended has to take its whole row out."""
+    folder = RESULTS / "left-interrupt"
+    assert said(folder / "counted.py") == (folder / "counted.txt").read_text(encoding="utf-8")
+    shutil.copytree(folder / "module", tmp_path / "module")
+    console = tmp_path / "module/969a6ec05-two/console.txt"
+    console.write_text(console.read_text(encoding="utf-8").replace("ended now: 0x31", "ended now: 0x32", 1), encoding="utf-8")
+    found = [json.loads(line[5:]) for line in said(folder / "counted.py", tmp_path).splitlines() if line.startswith("FACT ")]
+    assert [(fact["value"], fact["n"]) for fact in found] == [(10, 15), (0, 5)]
+
+
+def test_a_round_of_the_trial_that_is_not_whole_is_not_counted_as_held(tmp_path):
+    """rounds.py asks count.py of each round. One round with a line taken out has to turn its last word."""
+    for name in ("round-1", "round-9"):
+        shutil.copytree(RESULTS / "rented-11" / name, tmp_path / name)
+    program = ROOT / "tests/hundred/rounds.py"
+    assert said(program, tmp_path).splitlines()[-1] == "2 of 2 rounds: HELD"
+    asks = tmp_path / "round-9/asks.txt.xz"
+    kept = lzma.decompress(asks.read_bytes()).splitlines(True)
+    asks.write_bytes(lzma.compress(b"".join(kept[:900] + kept[901:])))
+    words = said(program, tmp_path, code=1).splitlines()
+    assert words[-1] == "1 of 2 rounds: LOST" and words[0].startswith("round-1: HELD. ") and words[1].startswith("round-9: LOST. ")
+    assert "no folder round-<n>" in said(program, RESULTS / "rented-8", code=2)
+    alone = said(ROOT / "tests/hundred/count.py", RESULTS / "rented-8/row")
+    panics, looks = re.search(r"^The servers panicked (\d+) times", alone, re.M)[1], re.search(r"looked at its memory (\d+) times", alone)[1]
+    assert f"`The servers panicked {panics} times`, and how often the machine looked at its memory, here {looks} times." in (ROOT / "docs/NUMBERS.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("plant", ("no panic", "one panic of two", "no look"))
+def test_a_round_whose_files_show_no_crash_or_no_look_at_the_memory_is_not_held(tmp_path, plant):
+    """count.py also counts trials without a crash, so it calls each of these copies held. rounds.py is for rounds with crashes and must not."""
+    for name in ("round-1", "round-9"):
+        shutil.copytree(RESULTS / "rented-11" / name, tmp_path / name)
+    spoiled = tmp_path / "round-9"
+    if plant == "no look":
+        for name, pack, unpack in (("asks.txt.xz", lzma.compress, lzma.decompress), ("listens.txt.xz", lzma.compress, lzma.decompress), ("numbers.txt.gz", gzip.compress, gzip.decompress)):
+            whole = unpack((spoiled / name).read_bytes()).decode()
+            none, times = re.subn(r"( \d+\.\d{3} )(\d+)(?= \d+$)", lambda found: found[1] + "0" * len(found[2]), whole, flags=re.M)
+            assert times > 2000
+            (spoiled / name).write_bytes(pack(none.encode()))
+    else:
+        console, seen = spoiled / "console-A.txt", spoiled / "panics.txt"
+        before, first, second = console.read_text(encoding="utf-8").split("Kernel panic - not syncing")
+        keep = "Kernel panic - not syncing" if plant == "one panic of two" else ""
+        console.write_text(before + keep + first + second, encoding="utf-8")
+        seen.write_text("".join(lines(seen)[index] + "\n" for index in range(1 if keep else 0)), encoding="utf-8")
+    assert said(ROOT / "tests/hundred/count.py", spoiled).splitlines()[-1] == "HELD"
+    words = said(ROOT / "tests/hundred/rounds.py", tmp_path, code=1).splitlines()
+    assert words[-1] == "1 of 2 rounds: LOST" and words[0].startswith("round-1: HELD. ")
+    assert words[1].startswith("round-9: LOST: " + {"no panic": "no panic in its files", "one panic of two": "a long silence without a panic", "no look": "no look at the memory"}[plant])
+
+
+def test_the_build_that_i_hand_in_held_23_of_25_crashes_in_five_other_ways():
+    """The two that are not held are hangs. Two counters call them held and the third does not know, and every page has to say 23."""
+    folder = RESULTS / "rented-12"
+    assert said(folder / "counted.py") == (folder / "counted.txt").read_text(encoding="utf-8")
+    rounds = [line for line in lines(folder / "counted.txt") if line.startswith("round ")]
+    lost = {line.split()[2]: line for line in rounds if not re.match(r"round +\d+ +\S+ +held ", line)}
+    assert len(rounds) == 25 and sorted(lost) == ["lockup-2", "lockup-3"]
+    assert all("HELD, THIS WAY; the third counter: NOT KNOWN" in line for line in lost.values())
+    front, limits, tests = ((ROOT / name).read_text(encoding="utf-8") for name in ("README.md", "docs/LIMITS.md", "docs/TESTS.md"))
+    assert front.count("[23 of 25](results/rented-12/README.md)") == 1
+    # The longest first yes counts from when the panic was heard. held-back.txt has how long that was after it, and how long the hang had lasted.
+    ready = {line.split()[2]: float(re.search(r"ready after (\d+\.\d) s", line)[1]) for line in rounds}
+    last = max(ready, key=ready.get)
+    hung, heard = map(float, re.search(rf"^{last}: processor \d+ hung for (\d+\.\d) s.*\n  the panic line was heard (\d+\.\d) s after the panic", (folder / "held-back.txt").read_text(encoding="utf-8"), re.M).groups())
+    after = ready[last] + heard
+    assert f"after a hang up to {ready[last]} s from when I heard of the panic. That one was [about {after:.0f} s after the panic, and about {after + hung:.0f} s after the hang began]" in front
+    assert "[23 of 25](../results/rented-12/README.md)" in limits and "23 of 25 crashes in five other ways" in tests
+
+
+def test_the_card_was_started_both_ports_at_once_82_times():
+    """Each second Linux of these builds started both ports of the card at once (async_probe in raise/net/image.sh). Its first program names
+    itself on the console. Three starts have no such line there: one came up without a network and shows the two ports, and the practice of
+    the cluster is known by its summary. A second Linux that stopped before any driver is in no number."""
+    first = re.compile(r"^.*raise-first: all \d+ processors of the dead Linux stopped", re.M)
+    faults, starts = [], {}
+    for folder in ("rented-5", "rented-6", "rented-7", "rented-8", "rented-9", "rented-9-trials", "rented-10", "rented-cluster"):
+        consoles = [path for path in (RESULTS / folder).rglob("*console*.txt") if path.name != "console-crash-2.txt"]
+        texts = {path: path.read_text(encoding="utf-8", errors="replace") for path in consoles}
+        starts[folder] = sum(len(first.findall(text)) for text in texts.values())
+        faults += [path.relative_to(RESULTS).as_posix() for path, text in texts.items() if "ice_flow_rem_entry" in text]
+    dead = (RESULTS / "rented-9-trials/word-only/console-A.txt").read_text(encoding="utf-8", errors="replace").split("Kernel panic - not syncing")[2]
+    assert not first.search(dead) and all(f"ice 0000:01:00.{port}" in dead.split("Restarting system")[0] for port in (0, 1))
+    starts["rented-9-trials"] += 1
+    practice = (RESULTS / "rented-cluster-practices/summary.txt").read_text(encoding="utf-8").split("run practice-2,")[1]
+    starts["rented-cluster-practices"] = len(re.findall(r"^server \d: crashed after .* came back by second_linux$", practice, re.M))
+    assert starts == {"rented-5": 10, "rented-6": 2, "rented-7": 7, "rented-8": 9, "rented-9": 10, "rented-9-trials": 15, "rented-10": 25,
+                      "rented-cluster": 2, "rented-cluster-practices": 2} and sum(starts.values()) == 82
+    assert faults == ["rented-9-trials/round-6/console-A.txt", "rented-cluster/real-1-server-3-console.txt"]
+    limits, front = ((ROOT / name).read_text(encoding="utf-8") for name in ("docs/LIMITS.md", "README.md"))
+    assert "in 2 of 82 comebacks of earlier builds" in front and "2 of 82 such comebacks" in limits
+    told = limits.split("The 82 are ")[1].split(". The builds")[0]
+    assert [int(number) for number in re.findall(r"(\d+) in ", told)] == list(starts.values())
+
+
+def test_the_loaded_machine_wrote_as_much_as_the_front_page_says():
+    """25 MiB a second is a setting of loads.py. What was written is the machine's own count, once a second, without the waits at a crash."""
+    rates = []
+    for path in [RESULTS / "rented-9/row/load/rows.jsonl", *(path for name in ("rented-10", "rented-11", "rented-12") for path in (RESULTS / name).glob("*/load/rows.jsonl"))]:
+        rows = [json.loads(line) for line in lines(path)]
+        steps = [(after["mib"] - before["mib"], after["at"] - before["at"]) for before, after in zip(rows, rows[1:]) if after["at"] - before["at"] < 1.5]
+        rates.append(sum(mib for mib, _ in steps) / sum(seconds for _, seconds in steps))
+    assert len(rates) == 61
+    front = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert f"wrote about 25 MiB a second to its disk: [a setting](results/rented-9/programs/loads.py#L36), and {min(rates):.1f} to {max(rates):.1f} by its own count between the silences." in front
+    assert (RESULTS / "rented-9/programs/loads.py").read_text(encoding="utf-8").splitlines()[35].startswith("RATE, RING = 25, ")
+
+
+@pytest.mark.parametrize("part", ("row", "cause/1"))
+def test_the_same_build_lost_two_second_crashes_of_that_server(part):
+    """The page of the lost row tells of both. The second counter has to call each lost, and the console has the panic of the next Linux."""
+    folder = RESULTS / "rented-9" / part
+    text = said("-I", ROOT / "tests/hundred/count.py", folder, code=1)
+    assert text == (folder / "second-count.txt").read_text(encoding="utf-8") and text.splitlines()[-1] == "LOST"
+    assert (folder / "console-A.txt").read_text(encoding="utf-8").count("timer doesn't work through Interrupt-remapped IO-APIC") >= 1

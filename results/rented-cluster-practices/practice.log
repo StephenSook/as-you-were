@@ -1,0 +1,150 @@
+LISTEN 0      128        10.1.96.3:4420 0.0.0.0:*
+off
+off
+active
+active
+vx 0.1.19+ayw.16489dd1d84f, built from 16489dd1d84fb7ed09f0051b56c1d65605829d38.
+control 1 applied net_31fea44e43fac0a5a7a9
+control 2 applied net_31fea44e43fac0a5a7a9
+control 3 applied net_31fea44e43fac0a5a7a9
+NAME       KIND     ARCHITECTURE  ADDRESS      MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-1      control  x86-64        10.1.111.11                                 f4b34be023851dd2  5-9
+ctl-2      control  x86-64        10.1.111.12                                 f4b34be023851dd2  5-9
+ctl-3      control  x86-64        10.1.111.13                                 f4b34be023851dd2  5-9
+ingress-1  ingress  x86-64        10.1.96.3    serving                alive   f4b34be023851dd2  5-9
+worker-2   worker   x86-64        10.1.96.4    serving     included   alive   f4b34be023851dd2  5-9
+worker-3   worker   x86-64        10.1.96.5    serving     included   alive   f4b34be023851dd2  5-9
+the machines' disk is there
+ok    keeps         machines
+ok    kernel        7.0.0-56-generic (machines are kept on: 7.0.0-56-generic, 7.0.0-44-generic, 6.17.0-42-generic)
+ok    options       missing: none
+ok    lockdown      [none] (wanted: none, kept memory is read by its address)
+ok    secure boot   0 (wanted: 0 or not there, it locks kept memory)
+ok    crash path    crash_kexec_post_notifiers is N (wanted: N, nothing may run before the second Linux)
+ok    /dev/kvm      there
+ok    processor     AMD EPYC 4245P 6-Core Processor
+ok    encryption    not switched on (wanted: off, the second Linux has another key)
+ok    virtax        0.1.19+ayw.ce42bd95f9ad (wanted: 0.1.19, or our build of it)
+ok    one build     virtax and these programs were made together
+ok    keeps         machines
+ok    kernel        7.0.0-56-generic (machines are kept on: 7.0.0-56-generic, 7.0.0-44-generic, 6.17.0-42-generic)
+ok    options       missing: none
+ok    lockdown      [none] (wanted: none, kept memory is read by its address)
+ok    secure boot   0 (wanted: 0 or not there, it locks kept memory)
+ok    crash path    crash_kexec_post_notifiers is N (wanted: N, nothing may run before the second Linux)
+ok    /dev/kvm      there
+ok    processor     AMD EPYC 4245P 6-Core Processor
+ok    encryption    not switched on (wanted: off, the second Linux has another key)
+ok    virtax        0.1.19+ayw.ce42bd95f9ad (wanted: 0.1.19, or our build of it)
+ok    crash dumps   as it has to be
+note  interrupts    the processors of this server run the interrupt controllers of the machines themselves (kvm_amd avic=Y) (the installer switches it off)
+ok    own system    its drive can be brought back after a crash
+ok    boot menu     GRUB with /etc/default/grub.d, and python3
+ok    way back      GRUB cannot write to diskfilter mdraid1x ext2, so the first start is made from this Linux and GRUB gets the new line after it (wanted: kexec, python3, the kernel in /boot; without them --console, with somebody there)
+ok    memory        wants 4 GiB for the kept areas, 2208 MiB for the second Linux and 2 GiB for this one; has 30 GiB
+ok    kernel line   areas of others on it: none
+ok    second Linux  2208 MiB (at least 2208 MiB: 576 for the tables of virtax's network + 768 for Linux, its own programs and virtax's + 192 for 12 processors + 16 for a kept disk of 1 GiB + 12 for a region of 3 GiB + 384 for 12 machines + 256 to spare)
+failures: 0
+ok    one build     virtax and these programs were made together
+ok    crash dumps   as it has to be
+note  interrupts    the processors of this server run the interrupt controllers of the machines themselves (kvm_amd avic=Y) (the installer switches it off)
+ok    own system    its drive can be brought back after a crash
+ok    boot menu     GRUB with /etc/default/grub.d, and python3
+ok    way back      GRUB cannot write to diskfilter mdraid1x ext2, so the first start is made from this Linux and GRUB gets the new line after it (wanted: kexec, python3, the kernel in /boot; without them --console, with somebody there)
+ok    memory        wants 4 GiB for the kept areas, 2208 MiB for the second Linux and 2 GiB for this one; has 30 GiB
+ok    kernel line   areas of others on it: none
+ok    second Linux  2208 MiB (at least 2208 MiB: 576 for the tables of virtax's network + 768 for Linux, its own programs and virtax's + 192 for 12 processors + 16 for a kept disk of 1 GiB + 12 for a region of 3 GiB + 384 for 12 machines + 256 to spare)
+failures: 0
+/etc/modprobe.d/zz-raise-kvm.conf switches it off. It counts from the next load of KVM on, at the latest after a restart.
+At the next start 3 GiB at 0x100000000 and 1 GiB at 0x1c0000000 are kept, and 2208 MiB are set aside for the second Linux.
+Restart this server now with /usr/lib/raise/start.sh, because GRUB cannot note here that a start failed: it gets the new line after a good one. The kept disk is made then.
+If that start does not come up, press reset once: the start after it is as before the installation.
+/etc/modprobe.d/zz-raise-kvm.conf switches it off. It counts from the next load of KVM on, at the latest after a restart.
+At the next start 3 GiB at 0x100000000 and 1 GiB at 0x1c0000000 are kept, and 2208 MiB are set aside for the second Linux.
+Restart this server now with /usr/lib/raise/start.sh, because GRUB cannot note here that a start failed: it gets the new line after a good one. The kept disk is made then.
+If that start does not come up, press reset once: the start after it is as before the installation.
+runs, 897 s left
+11:37:17 GRUB cannot write on server 61, so the first start is made by start.sh
+runs, 898 s left
+11:37:17 GRUB cannot write on server 62, so the first start is made by start.sh
+This Linux ends now, and the next one starts with kept memory. If it does not come up, press reset once: the start after it is as before the installation.
+This Linux ends now, and the next one starts with kept memory. If it does not come up, press reset once: the start after it is as before the installation.
+off
+off
+starts without room for the second Linux: 0
+11:37:42 the server gets its second Linux ready by itself
+loaded: /boot/vmlinuz-7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, as written down
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+starts without room for the second Linux: 0
+11:37:43 the server gets its second Linux ready by itself
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 0 now
+Linux 7.0.0-56-generic started 2026-12-28T11:37:24Z, in the usual way
+since then it was 16.5 s without a second Linux
+whole looks of raise-watch since then: 1, the last one because it was the first time since the start
+no crash is written down
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+11:37:44 server 61 is ready and keeps machines
+loaded: /boot/vmlinuz-7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, as written down
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 0 now
+Linux 7.0.0-56-generic started 2026-12-28T11:37:24Z, in the usual way
+since then it was 17.6 s without a second Linux
+whole looks of raise-watch since then: 1, the last one because it was the first time since the start
+no crash is written down
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+11:37:45 server 62 is ready and keeps machines
+off
+off
+LISTEN 0      128        10.1.96.3:4420 0.0.0.0:*
+off
+off
+active
+active
+vx 0.1.19+ayw.16489dd1d84f, built from 16489dd1d84fb7ed09f0051b56c1d65605829d38.
+control 1 applied net_31fea44e43fac0a5a7a9
+control 2 applied net_31fea44e43fac0a5a7a9
+control 3 applied net_31fea44e43fac0a5a7a9
+NAME       KIND     ARCHITECTURE  ADDRESS      MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-1      control  x86-64        10.1.111.11                                 f4b34be023851dd2  5-9
+ctl-2      control  x86-64        10.1.111.12                                 f4b34be023851dd2  5-9
+ctl-3      control  x86-64        10.1.111.13                                 f4b34be023851dd2  5-9
+ingress-1  ingress  x86-64        10.1.96.3    serving                alive   f4b34be023851dd2  5-9
+worker-2   worker   x86-64        10.1.96.4    serving     included   alive   f4b34be023851dd2  5-9
+worker-3   worker   x86-64        10.1.96.5    serving     included   alive   f4b34be023851dd2  5-9
+eight machines run
+5-live broke off: TimeoutError  in counted > run_trial > witness > witness > open > handshake > packet
+8-live broke off: TimeoutError  in counted > run_trial > witness > witness > open > handshake > packet
+2-live broke off: TimeoutError  in counted > run_trial > witness > witness > open > handshake > packet
+6-live broke off: TimeoutError  in counted > run_trial > witness > witness > open > handshake > packet
+3-live broke off: TimeoutError  in counted > run_trial > witness > witness > open > handshake > packet
+1-live broke off: TimeoutError  in counted > run_trial > witness > witness > open > handshake > packet
+4-live broke off: TimeoutError  in counted > run_trial > witness > witness > open > handshake > packet
+7-live broke off: TimeoutError  in counted > run_trial > witness > witness > open > handshake > packet
+machine 1 on None, None s old: INCOMPLETE unchecked_server; confirmed 0 (None before the order to crash, None until the panic was seen), on its disk None; marker None; started again after ? s
+machine 2 on None, None s old: INCOMPLETE unchecked_server; confirmed 0 (None before the order to crash, None until the panic was seen), on its disk None; marker None; started again after ? s
+machine 3 on None, None s old: INCOMPLETE unchecked_server; confirmed 0 (None before the order to crash, None until the panic was seen), on its disk None; marker None; started again after ? s
+machine 4 on None, None s old: INCOMPLETE unchecked_server; confirmed 0 (None before the order to crash, None until the panic was seen), on its disk None; marker None; started again after ? s
+machine 5 on None, None s old: INCOMPLETE unchecked_server; confirmed 0 (None before the order to crash, None until the panic was seen), on its disk None; marker None; started again after ? s
+machine 6 on None, None s old: INCOMPLETE unchecked_server; confirmed 0 (None before the order to crash, None until the panic was seen), on its disk None; marker None; started again after ? s
+machine 7 on None, None s old: INCOMPLETE unchecked_server; confirmed 0 (None before the order to crash, None until the panic was seen), on its disk None; marker None; started again after ? s
+machine 8 on None, None s old: INCOMPLETE unchecked_server; confirmed 0 (None before the order to crash, None until the panic was seen), on its disk None; marker None; started again after ? s
+planned: server 1 stays up, and the other two crash at once
+
+the crash met 0 requests and 0 lines of a guest
+leader: ctl-1 before, None after
+INCOMPLETE: 0 of 8 machines went on; not shown: not_well_before, missing_one_of_each, missing_one_story, not_one_crash, missing_every_server, unknown_second_linux, missing_control_plane, missing_once, new_machine_not_asked_for
+11:43:07 after: the round ended with 1
+11:43:09 after: server 1 after the round, usual Linux: ufw allow 22/tcp,ufw allow in on enp8s0,-P INPUT DROP,-P FORWARD DROP
+11:43:11 after: server 2 after the round, usual Linux: ufw allow 22/tcp,ufw allow in on enp1s0f1np1,ufw route allow from 10.64.0.0/10,-P INPUT DROP,-P FORWARD DROP
+11:43:13 after: server 3 after the round, usual Linux: ufw allow 22/tcp,ufw allow in on enp1s0f1np1,ufw route allow from 10.64.0.0/10,-P INPUT DROP,-P FORWARD DROP
+11:43:15 after: server 4 after the round, usual Linux: ufw allow 22/tcp,ufw allow in on enp8s0,-P INPUT DROP,-P FORWARD DROP
+worker-2 to worker-3 and back: 20 of 20 small packets, 20 of 20 full ones (1450 bytes), all of 8 MiB in 0.2 s: ok
+worker-3 to worker-2 and back: 20 of 20 small packets, 20 of 20 full ones (1450 bytes), all of 8 MiB in 0.1 s: ok
+a full packet from machine to machine arrives across two servers
+11:43:41 after: across.py after the round, ended with: 0
+11:43:41 after: all as it should be
+the round did not come as written: the servers stay as they are, so that they can be read before anything restarts them

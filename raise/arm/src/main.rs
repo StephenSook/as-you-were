@@ -1,12 +1,16 @@
 //! `raise arm` puts a second Linux to sleep in the memory that is set aside for it, `raise loaded` says whether it is
 //! still exactly that one, `raise disarm` takes it out. `raise status` says all that is known about this server's
 //! protection. `raise processor` prints what the second Linux will compare.
-//! In the second Linux `raise old` says which of the dead one's memory is still in use by devices, and `raise read`
-//! gives out a piece of that memory by the address that the dead one had for it. Both only as long as no memory of
-//! the dead one was given away.
+//! In the second Linux `raise grow` takes the dead one's memory and loads the next second Linux into a piece of it,
+//! with --early when the server's own system does not run yet.
+//! Before that `raise old` says which of the dead one's memory is still in use by devices, and `raise read`
+//! gives out a piece of that memory by the address that the dead one had for it.
 
 mod archive;
 mod gap;
+// It writes with `say`: ended by a reader who has gone it would leave a part of the memory to nobody.
+#[deny(clippy::print_stdout)]
+mod grow;
 mod kernel;
 mod line;
 mod load;
@@ -18,39 +22,41 @@ mod watch;
 
 use std::collections::HashSet;
 use std::fs;
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use raise_dead::{Dead, Vmcore};
+use raise_first::counted::Places;
 use raise_first::devices::{self, Card};
 use raise_first::keeps::Keeps;
 use raise_first::{host, iommu, processor, spare, watchdogs};
 
 use crate::line::Told;
 use crate::release::Release;
+use crate::server::System;
 
-const USAGE: &str = "usage: raise arm [--kernel <file>] [--image <file>]\n       raise loaded\n       raise status [--json]\n       raise watch\n       raise disarm\n       raise processor\n       raise old\n       raise read <build id> <address of _stext> <address> <bytes>";
+const USAGE: &str = "usage: raise arm [--kernel <file>] [--image <file>]\n       raise grow [--early] [--kernel <file>] [--image <file>]\n       raise loaded\n       raise status [--json]\n       raise watch\n       raise disarm\n       raise processor\n       raise old\n       raise read <build id> <address of _stext> <address> <bytes>";
+/// Beside what the installer puts there.
+const COPIES: &str = "/usr/lib/raise";
+const COPY: &str = "vmlinuz-";
 /// Written by the installer.
 const AREAS: &str = "/var/lib/raise/areas";
 
-/// What raise/install/arm.sh could not do, a file for each part with a line for each reason. It takes a file away as soon
-/// as that part is right.
-const UNREADY: [&str; 2] = ["/run/raise/unready/state", "/run/raise/unready/image"];
-
-/// Why nothing is loaded in a Linux that woke up after a crash. It runs in the place that there is for a second one.
-const SECOND: &str =
-    "this Linux is the second one, awake since a crash, and none waits behind it: restart the server when it suits";
+/// What raise/install/arm.sh and `raise grow` could not do, a file for each part with a line for each reason. The file goes
+/// away as soon as that part is right.
+const UNREADY: [&str; 3] = ["/run/raise/unready/state", "/run/raise/unready/image", grow::WRONG];
 
 /// Each is set only in a control of tests/rounds/still.sh.
 const MEASURE_AGAIN: bool = cfg!(feature = "control-measure-again");
 const STOP_WATCHDOG: bool = cfg!(feature = "control-stop-watchdog");
+const WRITE_ZEROS: bool = cfg!(feature = "control-write-zeros");
 
 fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().skip(1).collect();
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
-    // These two change what is loaded, and come to their end also when nobody reads what they say.
-    let changes = matches!(words.first(), Some(&"arm" | &"disarm"));
+    // These change what is loaded, and come to their end also when nobody reads what they say.
+    let changes = matches!(words.first(), Some(&"arm" | &"disarm" | &"grow"));
     if !changes {
         // As every program that a person puts before `head`: Rust would call a reader who has gone a defect.
         // SAFETY: nothing else runs in this program yet, and it sets no handler.
@@ -65,7 +71,7 @@ fn main() -> ExitCode {
         return show(!format.is_empty());
     }
     if words[..] == ["watch"] {
-        return watch::watch(comeback());
+        return watch::watch(alone());
     }
     if let ["read", build, beginning, at, bytes] = words[..] {
         return match read_dead(build, beginning, at, bytes) {
@@ -77,7 +83,15 @@ fn main() -> ExitCode {
         };
     }
     let done = match words[..] {
-        ["arm", ref options @ ..] => arm(options),
+        ["arm", ref options @ ..] => placed()
+            .and_then(|()| files(options))
+            .and_then(|(kernel, image)| arm(&kernel, &image, System::Runs))
+            .and_then(|()| grow::replaced(Path::new(grow::WRONG)).map_err(|reason| vec![reason])),
+        ["grow", "--early", ref options @ ..] => files(options)
+            .and_then(|(kernel, image)| grow::run(&kernel, &image, || arm(&kernel, &image, System::Comes))),
+        ["grow", ref options @ ..] => {
+            files(options).and_then(|(kernel, image)| grow::run(&kernel, &image, || arm(&kernel, &image, System::Runs)))
+        }
         ["loaded"] => loaded(),
         ["processor"] => processor().map(|list| println!("{list}")).map_err(|reason| vec![reason]),
         ["disarm"] => disarm().map_err(|reason| vec![reason]),
@@ -86,7 +100,8 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    if changes {
+    // Before the server's own system starts most of this cannot be asked.
+    if changes && words.get(1) != Some(&"--early") {
         // The file is about the load from before.
         judge();
     }
@@ -110,23 +125,75 @@ fn say(line: &str) {
     let _ = writeln!(std::io::stdout(), "{line}");
 }
 
-fn arm(options: &[&str]) -> Result<(), Vec<String>> {
-    let read = |path: &str| fs::read_to_string(path).map_err(|error| format!("{path}: {error}"));
+/// After a crash `raise grow` makes the place for the next second Linux. Before that is done nothing can be loaded, and
+/// what is missing is no memory of this server.
+fn placed() -> Result<(), Vec<String>> {
+    if alone() { Err(grow::missing(Path::new(grow::WRONG), grow::busy())) } else { Ok(()) }
+}
+
+/// Whether this Linux woke up after a crash and has no place yet for the next second one.
+fn alone() -> bool {
+    comeback() && (grow::busy().is_some() || server::has_no_place())
+}
+
+/// Whether it stays that way: nobody makes that place now, and only a restart of the server does then.
+fn is_stuck() -> bool {
+    alone() && grow::busy().is_none()
+}
+
+/// The kernel and the image to load.
+fn files(options: &[&str]) -> Result<(PathBuf, PathBuf), Vec<String>> {
     let one = |reason: String| vec![reason];
     let release = load::release().map_err(one)?;
     let mut kernel = PathBuf::from(format!("/boot/vmlinuz-{release}"));
+    let copy = copy(&release);
+    // Right after a crash the drive with /boot is not there yet.
+    if !kernel.exists() && copy.exists() {
+        kernel = copy;
+    }
     let mut image = load::image(&release);
     let mut rest = options.iter();
+    // `raise loaded` looks for the image again, from whatever folder it is asked.
     while let Some(option) = rest.next() {
         let to = match *option {
             "--kernel" => &mut kernel,
             "--image" => &mut image,
-            _ => return Err(one(format!("{option} is no option of raise arm\n{USAGE}"))),
+            _ => return Err(one(format!("{option} is no option here\n{USAGE}"))),
         };
-        *to = PathBuf::from(rest.next().ok_or_else(|| one(format!("{option} needs a file")))?);
+        let file = rest.next().ok_or_else(|| one(format!("{option} needs a file")))?;
+        *to = std::path::absolute(file).map_err(|error| one(format!("{option} {file}: {error}")))?;
     }
+    Ok((kernel, image))
+}
 
-    let keeps = server::keeps().map_err(one)?;
+/// Where the kernel of this release lies once more, beside the image.
+fn copy(release: &str) -> PathBuf {
+    PathBuf::from(format!("{COPIES}/{COPY}{release}"))
+}
+
+/// Keeps the kernel that was loaded where it is found right after a crash, and no older one.
+fn keep_copy(bytes: &[u8], release: &str) -> Result<(), String> {
+    let (copy, folder) = (copy(release), Path::new(COPIES));
+    let failed = |error: std::io::Error| format!("{COPIES}: {error}");
+    if fs::read(&copy).ok().as_deref() != Some(bytes) {
+        load::write(&copy, bytes).map_err(failed)?;
+        // A crash a moment later has to find it whole.
+        fs::File::open(&copy).and_then(|file| file.sync_all()).map_err(failed)?;
+    }
+    for entry in fs::read_dir(folder).map_err(failed)? {
+        let path = entry.map_err(failed)?.path();
+        if path != copy && path.file_name().is_some_and(|name| name.to_string_lossy().starts_with(COPY)) {
+            fs::remove_file(path).map_err(failed)?;
+        }
+    }
+    Ok(())
+}
+
+fn arm(kernel: &Path, image: &Path, system: System) -> Result<(), Vec<String>> {
+    let read = |path: &str| fs::read_to_string(path).map_err(|error| format!("{path}: {error}"));
+    let one = |reason: String| vec![reason];
+    let release = load::release().map_err(one)?;
+    let keeps = server::keeps(system).map_err(one)?;
     let machines = keeps == Keeps::Machines;
     let areas = line::Areas::read(&read(AREAS).map_err(one)?).map_err(one)?;
     let told = match keeps {
@@ -137,17 +204,18 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
     let running = read("/proc/cmdline").map_err(one)?;
     let running = line::on_known_buses(&running, &read("/proc/cpuinfo").map_err(one)?, Path::new("/sys/devices"));
     // Once: an upgrade can put another file there at any time, and what is loaded has to be what was looked at.
-    let kernel_bytes = fs::read(&kernel).map_err(|error| one(format!("{}: {error}", kernel.display())))?;
-    same_build(&kernel, &kernel_bytes, &read("/proc/sys/kernel/version").map_err(one)?, &release).map_err(one)?;
+    let kernel_bytes = fs::read(kernel).map_err(|error| one(format!("{}: {error}", kernel.display())))?;
+    same_build(kernel, &kernel_bytes, &read("/proc/sys/kernel/version").map_err(one)?, &release).map_err(one)?;
+    let mut reasons = if system == System::Comes { server::switch_on() } else { Vec::new() };
     // Whatever stays on the bus is a reason below.
     for line in devices::unused(Path::new(devices::PCI), |switch, to| fs::write(switch, to)).map_err(one)? {
         say(&line);
     }
     let cards = devices::writers(Path::new(devices::PCI)).map_err(one)?;
     let (dogs, strikes) = watchdogs::drivers(Path::new(watchdogs::SYS));
-    let mut reasons: Vec<String> = cards.iter().filter_map(Card::unknown).collect();
+    reasons.extend(cards.iter().filter_map(Card::unknown));
     reasons.extend(strikes);
-    reasons.extend(server::reasons(keeps, false));
+    reasons.extend(server::reasons(keeps, false, system));
     let own = if machines { for_machines() } else { for_connections() };
     let own = own.map_err(|reason| reasons.push(reason));
     let (Ok(own), true) = (own, reasons.is_empty()) else { return Err(reasons) };
@@ -157,20 +225,35 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
         say("CONTROL BUILD: the kernel stops the watchdog when the second Linux restarts the server");
         line = line.replace(line::STRIKES, "");
     }
+    if WRITE_ZEROS {
+        say(
+            "CONTROL BUILD: the second Linux looks for its image where the firmware's list names one, and writes zeros there",
+        );
+        line = line.replace(line::NOWHERE, "");
+    }
 
-    let list = devices::list(&cards);
+    let before = if system == System::Comes { Some(read(devices::CARDS).map_err(one)?) } else { None };
+    let list = devices::next_list(Path::new(devices::PCI), before.as_deref(), &cards).map_err(one)?;
     let keep = format!("{:#x} {} {}\n", areas.keep.0, areas.keep.1, areas.keep_id);
     let dogs = dogs.join("\n");
     let mut files =
         vec![("raise/cards", list.as_bytes()), ("raise/keep", keep.as_bytes()), ("raise/watchdogs", dogs.as_bytes())];
+    let checks = count_of_checks(kernel::hardware());
+    files.extend(checks.iter().map(|(name, places)| (*name, places.as_bytes())));
+    let left = match fs::read(grow::LEFT) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        text => Some(text.map_err(|error| one(format!("{}: {error}", grow::LEFT)))?),
+    };
+    files.extend(left.as_deref().map(|left| (grow::LEFT.trim_start_matches("/run/"), left)));
     files.extend(own.files.iter().map(|(name, text)| (*name, text.as_bytes())));
     let front = archive::pack(&files);
     let switches = line::switches(&running);
+    let own_copy = (system == System::Runs).then(|| kernel_bytes.clone());
     let plan = load::Plan {
         keeps,
-        kernel: &kernel,
+        kernel,
         kernel_bytes,
-        image: &image,
+        image,
         front: &front,
         line: &line,
         kvm: own.kvm,
@@ -190,7 +273,7 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
         say(&format!("NOT PROTECTED: {why}"));
     }
     let record = load::load(plan)?;
-    say(&format!("loaded: Linux {release} and {}, {} cards that can write", image.display(), cards.len()));
+    say(&format!("loaded: Linux {release} and {}, {} cards that can write", image.display(), record.cards.len()));
     say(&format!("line: {}", record.line));
     if !machines {
         say("this server keeps connections, no machines");
@@ -199,6 +282,12 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
         say("CONTROL BUILD: the second Linux gets no rate of the time counter and measures it itself");
     }
     beside(&record).iter().for_each(|note| say(&format!("note: {note}")));
+    if let Err(note) = &checks {
+        say(&format!("note: {note}"));
+    }
+    if let Some(Err(why)) = own_copy.map(|bytes| keep_copy(&bytes, &release)) {
+        say(&format!("note: after a crash the next second Linux is not loaded before somebody asks for it: {why}"));
+    }
     Ok(())
 }
 
@@ -231,6 +320,13 @@ fn for_connections() -> Result<Own, String> {
     Ok(Own { files: vec![("raise/counted", places.to_string())], ..Own::default() })
 }
 
+/// Where this kernel counts its machine checks, as a file of the image, or what a person should know. No reason against
+/// protection: without the file all goes on after a crash, and `raise status` says then that a person has to look.
+fn count_of_checks(places: Result<Places<2>, String>) -> Result<(&'static str, String), String> {
+    let only = "after a crash only the words in its log can tell whether a machine check ended this Linux";
+    places.map(|places| ("raise/hardware", places.to_string())).map_err(|why| format!("{only}: {why}"))
+}
+
 /// What is no reason against protection, but what a person should know.
 fn beside(record: &load::Record) -> Vec<String> {
     let machines = record.keeps == Keeps::Machines.name();
@@ -242,6 +338,12 @@ fn beside(record: &load::Record) -> Vec<String> {
     if machines && !record.network {
         notes.push("the image has no bin/raise-net, so after a crash machines come back without their network".into());
     }
+    if machines
+        && let Ok((kept, written)) = server::written_down()
+        && (1..kept).contains(&written)
+    {
+        notes.push(format!("a crash would write down {written} of {kept} machines, and the others would not go on"));
+    }
     if matches!(Release::open(), Ok(None)) {
         notes
             .push(format!("{} is not there, so nothing says whether these programs were made together", release::LIST));
@@ -252,6 +354,7 @@ fn beside(record: &load::Record) -> Vec<String> {
             "this card was taken away from this Linux: {card}. If it is still in the server and writes after a crash, no machine goes on: echo 1 > /sys/bus/pci/rescan"
         ));
     }
+    notes.extend(devices::left_off(Path::new(devices::PCI)));
     notes.extend(server::notes());
     notes
 }
@@ -344,7 +447,9 @@ fn reasons() -> (Vec<String>, Option<load::Record>) {
     let making = server::making();
     let mut reasons = match (&record, &making) {
         // What else is missing does not count while there is no place for one.
-        (Err(_), _) if comeback() => return (vec![SECOND.into()], None),
+        (Err(_), _) if comeback() && server::has_no_place() => {
+            return (grow::missing(Path::new(grow::WRONG), grow::busy()), None);
+        }
         // To load one is no way out then, and the reason that is one comes from the server.
         (Err(_), _) if server::has_no_place() => Vec::new(),
         (Err(reason), Some(how)) if reason == load::NONE => {
@@ -359,35 +464,43 @@ fn reasons() -> (Vec<String>, Option<load::Record>) {
     };
     let record = record.ok();
     reasons.extend(record.iter().flat_map(load::check));
-    match server::keeps() {
+    reasons.extend(grow::busy());
+    match server::keeps(System::Runs) {
         Ok(keeps) => {
             reasons.extend(record.iter().filter(|record| record.keeps != keeps.name()).map(|record| {
                 format!("the second Linux was loaded to keep {}, and this server keeps {keeps}", record.keeps)
             }));
-            reasons.extend(server::reasons(keeps, record.as_ref().is_some_and(|record| record.network)));
+            reasons.extend(server::reasons(keeps, record.as_ref().is_some_and(|record| record.network), System::Runs));
             reasons.extend(server::too_many());
             reasons.extend(server::no_room());
+            reasons.extend(server::worn());
             // Only the module knows whether it was told. A reason that arm.sh wrote down about that says the same.
-            if keeps == Keeps::Machines && !fs::read_to_string(UNREADY[0]).is_ok_and(|text| !text.trim().is_empty()) {
-                reasons.extend(server::untold());
+            let said = fs::read_to_string(UNREADY[0]).is_ok_and(|text| !text.trim().is_empty());
+            let untold = if said { None } else { server::untold() };
+            if keeps == Keeps::Machines {
+                reasons.extend(untold.or_else(server::unwritten));
             }
             reasons.extend(server::unwatched());
+            reasons.extend(server::never_ends());
         }
         Err(reason) => reasons.push(reason),
     }
-    for file in UNREADY {
-        match fs::read_to_string(file) {
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => reasons.push(format!("{file}: {error}")),
-            Ok(text) if text.trim().is_empty() => {
-                reasons.push(format!("{file} is empty: somebody ended arm.sh while it wrote down what is wrong"));
-            }
-            Ok(text) => reasons.extend(text.lines().map(str::to_owned)),
-        }
-    }
+    reasons.extend(UNREADY.iter().flat_map(|file| unready(Path::new(file))));
     let mut said = HashSet::new();
     reasons.retain(|reason| said.insert(reason.clone()));
     (reasons, record)
+}
+
+/// What is written down there, a line for each reason.
+fn unready(file: &Path) -> Vec<String> {
+    match fs::read_to_string(file) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        Err(error) => vec![format!("{}: {error}", file.display())],
+        Ok(text) if text.trim().is_empty() => {
+            vec![format!("{} is empty: somebody ended arm.sh while it wrote down what is wrong", file.display())]
+        }
+        Ok(text) => text.lines().map(str::to_owned).collect(),
+    }
 }
 
 fn loaded() -> Result<(), Vec<String>> {
@@ -431,5 +544,27 @@ fn show(as_json: bool) -> ExitCode {
             }
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_keeps_its_place_when_it_is_looked_at_from_another_folder() {
+        let (_, image) = files(&["--image", "second.img"]).expect("two files");
+        assert_eq!(image, std::env::current_dir().expect("a folder").join("second.img"));
+        assert!(files(&["--image"]).is_err());
+    }
+
+    #[test]
+    fn a_kernel_without_a_count_of_machine_checks_is_only_worth_a_note() {
+        let (name, text) = count_of_checks(Ok(Places { build: "ab0c".into(), at: [0x1000, 0x2004] })).expect("a file");
+        assert_eq!((name, text.as_str()), ("raise/hardware", "ab0c 0x1000 0x2004"));
+        let read = Places::read(&text, raise_first::hardware::NAMES).expect("as the first program reads it");
+        assert_eq!(read.at, [0x1000, 0x2004]);
+        let note = count_of_checks(Err("this kernel has no mce_panicked".into())).expect_err("no file");
+        assert!(note.ends_with("whether a machine check ended this Linux: this kernel has no mce_panicked"), "{note}");
     }
 }

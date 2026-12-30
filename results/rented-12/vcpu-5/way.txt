@@ -1,0 +1,70 @@
+08:18:01.955 UTC, the order: insmod /root/ayw-die/die.ko way=vcpu pid=3941
+[   74.634726] die: vcpu: on processor 1, in insmod (5208)
+[   74.650215] die: vcpu: an interrupt took processor 4 out of a machine, in its thread virtax-cpu-1 (3941)
+[   74.650231] Kernel panic - not syncing: die: in the thread of a machine
+[   74.668362] CPU: 4 UID: 0 PID: 3941 Comm: virtax-cpu-1 Kdump: loaded Tainted: G           OE       7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   74.683423] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[   74.689415] Hardware name: Supermicro AS -3015MR-H10TNR/H13SRE-F, BIOS 2.6.V1 04/02/2026
+[   74.698523] Call Trace:
+[   74.701297]  <IRQ>
+[   74.703584]  dump_stack_lvl+0x27/0xa0
+[   74.707721]  dump_stack+0x10/0x20
+[   74.711468]  vpanic+0x38c/0x450
+[   74.715018]  panic+0x5f/0x60
+[   74.718278]  out_of_a_machine+0x54/0x60 [die]
+[   74.723199]  __flush_smp_call_function_queue+0x9c/0x4a0
+[   74.729098]  generic_smp_call_function_single_interrupt+0x13/0x20
+[   74.735967]  __sysvec_call_function_single+0x1d/0xe0
+[   74.741568]  sysvec_call_function_single+0x9b/0xc0
+[   74.746975]  </IRQ>
+[   74.749358]  <TASK>
+[   74.751737]  asm_sysvec_call_function_single+0x1b/0x20
+[   74.757535] RIP: 0010:vcpu_enter_guest+0x5c6/0x1100 [kvm]
+[   74.763662] Code: da ff 48 83 bb 00 08 00 00 00 0f 85 bf 05 00 00 eb 0b cc cc cc 65 c6 05 4f 1a e0 df 01 c6 83 c2 0a 00 00 01 fb 0f 1f 44 00 00 <48> 83 83 38 19 00 00 01 fa 0f 1f 44 00 00 c6 83 c2 0a 00 00 00 0f
+[   74.784771] RSP: 0018:ffffd2b18ae6fa00 EFLAGS: 00000246
+[   74.790664] RAX: 0000000000000000 RBX: ffff8d656e95d808 RCX: 0000000000000000
+[   74.798702] RDX: 0000000000000000 RSI: 0000000000000000 RDI: 0000000000000000
+[   74.806740] RBP: ffffd2b18ae6fa90 R08: 0000000000000000 R09: 0000000000000000
+[   74.814775] R10: 0000000000000000 R11: 0000000000000000 R12: 0000000000000000
+[   74.822814] R13: 0000000000000000 R14: ffff8d65a2973100 R15: 0000000000000000
+[   74.830862]  ? kvm_apic_has_interrupt+0x52/0x130 [kvm]
+[   74.836689]  ? kvm_cpu_has_interrupt+0x57/0x90 [kvm]
+[   74.842319]  vcpu_run+0x46/0x2b0 [kvm]
+[   74.846586]  kvm_arch_vcpu_ioctl_run+0x31e/0x570 [kvm]
+[   74.852403]  ? kvm_arch_vcpu_ioctl_run+0x5/0x570 [kvm]
+[   74.858218]  kvm_vcpu_ioctl+0x303/0x9b0 [kvm]
+[   74.863164]  ? free_irq_routing_table.part.0+0x94/0xb0 [kvm]
+[   74.869579]  ? kfree+0x2f4/0x3a0
+[   74.873229]  ? __pfx_wakeme_after_rcu+0x10/0x10
+[   74.878334]  __x64_sys_ioctl+0xa5/0x100
+[   74.882666]  x64_sys_call+0x1250/0x26e0
+[   74.887004]  do_syscall_64+0xd9/0x5a0
+[   74.891145]  ? arch_exit_to_user_mode_prepare.isra.0+0xcd/0xe0
+[   74.897724]  ? do_syscall_64+0x116/0x5a0
+[   74.902162]  ? kvm_on_user_return+0x5e/0xc0 [kvm]
+[   74.907503]  ? fire_user_return_notifiers+0x37/0x70
+[   74.913011]  ? restore_fpregs_from_fpstate+0x3d/0xc0
+[   74.918614]  ? switch_fpu_return+0x62/0x110
+[   74.923339]  ? arch_exit_to_user_mode_prepare.isra.0+0xc3/0xe0
+[   74.929913]  ? do_syscall_64+0x116/0x5a0
+[   74.934343]  ? fire_user_return_notifiers+0x37/0x70
+[   74.939845]  ? arch_exit_to_user_mode_prepare.isra.0+0xcd/0xe0
+[   74.946422]  ? do_syscall_64+0x116/0x5a0
+[   74.950854]  ? rcu_core+0x17c/0x330
+[   74.954803]  ? rcu_core_si+0xe/0x20
+[   74.958746]  ? handle_softirqs+0xe5/0x360
+[   74.963279]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0x100
+[   74.969854]  ? irqentry_exit+0x9d/0x640
+[   74.974187]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   74.979887] RIP: 0033:0x7f625ed24cfd
+[   74.983932] Code: 04 25 28 00 00 00 48 89 45 c8 31 c0 48 8d 45 10 c7 45 b0 10 00 00 00 48 89 45 b8 48 8d 45 d0 48 89 45 c0 b8 10 00 00 00 0f 05 <89> c2 3d 00 f0 ff ff 77 1a 48 8b 45 c8 64 48 2b 04 25 28 00 00 00
+[   75.005033] RSP: 002b:00007f625c8ea800 EFLAGS: 00000246 ORIG_RAX: 0000000000000010
+[   75.013554] RAX: ffffffffffffffda RBX: 00007f625c8ea9d8 RCX: 00007f625ed24cfd
+[   75.021597] RDX: 0000000000000000 RSI: 000000000000ae80 RDI: 000000000000003f
+[   75.029635] RBP: 00007f625c8ea850 R08: 00007f61f00008e0 R09: 0000000000000007
+[   75.037670] R10: 00007f61f0003190 R11: 0000000000000246 R12: 00007f625c8ea958
+[   75.045704] R13: 00007f625ec2a6e0 R14: 00007f625ee33000 R15: 0000000000000000
+[   75.053741]  </TASK>
+
+raise-first: the local APIC of processor 0 (xAPIC, version 0x81050010): no interrupt of the dead Linux was left in it
+[    0.000000] 

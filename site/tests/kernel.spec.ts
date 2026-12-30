@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
-import { kernelLimit, kernelsIn } from '../src/data/kernels.ts'
+import { kernelLimit, kernelShort, kernelsIn } from '../src/data/kernels.ts'
 import { down, expect, recorded, still, test } from './serve.ts'
 
 test.use({ built: recorded })
@@ -12,7 +12,7 @@ const file = 'raise/state/src/kernels.rs'
 const root = join(import.meta.dirname, '..', '..')
 const kernels = kernelsIn(readFileSync(join(root, file), 'utf8'))
 const short = 'No custom kernel: the server keeps its Ubuntu kernel.'
-const words = `No custom kernel: the server keeps its Ubuntu kernel, and the second Linux starts from that same kernel file. ${kernelLimit(kernels)}`
+const words = `No custom kernel: the server keeps its Ubuntu kernel, and the second Linux starts from that same kernel file. ${kernelShort(kernels)}`
 
 // The letters themselves, and not the room that a line has.
 const boxes = (page: Page, names: string[]) => page.evaluate((all) => all.map((name) => {
@@ -108,7 +108,7 @@ test('its link leads to the limits, and there the three things that a server nee
   const tops = await needs.evaluateAll((all) => all.map((one) => one.getBoundingClientRect().top))
   expect(new Set(tops).size).toBe(1)
   // The steps of the installation have that one restart, and the check before it refuses a server with Secure Boot.
-  expect(readFileSync(join(root, 'docs', 'INSTALL.md'), 'utf8')).toContain('Install with the sizes of your server, and restart it.')
+  expect(readFileSync(join(root, 'docs', 'INSTALL.md'), 'utf8')).toContain('Restart the server when the installer says so.')
   expect(readFileSync(join(root, 'raise', 'install', 'preflight.sh'), 'utf8')).toMatch(/^right_boot\(\) \{ \[ "\$boot" = 0 \].*\nneed 'secure boot' /m)
   // virtax's installer writes the option that switches AVIC on, and ours has the one that is read after it.
   expect(readFileSync(join(root, 'virtax', 'installer', 'node', 'install-node.sh'), 'utf8')).toContain("$'options kvm_amd avic=1\\n'")

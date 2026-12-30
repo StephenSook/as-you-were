@@ -1,0 +1,21 @@
+memory free at the start: 36 GB
+warning: remote HEAD refers to nonexistent ref, unable to checkout
+26940fe81 Name virtax v0.1.26 for a round with virtax alone, and plan it, on this branch only
+0.1.26
+07:53:21 ./try plain --yes begins
+07:55:34 ./try plain: 0
+| Each processor and card queue of the machine afterwards | works                     | not in this release yet |
+| Rounds counted                                          | 1                         | not in this release yet |
+
+Minutes that it took: 2:12 with virtax alone.
+The servers' disks are in <folder>, what they were made from in <cache>.
+./try forget takes the servers and their disks away.
+./try check: 0
+CONTROL plain virtax v0.1.26: connection reset, boot id different, value gone
+  try-20261229T075321Z: over the open connection the machine answered 114 questions before the crash was ordered and 4 after it until the server's Linux had stopped; the server has started anew; a new
+  each of the machine's 2 processors was still counting when we last looked, 78 s after the crash, and 96 of 96 new connections were answered, which came in on processors 0, 1
+1 rounds with virtax v0.1.26: 1 lost everything, 0 did not
+meta as planned: 0
+the copy with one answer less: ./try check 2
+INCOMPLETE damaged: caller.jsonl: line 118 of 237 is not what has to come there: {"ns": 538390561336157, "asked": {"q": 60}}
+1 rounds have no result, and the line of each says why: 1 incomplete, 0 invalid

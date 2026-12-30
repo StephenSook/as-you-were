@@ -1,0 +1,23 @@
+BOOT_IMAGE=/vmlinuz-7.0.0-56-generic root=UUID=49f4dbbd-3903-43fd-a853-f3182dc12f52 ro memmap=1024M$0x100000000 memmap=1024M!0x140000000 crashkernel=1824M panic=10 kho=off console=tty1 console=ttyS0 nousershstk
+two                    12288  0
+Dec 29 01:10:07 ayw94-6 kernel: x2apic: IRQ remapping doesn't support X2APIC mode
+Dec 29 01:10:07 ayw94-6 kernel: ..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
+  0:        177          0          0          0 IR-IO-APIC   2-edge      timer
+ 25:          0          0          0          0 IR-PCI-MSIX-0000:00:04.0   0-edge      virtio2-config
+ 26:          0       1104          0          0 IR-PCI-MSIX-0000:00:04.0   1-edge      virtio2-req.0
+ 27:          0          0          0       1194 IR-PCI-MSIX-0000:00:04.0   2-edge      virtio2-req.1
+ 28:          0          0       2606          0 IR-PCI-MSIX-0000:00:04.0   3-edge      virtio2-req.2
+ 29:       1723          0          0          0 IR-PCI-MSIX-0000:00:04.0   4-edge      virtio2-req.3
+ 30:          0          0          0          0 IR-PCI-MSIX-0000:00:05.0   0-edge      virtio3-config
+ 31:          0          4          0          0 IR-PCI-MSIX-0000:00:05.0   1-edge      virtio3-req.0
+ 32:          0          0          0         13 IR-PCI-MSIX-0000:00:05.0   2-edge      virtio3-req.1
+ 33:          0          0         13          0 IR-PCI-MSIX-0000:00:05.0   3-edge      virtio3-req.2
+ 34:         16          0          0          0 IR-PCI-MSIX-0000:00:05.0   4-edge      virtio3-req.3
+ 35:          0          0          0          0 IR-PCI-MSIX-0000:00:01.0   0-edge      virtio0-config
+ 36:          0          0        320          0 IR-PCI-MSIX-0000:00:01.0   1-edge      virtio0-input.0
+ 37:          0          0          0        311 IR-PCI-MSIX-0000:00:01.0   2-edge      virtio0-output.0
+ 38:          0          0          0          0 IR-PCI-MSIX-0000:00:02.0   0-edge      virtio1-config
+ 39:          0          3          0          0 IR-PCI-MSIX-0000:00:02.0   1-edge      virtio1-input.0
+ 40:          0          0         11          0 IR-PCI-MSIX-0000:00:02.0   2-edge      virtio1-output.0
+ 41:          0          0          0          0 IR-PCI-MSI-0000:00:1f.2   0-edge      ahci[0000:00:1f.2]
+tail: cannot open '/keep/raise/wakes.jsonl' for reading: No such file or directory

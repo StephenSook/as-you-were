@@ -1,0 +1,19 @@
+# hands.sh: on the server. Reports 2199 and 2164 with the real worker and a real monitor.
+set -u; echo "worker: $(sha256sum "$(readlink -f /proc/$(pgrep -xo virtax-worker)/exe)" | cut -c1-16), udev $(udevadm --version)"
+right=02:00:0a:40:00:01 wrong=0 rounds=0
+for i in $(seq "${1:-150}"); do
+  systemctl stop virtax-worker; ip link del virtax-net0 2> /dev/null; systemctl reset-failed virtax-worker 2> /dev/null; systemctl start virtax-worker
+  for _ in $(seq 100); do [ "$(cat /sys/class/net/virtax-net0/operstate 2> /dev/null)" = '' ] || break; sleep 0.05; done
+  udevadm settle; sleep 0.3; a=$(cat /sys/class/net/virtax-net0/address 2> /dev/null || echo none); rounds=$((rounds + 1)); [ "$a" = $right ] || { wrong=$((wrong + 1)); echo "2199 round $i: $a"; }
+done; echo "2199: wrong address in $wrong of $rounds"
+for _ in $(seq 60); do vx node list 2> /dev/null | grep -qE "^worker-0 .* alive " && break; sleep 1; done; sleep 5
+net=$(vx network create --name late --json | jq -r .id); disk=$(vx disk copy "$(cat /root/python.disk)" --json | jq -r .id); vx disk wait "$disk" > /dev/null
+for _ in $(seq 20); do machine=$(vx machine create "$disk" --cpus 1 --memory 512M --net "eth0=$net" --wait --json -- sleep infinity | jq -r '.id // empty'); [ -z "$machine" ] || break; sleep 3; done; echo "2164: machine $machine on disk $disk"
+look() { virtax-control layers --config /etc/virtax/control.toml "$disk" 2>&1 | tr '\n' ' ' | cut -c1-300; }
+for turn in held-1 held-2 held-3 control-1 control-2; do
+  pid=$(for p in $(pgrep -x virtax-vmm); do ls -l /proc/$p/fd 2> /dev/null | grep -q /dev/kvm\\\|kvm-vm && echo $p; done | head -1); before=$(look)
+  [[ $turn == control* ]] || kill -STOP "$pid"; systemctl restart virtax-worker; sleep 6; [[ $turn == control* ]] || kill -CONT "$pid"; sleep 15
+  echo "2164 $turn: monitor $pid $(cat /proc/$pid/comm 2> /dev/null), phase $(vx machine get "$machine" --json | jq -r .phase)"; echo "   before: $before"; echo "   after:  $(look)"
+  journalctl -u virtax-worker --since '-25 s' -o cat --no-pager | grep -E 'nothing is done for it until|no machine here uses this warm volume|it is dropped' | cut -c1-200 | sed 's/^/   /' | head -4
+  vx machine stop "$machine" --wait > /dev/null 2>&1; vx machine start "$machine" --wait > /dev/null 2>&1; sleep 2
+done

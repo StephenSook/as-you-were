@@ -1,0 +1,12 @@
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 3 now
+Linux 7.0.0-56-generic started 2026-12-27T01:01:43Z, as a second Linux after a crash
+since then it was 2.3 s without a second Linux
+whole looks of raise-watch since then: 1, the last one because it was the first time since the start
+comebacks written down: 3; the last crash 2026-12-27T01:01:43Z: it went on in a second Linux with 2 of 3 machines; mch_52735ccffdeb2fb0bef6 did not go on: this server crashed 3 times in 10 minutes while it was at work for this machine. It stays down until somebody stops it and starts it again. It died of: Kernel panic - not syncing: planted by a test: a call of a machine. It was at work for machine mch_52735ccffdeb2fb0bef6 then
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+note: 3 of 4 processors run: the one that this server started with (APIC id 0) stays out until the next start
+note: until the next start this server's drives and cards take fewer requests at a time, and 254 MiB of its memory stay away: raise grow says which
+ended with 0

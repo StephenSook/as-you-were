@@ -129,8 +129,6 @@ pub enum Refused {
     Nothing(PathBuf),
     #[error("the machine was still being started")]
     Starting,
-    #[error("the machine's state was handed out: it may run somewhere else")]
-    HandedOut,
     #[error("the machine had ended itself: {0:?}")]
     Ended(Ending),
     #[error("the machine is not protected: {}", .0.join("; "))]
@@ -166,6 +164,10 @@ pub struct Kept {
     pub state: saved::State,
     /// Whether an order held the machine: it comes back held.
     pub paused: bool,
+    /// Whether its state was handed out while it was held, so that it may run
+    /// somewhere else: the new vmm has nothing of it move until an order lets
+    /// it run.
+    pub handed_out: bool,
     pub backing: kept::Backing,
     /// What the host module's record of a crash calls it; 0 when nothing of
     /// it is in there.
@@ -358,8 +360,7 @@ fn standing(directory: &Path, after: After, with_assets: bool) -> Result<Standin
     let order = order_as(directory, &mut all)?;
     match order.phase() {
         kept::Phase::Starting => return Err(Refused::Starting),
-        kept::Phase::HandedOut => return Err(Refused::HandedOut),
-        kept::Phase::Running | kept::Phase::Paused => {}
+        kept::Phase::Running | kept::Phase::Paused | kept::Phase::HandedOut => {}
     }
     let numbers = numbers(directory)?;
     if let Some(ending) = ended(numbers.word(Word::Ended).load(Ordering::Acquire)) {
@@ -499,7 +500,9 @@ pub fn load(directory: &Path, after: After) -> Result<Kept, Refused> {
         run,
     } = standing(directory, after, true)?;
     let word = |word| numbers.word(word).load(Ordering::Acquire);
-    let (paused, backing) = (order.phase() == kept::Phase::Paused, order.backing());
+    let handed_out = order.phase() == kept::Phase::HandedOut;
+    let paused = handed_out || order.phase() == kept::Phase::Paused;
+    let backing = order.backing();
     let crash = order.crash;
     let mut prepare = order.prepare.unwrap_or_default();
     let mut built = prepare.built.take().unwrap_or_default();
@@ -577,6 +580,7 @@ pub fn load(directory: &Path, after: After) -> Result<Kept, Refused> {
         prepare,
         state,
         paused,
+        handed_out,
         backing,
         crash,
         run,
@@ -876,6 +880,11 @@ impl Keep {
         self.back.is_some()
     }
 
+    /// Whether the machine's state is handed out, as was written last.
+    pub fn handed_out(&self) -> bool {
+        lock(&self.order).order.phase() == kept::Phase::HandedOut
+    }
+
     pub fn numbers(&self) -> &Arc<Numbers> {
         &self.numbers
     }
@@ -1026,7 +1035,6 @@ impl Keep {
         change(&mut order);
         let ready = order.phase() != kept::Phase::Starting;
         let protected = ready
-            && order.phase() != kept::Phase::HandedOut
             && order.unprotected.is_empty()
             && own_files(&order).next().is_none()
             && all_written(&order)

@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""The numbers of this folder that a text may name, one FACT line for each, and a line for each round. counted.py [<this folder>]
+
+A round is held when its word.txt says so, tests/hundred/count.py says HELD of its raw files once more, and way-word.txt says that the
+server died in the way of its series. The times are those that the loop wrote into rounds.jsonl. For `lockup` the time of the hang comes
+from the kernel's own clock on the console: from the module's line to the panic."""
+import json
+import lzma
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+HERE = Path(__file__).resolve().parent
+WAYS = ("oops", "irq", "vcpu", "lockup", "write")
+
+
+def read(path):
+    packed = path.with_name(path.name + ".xz")
+    return lzma.open(packed, "rt", encoding="utf-8").read() if packed.exists() else path.read_text(encoding="utf-8")
+
+
+def second(folder, way):
+    """What tests/hundred/count.py says, with the first line of this way's death in the place of the usual panic (programs/as_way.py)."""
+    done = subprocess.run([sys.executable, "-B", HERE / "programs/as_way.py", way, "count", folder.resolve()], cwd=HERE.parent.parent, capture_output=True, text=True).stdout
+    return done.strip().splitlines()[-1] if done.strip() else "nothing"
+
+
+def hang(folder):
+    """How long the processor stood still until the panic, in s by the kernel's clock."""
+    text = read(folder / "way.txt")
+    line, panic = (re.search(rf"^\[ *(\d+\.\d+)\] {what}", text, re.M) for what in ("die: lockup: on processor", "Kernel panic - not syncing: Hard LOCKUP"))
+    return round(float(panic[1]) - float(line[1]), 1) if line and panic else None
+
+
+def of(folder, name):
+    """What became of one round."""
+    way = name.split("-")[0]
+    word = (folder / "word.txt").read_text(encoding="utf-8").strip()
+    rounds = [json.loads(line) for line in (folder / "rounds.jsonl").read_text(encoding="utf-8").splitlines()] if (folder / "rounds.jsonl").exists() else []
+    one = rounds[0] if len(rounds) == 1 else None
+    this_way = (folder / "way-word.txt").exists() and (folder / "way-word.txt").read_text(encoding="utf-8").startswith(f"THIS WAY: {way}")
+    if word.startswith(("NOT PLAYED", "NOT CRASHED")):
+        return dict(name=name, way=way, came=word.split(",")[0], held=None)
+    held = word == "HELD, THIS WAY" or word.startswith("HELD, ")
+    if held and (one is None or second(folder, way) != "HELD"):
+        sys.exit(f"{name}: its word says held, and the raw files do not")
+    return dict(name=name, way=way, came="held" if held else "not held", held=held, this_way=this_way, one=one, hang=hang(folder) if way == "lockup" else None)
+
+
+def main(folder):
+    build = re.search(r"^# The release.*?commit ([0-9a-f]{40})", (folder / "what.txt").read_text(encoding="utf-8"))
+    commit = build[1] if build else "16489dd1d84fb7ed09f0051b56c1d65605829d38"
+
+    def fact(name, value, unit, n, worst=None):
+        print("FACT " + json.dumps({"id": f"rented-10-{name}", "value": value, "unit": unit, "n": n, "worst": worst, "commit": commit, "run": "python3 results/rented-10/counted.py"}))
+
+    order = [line.split()[1] for line in (folder / "order.txt").read_text(encoding="utf-8").splitlines() if re.match(r" *\d+ ", line)]
+    all_ = [of(folder / name, name) for name in order if (folder / name / "word.txt").exists()]
+    for number, one in enumerate(all_, 1):
+        row = one.get("one")
+        print(f"round {number:2} {one['name']:9} {one['came']}" + ("" if one["held"] is None or one["this_way"] else ", another way") +
+              (f", crash {row['panic_utc'][:8]}, silent {row['silent_ms']} and {row['listener_silent_ms']} ms, ready after {row['after_panic_ms']['protected'] / 1000:.1f} s, {round(row['away_mib'])} MiB away" if row else "") +
+              (f", stood still for {one['hang']} s" if one.get("hang") else ""))
+    for way in WAYS:
+        its = [one for one in all_ if one["way"] == way and one["held"] is not None and (one["this_way"] or not one["held"])]
+        if its:
+            fact(f"{way}-held", sum(one["held"] for one in its), f"crashes of a real server by the way {way} after which both machines and their three connections went on", len(its))
+        rows = [one["one"] for one in its if one["held"]]
+        if rows:
+            silent = [max(row["silent_ms"], row["listener_silent_ms"]) for row in rows]
+            fact(f"{way}-silent", max(silent), "ms that one of the two callers heard nothing at a held crash, the longest, worst: the shortest", len(rows), min(silent))
+            again = [round(row["after_panic_ms"]["protected"] / 1000, 1) for row in rows]
+            fact(f"{way}-protected", max(again), "s from the crash until raise status said yes again, the longest, worst: the shortest", len(rows), min(again))
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]) if len(sys.argv) > 1 else HERE)

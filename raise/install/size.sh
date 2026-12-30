@@ -9,7 +9,9 @@
 set -euo pipefail
 
 need() {
-  local region=$1 keep=$2 machines=${3:-$(($1 * 4))} processors=${4:-$(nproc --all)} sum=0 words='' part
+  local region=$1 keep=$2 machines=${3:-$(($1 * 4))} processors=${4:-} sum=0 words='' part
+  # On a line of its own: in the one above nobody would see that it failed, and then there would be no processors.
+  [ -n "$processors" ] || processors=$(nproc --all) || return 1
   # The tables have their full size however few machines there are. A page of 4 KiB costs 8 bytes in the page table of
   # its monitor and 8 in that of KVM, and one of the kept disk 64 in the kernel. What the drivers of a server's cards
   # take for each processor is not measured.
@@ -40,8 +42,11 @@ fi
 shopt -s nullglob
 kept=(/keep/machines/*/order)
 machines=${#kept[@]}
-least=$(need $((REGION_SIZE >> 30)) $((KEEP_SIZE >> 30)) "$machines")
+least=$(need $((REGION_SIZE >> 30)) $((KEEP_SIZE >> 30)) "$machines") ||
+  { echo 'NOT PROTECTED: what the second Linux needs is not known, because nproc does not say how many processors there are'; exit 1; }
 if [ "$SECOND_MIB" -lt "${least%% *}" ]; then
   echo "NOT PROTECTED: the second Linux has $SECOND_MIB MiB, and with $machines machines it needs $least: call install.sh with --machines $machines and restart this server. Until then it is loaded as it is, and after a crash some of these machines may end because it runs out of memory"
   exit 1
 fi
+# raise reads this last line: a file that is cut off would end with 0 too, and then it is not there.
+[ -z "${RAISE_LOOKED:-}" ] || echo "$RAISE_LOOKED"

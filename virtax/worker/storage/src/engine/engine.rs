@@ -28,6 +28,8 @@ use crate::keep::By;
 mod elsewhere;
 #[path = "follow.rs"]
 mod follow;
+#[path = "followed.rs"]
+mod followed;
 #[path = "let_go.rs"]
 mod let_go;
 
@@ -976,11 +978,31 @@ impl Engine {
             return Err(self.stays_refused(volume, EngineError::Lacks { layer, why }));
         }
         let mut chain = record.chain.clone();
+        // A freeze this storage server made that the cluster never heard of:
+        // the disk goes on in the layer the freeze made, which holds every
+        // write since, told frozen again as the record would have it. What was
+        // kept through a crash names that layer already. So it is also when
+        // nobody holds the disk: this server can have let it go unopened.
+        let followed = match by {
+            By::Worker => self.goes_on_in(&record, &segments)?,
+            By::Kept => Vec::new(),
+        };
+        for next in &followed {
+            let top = chain.live.take();
+            tracing::warn!(%volume, frozen = ?top, live = %next, "this storage server froze the volume's live layer and the cluster did not hear of it: the disk goes on in the layer the freeze made, told frozen again");
+            self.shared.tell(Told::Frozen {
+                volume: volume.clone(),
+                live: next.clone(),
+            });
+            chain.frozen.extend(top);
+            chain.live = Some(next.clone());
+        }
         // A live layer made here and now is new by construction: nothing of
         // it was ever in a store this server had, and a store new to it does
         // not refuse it.
         let mut made_here = false;
         if let Some(live) = &record.chain.live
+            && followed.is_empty()
             && self.froze_here(live, &segments)?
         {
             made_here = true;
@@ -1020,6 +1042,12 @@ impl Engine {
             }
             None => None,
         };
+        // The cluster may not hear of this one either. One that an opening before
+        // this one failed to record would stand beside it.
+        if made_here && let (Some(layer), Some(old)) = (&live, &record.chain.live) {
+            followed::forget(&self.shared.layers_root, old)?;
+            followed::record(layer, old, followed::Had::WHOLE)?;
+        }
         let extents: usize = frozen
             .iter()
             .chain(live.iter())
@@ -2761,6 +2789,9 @@ impl Engine {
             false => self.give_back_strays(name, &found),
         }
         self.keeps_answers_of(&layer)?;
+        // It is written again from now on: what a freeze of an older life of
+        // it made follows nothing any more.
+        followed::forget(&self.shared.layers_root, name)?;
         self.remember(&layer);
         self.start_pushing(&layer);
         Ok(layer)
@@ -2945,14 +2976,26 @@ impl Engine {
                 "layer {live} is already a layer on this worker and cannot be a new live layer"
             )));
         }
+        // One that a refused freeze could not take away would stand beside the
+        // new one.
+        followed::forget(&self.shared.layers_root, &old.name)?;
         let fresh = self.fresh(&live)?;
         fresh.began_here();
+        // Which layer the new one follows, on its own disk: a restart goes on in
+        // it when the cluster did not hear of this freeze.
+        if let Err(error) = followed::record(&fresh, &old.name, followed::Had::of(&old)) {
+            followed::take_away(&fresh)?;
+            remove_layer_dir(&fresh)?;
+            return Err(error);
+        }
         if let Some(keep) = self.kept()
             && let Err(error) = self
                 .keeps_answers_of(&fresh)
                 .and_then(|()| keep.freezes(volume, &live))
         {
             keep.unmark(&live);
+            // First: a folder that is left never says that it follows one.
+            followed::take_away(&fresh)?;
             remove_layer_dir(&fresh)?;
             return Err(error);
         }
@@ -3095,7 +3138,15 @@ impl Engine {
                 });
                 return Err(EngineError::Lacks { layer: live, why });
             }
+            // What a freeze here made of it, which the cluster did not hear of,
+            // holds writes: a disk that is here is opened and let go as it is
+            // below. One that nobody holds can be about to open elsewhere: it is
+            // not opened here, no freeze of it is told, and the layer stays.
+            let open_here = record.open.as_ref() == Some(&self.shared.pools.node);
+            let goes_on = (open_here || record.open.is_none())
+                && !self.goes_on_in(&record, &segments)?.is_empty();
             if let Some(live) = &record.chain.live
+                && !goes_on
                 && self.froze_here(live, &segments)?
             {
                 let fresh = fresh_live(volume);
@@ -3153,8 +3204,7 @@ impl Engine {
                     (_, None) => {}
                 }
             }
-            let open_here = record.open.as_ref() == Some(&self.shared.pools.node);
-            let mut left_here = false;
+            let mut left_here = goes_on;
             for layer in record.chain.frozen.iter().chain(&record.chain.live) {
                 left_here = left_here || self.has_record(layer)?;
             }
@@ -3357,10 +3407,10 @@ impl Engine {
     fn refuse_outdated(&self, volume: &super::cluster::Volume) -> Result<(), EngineError> {
         // Only an order opens it again, once what is here of it is forgotten:
         // a machine from before the crash that comes for it finds it refused.
-        if self.kept().is_some_and(|keep| keep.is_old(&volume.name)) {
+        if let Some(why) = self.kept().and_then(|keep| keep.is_old(&volume.name)) {
             return Err(EngineError::Refused {
                 volume: volume.name.clone(),
-                why: crate::keep::Refusal::Old,
+                why,
             });
         }
         let chain = &volume.chain;

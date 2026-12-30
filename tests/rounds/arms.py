@@ -4,7 +4,7 @@ counted from the raw files of rounds: by plain.py, or by the two judges whose wo
 
 arms.py show <folder>...     these rounds, all with one release of virtax. When none of them is with virtax alone, the recorded
                              ones in results/ stand beside them, and it says so
-arms.py readme [--check]     all recorded ones in results/, written between the two marks in README.md: a table of those with the
+arms.py readme [--check]     all recorded ones in results/, written between the two marks in docs/EARLIER-BUILDS.md: a table of those with the
                              release that tests/qemu/virtax.txt names. A line for each earlier release stands between the same
                              marks in docs/NUMBERS.md. The crashes in results/vx
                              are the column with As You Were: those of the build that crashed last, and a line for each build
@@ -218,7 +218,7 @@ def put(check, path, said):
         path.write_bytes(wanted.encode())
 
 
-def readme(check, path=ROOT / "README.md", numbers=ROOT / "docs/NUMBERS.md", results=ROOT / "results"):
+def readme(check, path=ROOT / "docs/EARLIER-BUILDS.md", numbers=ROOT / "docs/NUMBERS.md", results=ROOT / "results"):
     alone = counted(sorted([*results.glob("plain-*"), *results.glob("try-*")]))
     if not alone:
         sys.exit("no recorded round was found, so there is nothing to say")
@@ -274,7 +274,7 @@ REAL = {"with As You Were": ("b-1", "b-2", "b-3"), "virtax v0.1.19 alone": ("d-m
 
 
 def on_the_real_server(root=ROOT):
-    """The crashes of the first table of the README, by the count that was written apart from both judges. It needs Python alone, and it
+    """The crashes of the table of the real server in docs/EARLIER-BUILDS.md, by the count that was written apart from both judges. It needs Python alone, and it
     stands last, where whoever calls this looks first."""
     print("\nThe 8 crashes of the real server, counted from their raw files by a program that was written apart from both judges (tests/second-count):")
     if sys.version_info < (3, 11):

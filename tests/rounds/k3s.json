@@ -1,5 +1,5 @@
 {
-  "about": "What Kubernetes has to say after a round of k3s.py, written down before the first crash of one. k3s_judge.py can give no reason that is not named here. The open sessions are judged by stock_judge.py with the bars of stock.json, without its check started_again: here Postgres is a pod and no machine of its own.",
+  "about": "What Kubernetes has to say after a round of k3s.py, written down before the first crash of one. k3s_judge.py can give no reason that is not named here. Two rules were added on 27 December 2026, after the six rounds that count, and they say so. They changed the verdict of none. The open sessions are judged by stock_judge.py with the bars of stock.json, without its check started_again: here Postgres is a pod and no machine of its own.",
   "seconds": 75,
   "points": [
     {"point": 1, "check": "nodes",
@@ -11,9 +11,9 @@
      "FAIL": ["pods_changed"],
      "INCOMPLETE": ["missing_pods"]},
     {"point": 3, "check": "meanwhile",
-     "shown": "Two requests stay open, in which Kubernetes tells of each change of a node or a pod. From the order to crash to the last answer no line of them has one that is not Ready, is deleted or is another one, also when all was right again at the end. A request may end with the crash. That is told in the table and fails nothing, because point 1 and 2 have the time of each change.",
+     "shown": "Two requests stay open, in which Kubernetes tells of each change of a node or a pod. From the order to crash to the last answer no line of them has one that is not Ready, is deleted or is another one, also when all was right again at the end. Added after the rounds: both are open at the last look. Before, one that ended with the crash was told in the table and failed nothing, because point 1 and 2 have the time of each change. But one that ended 20 ms after the order shows nothing of the time after the crash, and the judge took it.",
      "FAIL": ["node_in_watch", "pod_in_watch"],
-     "INCOMPLETE": ["missing_order", "missing_watch"]},
+     "INCOMPLETE": ["missing_order", "missing_watch", "watch_ended"]},
     {"point": 4, "check": "reported",
      "shown": "Each node has renewed its lease after the crash, and its holder is the same as before. A node of which nothing is heard is Ready until Kubernetes has waited long enough for it, so Ready alone does not say that it is there. Both times are of the same node's clock: that of the first look after the crash and that of the last one.",
      "FAIL": ["node_silent"],
@@ -23,9 +23,9 @@
      "FAIL": [],
      "INCOMPLETE": ["too_soon"]},
     {"point": 6, "check": "asked",
-     "shown": "Kubernetes was asked for its nodes, its pods, its events and its leases before the crash, as soon as the clients had answers again, and at the end, and it answered each time. What k3s.py wrote into said.json is in the files.",
+     "shown": "Kubernetes was asked for its nodes, its pods, its events and its leases before the crash, as soon as the clients had answers again, and at the end, and it answered each time. What k3s.py wrote into said.json is in the files. Added after the rounds: the first look after the crash begins when each of the three clients had the answer for which it waited through the crash. A Linux that was told to crash still answers for some ms, and the judge took such an answer for that look.",
      "FAIL": [],
-     "INCOMPLETE": ["missing_answers", "missing_summary"]}
+     "INCOMPLETE": ["missing_answers", "missing_summary", "missing_comeback", "asked_before_the_comeback"]}
   ],
   "planted": [
     {"case": "live", "done": "Nothing happens to the server.", "expected": "PASS", "reason": "no_crash"},

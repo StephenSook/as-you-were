@@ -1,0 +1,15 @@
+04:32:51 server 6 is ready and keeps machines
+04:33:03.668 raise status before: protected against a crash of this server's Linux: yes | this server keeps machines: 1 now | code 0
+04:33:08.865 inactive active 3
+04:33:09.445 raise status with it dead: protected against a crash of this server's Linux: yes | this server keeps machines: 1 now | code 0
+04:33:09.964 raise loaded before the crash: yes
+  1  panic 04:33:10.513 on processor 0 of 4, silent 2,988 and 3,046 ms, protected again after 8.7 s, 4 processors, 3,971 MiB, 352 MiB stays away, lines to 461 and 236, up 28 s
+04:33:24.223 the judged machine and both connections went on
+04:33:34.795 raise status after: protected against a crash of this server's Linux: yes | this server keeps machines: 1 now | comebacks written down: 1; the last crash 2026-12-29T04:33:10Z: it went on in a second Linux with 1 of 1 machines. It died of: Kernel panic - not syncing: sysrq triggered crash | code 0
+04:33:37.356 a new machine was made and runs
+asks: HELD: 714 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+listens: HELD: 365 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+1 of 1 rounds, ended as planned
+S464 worker: the judged machine HELD
+04:33:40 ended with 0, faults 0
+04:33:41 down

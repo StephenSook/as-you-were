@@ -1,0 +1,2 @@
+elfcorehdr=0x1a0000000 memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=da3b27082ad06d6c@0x101000000 raise.boot=9da5a8f7-3f8d-4f0f-89ae-6cdf2fae732e
+1

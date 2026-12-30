@@ -1,5 +1,5 @@
-"""The README lets a reader check one crash in four clicks. Each link names a line of a file in a commit, so the line cannot move.
-Here each of these lines is read from its commit and has to hold what the README says of it.
+"""docs/EARLIER-BUILDS.md lets a reader check one crash in four clicks. Each link names a line of a file in a commit, so the line cannot move.
+Here each of these lines is read from its commit and has to hold what the page says of it.
 
 The last answer is the last one before the silence, not before the panic: the crashing processor writes its trace first, and until it
 stops the others the machine still answers. In this round the panic line was seen at 8,953 ms and the last answer came at 9,116 ms.
@@ -29,7 +29,7 @@ def file_of(commit, path):
 
 def check(readme):
     lines = [line for line in readme.splitlines() if line.startswith(START)]
-    assert len(lines) == 1, "the README has no such line, or more than one"
+    assert len(lines) == 1, "the page has no such line, or more than one"
     found = LINK.findall(lines[0])
     assert len(found) == lines[0].count("](") == 4, "not four links to lines of this repository"
     commits = {commit for _, commit, _, _ in found}
@@ -72,7 +72,7 @@ WRONG = [
 
 class OneCrash(unittest.TestCase):
     def setUp(self):
-        self.page = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.page = (ROOT / "docs/EARLIER-BUILDS.md").read_text(encoding="utf-8")
 
     def test_each_link_holds_what_it_names(self):
         check(self.page)
@@ -88,6 +88,33 @@ class OneCrash(unittest.TestCase):
     def test_two_answers_in_a_row_elsewhere_are_not_the_silence(self):
         with self.assertRaises(AssertionError):
             check(self.page.replace("guest.jsonl#L318)", "guest.jsonl#L400)").replace("guest.jsonl#L319)", "guest.jsonl#L401)"))
+
+
+class TheBuild(unittest.TestCase):
+    """The front page names the build that is handed in by its commit here, and says how far this tree is that build."""
+
+    def test_the_tree_is_the_build_that_the_front_page_names(self):
+        page = (ROOT / "README.md").read_text(encoding="utf-8")
+        short, whole = re.search(r"^\| \*\*The one that I hand in\*\*, \[`([0-9a-f]{12})`\]\(https://github\.com/StephenSook/as-you-were/commit/([0-9a-f]{40})\) \|", page, re.M).groups()
+        self.assertTrue(whole.startswith(short) and git("merge-base", "--is-ancestor", whole, "HEAD").returncode == 0)
+        changed = git("diff", "--name-only", whole, "HEAD", "--", "virtax", "raise").stdout.decode().splitlines()
+        self.assertIn(f"but for [{len(changed)} files of tests and examples](docs/COMMITS.md#where-this-tree-is-not-the-build-that-i-hand-in).", page)
+        self.assertEqual([path for path in changed if not re.match(r"(raise/\w+|virtax/control/bin)/(tests|examples)/", path)], [])
+        # Both builds of that table by the ids that the result pages have.
+        before = re.search(r"^\| The earlier build, \[`([0-9a-f]{12})`\]", page, re.M)[1]
+        pairs = re.search(r"The result pages use lab ids: `([0-9a-f]{12})` = `([0-9a-f]{12})` and `([0-9a-f]{12})` = `([0-9a-f]{12})`, \[the same trees\]", page)
+        lab, twin, lab_before, twin_before = pairs.groups()
+        self.assertEqual((twin, twin_before), (short, before))
+        listed = (ROOT / "docs/COMMITS.md").read_text(encoding="utf-8")
+        # That page names each of them, and no other one.
+        self.assertEqual(sorted(re.findall(r"^- `((?:virtax|raise)/[^`]+)`: ", listed, re.M)), sorted(changed))
+        for first, public in ((lab, short), (lab_before, before)):
+            tree = git("rev-parse", f"{public}^{{tree}}").stdout.decode()[:12]
+            self.assertIn(f"| `{first}` | `{public}` | same files, tree `{tree}` |", listed)
+        # The front page has a command that shows it, and what the command says.
+        asked, says = re.search(r"`git rev-parse ([0-9a-f]+)\^\{tree\}` says `([0-9a-f]{40})`", page).groups()
+        self.assertTrue(whole.startswith(asked))
+        self.assertEqual(git("rev-parse", f"{asked}^{{tree}}").stdout.decode().strip(), says)
 
 
 if __name__ == "__main__":

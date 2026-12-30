@@ -1254,6 +1254,60 @@ async fn a_vmm_that_only_prepares_changes_nothing_that_is_kept() {
     assert!(files(&little.kept) != before, "one that restores writes");
 }
 
+/// A machine whose state was taken may run somewhere else. A new vmm has it
+/// back held and does not let it run with the state, however it is asked. It
+/// stays one whose state was taken, for the next crash as well, until an order
+/// lets it run.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs /dev/kvm"]
+async fn a_machine_whose_state_was_taken_comes_back_held_until_it_is_let_run() {
+    let mut little = Little::start(Program::Writes).await;
+    little.counted(500).await;
+    let orders = &mut little.vmm.as_mut().expect("a vmm runs").orders;
+    orders.pause(PauseRequest::default()).await.expect("held");
+    orders.save(SaveRequest::default()).await.expect("taken");
+    let (left, _) = little.crash();
+    let stood = little.said.count();
+
+    let mut read = load(&little.kept, After::Vmm).expect("the machine can come back");
+    assert!(read.paused && read.handed_out);
+    read.state.processors = left.processors;
+    read.state.chips = Some(left.chips);
+    let words = words(&little.environment);
+    let (of, at) = (vmm::program(), little.directory.path());
+    let mut vmm = Vmm::of(&of, at, Path::new(NO_BLOCKS), &words).await;
+    let back = kept::ComeBack {
+        exits: left.exits,
+        run: read.run,
+    };
+    let keeps = vmm.keep(&little.kept, Some(back)).await;
+    keeps.expect("the vmm takes the machine up");
+    let prepared = vmm.orders.prepare(read.prepare).await;
+    prepared.expect("the machine is prepared");
+    let restore = |paused| RestoreRequest {
+        state: saved::encode(&read.state),
+        paused: Some(paused),
+    };
+    let runs = vmm.orders.restore(restore(false)).await;
+    let status = runs.expect_err("it may run somewhere else");
+    assert_eq!(status.code(), tonic::Code::FailedPrecondition, "{status:?}");
+    let held = vmm.orders.restore(restore(true)).await;
+    held.expect("it is back, held");
+    little.vmm = Some(vmm);
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(little.said.count(), stood, "it stands still");
+    let handed_out = || load(&little.kept, After::Vmm).map(|read| read.handed_out);
+    assert!(handed_out().expect("it is kept"), "for the next crash too");
+
+    let orders = &mut little.vmm.as_mut().expect("a vmm runs").orders;
+    let resumed = orders.resume(ResumeRequest::default()).await;
+    resumed.expect("an order lets it run");
+    little.counted(stood + 200).await;
+    assert_eq!(little.said.wrong(), 0);
+    let handed_out = load(&little.kept, After::Vmm).map(|read| read.handed_out);
+    assert!(!handed_out.expect("it is kept"), "it runs here");
+}
+
 /// A machine that is prepared has its directory and its memory already: a
 /// start would write another one over them. It is refused, and the machine
 /// can still be restored.

@@ -1,0 +1,1 @@
+  1  panic 21:18:30.045 on processor 0 of 4, silent 3,662 and 3,673 ms, protected again after 14.0 s, 4 processors, 3,715 MiB, 352 MiB stays away, lines to 2,505 and 1,295, up 139 s. NOT WHOLE: raise itself is of another build

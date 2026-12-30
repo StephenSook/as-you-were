@@ -1,0 +1,55 @@
+WHAT WILL BE SAID AFTER THE SIX ROUNDS, set before the first of them
+
+The rounds
+- half-1 (30 minutes) tries the script: one round off, one round tell. They are told, and are not among the six.
+- half-2 (60 minutes): off, tell, tell, off, off, tell with the build `tip`; then `tell` once with the build `no-copy`; the restart.
+- A round counts when the crash took place. It is left out only when it did not (play.sh BROKEN OFF before the crash), or when
+  quiet.sh says NOT A RESULT. It is then played once more, and both are told. No round is left out for what it shows.
+
+What is looked at
+- For each of the ten far ends, judge.py says how it stood when the machine's first word after the crash came:
+  open        that word did not confirm what the far end had said. Only here a message can help.
+  own ack     the machine had it already. own repeat: the machine was silent until the far end repeated. nothing: nothing was unanswered.
+  told        a message came first, and then the far end repeated: the machine's word had not reached the outside. In an off round
+              such a far end looks like "own repeat", so the two cannot be compared one by one. They are counted, and for them
+              only the time that all ten waited is looked at.
+- THE NUMBER is the time from the machine's word until an open far end repeats. In each round: its middle and its last.
+- How long the machine itself was away is told for each round and never compared: the program does not change it.
+- Beside it, for the user: how much longer than the machine was away the last of all ten waited.
+
+What is said then
+A. A gain: in every tell round with open far ends the last of them repeated within 0.1 s, and in every off round with open ones
+   the middle is more than 0.3 s. Said: "In N crashes of a virtual server with it and M without, ..." with both ranges, and no
+   percentage. "All of the one below all of the other" only with three rounds against three.
+B. No difference: open far ends in both kinds of rounds, and not A. Said: "In a crash nothing was gained", with the numbers. The
+   page then says that the gain was seen between name spaces only, and I advise to leave the program out.
+C. Nothing to gain: a round without an open or told far end says nothing for or against. It is counted: "in K of six rounds the
+   machine's own ACK came first (or: the machine was silent)". If all tell rounds or all off rounds are so, the answer is
+   "not shown", never "no difference" and never "a gain". K also goes on the page: it says how often the program can help at all.
+D. Harm: one lost connection, one reset, one error, one note that stays, or an nginx that opens a new connection in a tell
+   round. It is told also when it came once. More rounds do not take it away. If it is not in the off rounds, I advise to leave
+   the program out. If it is there too, both are told and the reason is looked for in the packets.
+E. Mixed: some tell rounds as in A, others not. All six stand in a table, and it is said how many. No mean over them.
+F. The red round (`no-copy`, tell) has to fail at nginx or by a note that stays. If it passes, the good nginx in the other
+   rounds is no proof for the ACK, and that is said.
+- The switch stays off in every one of these cases (the coordinator's decision). "Counted" is a word only for rounds in the repository.
+
+ADDED AFTER THE TWO TRIALS (try-off, try-tell) AND BEFORE THE FIRST OF THE SIX. All above stays as it was, also its limits.
+What the trials showed, and why this is added:
+- nginx' kept connection was idle through the crash and heard no message. So nothing could go wrong with it, also not in the red
+  round. Now one question is on its way through nginx while the machine is away, and a round without one fails.
+- The machine was away 1.14 s without it and 1.68 s with it. The sentence above, "never compared: the program does not change it",
+  was a belief. It IS compared now, in two parts: from the panic until the second Linux tells its worker of the machines (no program
+  for the network has begun yet), and from there until the machine goes on.
+- How long a far end waits by itself hangs on where in its back-off the machine comes back. It can be under 0.3 s by chance, and
+  then A does not hold for that round. So the judge also says, for each open far end, when it would have repeated by itself: the
+  last wait that was seen, doubled. The off rounds test this forecast. It is used only if it is right within 0.1 s for all of them.
+- outside.py took only a silence over 1.0 s for a crash. Now 0.5 s.
+The rounds: a round takes under a minute, not ten. So all is played in one turn, in this order, fixed now:
+  first the red one (no-copy, tell), then a new server with `tip` and one trial with the switch on that is not counted, then
+  THE SIX: off tell tell off off tell, and then SIX MORE: tell off off tell tell off.
+- A to E are answered from the six alone. The twelve together answer only: is the machine away longer with it? The number is how
+  many of all 924 divisions of the twelve are as uneven. Under 0.05 in the second part: "with it the machine comes back later", and
+  I advise against it. Else: "no difference seen", with both ranges, never "no difference". The first part is the control: no program
+  of mine runs there, so if that one is uneven too, chance or the order did it, and that is said.
+- Harm (D) counts from every round, also from the trials and the second six.

@@ -78,6 +78,9 @@ const DYING: u32 = 1 << 9;
 /// From linux/netfilter/nf_conntrack_tcp.h: do not judge packets by their numbers. The new kernel has not seen the
 /// numbers that this connection is at, and a packet that it holds for wrong would leave untranslated.
 const LIBERAL: u8 = 0x08;
+/// Seconds that every entry gets at least. Its time runs from here on, but no packet can come before the cards are found,
+/// and `ground::wait` gives them ten seconds: one that ended meanwhile would be missing when the next packet comes.
+const LEAST: u32 = 20;
 
 impl Connection {
     /// The message that makes this entry (IPCTNL_MSG_CT_NEW). The kernel is told the answers' way without the
@@ -87,7 +90,7 @@ impl Connection {
         out.nest(1, |out| self.tuple(out, self.from, self.to));
         out.nest(2, |out| self.tuple(out, self.to, self.from));
         out.put(3, &(self.status & (SEEN_REPLY | ASSURED) | CONFIRMED).to_be_bytes());
-        out.put(7, &self.left.to_be_bytes());
+        out.put(7, &self.left.max(LEAST).to_be_bytes());
         if self.mark != 0 {
             out.put(8, &self.mark.to_be_bytes());
         }
@@ -952,6 +955,13 @@ mod tests {
         assert!(has(&[6, 0, 1, 0, 0x80, 1, 0, 0, 6, 0, 2, 0, 0x80, 1]));
         // Judged by no number from now on, on either side.
         assert!(has(&[6, 0, 4, 0, 0x2f, 0xff]) && has(&[6, 0, 5, 0, 0x2b, 0xff]));
+    }
+
+    #[test]
+    fn a_connection_does_not_end_while_the_cards_are_looked_for() {
+        let of = |left| Connection { left, ..one() }.message(1);
+        assert_eq!(of(1), of(LEAST));
+        assert_ne!(of(LEAST), of(LEAST + 1));
     }
 
     #[test]

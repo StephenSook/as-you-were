@@ -1,0 +1,16 @@
+{"crash": 1, "kind": "usual", "shortest_ms": 200, "silent_ms": 3429, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "capped", "shortest_ms": 200, "silent_ms": 3285, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "thin", "shortest_ms": 200, "silent_ms": 3431, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "both", "shortest_ms": 200, "silent_ms": 3276, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "usual", "shortest_ms": 170, "silent_ms": 3318, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "capped", "shortest_ms": 170, "silent_ms": 3325, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "thin", "shortest_ms": 170, "silent_ms": 3273, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "both", "shortest_ms": 170, "silent_ms": 3443, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "usual", "shortest_ms": 140, "silent_ms": 3455, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "capped", "shortest_ms": 140, "silent_ms": 3305, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "thin", "shortest_ms": 140, "silent_ms": 3520, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "both", "shortest_ms": 140, "silent_ms": 3307, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "usual", "shortest_ms": 120, "silent_ms": 3280, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "capped", "shortest_ms": 120, "silent_ms": 3426, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "thin", "shortest_ms": 120, "silent_ms": 3275, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "both", "shortest_ms": 120, "silent_ms": 3250, "ended": null, "starts": 1, "wrong": 0}

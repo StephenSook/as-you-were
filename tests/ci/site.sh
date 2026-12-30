@@ -125,7 +125,7 @@ most=2400 last=4000
 case ${1:-} in
   parts) printf '%s\n' "${parts[@]}"; exit 0 ;;
   whole)
-    [ -d "$root/site" ] || { echo 'site: no site/ folder here yet, so there is nothing to count'; exit 0; }
+    [ -d "$root/site" ] || stop 'site: no site/ folder here, and nothing was counted'
     whole
     exit 0
     ;;
@@ -157,10 +157,7 @@ case ${1:-} in
 esac
 cd "$root"
 
-if [ ! -d site ]; then
-  echo 'site: no site/ folder here yet, so there is nothing to test'
-  exit 0
-fi
+[ -d site ] || stop 'site: no site/ folder here, and nothing was tested'
 [[ $(node --version) == v22.* ]] || stop "site: Node 22 is needed, this is $(node --version)"
 cd site
 [ -f package-lock.json ] || stop 'site: no package-lock.json'

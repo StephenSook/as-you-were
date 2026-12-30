@@ -28,6 +28,7 @@ import time
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from cluster import DESK, SERVERS, Machine
+from key_search import searched_after, why_not
 from run import locked_server
 from virtax import Rig, session
 from witness import save
@@ -140,6 +141,8 @@ def in_turn(crash, held):
 
 
 def facts(folder, commit):
+    if why := why_not(folder, "behind.jsonl"):
+        raise ValueError(f"{folder}: {why}")
     rows, name = [json.loads(line) for line in (folder / "behind.jsonl").read_text().splitlines()], folder.resolve().name
     with (folder / "facts.txt").open("w", encoding="utf-8", newline="\n") as f:
         for kind in sorted({row["kind"] for row in rows}):
@@ -164,7 +167,7 @@ def main():
         return facts(args.folder, args.facts)
     args.folder.mkdir(mode=0o700)
     plan = in_turn(args.crash, args.held)
-    with ExitStack() as stack:
+    with searched_after(args.folder), ExitStack() as stack:
         for number in (*SERVERS, DESK):
             stack.enter_context(locked_server(Rig(number)))
         save(args.folder / "about.json", dict(virtax=Machine(2).vx("version").strip(), plan=plan))

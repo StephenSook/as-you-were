@@ -11,7 +11,7 @@ impl Host {
     }
 
     /// The phase its vmm says it is in.
-    async fn is(&self) -> i32 {
+    pub(super) async fn is(&self) -> i32 {
         let holding = self
             .vmm()
             .holding(vmm::HoldingRequest::default())
@@ -23,7 +23,7 @@ impl Host {
         }
     }
 
-    async fn pause(&self) {
+    pub(super) async fn pause(&self) {
         self.vmm().pause(vmm::PauseRequest {}).await.unwrap();
     }
 
@@ -32,8 +32,8 @@ impl Host {
     }
 }
 
-const PAUSED: i32 = machine::Phase::Paused as i32;
-const RUNNING: i32 = machine::Phase::Running as i32;
+pub(super) const PAUSED: i32 = machine::Phase::Paused as i32;
+pub(super) const RUNNING: i32 = machine::Phase::Running as i32;
 
 async fn runs(host: &Host) {
     tokio::time::timeout(Duration::from_secs(10), async {

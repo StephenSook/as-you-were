@@ -110,6 +110,12 @@ Again, `./try check`.
         self.assertEqual(source.count(' input('), 1)
         self.assertIn(f'input("{stranger.REPAIR} ")', source)
 
+    def test_a_command_that_has_to_end_with_one_is_red_when_it_ends_well(self):
+        page = '```sh\n(exit 1)\n```'
+        for ends, wanted in ((1, 0), (0, 1), (2, 1)):
+            code, said = self.say(page, {'(exit 1)': Type(5, code=ends)})
+            self.assertEqual((code, said.splitlines()[1]), (wanted, 'README.md line 2: exit 1'))
+
     def test_failure_stops_at_the_first_and_shows_its_last_forty_lines(self):
         first = 'echo previous'
         fail = 'for i in ' + ' '.join(map(str, range(45))) + '; do echo "$i" >&2; done; (exit 7)'
@@ -230,10 +236,17 @@ Again, `./try check`.
 
     def test_the_real_pages(self):
         hundred, count, theirs = 'python3 results/rented-4/count.py', 'python3 tests/second-count/count.py --table', 'python3 tests/ci/theirs.py'
+        waits, before = 'python3 tests/rounds/row_waits.py results/rented-7/row', 'python3 tests/hundred/count.py results/rented-8/row'
+        trial, ways = 'python3 tests/hundred/rounds.py results/rented-11', 'python3 results/rented-12/counted.py'
+        planted = [('README.md', command) for command in (
+            'cp -r results/rented-11/round-9 /tmp/planted', 'xzcat /tmp/planted/asks.txt.xz | sed 1000d > /tmp/planted/asks.txt',
+            'python3 tests/hundred/count.py results/rented-11/round-9', 'python3 tests/hundred/count.py /tmp/planted')]
         for options, typed in (((), [
-                ('README.md', stranger.START), ('README.md', theirs), ('README.md', hundred), ('README.md', count),
-                ('docs/NUMBERS.md', './try plain'), ('docs/NUMBERS.md', './try forget'), ('docs/TESTS.md', stranger.CHECK)]), (
-                ('--no-kvm',), [('docs/TESTS.md', stranger.CHECK), ('README.md', theirs), ('README.md', hundred), ('README.md', count)])):
+                ('README.md', stranger.START), ('README.md', trial), ('README.md', ways), *planted, ('docs/NUMBERS.md', waits), ('docs/NUMBERS.md', './try plain'),
+                ('docs/NUMBERS.md', './try forget'), ('docs/NUMBERS.md', before), ('docs/NUMBERS.md', hundred), ('docs/NUMBERS.md', count),
+                ('docs/TESTS.md', stranger.CHECK), ('docs/TESTS.md', theirs)]), (
+                ('--no-kvm',), [('docs/TESTS.md', stranger.CHECK), ('README.md', trial), ('README.md', ways), *planted, ('docs/NUMBERS.md', waits), ('docs/NUMBERS.md', before), ('docs/NUMBERS.md', hundred),
+                                ('docs/NUMBERS.md', count), ('docs/TESTS.md', theirs)])):
             code, said = self.real(*options)
             self.assertEqual(code, 0, said)
             rows = [row.split('\t') for row in said.splitlines()]

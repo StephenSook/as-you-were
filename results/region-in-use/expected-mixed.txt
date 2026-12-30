@@ -1,0 +1,9 @@
+Written at 2026-12-26 22:09:05 UTC, before the turn.
+What repair-mixed-1 has to show, written before it (three.sh mixed, nothing crashes, the release of the joined tree with f70d20c4f).
+
+Four states: ours, controls (the control nodes as virtax publishes them), plain (and server 3 a plain one), back. In each of them
+machines of 512 MiB get places until virtax has none for a minute. Every machine that was made answers. `wrong` is empty in all four
+lines of mixed.jsonl. A protected server never gets more machines than its region holds. In the state `plain` the plain server takes
+the larger part, by its own memory. The control nodes as published write the number that our worker sends, for they have that change
+already. `vx node get` shows the region as the memory of a protected server and the whole memory of the plain one, in all states.
+What would be red: a line with `wrong`, a machine that does not answer, a control node that stops following the cluster.

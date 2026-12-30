@@ -1,0 +1,8 @@
+looked: planted 1, said before: no, then: restarted, has to be: restarted
+marked: planted 1, said before: no, then: restarted, has to be: restarted
+place-half: planted 1, said before: no, then: restarted, has to be: restarted
+place-named: planted 1, said before: no, then: restarted, has to be: restarted
+place: planted 1, said before: no, then: restarted, has to be: restarted
+enough: planted 1, said before: no, then: restarted, has to be: restarted
+loading: planted 1, said before: no, then: restarted, has to be: restarted
+loaded: planted 1, said before: no, then: restarted, has to be: back

@@ -1,10 +1,12 @@
-"""What README.md shows of the real server is what the raw files say."""
+"""What README.md and the pages behind it show of the real server is what the raw files say."""
 import json
 import re
 import subprocess
 import sys
 import tarfile
 from pathlib import Path
+
+import row_waits
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -59,20 +61,22 @@ def test_the_writes_of_the_hundred_crashes_are_counted_up_to_the_panic():
     assert early == fact["value"] == fact["n"] < every
     # Each text says until when it counts, and the page of the series has the other number too.
     until = "when the panic showed on the server's console"
-    for page in ("README.md", "CLAIMS.md", "docs/TESTS.md", "results/rented-4/README.md"):
+    for page in ("README.md", "docs/EARLIER-BUILDS.md", "CLAIMS.md", "docs/TESTS.md", "results/rented-4/README.md"):
         text = (ROOT / page).read_text(encoding="utf-8")
         assert [until in line for line in text.splitlines() if f"{early:,}" in line] == [True], page
     assert f"Over the whole rounds it confirmed {every:,}" in text
 
 
-def test_the_top_has_the_third_count_beside_the_hundred_and_the_two_hundreds_apart():
+def test_the_third_count_stands_beside_the_hundred_and_the_two_hundreds_apart():
     table = (ROOT / "results/rented-4/second-count.txt").read_text(encoding="utf-8")
     said = re.findall(r"^\| (\d+)-panic \|.*\| ([A-Z ]+) \|$", table, re.M)
     assert [int(n) for n, _ in said] == list(range(1, 101)) and {word for _, word in said} == {"WENT ON", "NOT KNOWN"}
     went = sum(word == "WENT ON" for _, word in said)
-    top = (ROOT / "README.md").read_text(encoding="utf-8").split("<picture>")[0].splitlines()
-    rented, = (line for line in top if "(results/rented-4/README.md)" in line)
-    virtual, = (line for line in top if "(results/hundred/README.md)" in line)
+    page = (ROOT / "docs/EARLIER-BUILDS.md").read_text(encoding="utf-8").splitlines()
+    rented, = (line for line in page if "[100 more times](../results/rented-4/README.md)" in line)
+    virtual, = (line for line in page if "(../results/hundred/README.md)" in line)
+    front, = (line for line in (ROOT / "README.md").read_text(encoding="utf-8").splitlines() if "(results/rented-4/README.md)" in line)
+    assert f"of the same rounds says so of {went} and leaves {100 - went} undecided" in front
     assert rented.startswith("**100 of 100 on the rented server.**") and virtual.startswith("**Another test, on virtual servers: 100 crashes in a row.**")
     assert f"of the same rounds says so of {went} and leaves {100 - went} undecided" in rented
 
@@ -91,7 +95,7 @@ def test_the_bound_stands_nowhere_without_what_it_assumes():
 
 def test_the_table_of_the_real_server_compares_the_same_two_times():
     """A new connection from the order to crash to its first answer, on both sides. The silence is that of the old one."""
-    page = (ROOT / "README.md").read_text(encoding="utf-8")
+    page = (ROOT / "docs/EARLIER-BUILDS.md").read_text(encoding="utf-8")
     table = re.sub(r"<!--.*?-->", "", page.split("## On a real server")[1].split("\n\n")[1])
     cells = {row[1].strip(): [cell.strip() for cell in row[2:4]] for row in (line.split("|") for line in table.splitlines())}
     old, new = cells["The open connection"], cells["A new connection: from the order to crash to its first answer"]
@@ -108,15 +112,27 @@ def test_the_table_of_the_real_server_compares_the_same_two_times():
     assert old[0] == "Reset" and re.match(r"Kept, and silent for \[{:,}, {:,} and {:,} ms\]\(".format(*silences), old[1])
 
 
-def test_the_two_commands_that_count_say_which_crashes_they_count():
-    section = (ROOT / "README.md").read_text(encoding="utf-8").split("## Try it")[1].split("\n## ")[0]
-    told = dict((command, words) for words, command in re.findall(r"([^`]*(?:`[^`]+`[^`]*)*)\n```sh\n(python3 [^\n]+)\n```", section))
+def test_the_commands_that_count_say_which_crashes_they_count():
+    commands = lambda text: dict((command, words) for words, command in re.findall(r"([^`]*(?:`[^`]+`[^`]*)*)\n```sh\n(python3 [^\n]+)\n```", text))
+    front = commands((ROOT / "README.md").read_text(encoding="utf-8").split("## Try it")[1].split("\n## ")[0])
+    section = (ROOT / "docs/NUMBERS.md").read_text(encoding="utf-8").split("## Count the crashes again")[1].split("\n## ")[0]
+    told = commands(section)
+    trial, ways = "python3 tests/hundred/rounds.py results/rented-11", "python3 results/rented-12/counted.py"
+    before = "python3 tests/hundred/count.py results/rented-8/row"
     hundred, eight = "python3 results/rented-4/count.py", "python3 tests/second-count/count.py --table"
-    assert list(told) == [hundred, eight]
+    assert list(told) == [trial, ways, before, hundred, eight]
     ran = {command: subprocess.run([sys.executable, "-B", *command.split()[1:]], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
            for command in told}
-    assert [run.returncode for run in ran.values()] == [0, 0]
-    assert "\nafter 100: 100 of 100 went on, " in ran[hundred].stdout and "the 100 crashes of the rented server with the release" in told[hundred]
+    assert [run.returncode for run in ran.values()] == [0] * 5
+    # The front page counts the build that is handed in, and each command ends or answers as the words before it say.
+    assert list(front) == [trial, ways] and "the build that I hand in" in front[trial] and "ends with `HELD`" in front[trial]
+    assert "the ten rounds of its trial" in told[trial] and ran[trial].stdout.splitlines()[-1] == "10 of 10 rounds: HELD"
+    rounds = [line for line in ran[ways].stdout.splitlines() if line.startswith("round ")]
+    lost = [line.split()[2] for line in rounds if " not held (" in line]
+    assert (len(rounds), len(lost)) == (25, 2) and "23 say `held`, and two say `not held`" in front[ways] and "23 lines say `held`" in told[ways]
+    assert "its eight crashes in a row" in told[before] and "ends with `HELD`" in told[before]
+    assert ran[before].stdout.split()[-1].strip(".") == "HELD"
+    assert "\nafter 100: 100 of 100 went on, " in ran[hundred].stdout and "the 100 crashes of the rented server" in told[hundred]
     shown = re.findall(r"^\| `(.+?)` \| ", section, re.M)  # the table under the first one tells three lines that it prints
     assert len(shown) == 3 and set(shown) <= set(ran[hundred].stdout.splitlines())
     rounds = re.findall(r"^\| ([bd]-[\w-]+) \|", ran[eight].stdout, re.M)
@@ -125,7 +141,7 @@ def test_the_two_commands_that_count_say_which_crashes_they_count():
         meta, = (ROOT / "results" / ("rented-2" if name[0] == "b" else "rented-controls-2") / name / "judged").glob("*-panic/meta.json")
         builds.setdefault(json.loads(meta.read_text(encoding="utf-8"))["virtax"].split(",")[0], []).append(name)
     assert {build: len(names) for build, names in builds.items()} == {"vx 0.1.19": 3, "vx 0.1.19+ayw.59704e324c85": 5}
-    assert "eight rounds from before the release" in told[eight] and "`59704e324c85`" in told[eight]
+    assert "eight earlier rounds" in told[eight] and "`59704e324c85`" in told[eight]
 
 
 def test_the_line_of_the_builds_names_the_build_of_each_first_number():
@@ -133,7 +149,85 @@ def test_the_line_of_the_builds_names_the_build_of_each_first_number():
     kubernetes = re.search(r"ayw\.(\w{12})\)$", facts["k3s-went-on-ours"]["unit"])[1]
     of = {name: facts[name]["commit"][:12] for name in ("rented-4-went-on-after-100", "rented-2-went-on-metal-59704e32-59704e32", "hundred-held", "rented-commit-1-went-on")}
     release, before, row, commit = of.values()
-    line, = (line for line in (ROOT / "README.md").read_text(encoding="utf-8").splitlines() if line.startswith("**Which build.** "))
-    assert (f"The 100 crashes of the rented server and the Kubernetes test: the release, `{release}`. The moving picture, the comparison with virtax alone "
+    line, = (line for line in (ROOT / "docs/EARLIER-BUILDS.md").read_text(encoding="utf-8").splitlines() if line.startswith("**Which build.** "))
+    assert (f"The 100 crashes of the rented server and the Kubernetes test: the 100-round build, `{release}`. The moving picture, the comparison with virtax alone "
             f"and the Postgres test on that server: `{before}`, a build from before it. The 100 crashes in a row: `{row}`, also from before it.") in line
     assert (kubernetes, commit) == (release, before)
+
+
+def test_the_steps_of_one_crash_on_the_front_page_are_those_of_its_files():
+    round_ = ROOT / "results/rented-11/round-1"
+    first = (round_ / "second-linux.txt").read_text(encoding="utf-8").split("---- round 1,")[1].split("---- round 2,")[0]
+    at = lambda words: int(re.search(rf"steps\.txt: +(\d+) ms {words}$", first, re.M)[1])
+    told, drives, card, goes = (at(words) for words in (r"the worker is told of \d+ machines", "the server's own drives are there", "the network is there", r"machine \S+ goes on"))
+    crash = lines(round_ / "rounds.jsonl")[0]
+    assert crash["crash"] == 1 and crash["goes_on_ms"] == goes
+    said, = (line for line in (ROOT / "README.md").read_text(encoding="utf-8").splitlines() if line.startswith("**The first crash of that trial,**"))
+    assert f"{told:,} the second kernel is up and virtax's worker knows of the machine, {drives:,} the drives are there, {card:,} the network card, {goes:,} the machine runs in its new monitor." in said
+    assert f"The caller had its next answer {crash['silent_ms']:,} ms after the last one." in said
+
+
+def test_the_waits_of_the_trial_are_those_of_its_twenty_crashes():
+    crashes = [crash for number in range(1, 11) for crash in lines(ROOT / f"results/rented-11/round-{number}/rounds.jsonl")]
+    assert len(crashes) == 20 and not any(crash["reasons"] for crash in crashes)
+    asks, listens = (max(crash[name] for crash in crashes) for name in ("silent_ms", "listener_silent_ms"))
+    least = min(crash[name] for crash in crashes for name in ("silent_ms", "listener_silent_ms"))
+    front = (ROOT / "README.md").read_text(encoding="utf-8")
+    first, other = (min(crash[name] for crash in crashes) for name in ("silent_ms", "listener_silent_ms"))
+    assert (f"callers waited {least / 1000:.1f} to {asks / 1000:.1f} seconds: the one who asks {first:,} to {asks:,} ms, "
+            f"the one who only listens {other:,} to {listens:,} ms.") in front
+    assert f"the one who asks waited {min(crash['silent_ms'] for crash in crashes):,} to {asks:,} ms in [the trial]" in front
+    row, = (line for line in front.splitlines() if line.startswith("| **The one that I hand in**"))
+    assert f"| {asks:,} ms <!--" in row
+    limits = (ROOT / "docs/LIMITS.md").read_text(encoding="utf-8")
+    assert f"waited for up to {asks:,} ms in the 20 crashes of [its trial]" in limits and f"only listens for up to {listens:,} ms" in limits
+    texts = [(ROOT / f"results/rented-11/round-{number}/second-linux.txt").read_text(encoding="utf-8") for number in range(1, 11)]
+    steps = [row_waits.steps(text) for whole in texts for text in row_waits.ROUND.split(whole)[2::2]]
+    numbers = (ROOT / "docs/NUMBERS.md").read_text(encoding="utf-8")
+    for name in ("network", "goes", "own", "modules"):
+        each = [found[name] for found in steps]
+        assert len(each) == 20 and f"| {min(each):,} to {max(each):,} ms <!-- not a result:" in numbers, name
+
+
+def test_the_raw_lines_that_the_front_page_opens_are_the_right_ones():
+    line, = (line for line in (ROOT / "README.md").read_text(encoding="utf-8").splitlines() if line.startswith("**Raw lines of its trial,**"))
+    opened = [(ROOT / path).read_text(encoding="utf-8").splitlines()[int(number) - 1] for path, number in re.findall(r"\((results/rented-11/round-9/[^)#]+)#L(\d+)\)", line)]
+    panic, left, on, count = opened
+    whole = (ROOT / "results/rented-11/round-9/console-A.txt").read_text(encoding="utf-8")
+    assert panic.endswith("Kernel panic - not syncing: sysrq triggered crash") and whole.count("Kernel panic - not syncing") == 2 and panic in whole.split("Kernel panic - not syncing", 1)[1]
+    assert left.endswith("interrupts of the dead Linux were left in it and are ended now: 0x31 on processor 0")
+    assert on == "raise-first: it went on in a second Linux with 2 of 2 machines" and whole.splitlines().index(left) < 189
+    assert count.startswith("asks: HELD: ")
+
+
+def test_the_planted_mistake_of_the_front_page_is_found_and_the_round_itself_is_held(tmp_path):
+    page = (ROOT / "README.md").read_text(encoding="utf-8").split("**Plant a mistake.**")[1]
+    assert "The count of the round ends with `HELD`, that of the copy with `LOST`:" in page
+    copy, spoil, whole, planted = page.split("```sh\n")[1].split("\n```")[0].splitlines()
+    ran = [subprocess.run(["bash", "-c", line.replace("/tmp/planted", f"{tmp_path}/planted").replace("python3 ", f"{sys.executable} -B ")], cwd=ROOT, capture_output=True, text=True, encoding="utf-8") for line in (copy, spoil, whole, planted)]
+    assert [done.returncode for done in ran] == [0, 0, 0, 1], [done.stderr for done in ran]
+    assert ran[2].stdout.splitlines()[-1] == "HELD" and "LOST" not in ran[2].stdout
+    assert ran[3].stdout.splitlines()[-1] == "LOST" and "\nLOST: the connection that asks\n" in ran[3].stdout and "line 1000 has the count 1001 and not 1000" in ran[3].stdout
+
+
+def test_the_45_crashes_of_the_build_that_is_handed_in_are_counted():
+    all_three, two = 0, 0
+    for folder in [ROOT / f"results/rented-11/round-{number}" for number in range(1, 11)] + sorted(path.parent for path in (ROOT / "results/rented-12").glob("*/word.txt")):
+        crashes = 2 if folder.parent.name == "rented-11" else 1
+        assert (folder / "word.txt").read_text(encoding="utf-8").strip() in ("HELD", "HELD, THIS WAY"), folder  # the loop's word and that of tests/hundred/count.py
+        third = (folder / "third-count.txt").read_text(encoding="utf-8").splitlines()[-1]
+        assert third == f"HELD through {crashes}" or third.startswith("NOT KNOWN"), folder
+        all_three, two = all_three + crashes * third.startswith("HELD"), two + crashes * third.startswith("NOT KNOWN")
+    assert f"met {all_three + two} crashes, and both machines went on in each:** in {all_three} by all three of my counting programs, in {two} by two of them." in (ROOT / "README.md").read_text(encoding="utf-8")
+
+
+def test_the_hooks_that_the_front_page_counts_are_those_of_the_module():
+    code = {name: (ROOT / "virtax/worker/kernel/c" / name).read_text(encoding="utf-8") for name in ("still.c", "crash.c")}
+    still = re.findall(r'"([^"]+)"', re.search(r"names\[\] = \{([^}]*)\}", code["still.c"])[1])
+    crash = re.findall(r'\{ &\w+, "([^"]+)" \}', code["crash.c"])
+    points = re.findall(r'\{ "(\w+)", virtax_crash_\w+ \}', code["crash.c"])
+    in_kvm = [name for name in still + crash if name.startswith(("kvm:", "kvm_amd:"))]
+    assert sum(text.count("static struct ftrace_ops ") for text in code.values()) == len(still + crash)
+    assert (len(still + crash), len(still + crash) - len(in_kvm), len(in_kvm), points) == (10, 3, 7, ["kvm_entry", "kvm_exit"])
+    said = "It sets ten `ftrace` hooks, three in the crash path and seven in KVM"
+    assert said in (ROOT / "README.md").read_text(encoding="utf-8")

@@ -1,0 +1,9 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.09s
+     Running tests/engine.rs (engine-721e66fbc654df7d)
+
+running 2 tests
+test a_write_after_a_freeze_the_cluster_did_not_hear_of_is_there_after_a_restart ... ok
+test a_write_after_a_freeze_the_cluster_heard_of_is_there_after_a_restart ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 427 filtered out; finished in 2.01s
+

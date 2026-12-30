@@ -1,0 +1,13 @@
+# What the journal of the computer under the test servers says in the window of each gate. Read with journalctl, nothing changed.
+# Lines that are counted: 'Out of memory: Killed process' or 'oom-kill:' of the kernel, 'No space left on device',
+# a stop of ssh.service or of systemd-journald, and unattended-upgrade or apt-daily-upgrade. Other work of ours ran on that computer beside them.
+release (joinbuild.sh)               17:23:20 to 17:36:43 UTC:    488 lines; killed for want of memory 0; a full drive 0; ssh or the journal stopped 0; upgrades of Ubuntu 0
+two builds (gate-two.sh)             17:36:43 to 17:48:10 UTC:    664 lines; killed for want of memory 0; a full drive 0; ssh or the journal stopped 0; upgrades of Ubuntu 0
+quiet.sh (gate-quiet.sh)             17:48:10 to 18:05:24 UTC:    971 lines; killed for want of memory 0; a full drive 0; ssh or the journal stopped 0; upgrades of Ubuntu 0
+raid (gate-raid.sh)                  18:05:24 to 18:13:04 UTC:    535 lines; killed for want of memory 0; a full drive 0; ssh or the journal stopped 0; upgrades of Ubuntu 0
+install.sh (half, installtest.sh)    17:37:21 to 17:59:25 UTC:   1220 lines; killed for want of memory 0; a full drive 0; ssh or the journal stopped 0; upgrades of Ubuntu 0
+refused.sh (half, hB.sh)             18:00:04 to 18:03:19 UTC:    203 lines; killed for want of memory 0; a full drive 0; ssh or the journal stopped 0; upgrades of Ubuntu 0
+still.sh loads (half, hB.sh)         18:03:19 to 18:06:06 UTC:    188 lines; killed for want of memory 0; a full drive 0; ssh or the journal stopped 0; upgrades of Ubuntu 0
+still.sh rounds (half, hB.sh)        18:06:06 to 18:10:42 UTC:    271 lines; killed for want of memory 0; a full drive 0; ssh or the journal stopped 0; upgrades of Ubuntu 0
+/proc is mounted so many times on that computer now: 1
+the same patterns since that computer started: killed for want of memory 62; a full drive 71313; ssh or the journal stopped 4; upgrades of Ubuntu 12

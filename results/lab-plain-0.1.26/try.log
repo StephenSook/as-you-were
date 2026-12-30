@@ -1,0 +1,64 @@
+  fine     all programs that it calls are installed
+  fine     KVM runs a virtual processor
+  fine     a virtual computer can run virtual ones itself
+  fine     4.8 GB of memory are needed, 49.2 GB are free
+  fine     2.0 GB of disk are needed, 717.1 GB are free at <cache>
+
+A server with virtax v0.1.26 as its makers publish it is going to crash. This takes about 3 min.
+
+  now          looking over what is here already (0:00 on a boxd machine)
+               what was loaded before is checked against its hash again
+  done  0:01   looking over what is here already
+  now          installing virtax on the server (0:59 on a boxd machine)
+               virtax's own installer does it, as on any real server
+               it builds virtax's memory module for this Linux, then starts the control part and the worker
+               a small Python image is fetched for the machine, so that the round needs no internet
+        0:20   still at it
+  done  0:35   installing virtax on the server
+  now          starting the server and waiting for virtax (0:12 on a boxd machine)
+               both of its nodes have to say that they are alive, and KVM has to run a processor in it
+  done  0:06   starting the server and waiting for virtax
+  now          starting a virtax machine on it (0:08 on a boxd machine)
+               a small program that counts, and answers whoever asks over TCP
+  done  0:02   starting a virtax machine on it
+  now          a caller outside talks to the machine (0:06 on a boxd machine)
+               one connection, a question every 50 ms, and a value that is only in the machine's memory
+  done  0:05   a caller outside talks to the machine
+               planted crash: Kernel panic - not syncing: sysrq triggered crash
+  now          the server's Linux has crashed, the caller waits (0:22 on a boxd machine)
+               we asked its kernel to panic, and nothing helps it up but its own restart
+  done  0:11   the server's Linux has crashed, the caller waits
+  now          waiting for word on the old connection (0:00 on a boxd machine)
+               a new caller got an answer. What does the first one hear? If it is nothing, this takes two minutes
+  done  0:02   waiting for word on the old connection
+  now          reading the server's side of it (1:11 on a boxd machine)
+               each processor of the machine is asked for a minute whether it goes on, and then the server
+               its console, its boot id, and whether anything else went wrong
+        0:20   still at it
+        0:40   still at it
+        1:00   still at it
+  done  1:06   reading the server's side of it
+
+CONTROL plain virtax v0.1.26: connection reset, boot id different, value gone
+  try-20261229T075321Z: over the open connection the machine answered 114 questions before the crash was ordered and 4 after it until the server's Linux had stopped; the server has started anew; a new connection was answered 11.7 s after the order, and there the machine counts from 1 (it had been at 119)
+  each of the machine's 2 processors was still counting when we last looked, 78 s after the crash, and 96 of 96 new connections were answered, which came in on processors 0, 1
+1 rounds with virtax v0.1.26: 1 lost everything, 0 did not
+
+What ran, and what came out:  <folder>/try-20261229T075321Z/report.txt
+Count it again:               ./try check <folder>/try-20261229T075321Z
+
+The server is down.
+
+| When the server's Linux crashes                         | with virtax v0.1.26 alone | with As You Were        |
+|---------------------------------------------------------|---------------------------|-------------------------|
+| The open connection is                                  | reset                     | not in this release yet |
+| The machine                                             | starts anew               | not in this release yet |
+| A value that was only in its memory is                  | gone                      | not in this release yet |
+| Longest silence on the open connection, in seconds      | for good                  | not in this release yet |
+| Seconds until it answers a new connection               | 11.7                      | not in this release yet |
+| Each processor and card queue of the machine afterwards | works                     | not in this release yet |
+| Rounds counted                                          | 1                         | not in this release yet |
+
+Minutes that it took: 2:12 with virtax alone.
+The servers' disks are in <folder>, what they were made from in <cache>.
+./try forget takes the servers and their disks away.

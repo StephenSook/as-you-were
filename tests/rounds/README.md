@@ -14,7 +14,8 @@ commit it was made with and the hash of each program that it used. To ask the ju
     python3 tests/rounds/record.py --then results/witness-checks/1-panic
 
 Only a commit of this repository's own history is taken, so a round that somebody sends cannot bring a
-program of its own. The hashes say which programs the round used. They do not prove who made it. Rounds
+program of its own. Some rounds name a commit by the id that it had before I published it. The program looks up its
+id here in [COMMITS.md](../../docs/COMMITS.md), and says so. The hashes say which programs the round used. They do not prove who made it. Rounds
 from before form 5 do not name all of them and are refused.
 
 To ask about all crashes of a series that are kept, and to count them:
@@ -230,6 +231,10 @@ ran, until its network was there, until the machine went on and until the caller
 server wrote down (`kept.txt`), the caller's own files, its packets and a ping that ran beside the round. The silence itself is the
 one of the judges, and this program is none. It ends with an error when a step is missing or when the clock of the server and that
 of the caller do not fit. `docs/NUMBERS.md` has the table.
+
+`row_waits.py results/rented-7/row` is for a row of crashes with no restart in between. It says when the caller's Linux sent
+the waiting question again, which of these repeats was answered, and the steps of each comeback. The two are on clocks of their
+own, and it does not put them on one.
 
 ## Two forms
 
@@ -523,7 +528,7 @@ fields `reasons`, `confirmed`, `on_disk`, `waited_ms`, `silence_ms`, `met_by`, `
 | `resent` | How many segments the caller's Linux sent again on the two connections. Only measured. |
 | `stage` `by_hand` | As in meta.json. |
 | `console_scan` | `checked`, or what the search for a server that died by itself said. |
-| `key_scan` | `checked`: no file of the round holds a key of the server, not of its login, not its own and not the one of virtax. The search (tests/ci/keys.sh) found first what it had planted. `FOUND` or `unchecked`: the round does not count, and nothing follows it. |
+| `key_scan` | `checked`: no file of the round holds a key of the server, not of its login, not its own and not the one of virtax. The search (tests/ci/keys.sh) found first what it had planted. It opens gzip, xz, bzip2 and tar, and any other packed file makes it `unchecked`. `FOUND` or `unchecked`: the round does not count, and nothing follows it. To search a folder where the keys are, so that none has to be copied: `python3 -I tests/rounds/look_for_keys.py <folder> <key file>...`, which only reads, opens what is packed, and says numbers alone. |
 
 ## files
 
@@ -541,6 +546,18 @@ kind of error and the lines of the programs. No judge reads them, and no text is
 The names that the caller can write besides those above: `guest_error` `oversized_reply`
 `malformed_reply` `original_connection_lost` `reconnected` `reconnect` `extra_reply`
 `shell_challenge` `missing_reply` `missing_boundary` `missing_transcript` `missing_devices`.
+
+## At which step a crash was played
+
+`barriers` in `cases.json` is a list of the moments at which a crash can hit my way through it: right before and right after
+each step that writes something down or hands it on. `state` says what became of each of them.
+
+- `built`: a program in this folder crashes the server there, at a random time.
+- `shown`: another test did it. `how` says which one and what died there: the server's Linux, or only the program that was
+  at work. `by` names the file under `results/` and the lines in it that say so.
+- `open`: no test aims at it. `left` says what is missing. A crash at a random time can have hit it, and no file would show that.
+
+`test_rounds.py` counts the lines of each `by` again, so none of them can point at nothing.
 
 ## Rounds of the memory alone
 
@@ -597,16 +614,58 @@ the same judges as any other round. What the rounds have in common lies beside t
 |---|---|
 | `cases.json` `rounds.jsonl` `totals.json` | The plan of the sixteen rounds, a line for each as above, and how many had which verdict. |
 | `N-live/` `N-panic/` | The files of machine N's two rounds. The `verdict.json` in `N-panic/` is the caller's own word from before the judges looked: `INCOMPLETE` with `recovery_checks_pending` is as it has to be there. What the judges say of each round is in `rounds.jsonl`. |
-| `servers.jsonl` | One line for each server just before the crash: whether it is one of those that crash (`crash`), whether a second Linux was loaded there, how long its Linux had been running, after how many hundredths of a second it writes changed files out, and the line that it was started with (`line`). |
+| `servers.jsonl` | One line for each server just before the crash: whether it is one of those that crash (`crash`), whether a second Linux was loaded there, how long its Linux had been running, after how many hundredths of a second it writes changed files out, how much memory its Linux has (`memory_kib`), and the line that it was started with (`line`). |
 | `machines.jsonl` | One line for each machine: its worker, the worker that it was made on and moved away from before the crash (`made_on`), whether it began from a point of another machine (`from_point`), and when virtax said that it was there (`ready_ns`). |
 | `looked-up.jsonl` | What a user sees who asks virtax for a machine: the whole answers of `vx machine get <id> --json` and `vx machine get <id>`, for each machine 10 s after the last server came back, and once more after 60 s when not all of them went on. |
+| `spread.json` | Only when the servers crash one after the other (`--spread`): how many seconds after the first order each server is told to crash. An order may come a second beside its time. The caller of each machine asks on through all three. |
+| `new.jsonl` | Only with `--new`: the worker on which one more machine is made after the last crash, what virtax has of that worker's memory then, and what came of it. When virtax has no room for the machine for a minute, that is written here. Its round has the number 17, it is planned in cases.json with the others, and without a PASS of it the run is none. |
 | `crash.jsonl` | One line for each server: when the order went out, when its panic was seen, how it came back, and the line of the panic. All times are of the computer's clock (CLOCK_MONOTONIC_RAW). |
 | `control.jsonl` | What each of the three control nodes said of members, machines, disks, networks and ports, before the crash and at least 40 s after it, and how many machine processes each worker had. |
 | `times.json` | When the parts were there again, each as it was seen from outside: a leader, the login of each server, its worker or its ingress. `health` has one row for each change in what virtax said of its members. |
 | `N-live.jsonl` | Only with `--only`: how a machine beside the crash answered on new connections meanwhile, one line for each look. |
 | `programs.txt` | Only with our release: the SHA-256 of virtax's programs on each server, compared with the release's manifest.json. |
 | `way.json` | Only of `three.sh ways`: how the one server died, and what became of its machines. |
+| `alone.json` | Only of `died_alone.py`: how server 1 died, which keeps connections and no machine, whether my second Linux went on there, and what it said. `loader.txt` beside it is what the loader said when it did not find Linux's count of machine checks. |
+| `key-scan.json` | Of every program that `three.sh` calls, and of `died_alone.py`, since 27 December 2026 (`key_search.py`): whether a key of the servers is in any file of the run. It is searched when all callers have ended, and from then on the program opens no file there to write. If something still has one open after 10 s, this says `unchecked`. With another word than `checked` the program ends with 3 however the run ended (4, if a machine moved in it), and the folder stays private. No judge takes a run without `checked`, and none is counted or packed, but for the ones of `searched-before.txt`, which were played before. `resize.py` and `behind.py` do the same. |
+| `raise-status.txt` | Only with `--looks` (died.py), and of page.py with my build: what `raise status` said after all was over. |
+| `wakes.jsonl` | Beside it: the server's own `/keep/raise/wakes.jsonl` (docs/RAISED.md), empty when that file is gone. |
+| `last-words.txt` | Only of `three.sh ways` with a planted fault: what the server's console showed from the order on, up to the next Linux. |
+| `next-words.txt` | Beside it: what the next Linux wrote there after that, mine or the server's own. Empty when there was none. |
+| `first-words.txt` | Only with the way `twice`: the same as `last-words.txt`, for the first of its two crashes. |
+| `mixed.jsonl` | Only of `three.sh mixed`, which has none of the other files and in which nothing crashes. A line for each of the four mixes of builds (`mixed.py` says which): what virtax and the servers say of their memory without machines (`empty`) and when there was room for no more (`full`), how many machines each worker got (`machines`), and what is not as it has to be (`wrong`). |
 | `faults.json` | 0 for each server that did not die by itself, 3 for one that did. |
+
+`three.sh protected` crashes nothing at first. It asks `vx node get` about one server the whole time while
+machines are made, stopped and started there, then crashes that server's Linux, and a minute later
+restarts it as usual (`protected.py`). The question is whether vx ever says "Protected: yes" when that is not
+so. Its folder has files of its own:
+
+| File | Meaning |
+|---|---|
+| `answers.jsonl` | One line for each question: which control node it went to (`control`), how long the answer took in seconds (`took`), and the part of the answer that says whether the server is protected (`protection`), or the `error`. An answer that vx called good and that does not read has its text there, and is a fault. |
+| `status.jsonl` | What `raise status` said on the server itself, every two seconds: its lines (`said`), its exit code (`code`, 0 is ready) and the boot ID (`boot`) of the Linux it ran in. There have to be three of them. |
+| `steps.jsonl` `stages.jsonl` | When each thing was ordered, with the load of the computer under the servers (`load`, the average of a minute). And after each step what `vx node get` showed a person (`vx`) beside what the server said. |
+| `crash.json` | How the server crashed, and when that was seen. |
+| `session.cast` | A terminal at the desk, as it looked. asciinema plays it. |
+| `SHA256SUMS` | Of all files of the round. The check refuses a folder in which one is changed. |
+
+virtax picks a worker for each machine that is started, also for one that ran before, and without help it may
+pick the other one here. The round is about machines on the server that crashes. So it does what a person can do
+too: `vx node exclude` for the other worker before that one start, and `vx node include` as soon as the machine
+runs. A round of 26 December 2026 did not do so yet: the machine did not start on that server again, and the round
+ended as INCOMPLETE before its crash.
+
+`protected.py check <folder>` reads these files and says PASS, FAIL with the name of each fault, or
+INCOMPLETE, and the numbers.
+
+`three.sh protected <folder> <release> --cases` plays ten cases, one after the other (`protected_cases.py`): a
+machine that never answers, a worker that is gone, a server whose owner switched `raise grow` off before it
+crashed, and others. `protected_cases.json` is the plan, from before the round: for each case the whole
+sentence that vx has to show at each of the three control nodes, whether there may be a yes at all, and what is
+red. The folder has a copy of the plan, and the check refuses a round that was played by another one. The word
+`off` is in a file of the server, and the round writes that file through to the disk (`sync`) before the crash:
+what is not on the disk when Linux crashes is gone. `cases.jsonl` has each case with what the servers said of
+themselves (`state`) and all that vx showed (`shown`).
 
 Under results/ each run is packed (`1.tar.xz`), and a folder with several of them has a `summary.txt`,
 written by `cluster_sum.py` from these files alone. `cluster_sum.py --check <folder>` reads them again
@@ -616,7 +675,9 @@ and compares. Where a run lies there unpacked too, its folder has to be the pack
 
 `three.sh away` lets one of the two workers crash. Its machine goes on there in the second Linux, is moved to the other
 worker with virtax's own live move, waits there until the crashed server was restarted, and is moved home (`away.py`,
-with `away_guest.py` in the machine). `away.py check <folder>` says from the files alone what became of it.
+with `away_guest.py` in the machine). `away.py check <folder>` says from the files alone what became of it. That no time on the
+connection goes back, and that each look at the machine lies between its two steps, is asked since 27 December 2026, after the
+rounds that count. They say the same with and without these two rules. <!-- not a result: tests/rounds/test_away.py asks the three again -->
 
 | File | Meaning |
 |---|---|
@@ -699,6 +760,10 @@ transaction. After a comeback virtax then stops the machine of Postgres in the u
   about a recovery.
 - `psql.txt`: the session of psql as text, from BEGIN to COMMIT, made from `clients.jsonl`.
 - `trial.json`: the case, its seed and the search for keys. `verdict.json`: what the judge said.
+- An answer counts for "afterwards" only when its question was asked after each of the three clients had the answer for which it
+  waited through the crash. A Linux that was told to crash still answers for some milliseconds. The judge asks for that since
+  27 December 2026. In copies of the three counted rounds with my build it refuses each of 23 answers that are put 20 ms after the
+  order, and before it refused one of them. The rounds themselves pass as before. <!-- not a result: tests/rounds/test_stock.py, test_an_answer_of_the_dying_linux_in_a_counted_round_is_refused -->
 - `region.json`: read on the server before the order to crash: how much the kept region has for pages (`pages`), how much
   of it was free, and the memory of each machine there, in bytes. On virtax alone nothing is kept (`keeps`).
 
@@ -741,6 +806,11 @@ files of `stock.py`, and these in its folder of the clients:
 `k3s.json` says what has to be shown. `k3s_judge.py` reads it from these files and asks `stock_judge.py` about the open
 sessions, so a round has two answers: did the sessions go on, and did Kubernetes see anything.
 
+Two of its rules came on 27 December 2026, after the six rounds that count: the first look after the crash begins when the clients
+had answers again, and both watches are open at the last look. I had put answers of the dying Linux into copies of the counted
+rounds, and the judge took some of them ([`docs/PLANTED.md`](../../docs/PLANTED.md)). The six rounds say the same with and without
+these rules. <!-- not a result: tests/rounds/test_k3s.py asks the six again -->
+
     python3 tests/rounds/k3s_judge.py results/k3s
 
 It needs `kubectl` and the clients of `stock.py` on the computer that watches, and a server made with `REGION=6`.
@@ -758,11 +828,14 @@ After the round the machine is stopped and removed, so its memory is gone and it
 as blocks, mounts none of them, and all that is in them goes to the server, where `disks_look.py` puts them together and asks
 e2fsprogs.
 
-PASS needs, beside a PASS of `judge.py` for both machines: every connection has each number once and in order and brought at
-least 20 new ones after the crash; on each disk a line was begun before the server died and confirmed after it; each disk has exactly the lines
-that were confirmed, compared by their hash; no line of another disk is anywhere on it, also outside of every file; `e2fsck`
+PASS needs, beside a PASS of `judge.py` for both machines: every connection has each number once and in order, at times that never
+go back, and brought at least 20 new ones after the crash; on each disk a line was begun before the server died and confirmed after
+it; each disk has exactly the lines that were confirmed, compared by their hash; no line of another disk is anywhere on it, also outside of every file; `e2fsck`
 finds nothing to repair; and the machine's own Linux names no error of a disk. With virtax alone both machines are gone, and
 what is on their disks then is not asked.
+
+That the times never go back is asked since 27 December 2026, after the three rounds that count. In copies of them the judge took a
+line that was put 20 ms after the order to crash. The three rounds say the same with and without this rule. <!-- not a result: tests/rounds/test_disks.py asks the three again -->
 
 - `heard-<disk>-<writer>.txt`: first who answered, then each number with the time at which it came, in ms by the clock of the
   witness, and how many microseconds its line took in the machine.
@@ -781,6 +854,55 @@ asks the judge again and prints a line for each disk.
 
 The rounds that count are in `results/three-disks`, with their plan. `disks_page.py` makes the tables of their page from the raw
 files, and `test_disks_played.py` judges the rounds again and holds the page against them.
+
+## Dozens of machines on one server
+
+`dozens.py` makes many small machines on one server (`--machines`, 32), each with one processor and little memory (`--memory`, 128
+MiB). Each one has the outside witness of this page for itself. All of them have a round without a crash first. Then the request of
+every caller is on its way, one order crashes the server's Linux, and all rounds are about that one crash.
+
+`dozens_judge.py` asks `judge.py` about each machine by itself. PASS is said only when every one went on. FAIL names the rounds of
+those that did not (`not_on`). A machine of which the files do not say it is in `unclear`, and whoever counts has to count it as one
+that did not go on. The rounds have to tell of one crash and of as many machines and disks as there are rounds. With virtax alone no
+machine may go on.
+
+A minute after its round each machine is asked again on a new connection, and it has to answer as the same machine. One that does
+not is counted as one that did not go on, and is in `stopped_later` too. The first run, `dozens-1`, did not ask that.
+
+- `later.jsonl`: what each machine answered then, and what virtax says that it waits for. `plan.json` says that it is asked.
+- `memory.jsonl`: before there is a machine (`empty`), before the crash, after it, and a minute later: what the server's Linux says
+  (`MemTotal`, `MemAvailable`) and what the monitors of the machines take together, in KiB; what my module says of the kept region,
+  in bytes; and what the server's QEMU has of the computer under it.
+- `machines.json`: what virtax says of each machine before the crash. If one waits for something, no crash is ordered.
+- `status.txt`, `status-later.txt`, `steps.txt`: what `raise status` says before the crash and a minute after it, and what the second
+  Linux did.
+
+All callers run on the computer under the server, in one program. So the silences are those of a virtual server that shares its
+processors with its callers.
+
+    python3 tests/rounds/dozens_judge.py results/dozens-1
+    python3 tests/rounds/dozens_judge.py --count results/dozens
+
+The second line reads all runs that lie packed in a folder and gives a line for each machine. `count.txt` there is what it says.
+
+## Six more stock images
+
+`images.py` starts nginx, MySQL, memcached, Vault in its dev mode, Node.js and Java from the images of their makers, unchanged and
+named by their digest, each in a machine of its own. Node.js and Java are no services by themselves: they run a few lines of mine,
+which stand in `images.py`. Each image has one client with one TCP connection that is never opened again, and it asks on through the
+crash. The outside witness runs beside them and says whether the crash was one.
+
+`images_judge.py` gives each image a verdict of its own, and its first lines say what a PASS needs. With virtax alone every
+connection has to be gone.
+
+- `clients.jsonl`: as in the round of Postgres and Redis. The answers are cut down to what is compared: `value` is what the program
+  has in its memory alone (for nginx the hash of its page, which is no such thing), and `n` is what it counts.
+- `processes.jsonl`: before and after, the boot ID of each machine and the processes of its program, each with its number and when it
+  started in ticks of that machine's Linux.
+- `images.json`: the images with their digests. `region.json` is the kept region, as in the round of Postgres and Redis.
+
+    python3 tests/rounds/images_judge.py results/images-1
+    python3 tests/rounds/images_judge.py --count results/images
 
 ## A crash after an ordinary restart
 
@@ -804,7 +926,7 @@ These have their own form and no judge of the list above. Only `port.sh`, `opene
 
 | Program | What it does | What it shows, and what it does not |
 |---|---|---|
-| `network.sh` | A real crash, and `raise-net put` in the second Linux. | Every network object is there as before, and `put` calls no connection lost, broken, unfit, refused or without room: its answer stands in the line of the verdict. With `LATE` something of virtax changes between the last list and the crash. Whether a connection goes on is not looked at. |
+| `network.sh` | A real crash, and `raise-net put` in the second Linux. | Every network object is there as before, and `put` calls no connection lost, broken, unfit, refused or without room: its answer stands in the line of the verdict. With `LATE` something of virtax changes between the last list and the crash. With `LATE_CARD` the server's card is found only after some seconds: meanwhile a caller of a machine's port is told nothing, and the packet programs are loaded. That such a caller can be heard at all is seen in the same round, where port 9, on which nothing listens, refuses, and in the one with `--leave-out silence`, where the machine's port does. When the card was not taken away the round ends with INCOMPLETE, whatever else it found (`--leave-out away` plants that). The network's program of the build `de53afe1b` waits for such a card before it loads anything: in the round `o-late-2` of 26 December, which was not counted, a caller of the machine's port heard nothing until the card was there and was not refused. So with it a late card makes the wait longer. With `EXPECTED` the lines that differ are compared with a file that was written before. Whether a connection goes on is not looked at. |
 | `port.sh` `opened.sh` | A crash round of `run.py` with a second machine beside its own, which holds many connections with a caller outside: opened by the caller through a public port (`port.sh`), or by the machine (`opened.sh`). On each only one side speaks. | Each connection goes on with every number, whether the machine or the caller has to speak first after the crash, also those opened in the last 5 ms before it, and UDP answers that were under way arrive. A round without such a late one is INCOMPLETE. So that there is one, the crash happens on a processor that is drawn for it and that runs nothing else then: what the last milliseconds are like when a machine or the packets of the card were on it, these rounds do not show. `LEAVE_OUT` plants a missing table, and the round then has to fail. |
 | `asked.sh` | A crash with one caller outside, who asks one thing, hears the answer, and then neither side says anything for 5 s. | The way to the machine is still open then, after udev of the server's own system has looked at the devices that the second Linux made, and also after it was told to look at them once more. In the rounds above some machine always speaks, and whatever it says opens a way again. Virtax's own start does so too: it is held up for 10 s here (PLANTED), as late as it comes on a real server. The machine answers with a word that it made up before the crash; how it goes on otherwise is not looked at. |
 | `signal.sh` | A crash while the server's network thread stands at one of the five steps (`signal/places`) between a packet in a machine's memory and the machine's processor. The machine is silent before that, and for 30 s after the comeback nothing else is sent to it. | Whether the machine sees the packet by itself, although the word of it may be lost with the server's Linux: at the comeback the monitor raises the interrupt of each queue once. The control is a monitor that leaves this out. What becomes of a packet that the machine itself was sending is not looked at. One round for each step, with and without the repair, is in `results/signal`. |
@@ -871,7 +993,7 @@ each turn whether every write trapped.
 | `traps.sh` | Counts on one server, without a crash. `traps.py sum` holds the runs of two builds against each other. | Whether a machine on our build misses more than one on plain virtax. |
 | `below.sh` | Two servers with plain virtax at the same time. The threads of their processors run where Linux likes, each on a processor of its own, or are moved on purpose. | Whether traps are lost below a test server. A real server has no KVM below it. |
 | `paused.sh` | One server that runs on one processor, with plain virtax. The monitor of a machine is stopped 120 times for 1.3 s, without a crash. With `PLANTED` it leaves out some writes on purpose. | Whether a pause alone makes a machine miss some soon after, as after a crash. The rule and the answer stand in [results/traps-below](../../results/traps-below/README.md). |
-| `traps-crash.sh` | One machine, or several at once, on any server with our build, also a real one. Somebody else orders the crash, and it has to fall into the turn in which a machine stood still the longest. | Whether a machine misses a trap from the crash on. Each is judged by itself, but it is one crash: what they went through together says less than as many crashes. With `PLANTED` it has to name the last machine and the turn. |
+| `traps-crash.sh` | One machine, or several at once, on any server with my build, also a real one. Somebody else orders the crash, and it has to fall into the turn in which a machine stood still the longest. | Whether a machine misses a trap from the crash on. Each is judged by itself, but it is one crash: what they went through together says less than as many crashes. With `PLANTED` it has to name the last machine and the turn. That the standstill lasted a second or more is asked since 27 December 2026, after the counted crashes, and they say the same with and without it. |
 
 ## Tests
 

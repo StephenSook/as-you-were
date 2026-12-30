@@ -1390,6 +1390,10 @@ site_count() { # what the job says that waits for all parts. It needs no page an
     want 1 'do not agree' 'site: parts of two lists of tests' whole success '.["tests-2"] = $other + " 10 3-4"'
   }
   want 1 'no part called tests-7' 'site: a part that is not in the list' bash "$run" part tests-7
+  mkdir -p "$work/no-site/tests/ci"
+  cp "$run" "$work/no-site/tests/ci/site.sh"
+  want 1 'nothing was tested' 'site: a tree without the folder site' bash "$run" "$work/no-site"
+  want 1 'nothing was counted' 'site: the last job in a tree without it' bash "$work/no-site/tests/ci/site.sh" whole
 
   # Which part has which test files. Only their names count here.
   mkdir -p "$at/site/tests"
@@ -1883,13 +1887,18 @@ keys_group() {
   mkdir -p "$work/clean/sub" "$work/text" "$work/packed" "$work/empty"
   printf 'b3BlbnNzaC1rZXktdjEAAAAABG5vbmU\nabc==\n' > "$work/clean/console.txt"
   printf 'nothing\n' > "$work/clean/sub/journal"
-  want 0 'no line of the key is in 2 files' 'keys: marks and short ends of a key are not the key' run clean
+  want 0 'files: 2, links: 0' 'keys: marks and short ends of a key are not the key' run clean
   printf 'x %s y\n' "$body" > "$work/text/console-1.txt"
   want 1 'console-1.txt' 'keys: a line of the key in a log' run text
   printf '\0\0%s\0' "$body" | gzip > "$work/packed/journal.gz"
   want 1 'journal.gz' 'keys: a line of the key in a compressed file' run packed
-  want 1 '2: keys: ' 'keys: an empty folder is not a clean one' code "$key" "$work/empty"
-  want 1 '2: keys: the key file holds no line' 'keys: a key file that holds nothing' code "$work/short-key" "$work/clean"
+  mkdir "$work/deeper" "$work/closed"
+  tar -C "$work" -cJf "$work/deeper/raw.tar.xz" packed
+  want 1 'in raw.tar.xz' 'keys: a line of the key in a packed folder with a packed file' run deeper
+  printf 'PK\3\4 and more\n' > "$work/closed/one.zip"
+  want 1 '2: key files: 1' 'keys: a file that cannot be opened is not a clean one' code "$key" "$work/closed"
+  want 1 '2: key files: 1' 'keys: an empty folder is not a clean one' code "$key" "$work/empty"
+  want 1 'NOT SEARCHED: each key file has to have a line' 'keys: a key file that holds nothing' code "$work/short-key" "$work/clean"
 }
 
 trees_group() {
@@ -2583,6 +2592,14 @@ headers_group() {
   headers_base clean
   want 0 - 'headers: a new private folder' "${get[@]}"
   want 0 - 'headers: the cached package again' "${get[@]}"
+  # shellcheck disable=SC2016 # the inner shell expands these
+  want 0 '1 folder' 'headers: eight calls at once and one more give the same folder, and nothing else is left' \
+    bash -c 'for i in $(seq 8); do "${@:2}" > "$1/said-$i" 2> /dev/null & done; wait
+      "${@:2}" > "$1/said-9" 2> /dev/null; [ "$(cat "$1"/said-? | wc -l)" = 9 ] || exit 1
+      [ -d "$(sort -u "$1"/said-?)" ] && echo "$(find "$1/cache" -mindepth 1 -maxdepth 1 -type d | wc -l) folder"' - "$at" "${get[@]}"
+  echo changed >> "$(find "$at/cache" -name Makefile)"
+  want 1 'is not what the packages hold' 'headers: a file that was changed since' "${get[@]}"
+  want 0 - 'headers: and its own copy is gone then too' test "$(find "$at/cache" -mindepth 1 -maxdepth 1 -type d | wc -l)" = 1
 
   headers_base open
   mkdir -m 0777 "$at/cache"
@@ -2614,6 +2631,11 @@ headers_group() {
   headers_base nowhere
   sed -i "s|^from .*|from file://$at/nowhere\nfrom file://$at/nor-here|" "$at/kernel.txt"
   want 1 'nor-here' 'headers: no place gives the file' "${get[@]}"
+
+  mkdir -p "$work/types/ci" "$work/types/qemu"
+  cp "$here/types.sh" "$here/fetch.sh" "$here/kernel.txt" "$work/types/ci/"
+  grep -v '/linux-image-' "$here/../qemu/packages.txt" > "$work/types/qemu/packages.txt"
+  want 1 'has no linux-image of' 'types: a kernel that the list of packages lacks' bash "$work/types/ci/types.sh"
 }
 
 tools_group() { # a download from one of several places, without the network
@@ -2683,17 +2705,17 @@ SH
 case $group in
   site)
     if [ ! -d "$here/../../site" ]; then
-      echo 'site: no site/ folder here yet, so there is nothing to plant'
-      exit 0
+      echo 'site: no site/ folder here, and nothing was planted'
+      exit 1
     fi
     # What is under test is kept back until its end. A step of it that begins or never ends is told at once, by this way.
     exec 9>&2
     export AYW_ALOUD=9
     at='' run="$here/site.sh"
     case ${2:-} in
-      '') planned=25; for fault in number types skipped none count; do "site_$fault"; done ;;
+      '') planned=27; for fault in number types skipped none count; do "site_$fault"; done ;;
       number | types | skipped | none) planned=1; "site_$2" ;;
-      count) planned=21; site_count ;;
+      count) planned=23; site_count ;;
       *) echo "the group site has no fault called $2"; exit 1 ;;
     esac
     ;;
@@ -2738,7 +2760,7 @@ case $group in
     controls_group
     ;;
   keys)
-    planned=5
+    planned=7
     keys_group
     ;;
   faults)
@@ -2758,7 +2780,7 @@ case $group in
     tools_group
     ;;
   headers)
-    planned=9
+    planned=13
     headers_group
     ;;
   rust)

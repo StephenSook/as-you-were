@@ -1,0 +1,209 @@
+== raise-first 5ad66922a157ac61 raise_first-4afb2f5d10897cf5 in ayw94-2 21:39:08
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+ends with 0
+== raise-first 989dbe0989c264c3 raise_first-60f0a669ba161fca in ayw94-2 21:39:09
+
+running 117 tests
+test consoles::tests::every_console_gets_the_line_and_none_is_waited_for ... ok
+test counted::tests::another_start_says_nothing ... ok
+test counted::tests::only_a_whole_stop_counts ... ok
+test counted::tests::what_is_written_is_read ... ok
+test devices::tests::a_card_is_off_the_bus_then_reset_then_looked_at_again ... ok
+test devices::tests::a_card_that_does_not_reach_new_memory_is_named ... ok
+test devices::tests::a_card_that_gets_its_driver_only_later_is_on_the_next_list_too ... ok
+test devices::tests::a_card_that_is_kept_off_and_cannot_be_asked_is_an_error ... ok
+test devices::tests::a_card_that_is_kept_off_is_on_the_list_of_every_load ... ok
+test devices::tests::a_card_that_is_not_on_the_list_goes_on_only_when_its_driver_shows_that_it_stopped ... ok
+test devices::tests::a_card_that_no_driver_has_is_not_left_on_the_bus ... ok
+test devices::tests::a_card_that_was_asked_for_nothing_needs_no_word_of_its_driver ... ok
+test devices::tests::a_card_whose_reset_fails_is_named ... ok
+test devices::tests::a_card_without_a_driver_loses_the_bus_again ... ok
+test devices::tests::a_card_without_a_reset_gets_its_driver_first_or_is_named ... ok
+test devices::tests::a_driver_that_has_a_card_already_has_to_reset_it ... ok
+test devices::tests::a_driver_that_keeps_its_card_after_a_failure_proves_nothing ... ok
+test devices::tests::a_driver_that_was_loaded_while_none_could_have_a_card_is_offered_its_card ... ok
+test devices::tests::a_person_is_told_what_no_table_holds_back ... ok
+test devices::tests::a_picture_that_cannot_be_reset_stays_without_a_driver ... ok
+test devices::tests::nobody_knows_where_these_write ... ok
+test devices::tests::only_a_bridge_that_passes_on_what_others_send_is_left_out ... ok
+test devices::tests::only_a_card_that_had_orders_and_has_no_driver_is_reset ... ok
+test devices::tests::only_what_may_write_is_listed ... ok
+test devices::tests::the_power_management_of_an_old_chipset_is_no_reason ... ok
+test devices::tests::the_second_linux_stops_them_all ... ok
+test devices::tests::what_is_not_on_the_list_is_a_reason ... ok
+test disks::tests::another_boot_does_not ... ok
+test disks::tests::disks_of_nobody_do_not ... ok
+test disks::tests::the_boot_that_crashed_gets_leave ... ok
+test grow::servers::a_small_server_too ... ok
+test grow::servers::whatever_the_memory_is_a_plan_gives_nothing_twice_and_names_what_stays_away ... ok
+test grow::tests::a_block_with_a_gap_that_has_no_name_stays_as_a_whole ... ok
+test grow::tests::a_block_with_anything_that_has_a_name_stays ... ok
+test grow::tests::a_later_linux_finds_a_low_piece_in_what_an_earlier_one_left ... ok
+test grow::tests::a_low_piece_can_be_whole_blocks_and_what_stays_away_beside_them ... ok
+test grow::tests::a_low_piece_is_never_in_a_block_that_this_linux_gets ... ok
+test grow::tests::a_low_piece_is_never_where_this_linux_wrote_a_name_itself ... ok
+test grow::tests::a_low_piece_out_of_what_an_earlier_one_left_is_not_taken_from_what_this_one_leaves ... ok
+test grow::tests::a_low_piece_that_is_no_block_lies_below_the_other_one ... ok
+test grow::tests::a_place_above_64_gib_is_the_last_that_is_taken ... ok
+test grow::tests::after_many_crashes_in_a_row_only_the_blocks_of_the_firmware_stay_away ... ok
+test grow::tests::all_but_what_this_linux_woke_in_is_taken ... ok
+test grow::tests::behind_the_end_of_all_memory_nothing_is_free ... ok
+test grow::tests::every_page_is_counted_once ... ok
+test grow::tests::in_blocks_of_2_gib_a_low_piece_is_free_again_after_the_linux_that_woke_in_it ... ok
+test grow::tests::in_blocks_of_2_gib_the_low_piece_comes_out_of_what_is_left ... ok
+test grow::tests::no_place_for_the_next_one_has_a_hole ... ok
+test grow::tests::the_list_with_which_the_dead_linux_woke_is_memory ... ok
+test grow::tests::the_lists_of_the_kernel_are_read ... ok
+test grow::tests::the_rest_of_the_block_that_the_dead_linux_woke_in_comes_with_it ... ok
+test grow::tests::two_pieces_have_to_be_as_large_together_as_the_place_in_whole_blocks ... ok
+test grow::tests::what_devices_still_use_is_a_hole_in_whole_pages ... ok
+test grow::tests::what_is_not_free_is_never_in_a_low_piece ... ok
+test grow::tests::what_linux_writes_behind_its_own_memory_is_free_for_a_later_one ... ok
+test grow::tests::where_no_piece_is_large_enough_two_are ... ok
+test hardware::tests::an_error_on_the_bus_that_it_survived_is_not_its_end ... ok
+test hardware::tests::an_error_that_did_not_end_it_is_no_reason ... ok
+test hardware::tests::an_nmi_can_be_an_order_or_an_error ... ok
+test hardware::tests::an_oops_is_an_end_that_is_known ... ok
+test hardware::tests::each_processor_that_ends_it_for_a_machine_check_is_counted ... ok
+test hardware::tests::the_words_of_the_hardware_are_known ... ok
+test hardware::tests::what_cannot_be_read_ends_no_machine ... ok
+test holders::tests::a_processor_that_holds_memory_is_named ... ok
+test holders::tests::a_processor_that_never_woke_is_named ... ok
+test host::tests::a_module_that_found_nothing_is_a_reason ... ok
+test host::tests::only_the_whole_room_is_a_copy ... ok
+test host::tests::the_request_has_the_size_of_the_answer ... ok
+test host::tests::the_words_are_those_of_the_module_that_runs ... ok
+test iommu::tests::a_fifth_level_is_followed_too ... ok
+test iommu::tests::a_table_from_before_the_dead_linux_is_read_where_it_is ... ok
+test iommu::tests::a_table_with_nothing_behind_it ... ok
+test iommu::tests::one_that_no_list_names_is_not_taken_for_none ... ok
+test iommu::tests::only_a_few_names_are_said ... ok
+test iommu::tests::page_tables_are_followed_to_their_end ... ok
+test iommu::tests::page_tables_by_the_number_of_a_process_are_followed_to_their_end ... ok
+test iommu::tests::the_firmware_names_each_one_once_or_more ... ok
+test iommu::tests::the_page_that_says_how_far_the_commands_are_stays_away ... ok
+test iommu::tests::the_place_of_the_numbers_is_put_together_from_its_three_pieces ... ok
+test iommu::tests::what_cannot_be_read_is_an_error ... ok
+test keeps::tests::an_image_brings_only_the_list_of_the_drives_along ... ok
+test keeps::tests::what_is_written_is_read ... ok
+test last::tests::the_last_reason_is_the_one_that_stays ... ok
+test limits::tests::a_program_that_does_not_end_is_left_alone_after_the_limit ... ok
+test limits::tests::work_that_is_not_done_is_left_alone_after_the_limit ... ok
+test monitors::tests::only_a_monitor_that_is_surely_gone_does_not_count ... ok
+test named::tests::the_kernel_names_itself_as_on_the_console ... ok
+test needed::tests::a_device_that_no_module_brings_is_named ... ok
+test needed::tests::the_list_has_every_device_that_the_programs_of_virtax_open ... ok
+test order::tests::what_is_missing_is_named ... ok
+test order::tests::what_is_written_is_read ... ok
+test processor::tests::a_lost_ability_is_a_difference ... ok
+test processor::tests::a_rate_that_the_processor_does_not_confirm_is_refused ... ok
+test processor::tests::both_sides_of_a_difference_are_named ... ok
+test processor::tests::each_module_gets_its_own_settings ... ok
+test processor::tests::halves_of_a_processor_with_unlike_caches_offer_the_same ... ok
+test processor::tests::settings_that_cannot_be_given_are_left_out ... ok
+test spare::tests::the_room_is_real_until_it_is_given_back ... ok
+test spare::tests::what_cannot_be_made_is_named ... ok
+test still::tests::a_record_that_is_not_whole_is_refused ... ok
+test still::tests::all_stopped ... ok
+test still::tests::answers_of_another_life_do_not_count ... ok
+test still::tests::the_layout_is_the_modules ... ok
+test still::tests::the_processor_that_stays_asleep_is_named ... ok
+test still::tests::the_silent_ones_are_named ... ok
+test watchdogs::tests::a_watchdog_that_the_list_does_not_have_is_a_reason ... ok
+test watchdogs::tests::each_watchdog_has_a_driver_or_a_reason ... ok
+test went::tests::a_kept_machine_that_the_steps_do_not_name_is_counted_and_named ... ok
+test went::tests::a_network_that_is_not_named_did_not_come_back ... ok
+test went::tests::each_machine_is_told_from_the_others ... ok
+test went::tests::its_own_words_become_one_short_line ... ok
+test went::tests::its_own_words_come_before_how_it_ended ... ok
+test went::tests::nothing_written_down_says_nothing ... ok
+test went::tests::only_a_machine_that_runs_again_counts ... ok
+test went::tests::only_the_folders_of_machines_are_machines ... ok
+test went::tests::the_newest_word_about_a_machine_counts ... ok
+test went::tests::what_the_monitors_say_counts_more_than_the_steps ... ok
+
+test result: ok. 117 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.59s
+
+ends with 0
+== raise-next 85ebb231d97a66b4 raise_next-9edf5f599b61a2be in ayw94-2 21:39:12
+
+running 71 tests
+test bare::tests::a_monitor_takes_such_a_tap_and_one_that_is_up_stays_as_it_is ... ok
+test bare::tests::a_name_that_is_none_makes_no_tap ... ok
+test cause::tests::a_crash_of_which_the_kernel_wrote_nothing_down_is_written_down_too ... ok
+test cause::tests::a_crash_without_a_known_cause_is_written_down_and_counts_for_nobody ... ok
+test cause::tests::a_machine_goes_on_when_its_crash_cannot_be_written_down ... ok
+test cause::tests::crashes_that_are_far_apart_keep_no_machine_down ... ok
+test cause::tests::one_crash_counts_once_and_half_a_line_does_no_harm ... ok
+test cause::tests::the_file_does_not_grow_for_ever ... ok
+test cause::tests::the_third_crash_in_ten_minutes_keeps_its_machine_down_and_no_other ... ok
+test door::tests::this_server_hears_a_machine_at_a_tap_without_a_door_also_when_it_is_down ... ok
+test drive::tests::a_drive_with_two_ways_is_brought_up_by_both ... ok
+test drive::tests::a_file_system_with_nothing_but_our_own_files_is_needed_too ... ok
+test drive::tests::a_place_goes_under_the_new_root ... ok
+test drive::tests::a_setting_without_two_drives_reads_as_before ... ok
+test drive::tests::all_ports_of_a_sata_card_are_looked_at_together ... ok
+test drive::tests::drives_that_lie_together_in_another_way_are_refused_by_name ... ok
+test drive::tests::each_file_system_that_is_needed_is_named_once_and_after_what_it_lies_on ... ok
+test drive::tests::two_drives_with_the_same_content_are_brought_up_both ... ok
+test drive::tests::what_this_cannot_bring_up_is_refused_by_name ... ok
+test files::tests::a_folder_that_takes_nothing_is_named ... ok
+test files::tests::a_full_disk_has_room_for_every_machine_when_the_spare_file_is_deleted ... ok
+test files::tests::a_machine_that_was_down_when_the_server_crashed_again_stays_down ... ok
+test files::tests::the_file_is_the_one_that_the_worker_reads ... ok
+test grow::tests::one_that_is_stuck_holds_nothing_up_and_goes_on ... ok
+test grow::tests::what_it_says_is_heard_also_when_it_fails ... ok
+test machines::tests::a_machine_goes_on_only_with_its_disks ... ok
+test machines::tests::a_machine_that_a_crash_would_not_write_down_is_named ... ok
+test machines::tests::a_machine_whose_monitor_is_gone_does_not_go_on ... ok
+test machines::tests::a_machine_whose_order_does_not_read_may_run_on_another_server ... ok
+test machines::tests::a_monitor_is_ready_when_somebody_listens_and_not_when_its_socket_has_a_name ... ok
+test machines::tests::a_monitor_opens_its_taps_as_soon_as_they_are_up_and_not_before ... ok
+test machines::tests::a_monitor_that_does_not_answer_counts_as_one_whose_machine_runs ... ok
+test machines::tests::a_monitor_that_does_not_say_what_it_holds_is_named ... ok
+test machines::tests::a_monitor_that_ends_while_it_is_looked_at_is_left_out ... ok
+test machines::tests::a_name_of_a_machine_is_no_way_out_of_its_folder ... ok
+test machines::tests::a_process_whose_program_cannot_be_read_is_not_taken_for_one_that_has_ended ... ok
+test machines::tests::a_socket_that_takes_nobody_any_more_holds_nobody_up ... ok
+test machines::tests::one_machine_that_cannot_go_on_holds_up_no_other ... ok
+test machines::tests::only_a_machine_that_can_go_on_has_its_taps_named ... ok
+test machines::tests::only_a_running_machine_of_which_nothing_lacks_is_protected ... ok
+test machines::tests::the_disks_of_a_machine_are_waited_for_and_not_for_ever ... ok
+test machines::tests::the_monitor_of_a_machine_that_does_not_go_on_is_ended ... ok
+test machines::tests::what_other_users_run_is_no_monitor ... ok
+test processors::tests::each_processor_that_sleeps_is_woken_and_one_that_cannot_be_is_named ... ok
+test processors::tests::the_processor_that_linux_leaves_out_is_counted_and_named ... ok
+test programs::tests::a_pool_is_near_only_when_all_of_it_is_a_file_here ... ok
+test programs::tests::a_reason_has_the_last_line_of_the_programs_log ... ok
+test programs::tests::a_reason_is_one_line_with_an_end ... ok
+test raid::tests::a_part_with_an_error_is_no_good_one ... ok
+test raid::tests::an_id_is_written_as_everybody_writes_it ... ok
+test raid::tests::the_record_is_found_where_each_form_has_it ... ok
+test steps::tests::a_room_that_says_nothing_of_the_stop_gives_no_time ... ok
+test steps::tests::a_step_has_the_time_since_the_crash ... ok
+test steps::tests::without_the_time_of_the_crash_a_step_says_so ... ok
+test tests::a_folder_for_the_image_has_all_that_this_program_needs_there ... ok
+test tests::a_machine_may_take_what_it_has_not_written_yet ... ok
+test tests::a_machine_that_may_run_elsewhere_keeps_its_connections ... ok
+test tests::a_machine_that_waits_for_its_disks_says_what_for ... ok
+test tests::a_machine_that_was_down_is_not_brought_back ... ok
+test tests::a_network_that_never_comes_back_holds_up_no_machine ... ok
+test tests::a_program_that_was_opened_can_be_started_when_its_name_leads_to_nothing ... ok
+test tests::a_server_that_starts_again_says_why_for_each_machine ... ok
+test tests::a_server_without_a_machine_says_what_it_does ... ok
+test tests::the_network_is_told_when_no_machine_goes_on ... ok
+test tests::the_reason_is_left_where_the_first_program_looks ... ok
+test tests::the_storage_server_waits_for_the_network_only_when_its_pool_is_behind_it ... ok
+test tests::the_taps_are_asked_for_however_the_network_ended ... ok
+test tests::the_words_that_others_read_stay ... ok
+test whole::tests::a_crash_with_other_processors_is_not_the_machine_s ... ok
+test whole::tests::processors_that_are_off_are_left_out ... ok
+test words::tests::the_words_are_kept_as_the_kernel_shows_them_and_for_root_alone ... ok
+
+test result: ok. 71 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.08s
+
+ends with 0

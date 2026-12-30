@@ -10,25 +10,25 @@ use raise_dead::{Dead, Memory};
 /// The variables of the kernel that are needed, and the beginning of its code, which tells one start from another.
 pub const NAMES: [&str; 4] = ["_stext", "crash_ipi_issued", "waiting_for_crash_ipi", "__num_online_cpus"];
 
-/// `<build id> <address of each of the names>`
+/// Where variables of a kernel are: `<build id> <address of each of the names>`
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Places {
+pub struct Places<const COUNT: usize = { NAMES.len() }> {
     pub build: String,
-    pub at: [u64; NAMES.len()],
+    pub at: [u64; COUNT],
 }
 
-impl Places {
-    pub fn read(text: &str) -> Result<Places, String> {
-        let wrong = || format!("these are not a build and the places of {}: {text}", NAMES.join(", "));
+impl<const COUNT: usize> Places<COUNT> {
+    pub fn read(text: &str, names: [&str; COUNT]) -> Result<Self, String> {
+        let wrong = || format!("these are not a build and the places of {}: {text}", names.join(", "));
         let (build, places) = text.trim().split_once(' ').ok_or_else(wrong)?;
         let hex = |word: &str| word.strip_prefix("0x").and_then(|word| u64::from_str_radix(word, 16).ok());
         let at: Option<Vec<u64>> = places.split(' ').map(hex).collect();
         let at = at.and_then(|at| at.try_into().ok()).ok_or_else(wrong)?;
-        Ok(Places { build: build.into(), at })
+        Ok(Self { build: build.into(), at })
     }
 }
 
-impl fmt::Display for Places {
+impl<const COUNT: usize> fmt::Display for Places<COUNT> {
     fn fmt(&self, to: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(to, "{}", self.build)?;
         self.at.iter().try_for_each(|at| write!(to, " {at:#x}"))
@@ -100,9 +100,9 @@ mod tests {
     fn what_is_written_is_read() {
         let text = places().to_string();
         assert!(text.starts_with("ab 0xffffffff81000000 0x"), "{text}");
-        assert_eq!(Places::read(&text), Ok(places()));
+        assert_eq!(Places::read(&text, NAMES), Ok(places()));
         for wrong in ["", "ab", "ab 0x1 0x2 0x3", "ab 0x1 0x2 0x3 0x4 0x5", "ab 1 2 3 4"] {
-            assert!(Places::read(wrong).is_err(), "{wrong}");
+            assert!(Places::read(wrong, NAMES).is_err(), "{wrong}");
         }
     }
 }

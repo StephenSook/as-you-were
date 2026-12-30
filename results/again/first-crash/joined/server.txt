@@ -1,0 +1,13 @@
+The computer outside, when the round began:
+ 00:53:53 up 3 days, 22:32, 35 users,  load average: 4.64, 7.78, 9.96
+00:53:53 a new server of 8448 MiB
+At the next start 2 GiB at 0x100000000 and 1 GiB at 0x180000000 are kept, and 1952 MiB are set aside for the second Linux.
+The programs of raise on the server, before the crash, SHA-256:
+8b465a5d031bc52ac0b6357c0a7becb23e676a1daa5d1efd6b189ee0ede368b9  /usr/lib/raise/raise
+f2f93b395221577ccbd7d6d7ee631dabc6c6bb4abb7d746a409219c00e43d3e9  /usr/lib/raise/raise-first
+1d9f5493991365231bbe466f1f27070121bea9c01d7c409a2ed478be0249972c  /usr/lib/raise/raise-net
+e28e9b25b032998f84a67d799f157653e5a01011a45674bd63847c8eb067ea6a  /usr/lib/raise/raise-next
+734b6aaebed855bb772dff5468d61e89899ebd7e8f931b88afd9ffb22259ae87  /usr/lib/raise/raise-state
+The crash:
+[   90.962233] Kernel panic - not syncing: sysrq triggered crash
+[   90.963507] CPU: 3 UID: 0 PID: 4044 Comm: sh Kdump: loaded Tainted: G           OE       7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 

@@ -36,11 +36,13 @@ With `--late` the operator waits until the cluster calls the other server dead. 
 
 It says PASS, or FAIL with the name of each fault, or INCOMPLETE when the round did not get into that situation: then it
 shows nothing, neither good nor bad. When virtax refused to give the machine back, it says what virtax answered, and end.json
-and to.jsonl show where the machine was 30 s later. Exit code: 0, 1 or 2, and 3 when a server died of the computer under it.
+and to.jsonl show where the machine was 30 s later. Exit code: 0, 1 or 2, and 3 when a server died of the computer under it. It
+is 4 when a file may hold a key of a server (key_search.py): then nobody else may see the folder.
 
 What it cannot show: what a caller was told by the machine here between its comeback and its end cannot be called back.
 """
 import argparse
+from contextlib import contextmanager
 import hashlib
 import ipaddress
 import json
@@ -86,6 +88,8 @@ BOTH = 10
 UNWATCHED = 5e9
 FILES = ("meta.json", "tries.jsonl", "crash.json", "back.json", "to.jsonl", "from.jsonl", "said.json", "caller.jsonl",
          "end.json", "reads.json", "lines-running.txt", "lines-started.txt", "kernel.txt", "faults.txt")
+# Where a worker writes down which cards its machines have.
+HELD = Path("/var/lib/virtax/worker/held.json")
 # Where a worker's storage server keeps what is not in the pool yet (tests/qemu/cluster.sh, storage.local).
 STORE = "/var/lib/virtax/storage"
 A_LINE = "[0-9]+ [0-9a-f-]{36} [0-9]+[.][0-9]{3} [0-9a-f]{8}"
@@ -160,13 +164,22 @@ def counter(pid, files, proc=Path("/proc"), sys=Path("/sys")):
         return None, None
 
 
-def monitors(machine, proc=Path("/proc"), sys=Path("/sys")):
-    """The monitors here that have this machine: when each began (in seconds of this Linux), the processor time it used, what the machine
-    itself ran of it, and how many frames its network cards sent."""
+def cards_of(machine, held):
+    """The names of the machine's cards by the worker's own record, or None when that does not read. A worker that has held nothing yet
+    has none."""
     try:
-        cards = set(json.loads(text("/var/lib/virtax/worker/held.json") or "{}").get(machine, {}).get("taps", []))
-    except ValueError:
-        cards = set()
+        return set(json.loads(held.read_text()).get(machine, {}).get("taps", []))
+    except FileNotFoundError:
+        return set()
+    except (OSError, ValueError):
+        return None
+
+
+def monitors(machine, proc=Path("/proc"), sys=Path("/sys"), held=HELD, unsure=None):
+    """The monitors here that have this machine: when each began (in seconds of this Linux), the processor time it used, what the machine
+    itself ran of it, and how many frames its network cards sent. Those of which it is not known whether they have it are put into
+    `unsure`: they do not name it, and the record that says whose their cards are does not read."""
+    cards = cards_of(machine, held)
     found, hertz = [], os.sysconf("SC_CLK_TCK")
     for folder in proc.glob("[0-9]*"):
         try:
@@ -178,7 +191,11 @@ def monitors(machine, proc=Path("/proc"), sys=Path("/sys")):
             ways += " ".join(files.values())
             has = {line.split()[-1] for info in each(folder / "fdinfo", Path.read_text) for line in info.splitlines()
                    if line.startswith("iff:")}
-            if machine not in ways and not cards & has:
+            if machine not in ways and cards is None and has:
+                if unsure is not None:
+                    unsure.append(int(folder.name))
+                continue
+            if machine not in ways and not (cards or set()) & has:
                 continue
             kvm, exits = counter(folder.name, files, proc, sys)
             more = dict(guest=guest(folder.name, proc), exits=exits, kvm=kvm)
@@ -192,14 +209,23 @@ def monitors(machine, proc=Path("/proc"), sys=Path("/sys")):
     return sorted(found, key=lambda one: one["began"])
 
 
+def all_monitors(machine):
+    """The same for one look by itself, which is none when it is not known of each monitor whether it has the machine."""
+    unsure = []
+    found = monitors(machine, unsure=unsure)
+    if unsure:
+        raise SystemExit(f"whether the monitors {unsure} have {machine} is not known: {HELD} does not read")
+    return found
+
+
 class Counts(threading.Thread):
     """Reads every 20 ms what the machines of this server ran, beside the looks, which take much longer. So the count of a monitor that
     has ended is known to its last 20 ms, and so is when its machine ran first: `still` is when it was last seen not to have run yet,
     and `ran` when it was first seen that it had."""
 
-    def __init__(self, machine, proc=Path("/proc"), sys=Path("/sys")):
+    def __init__(self, machine, proc=Path("/proc"), sys=Path("/sys"), record=HELD):
         super().__init__(daemon=True)
-        self.machine, self.proc, self.sys, self.held = machine, proc, sys, threading.Lock()
+        self.machine, self.proc, self.sys, self.held, self.record, self.unsure = machine, proc, sys, threading.Lock(), record, []
         self.folders, self.known = {}, {}
 
     def run(self):
@@ -232,7 +258,8 @@ class Counts(threading.Thread):
         self.read()
         with self.held:
             before = {name for name, one in self.folders.items() if one["here"]}
-        here = monitors(self.machine, self.proc, self.sys)
+        self.unsure = []
+        here = monitors(self.machine, self.proc, self.sys, self.record, self.unsure)
         self.read()
         with self.held:
             old, self.known = self.known, {}
@@ -267,7 +294,7 @@ def watch(machine):
         since = int(said.get("ActiveEnterTimestampMonotonic", 0)) / 1e6 if said.get("ActiveState") == "active" else None
         here, gone, strays = counts.look()
         print(json.dumps(dict(boot=boot, up=time.clock_gettime(time.CLOCK_BOOTTIME), worker=since, monitors=here, gone=gone, strays=strays,
-                              login=login)), flush=True)  # What it knows of monitors that have ended begins at its login.
+                              unsure=counts.unsure, login=login)), flush=True)  # What it knows of monitors that have ended begins at its login.
         time.sleep(0.5)
 
 
@@ -302,7 +329,7 @@ def said(machine):
                 ended=text("/var/lib/virtax/raised/last.json"), own=own)
 
 
-PARTS = dict(facts=facts, monitors=monitors, watch=watch, mute=mute, unmute=unmute, said=said)
+PARTS = dict(facts=facts, monitors=all_monitors, watch=watch, mute=mute, unmute=unmute, said=said)
 
 
 # ---- The round, from outside of the servers.
@@ -325,12 +352,57 @@ def part(server, *words, seconds=60):
     return json.loads(out) if out.strip() else None
 
 
+# The folders of rounds that are over, and the lock for whoever writes into one or ends it.
+OVER, WRITING = set(), threading.Lock()
+
+
+class Lines:
+    """The file of a thread that can outlive its round: it waits for a server that is gone, or hears a machine that was left as it is.
+    Once it is shut nothing more comes into it."""
+    every = []
+
+    def __init__(self, path):
+        with WRITING:
+            self.file, self.lock = open(os.devnull if Path(path).parent in OVER else path, "w", buffering=1), threading.Lock()
+            self.every.append(self)
+
+    def write(self, text):
+        with self.lock:
+            if not self.file.closed:
+                self.file.write(text)
+
+    def shut(self):
+        with self.lock:
+            self.file.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.shut()
+
+
+def shut(folder):
+    """From now on no thread of the round writes into its folder: not into a file that it has open, and not with save()."""
+    with WRITING:
+        OVER.add(Path(folder))
+    while Lines.every:
+        Lines.every.pop().shut()
+
+
+def sums(folder):
+    """Writes down the sum of each file of a round, once all of them are shut."""
+    shut(folder)
+    said = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in sorted(folder.iterdir()))
+    (folder / "SHA256SUMS").write_text(said)
+
+
 class Listens:
     """A part that goes on running in a server. Each of its lines is kept with the time by this computer's clock. Another program
     than this one can be sent there with `code`."""
 
     def __init__(self, server, *words, path=None, code=None):
-        self.heard, self.news, self.out = [], threading.Condition(), open(path, "w", buffering=1) if path else None
+        self.heard, self.news, self.out = [], threading.Condition(), Lines(path) if path else None
         self.child = subprocess.Popen(reach(server, "python3 -I - part " + " ".join(words)), stdin=subprocess.PIPE,
                                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, start_new_session=True)
         self.child.stdin.write(code or Path(__file__).read_text())
@@ -367,7 +439,7 @@ class Listens:
         with self.news:  # What the other server still says now is no part of the round.
             out, self.out = self.out, None
         if out:
-            out.close()
+            out.shut()
 
 
 class Caller(threading.Thread):
@@ -380,7 +452,7 @@ class Caller(threading.Thread):
 
     def run(self):
         q = 0
-        with open(self.path, "w", buffering=1) as out:
+        with Lines(self.path) as out:
             while not self.over.is_set():
                 try:
                     with socket.create_connection(self.at, 1) as s, s.makefile("rw") as f:
@@ -421,8 +493,11 @@ class Round:
         return json.loads(on(self.desk, command.replace(" '--' ", " --json -- ", 1) if "--" in words else command + " --json", seconds))
 
     def save(self, name, what):
-        with (self.folder / name).open("a" if name.endswith(".jsonl") else "x") as file:
-            file.write((what if isinstance(what, str) else json.dumps(what)) + "\n")
+        with WRITING:
+            if self.folder in OVER:
+                return  # Whoever comes so late is no part of the round.
+            with (self.folder / name).open("a" if name.endswith(".jsonl") else "x") as file:
+                file.write((what if isinstance(what, str) else json.dumps(what)) + "\n")
 
     def get(self):
         got = self.vx("machine", "get", self.machine)
@@ -670,26 +745,47 @@ class Round:
         return done.stdout.strip() if done.returncode in (0, 3) else f"not read: {done.stderr.strip()}"
 
 
+@contextmanager
+def searched_after(folder, args):
+    """Around a round: when it is over, however it ended, nobody writes into its folder any more, and then its files are searched for the
+    keys of its servers. The program for that is not asked for above, because this file is sent to the servers by itself, too."""
+    sys.path.insert(0, str(HERE))
+    import key_search
+    with key_search.searched_after(folder, **key_search.of(args)):
+        try:
+            yield
+        finally:
+            shut(folder)
+
+
+def for_others(folder):
+    """Ends the look at a folder that nobody else may see."""
+    sys.path.insert(0, str(HERE))
+    import key_search
+    if why := key_search.why_not(folder, "SHA256SUMS"):
+        raise Incomplete(why)
+
+
 def tree():
     return subprocess.run(["bash", str(HERE / "which-tree.sh")], capture_output=True, text=True, check=True).stdout.strip()
 
 
 def run(folder, args):
     folder.mkdir()
-    one, broke = Round(folder, args), None
-    one.meta = {}
-    try:
-        one.run()
-    except Incomplete as error:
-        broke = str(error)
-    except (RuntimeError, ValueError, KeyError, subprocess.SubprocessError) as error:
-        broke = f"{type(error).__name__}: {error}"
-    finally:
-        one.end()
-    if broke:
-        (folder / "broke_off.txt").write_text(broke + "\n")
-    sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in sorted(folder.iterdir()))
-    (folder / "SHA256SUMS").write_text(sums)
+    with searched_after(folder, args):
+        one, broke = Round(folder, args), None
+        one.meta = {}
+        try:
+            one.run()
+        except Incomplete as error:
+            broke = str(error)
+        except (RuntimeError, ValueError, KeyError, subprocess.SubprocessError) as error:
+            broke = f"{type(error).__name__}: {error}"
+        finally:
+            one.end()
+        if broke:
+            (folder / "broke_off.txt").write_text(broke + "\n")
+    sums(folder)
     return check(folder)
 
 
@@ -745,8 +841,12 @@ def judge(files):
         elif before["code"] == 0:
             fault("not_refused", "vx knows --now, and gave the machine away without it right after the last word of its server")
     crashed, moved = int(files["crash"]["asked_ns"]), files["tries"][-1]["began"]
-    seen, first, reads = files["to"], files["from"], files["reads"]
-    came = [line for line in told["steps"] if f"machine {machine} goes on" in line]
+    # A look that could not tell whose a monitor is did not see whether the machine was there.
+    seen, first = ([one for one in files[name] if not one.get("unsure")] for name in ("to", "from"))
+    reads = files["reads"]
+    # It ran there also when its monitor ended it because its disk was given away.
+    ran = re.compile(rf"machine {re.escape(machine)} (goes on|runs, and waits|does NOT go on: it ran again)")
+    came = [line for line in told["steps"] if ran.search(line)]
     if not came and not plain and not alive:
         raise Incomplete(f"the machine did not come back on the target, so there were never two of it: {told['steps'][-1:]}")
     works = [one for one in seen if one["worker"] is not None]
@@ -799,27 +899,35 @@ def judge(files):
     since = began_at + int(re.search(r"(\d+) ms ", came[-1])[1]) * 1e6 if came else crashed
     journal = [line for line in told["journal"] if not alive or (at := re.match(r"\[ *([\d.]+)\]", line))
                and began_at + float(at[1]) * 1e9 > since]
-    if (came or alive and not here) and not any(sentence in line for line in journal for sentence in ENDED):
-        fault("no_reason_told", "the target's worker does not write why the machine ended")
     had = [one["ns"] for one in seen if one["monitors"]]
+    ends = [float(found[1]) for line in journal if any(sentence in line for sentence in (*ENDED, MONITOR_ENDED))
+            and (found := re.match(r"\[ *([\d.]+)\]", line))]
+    until = began_at + ends[0] * 1e9 if ends else None
+    # That no look has a monitor of the machine does not say that it had ended. The journal has to say it, and of a time before the first look,
+    # which took a moment itself.
+    unseen, unknown = "no look at the target shows a monitor of the machine", []
+    if (came or alive and not here) and not any(sentence in line for line in journal for sentence in ENDED):
+        if had:
+            fault("no_reason_told", "the target's worker does not write why the machine ended")
+        else:
+            unknown.append(f"{unseen}, and its worker does not write that it ended it")
+    if not had and ends and until > seen[0]["ns"] + 1e9:
+        unknown.append(f"{unseen}, and by its journal it had one until {(until - seen[0]['ns']) / 1e9:.1f} s after the first look")
     # From then on only the machine on the first server can have answered.
     gone = next((one["ns"] for one in seen if not had or one["ns"] > had[-1]), last) + 1e9
     what = "the loss of its network" if alive else "the crash"
     notes.append(f"the machine was last seen on the target {(had[-1] - crashed) / 1e9:.1f} s after {what}" if had else
-                 "the machine had ended on the target before it could be looked at" if came or alive else
-                 "the target did not bring it back")
+                 "the target did not bring it back" if not came and not alive else
+                 unseen if unknown else "the machine had ended on the target before it could be looked at")
     if kept := [line for line in journal if KEPT in line]:
         notes.append(f"the target's worker leaves it running: {kept[0].strip()[:300]}")
 
     # For how long there were two, by the time from which the target's machine went on.
-    ends = [float(found[1]) for line in journal if any(sentence in line for sentence in (*ENDED, MONITOR_ENDED))
-            and (found := re.match(r"\[ *([\d.]+)\]", line))]
     if had and not ends and (alive or came):
         notes.append(f"virtax gave it to the first server between {(back['asked'] - crashed) / 1e9:.1f} and "
                      f"{(back['answered'] - crashed) / 1e9:.1f} s. So there were two for at least "
                      f"{(had[-1] - back['answered']) / 1e9:.1f} s, until the target was looked at last")
     if ends:
-        until = began_at + ends[0] * 1e9
         notes.append(f"on the target the machine went on {(since - crashed) / 1e9:.1f} s after the order to crash and was ended at "
                      f"{(until - crashed) / 1e9:.1f} s, by the times that server wrote. virtax gave it back to the first one between "
                      f"{(back['asked'] - crashed) / 1e9:.1f} and {(back['answered'] - crashed) / 1e9:.1f} s. So there were two for at most "
@@ -904,7 +1012,9 @@ def judge(files):
                      f"{len(mixed)} of them are on the machine's disk")
     else:
         notes.append(f"which lines the target's machine wrote after {what} could not be read from that server's drive")
-    return faults, notes
+    if unknown and not faults:
+        raise Incomplete("; ".join(unknown))
+    return faults, notes + unknown
 
 
 def look(folder):
@@ -915,6 +1025,7 @@ def look(folder):
             digest, name = line.split("  ")
             if hashlib.sha256((folder / name).read_bytes()).hexdigest() != digest:
                 raise Incomplete(f"{name} was changed")
+        for_others(folder)
         if (folder / "faults.txt").read_text().strip():
             return 3, [], f"INVALID {folder.name}: a server died of the computer under it"
         if (folder / "broke_off.txt").exists():

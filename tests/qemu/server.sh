@@ -25,6 +25,7 @@
 #   server.sh crash <n> [options]     a real panic of its Linux. What happens then is the server's own matter: nothing is
 #                                     forced from outside. A loaded second Linux takes over; else it restarts or stays dead.
 #       --by sysrq|nmi                through its own /proc/sysrq-trigger, or by an interrupt from outside, without a login
+#       --by memory:<p>:<address>     processor <p> finds the memory at this address broken beyond repair (a machine check)
 #       --restart <seconds>           set kernel.panic to this before (Linux' own default is 0: stay dead). Needs a login
 #       --boot <id>                   its boot id, read by the caller. Then no login comes right before the order, which needs
 #                                     the processors that the server's machines need. Not together with --restart
@@ -286,7 +287,8 @@ YAML
     tar -C "$folder" --owner=0 --group=0 --numeric-owner --sort=name -rf "$tree/disk/files.tar" .
   done
   sha256sum < "$tree/disk/files.tar" > "$tree/disk/files.sha256"
-  printf "set ayw_args='%s'\n" "$args" > "$tree/disk/args.cfg"
+  # GRUB shows a menu inside of its menu only what is exported, and an older kernel that was chosen is started from there.
+  printf "set ayw_args='%s'\nexport ayw_args\n" "$args" > "$tree/disk/args.cfg"
   size=$(($(du -sk "$tree/disk" | cut -f1) * 11 / 10 + 1024))
   [ ! -f "$dir/settings.img" ] || rm -- "$dir/settings.img"
   truncate -s "${size}K" "$dir/settings.img"
@@ -659,20 +661,26 @@ crash() {
     sysrq) timeout 20 ssh -i "$state/key" -o BatchMode=yes -o UserKnownHostsFile="$dir/known_hosts" -o LogLevel=QUIET \
       "root@$address" 'echo c > /proc/sysrq-trigger' > /dev/null 2>&1 < /dev/null 6>&- & order=$! ;;
     nmi) qmp inject-nmi ;;
+    # Bank 4 with a valid, enabled error that was not corrected, at a known address, after which nothing here is sure.
+    memory:[0-9]*:0x*)
+      IFS=: read -r _ line end <<< "$by"
+      qmp human-monitor-command "{\"command-line\": \"mce $line 4 0xbe00000000000135 0x5 $end 0x8c\"}"
+      ;;
     *) usage ;;
   esac
-  case $by in sysrq) planted='sysrq triggered crash' ;; nmi) planted=NMI ;; esac
+  case $by in sysrq) planted='sysrq triggered crash' ;; nmi) planted=NMI ;; memory:*) planted='Fatal ' ;; esac
   end=$((SECONDS + 20))
   # The line is looked for while the server writes it. Half of it would read like another panic than the planted one.
   # When a look finds none, the panic came after the beginning of that look. The last of these is what can be said of its time.
   yet=$at
-  until look=$(now); line=$(whole_line 'Kernel panic' < <(tail -c "+$((from + 1))" "$dir/console.txt" | tr -d '\r\0')); do
+  until look=$(now); line=$(planted_end "$by" < <(tail -c "+$((from + 1))" "$dir/console.txt" | tr -d '\r\0')); do
     yet=$look
     [ "$SECONDS" -lt "$end" ] || die "no panic on its console after 20 s"
     sleep 0.05
   done
   [ -z "$order" ] || kill "$order" 2> /dev/null || true # ignored: it may have ended by itself
-  [[ $line == *"Kernel panic - not syncing: $planted"* ]] || die "it panicked by itself, before the planted crash: $line"
+  # shellcheck disable=SC2154 # by_nmi is in common.sh
+  [[ $line == *"Kernel panic - not syncing: $planted"* || $line == *"$by_nmi"* ]] || die "it panicked by itself, before the planted crash: $line"
   # A planted crash, and it says so. Times are CLOCK_MONOTONIC_RAW of this computer in nanoseconds.
   printf 'planted=%s\nasked_ns=%s\npanic_after_ns=%s\nconsole_from=%s\nboot_before=%s\npanic=%s\n' "$by" "$at" "$yet" "$from" "$boot" "$line"
 }

@@ -1,0 +1,150 @@
+virtax's own tests run inside one of virtax's machines while the server under it crashes five times, and what counts. A plan, written
+before the first run that counts. 28 December 2026, times in UTC.
+
+What is asked: one machine of virtax runs virtax's own tests. While they run, the Linux of the server under the machine panics five
+times, with no restart in between. Do the tests go on, and do they come to the same end as in a run in which nothing crashes?
+
+THE TESTS
+- The source is virtax v0.1.19 as its makers published it, commit bf8e61e60e770c839b10fc7e5bd153cf838e2e04, all 2,478 files. Nothing
+  of mine is in it, and I changed none of its tests.
+- The test programs are made as virtax's own ./check makes them: `cargo build --workspace`, then `cargo test --workspace`. build.sh has the
+  commands. That gave 243 programs; programs.sha256 has the sum of each. One package is left out, virtax-guest-module with 2 tests: its
+  build wants another compiler (clang 22), and one of its tests starts a third one (zig).
+- In the machine inside.py starts each program once, one after the other, as cargo does it: in the folder of its package, as a user
+  without rights, with as many tests side by side as the machine has processors.
+- tests.tsv is the list: 4,703 tests. They are 4,677 of the 5,270 test functions in virtax's source; some of these are in two
+  programs and run in both.
+- What makes the list is this rule. A test that virtax does not mark as ignored is on it when it passed each time that it ran in the two
+  practice runs without a crash that practice.txt marks with LIST: one of all programs, and one of virtax-worker's tests alone. A test
+  that failed in another practice, when no panic had come yet and by no fault of how the machine was set up, is off it too. A test that
+  failed only after a panic is never taken off for that. left-out.tsv has the tests that are off the list, 8 of them, and why.
+  make_list.py made the lists.
+  Four are tests of virtax-worker that give a machine 60 s to move while a disk is written all along. They need a quieter computer, and
+  three of the four are the three that my CI leaves out for that (tests/ci/left-out.txt). Three are tests of virtax's bucket store that
+  have less than half a second or count each request that was asked again for a slow answer. One writes a network setting that the Linux
+  of virtax's machines does not have.
+
+THE RULE FOR A TEST WITH A TIME LIMIT
+A panic holds the machine still for one to four seconds, and some tests give themselves a limit of a few seconds or less. Such a test
+can fail because a panic fell into it. It stays on the list, and no test is run a second time. If one fails, the result is "not the
+same", and the page names the test, its limit and the panic.
+
+THE BUILD, THE SERVER AND THE MACHINE
+- The build under test is join-113 (16489dd1d84fb7ed09f0051b56c1d65605829d38), the build that may be handed in, unpacked from its release
+  files. SHA-256 of release.txt: c7f6070554bd8cdb889ce01cb47e181d21005122afca3c7043fd218cc74d132b
+- One virtual server on my test computer (AMD EPYC 4345P): 4 processors, 15,616 MiB, of which 8 GiB are set aside for the memory of
+  machines, and a pool of 64 GiB. It is not a real server. It starts anew before each run.
+- Its drive has 80 GiB. The servers of tests/qemu have 40. virtax's storage server keeps 20 GiB of a drive free, and in practice the
+  machine's writes waited without end on the smaller one, until I made it larger. That is a rule of virtax and no fault.
+- One machine: 4 processors, 7 GiB, and a copy of one disk of 20 GiB. disk.sh made that disk from Ubuntu's own image ubuntu:24.04
+  (sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09). The 7 GiB are for the tests: virtax's machines have /tmp in
+  memory, up to half of it, and virtax's worker tests put 2.8 GB there. In practice 2 GB were too few.
+- The disk was made for the last practice runs, and inside.py and the list were put on it as they are here. Each run gets a new copy of it.
+
+WHAT IS CHANGED FROM A MACHINE AS VIRTAX STARTS IT. All three runs have it, so the panics are all that the run with crashes has and the
+run without does not.
+  1. inside.py opens /dev/net/tun to users, as udev does on an Ubuntu computer. The machine has no udev. Six tests need it.
+  2. inside.py lets users take ports below 1024 (net.ipv4.ip_unprivileged_port_start = 0). virtax's own ./check asks for that.
+  3. The disk has more than Ubuntu's image: 114 packages of Ubuntu, new ones and newer ones (packages.txt has all that are there), Rust
+     1.100.1 with cargo and the crates that virtax's lock file names, because eight tests ask cargo about the source, and pebble 2.10.3,
+     because one test asks that server for a certificate. virtax's own ./setup installs Rust and pebble too.
+  4. A user `runner` for the tests, and the name `python` for python3, which my loop calls.
+
+THE RUNS, in this order, each once
+  1. crashes  Five panics by `echo c > /proc/sysrq-trigger`. The first pause begins when the first test program does, each later one with
+              the panic before it. A pause is 240 to 420 s, and the processor is one of 4, taken from as many as the server has then. A
+              panic comes later than that when the server does not call itself protected again yet.
+  2. plain    The same with no crash: the run to compare with.
+  3. control  One panic 120 s after the first test program began, with my second Linux taken out before it. The machine and its tests
+              have to be lost. If they are not, this test cannot tell one from the other, and the page says so.
+
+WHO PICKS THE MOMENTS
+No person does. They come from one round of drand, a public service that gives out a new signed random number every 3 seconds.
+- The chain is drand's quicknet. Its hash is 52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971, and its public key is
+  83cf0f2896adee7eb8b5f01fcad3912212c437e0073e911fb90022d3e760183c8c4b450b6a0a6c3ac6a5776a2d1064510d1fec758c921cc22b0e17e63aaf4bcb5ed66304de9cf809bd274ca73bab4af5a6e9c76a4bc09e76eae8991ef5ece45a
+- The round is 35220412, due at 13:30:00 UTC. That is after this text is public and before the first run.
+- seed.py makes the seed: the SHA-256 of that round's signature as a number, modulo 10**9. Two servers of drand have to say the same.
+- `seed.py moments <seed> 5 240 420 4` prints the pauses and processors: Python's random.Random(seed), and for each panic randint(240, 420)
+  and then randrange(4). The control takes its processor from the same seed: `seed.py moments <seed> 1 120 120 4`.
+- If drand has no answer for that round one hour after it was due, nothing runs until a new text is public.
+
+WHAT IS WATCHED
+- What the tests say. Each line is on the machine's own disk (run.txt) before it goes out over one connection (viewed.txt). That
+  connection is opened once, before the first test.
+- The two connections of my other series, to the same machine. On one the caller asks every 50 ms. On the other the machine speaks every
+  100 ms. tests/hundred/count.py counts both from the raw files.
+- The console of the server, where panics.py sees each panic.
+
+"THE SAME" is what judge.py says when all of this is so. It reads the files and asks no server:
+- each run has one start of the machine, one start of inside.py and one end. A start is known by Linux's boot id and by a word that is
+  drawn at the start;
+- each program began once, was over once and ended with 0;
+- each of the 4,703 tests passed in both runs, and none ran that is not on the list;
+- what came over the connection is what the machine wrote, line for line;
+- the one run had five panics and the other none;
+- each panic came while the tests ran, after the first program began and before the last one was over, and tests came to their end after
+  the last panic.
+Beside that count.py has to say HELD for the machine and both connections in both runs. If one of these is not so, the page says "not the
+same", and what it was, in the same place and size.
+
+WHAT ENDS IT
+- A run counts from the moment its machine is ordered. None is played again and none is replaced, whatever comes of it, with one
+  exception: a run that ended before its first test program began, and before any panic, may be begun once more, and the page tells it.
+- If the machine or its tests are lost in run 1, that is the result. Runs 2 and 3 are played all the same.
+- Run 1 has at most 56 minutes, and so has run 2. A run that is not over then is ended, and counts as not the same. So does one that I end
+  because the computer has less than 10.5 GB of memory left: another run there needs it more.
+- Run 1 begins before 30 December 2026, 12:00. If it does not, none of this is played, and the page says so.
+
+WHAT CAME BEFORE, not counted. practice.txt has each run, and practice-failed.tsv each test that failed in the first one.
+- At 07:25 the machine, both callers and all 243 programs went on through five of five panics, with a smaller machine and 362 tests that
+  failed for want of things that I had not given it. 357 of the 362 passed later without a crash. The other five are off the list.
+- At 10:51 run 1 of this plan was played with the seed 20261228, which I had picked myself: five of five panics held, and all 4,703 tests
+  of the list passed, in 46 minutes. At 10:47 the control was played: the machine started anew, and both connections and the tests were lost.
+- Eleven runs without a crash showed what the tests need. Most were stopped before their end. Two of them made the list.
+
+WHAT I EXPECT
+- The machine and its tests go on through five of five panics, as in practice.
+- At each panic the callers hear nothing for 1.2 to 4 s. A run takes about 46 minutes.
+- Whether every test passes I do not know. At a panic up to four tests are running, and one with a short limit can fail.
+
+WHAT THIS CANNOT SHOW
+- How often it goes well. It is one run with five panics on one server.
+- Anything about a real server. This one is virtual.
+- That these are all tests of virtax. Of its 5,270 test functions 569 are marked as ignored by virtax itself, most because they need KVM,
+  virtax's module in the kernel or root. 24 more are not here: the 8 of left-out.tsv, the 2 of the package that is not built, 11 for arm64
+  alone, and 3 in files that virtax's own `cargo test --workspace` leaves out.
+- That my build of virtax passes virtax's tests. The tests are the work that the machine does here, and they test virtax as published. My
+  build is what is under the machine.
+
+THE FILES, with their SHA-256
+- On the same branch as this text:
+  e5774bdb95586fdefb4111a57253db11fde6da5813bb8ecac03e24ed6d415c09  tests/virtax-suite/build.sh
+  82f66483f7b4c4b041c8bd72af64fc462c66c1b88e47e7e7030020fc35d1644b  tests/virtax-suite/disk.sh
+  fd361c05103fb2b82f9d23dce0db62493bcc7b53981dc76617f322e77f607e51  tests/virtax-suite/grow.sh
+  ad7a4a565009d4bf3525ca074d30f048aa6a8276185b55552fc43c901555cd4f  tests/virtax-suite/inside.py
+  220b6d81ebc715b8a8a85cd1b83c67de548f335cf8e22123306bbf8287a37f18  tests/virtax-suite/judge.py
+  41bf0143c2a14fa3954eb04a60decd9b528dcbbdd68270ba6dc8ac05ff9aab24  tests/virtax-suite/make_list.py
+  917905df5d6900a32c6d47adac92af1bcb9d36212ab066ce2276bad3402dd77b  tests/virtax-suite/page.py
+  2dd45038d08278b016c7471463e228d8e7b94f59017bb8351d9b4514278d4305  tests/virtax-suite/seed.py
+  0604624a75c712a6781bda339ebdb1656d61796ea5232e78966e4eb1a0cbeb99  tests/virtax-suite/suite.py
+  e7cfe7d2de595ddf7c6a5eedc844e724a305acf4ced87d07147cdb98d63c8a01  tests/virtax-suite/suite.sh
+  0b9f0f906a971d0a5792749d2e7e000bbd5ca64d191e4d3bcf16cd0a0432493b  results/virtax-suite/tests.tsv
+  db7828e1e71ade87b49a20670d66644ba076de5d8c0ff295791d1e61cd864dc3  results/virtax-suite/left-out.tsv
+  4ef2daeee55af698685f0843a639e9a625e153a4524173e4fc66c6e9581a7b4d  results/virtax-suite/programs.tsv
+  0d8ea77e2c90a28c6f191c559e417c1bd3fdb673bcbdaf8421361cf8a72f6e8b  results/virtax-suite/programs.sha256
+  e088e03ea7407a43a75ba9fb1cdc081f32b4b5fba65c793519b99f5161c95995  results/virtax-suite/packages.txt
+  68f8d415164e2f4cc3d90bfa69341b43ad00b0d548a4ef33917c44f013623a14  results/virtax-suite/practice.txt
+  b15ab0f0a77af1233849184484f4e9fc2521637116bd916960a5cff8d56ad768  results/virtax-suite/practice-failed.tsv
+- Not public is the script that begins a turn: it starts the server, waits until that is protected, and calls suite.sh.
+- Files of my tests at the build's own commit that are used without a change. Those with a star are not public yet in this form. The
+  others are on the branches main and suite/again-1:
+  4f9f909b4bbf46c299f1f3fb911013dd9f2f30b8d0098a2b278786e96d99f158  tests/hundred/loop.py *
+  d717dd706566a1f2293821a371df01ba18c67a2f88666c520fbdeb2d0e63fc3c  tests/hundred/machine.py
+  4e00ac78d53ccd25d54061179f8ca669109c4de47650076d83e7bac8217f3c19  tests/hundred/panics.py
+  8d51e74209e9d5173b3c6758d42aff6a307ccd7e8cac584207dcec005f4fafc9  tests/hundred/count.py
+  06323bf3d0ea8d7f3ac2475ad782109778caac2aa99cbe1a724294e32ca2b40a  tests/chain/chain.py
+  6da93971fb56fcc7783c50a62c6f6a8b9aad6c13c920b5066f7b90175e1bc7c6  tests/rounds/next/whole.py *
+  2796eb076de3ec72bf297607e0b608d1453d096e205608f1e084190c1de9bd32  tests/rounds/elsewhere.py *
+  1e71ca41063dfbe86b85b93a9b092923c0bc58b7c717c37047a61fc73d9a09d3  tests/rounds/packets.py
+  0f289f2c649fe997eaa14fa27fb988402a0f90b4be936022a66663ebd2ae3e60  tests/rounds/next.sh *
+  f014a0573e80986d0fe2d614ae2b9e2bb906e7f65b2cc0bbf0b66d18606b57d8  tests/qemu/server.sh *

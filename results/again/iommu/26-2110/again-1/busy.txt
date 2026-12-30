@@ -1,0 +1,49 @@
+since: table of devices: pages 512, changed 1
+entry: 0000:00:04.0, e1000e
+wrote: since: table of devices: 1 pages, the entry of a card that this Linux has a driver for
+since: ring of commands: pages 2, changed 2
+wrote: since: ring of commands: 2 pages, commands of this Linux to its IOMMU
+since: log of events: pages 2, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 2, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 2, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: kept region: pages 262144, changed 0
+since: kept keep: pages 262144, changed 16
+wrote: since: kept keep: 4 pages, the lists of the file system of /keep
+wrote: since: kept keep: 1 pages, a file in /keep
+wrote: since: kept keep: 11 pages, the journal of the file system of /keep
+busy: 60 s, drive 6870 MiB, network 335 MiB there and back, 0 pieces wrong
+kernel: 0 lines about a refused access, a drive or a card
+wrote: under load: ring of commands: 2 pages, commands of this Linux to its IOMMU
+held: table of devices: pages 512, changed 0, written over 0, given 0
+held: ring of commands: pages 2, changed 2, written over 0, given 0
+held: log of events: pages 2, changed 0, written over 0, given 0
+held: page tables: pages 31, changed 0, written over 0, given 0
+held: kept region: pages 262144, changed 0, written over 0, given 0
+held: kept keep: pages 262144, changed 0, written over 0, given 0

@@ -1,0 +1,21 @@
+elfcorehdr=0x218000000 memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 no_timer_check reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=58a5fd2eb69c1bfc@0x101000000 
+Dec 29 00:33:05 ayw94-5 kernel: x2apic: enabled by BIOS, switching to x2apic ops
+Dec 29 00:33:05 ayw94-5 kernel: APIC: Switched APIC routing to: cluster x2apic
+Dec 29 00:33:05 ayw94-5 kernel: Spurious LAPIC timer interrupt on cpu 0
+Dec 29 00:33:05 ayw94-5 kernel: No irq handler for 0.34
+Dec 29 00:33:05 ayw94-5 kernel: APIC: Switched APIC routing to: physical x2apic
+Dec 29 00:33:05 ayw94-5 kernel: ..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
+Dec 29 00:33:05 ayw94-5 raise-first: the local APIC (x2APIC, version 0x50014): no interrupt of the dead Linux was left in it
+  0:         25          0          0  IO-APIC   2-edge      timer
+ 24:          0          0          0 PCI-MSIX-0000:00:01.0   0-edge      virtio0-config
+ 25:        889          0          0 PCI-MSIX-0000:00:01.0   1-edge      virtio0-input.0
+ 26:        681          0          0 PCI-MSIX-0000:00:01.0   2-edge      virtio0-output.0
+ 27:          0          0          0 PCI-MSIX-0000:00:02.0   0-edge      virtio1-config
+ 28:          4          0          0 PCI-MSIX-0000:00:02.0   1-edge      virtio1-input.0
+ 29:         13          0          0 PCI-MSIX-0000:00:02.0   2-edge      virtio1-output.0
+ 30:          0      13681          0 PCI-MSI-0000:00:1f.2   0-edge      ahci[0000:00:1f.2]
+{"boot":"dff376a4-4ba4-4f7e-85a4-0e8917d44351","utc":1798504137,"keeps":"machines","after_ms":1073,"processors":4,"asleep":null,"interrupts":{"way":"x2APIC","version":327700,"ended":[],"stuck":null,"wrong":null},"cards":["0000:00:01.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:02.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:1f
+{"boot":"6784b70f-b520-41b8-8a59-f15b1ad9f3fa","utc":1798504195,"keeps":"machines","after_ms":713,"processors":4,"asleep":0,"interrupts":{"way":"x2APIC","version":327700,"ended":[],"stuck":null,"wrong":null},"cards":["0000:00:01.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:02.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:1f.2 o
+{"boot":"5f4afb68-3720-4b84-98ef-a4e1714a4e76","utc":1798504258,"keeps":"machines","after_ms":699,"processors":3,"asleep":0,"interrupts":{"way":"x2APIC","version":327700,"ended":[],"stuck":null,"wrong":null},"cards":["0000:00:01.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:02.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:1f.2 o
+{"boot":"ac8978f9-2fec-40f2-b343-ccdac6fb6eaf","utc":1798504310,"keeps":"machines","after_ms":554,"processors":3,"asleep":0,"interrupts":{"way":"x2APIC","version":327700,"ended":[],"stuck":null,"wrong":null},"cards":["0000:00:01.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:02.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:1f.2 o
+{"boot":"1d83e513-dfff-4d71-9faa-9ab37db13727","utc":1798504381,"keeps":"machines","after_ms":521,"processors":3,"asleep":0,"interrupts":{"way":"x2APIC","version":327700,"ended":[],"stuck":null,"wrong":null},"cards":["0000:00:01.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:02.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:1f.2 o

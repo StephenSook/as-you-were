@@ -74,8 +74,26 @@ role=worker
 need keeps "$keeps" true
 
 release=$(uname -r)
-known_kernel() { [[ $release =~ ^7\.0\.0-[0-9]+-generic$ ]]; }
-need kernel "$release (wanted: 7.0.0-*-generic of Ubuntu)" known_kernel
+# KVM has the state of a machine at other places in each build of the kernel. The program that reads it knows the builds
+# with which that was tried, and tells them by more than their names.
+tried='7.0.0-56-generic 7.0.0-44-generic 6.17.0-42-generic' # as in raise/state/src/kernels.rs: tests/qemu/test_preflight.py compares them
+kernel_fits() { # says what it has found
+  local said rc=2
+  if [ "$keeps" != machines ]; then
+    echo "$release (wanted: 7.0.0-*-generic of Ubuntu)"
+    [[ $release =~ ^7\.0\.0-[0-9]+-generic$ ]]
+    return
+  fi
+  if [ -f "$programs/raise-state" ]; then said=$("$programs/raise-state" kernel 2>&1); rc=$?; fi
+  # 2 is one that does not know this question yet.
+  if [ "$rc" != 2 ]; then
+    echo "${said#raise-state: }"
+    return "$rc"
+  fi
+  echo "$release (machines are kept on: ${tried// /, }). Which build of it this is, only the programs can tell (--programs)"
+  [[ " $tried " == *" $release "* ]]
+}
+if runs=$(kernel_fits); then need kernel "$runs" true; else need kernel "$runs" false; fi
 
 missing=
 for option in KEXEC_FILE CRASH_HOTPLUG FUNCTION_TRACER KPROBES X86_PMEM_LEGACY FS_DAX PROC_KCORE DEVMEM FIRMWARE_MEMMAP; do
@@ -115,7 +133,8 @@ if [ "$keeps" = machines ]; then
   else need processor "${why#NOT PROTECTED: }" false; fi
 fi
 
-encryption=$(grep -ow 'mem_encrypt=[a-z]*' /proc/cmdline)
+# Of two such words Linux takes the last one.
+encryption=$(grep -ow 'mem_encrypt=[a-z]*' /proc/cmdline | tail -n 1)
 need encryption "${encryption:-not switched on} (wanted: off, the second Linux has another key)" test "$encryption" != mem_encrypt=on
 
 version=$(head -n 1 "/var/lib/virtax/installed-server-version-$role" 2> /dev/null)
@@ -183,6 +202,32 @@ total=$((($(sed -n 's/^MemTotal: *\([0-9]*\) kB/\1/p' /proc/meminfo) + place / 1
 # Firmware and the kernel's own tables have taken some already, so half a GiB is forgiven.
 want=$(((region + keep) * 1024 + second + 2048 - 512))
 need memory "wants $((region + keep)) GiB for the kept areas, $second MiB for the second Linux and 2 GiB for this one; has $((total / 1024)) GiB" test "$total" -ge "$want"
+# After a crash the next second Linux needs a place in what the dead one leaves. Not all of that comes back (docs/LIMITS.md), and
+# how much is missing hangs on where Linux put itself. By a calculation with servers of many sizes each start had room from here on.
+again() {
+  local left=$((total - (region + keep) * 1024 - 2 * second)) least=$((second - 1280))
+  [ "$least" -ge 1280 ] || least=1280
+  [ "$left" -ge "$least" ] ||
+    printf 'note  %-13s %s\n' 'next crash' "a first crash is protected. After it this server may have no room for the next second Linux until it is restarted: $((left > 0 ? left : 0)) MiB are left beside the kept areas and the places of two second Linuxes, and from $least MiB on there should always be room. raise status says after a crash how it is"
+}
+again
+# Each machine takes a little of the server's own Linux too, and virtax's worker gives a machine no place without it (BESIDE, SPARE
+# and PAGES in virtax/worker/bin/src/measure.rs). 800 MiB is what that Linux and virtax's programs had taken without a machine.
+if [ "$keeps" = machines ]; then
+  left=$((total - (region + keep) * 1024 - second)) most=${machines:-$((region * 4))}
+  carries=$(((left - 800 - 256 - region * 8) / 64))
+  [ "$carries" -ge 0 ] || carries=0
+  [ "$carries" -ge "$most" ] ||
+    printf 'note  %-13s %s\n' 'own memory' "about $left MiB are left for this server's own Linux: enough for about $carries machines, and the region is meant for up to $most. With fewer and larger machines that is no loss"
+  # The worker's file is what virtax-install made of cluster.toml. A line from a release that did not tell virtax of the region was
+  # reckoned from another memory.
+  times=$(awk '/^\[/ { own = $0 == "[own]" } own && $1 == "overcommit" { print $3 }' /etc/virtax/worker.toml 2> /dev/null)
+  case ${times//\"/} in
+    '' | 1 | 1.0) ;;
+    disabled) printf 'note  %-13s %s\n' overcommit "is \"disabled\" for this server in cluster.toml, so virtax promises the region without a limit. docs/INSTALL.md says what comes of it" ;;
+    *) printf 'note  %-13s %s\n' overcommit "is $times for this server in cluster.toml, and that is now of the region: virtax promises it $times times. A line that an earlier release needed has to go (docs/INSTALL.md)" ;;
+  esac
+fi
 if [ "$asked" != 0 ]; then
   wanted=${SECOND_WORDS:-crashkernel=${asked}M}
   has=$((place >> 20))

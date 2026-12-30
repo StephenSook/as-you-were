@@ -1,0 +1,4 @@
+The program `raise` of the joined build, made anew on 26 December 2026, 20:48:29 UTC, first without the word and then with it. SHA-256:
+2e9783f3946d894fb5e710d8b5ee715a8d9f7423eee1f485b669f50efad2bda6  the one in the joined build 6db2bdf1b0
+2e9783f3946d894fb5e710d8b5ee715a8d9f7423eee1f485b669f50efad2bda6  made anew without the word
+ff9ebf02a49827362d7e00e19486c9fe4bd87024c278539936b914cb0813eafa  made anew with the word, and given to one-by-one, processor-down, bios and emergency-with-word

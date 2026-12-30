@@ -23,14 +23,19 @@ case $* in
   *raise-came-up*) echo looks >> "$at/asked"; [ "$(is state)" = ok ] || { echo 'did not come up'; exit 1; } ;;
   *grub-editenv*) echo "raise_state=$(is state)" ;;
   *boot_id*) is boot ;;
+  *'/proc/cmdline'*) echo 'root=/dev/vda1 crashkernel=2M,high crashkernel=1M,low quiet' ;;
   *kexec_crash_size*) is size ;;
   *'systemctl reboot'*) echo reboot >> "$at/asked"
-    case $(is state) in try | ok) linux 1024; put state ok ;; *) linux 0 ;; esac; exit 255 ;;
+    case $(is state) in
+      try) if [ "$(is way)" = little ]; then linux $((2 << 20)); else linux $((3 << 20)); fi; put state ok ;;
+      ok) linux $((3 << 20)) ;;
+      *) linux 0 ;;
+    esac; exit 255 ;;
   */usr/lib/raise/start.sh*) echo start.sh >> "$at/asked"
     case $(is way) in
       refuses) echo 'The next Linux is not loaded.'; exit 1 ;;
       bad) linux 0; put state started ;;
-      *) linux 1024; put state ok ;;
+      *) linux $((3 << 20)); put state ok ;;
     esac; exit 255 ;;
 esac
 """
@@ -53,6 +58,12 @@ def test_grub_makes_the_first_start_where_it_can_write(tmp_path):
     code, said, asked = played(tmp_path, "try")
     assert (code, asked) == (0, ["reboot", "wait"]), said
     assert "starts without room for the second Linux: 0" in said
+
+
+def test_a_start_with_less_room_than_was_asked_for_counts_as_one_without(tmp_path):
+    code, said, asked = played(tmp_path, "try", way="little")
+    assert (code, asked) == (0, ["reboot", "wait", "reboot", "wait"]), said
+    assert "starts without room for the second Linux: 1" in said
 
 
 def test_start_sh_makes_it_where_grub_cannot_write(tmp_path):

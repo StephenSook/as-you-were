@@ -1,0 +1,5 @@
+06:01:24
+tcp_rto_max_ms 1000, tcp_retries2 15: after 15.0 s: TimeoutError: [Errno 110] Connection timed out
+tcp_rto_max_ms 1000, tcp_retries2 100: after 100.0 s: TimeoutError: [Errno 110] Connection timed out
+tcp_rto_max_ms 1000, tcp_retries2 255: after 255.6 s: TimeoutError: [Errno 110] Connection timed out
+tcp_rto_max_ms 120000, tcp_retries2 15: after 950.6 s: TimeoutError: [Errno 110] Connection timed out

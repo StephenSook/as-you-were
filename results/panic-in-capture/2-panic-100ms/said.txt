@@ -1,0 +1,26 @@
+05:01:30 server 6 is ready and keeps machines
+05:01:44.550 without a crash: the command took 4.6 ms on the server, the callers waited 197 and 203 ms, point pnt_58a91b018ebb96c4fce8
+05:01:46.264 without a crash: the command took 5.4 ms on the server, the callers waited 245 and 246 ms, point pnt_73e0eb28923e6558fbf3
+05:01:47.979 without a crash: the command took 5.9 ms on the server, the callers waited 296 and 357 ms, point pnt_25a2ae1199bbe7838faa
+05:01:48.353 point pnt_25a2ae1199bbe7838faa: ready after 0.4 s, the wait ends with 0 ; {"disks": [{"disk": "dsk_f4cb3183727ec535b6f6", "name": "boot"}], "made": "2026-12-29T05:01:45.983726018Z", "name": "calm-2", "needs": {"architecture": "x86-64"}, "of": "mch_1a58ae11a33b6be89c81", "ready": true, "shape": {"cpus": 2, "devices": [{"disk": "dsk_c18ab213f4660db9b994", "kind": "block", "name": "boot"}, {"address": "10.64.0.2", "egress": true, "kind": "net", "name": "eth0", "names": [], "network": "net_1657e890c9b351004989"}], "kind": "oci", "memory": 536870912, "most": {"cpus": 2, "memory": 536870912}}}
+05:01:48.725 a copy of its disk: 0
+05:01:49.285 a machine from it: 5 {"failure":"exhausted","reason":"no worker has room for the machine"}
+05:01:49.471 3 points are there
+05:01:49.471 the panic is ordered 100 ms after the command
+  1  panic 05:01:50.840 on processor 1 of 4, silent 12,101 and 12,099 ms, protected again after 13.3 s, 3 processors, 3,716 MiB, 352 MiB stays away, lines to 357 and 185, up 33 s
+05:02:08.191 the machine and both connections went on
+05:02:28.830 new points: 1; the command said:
+05:02:29.017 the machine: phase running
+05:02:29.394 point pnt_6aa7628743410de8d21e: ready after 0.4 s, the wait ends with 0 ; {"disks": [{"disk": "dsk_7d58575445b7824e7d3b", "name": "boot"}], "made": "2026-12-29T05:01:50.256859521Z", "name": "crash", "needs": {"architecture": "x86-64"}, "of": "mch_1a58ae11a33b6be89c81", "ready": true, "shape": {"cpus": 2, "devices": [{"disk": "dsk_c18ab213f4660db9b994", "kind": "block", "name": "boot"}, {"address": "10.64.0.2", "egress": true, "kind": "net", "name": "eth0", "names": [], "network": "net_1657e890c9b351004989"}], "kind": "oci", "memory": 536870912, "most": {"cpus": 2, "memory": 536870912}}}
+05:02:29.763 a copy of its disk: 0
+05:02:30.330 a machine from it: 5 {"failure":"exhausted","reason":"no worker has room for the machine"}
+05:02:30.518 a new point after all that: 0
+05:02:30.911 point pnt_0e6577096554d315a72c: ready after 0.4 s, the wait ends with 0 ; {"disks": [{"disk": "dsk_fc51caa43e4639dd061c", "name": "boot"}], "made": "2026-12-29T05:02:30.262496020Z", "name": "after", "needs": {"architecture": "x86-64"}, "of": "mch_1a58ae11a33b6be89c81", "ready": true, "shape": {"cpus": 2, "devices": [{"disk": "dsk_c18ab213f4660db9b994", "kind": "block", "name": "boot"}, {"address": "10.64.0.2", "egress": true, "kind": "net", "name": "eth0", "names": [], "network": "net_1657e890c9b351004989"}], "kind": "oci", "memory": 536870912, "most": {"cpus": 2, "memory": 536870912}}}
+05:02:31.295 a copy of its disk: 0
+05:02:31.854 a machine from it: 5 {"failure":"exhausted","reason":"no worker has room for the machine"}
+asks: HELD: 809 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+listens: HELD: 418 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+1 of 1 rounds, ended as planned
+S177 panic 100 ms: the machine HELD
+05:02:36 ended with 0, faults 0
+05:02:36 down

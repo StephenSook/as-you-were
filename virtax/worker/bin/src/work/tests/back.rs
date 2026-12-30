@@ -457,6 +457,7 @@ async fn a_report_of_a_machine_on_another_worker_is_refused_by_the_apply_and_by_
                     gently: None,
                     held_still_at_most: None,
                     arriving: Some("worker-0".into()),
+                    called_off: Default::default(),
                     begin: None,
                 },
             );

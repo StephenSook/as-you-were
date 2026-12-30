@@ -1,0 +1,123 @@
+{
+  "keeps": "machines",
+  "kernel": {
+    "path": "/boot/vmlinuz-7.0.0-56-generic",
+    "sha256": "6519d9d01a2995ae4ebd99cd553ae567d9e1eda9ed7a41869d6bca32cd4389ca",
+    "bytes": 17095048
+  },
+  "initramfs": {
+    "path": "/root/still/second.img",
+    "sha256": "bc69e76e2607a30f73fc42058212a2f599cec0b582645fd74dbaa813bf0d2c4d",
+    "bytes": 13817980
+  },
+  "image_sha256": "f496c21734daf21d648298a0278d2f58de35addb476c3feed146ad14a8bd2f26",
+  "line": "memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=9537b90c3276739f@0x101000000 raise.boot=4c811016-ee72-4c01-a4b6-b23721359115",
+  "ranges": [
+    {
+      "at": 7113539584,
+      "bytes": 4096,
+      "sha256": null
+    },
+    {
+      "at": 8724131840,
+      "bytes": 16384,
+      "sha256": "c0b7b9cb18e65dbcde21a00352a3458a228733e31b9f84eb3a817f08b3e25fa6"
+    },
+    {
+      "at": 8724123648,
+      "bytes": 4768,
+      "sha256": "1604d4768763ba9206b3eb92f624b1c02c70a92e5f50cac334c4f7b5cdc5cdb7"
+    },
+    {
+      "at": 8650752000,
+      "bytes": 17074568,
+      "sha256": "84a79100fe03fb13d01acb3e200c49ade36a0b0068abf5c30f0fc6f926c85ee1"
+    },
+    {
+      "at": 8636932096,
+      "bytes": 13817980,
+      "sha256": "bc69e76e2607a30f73fc42058212a2f599cec0b582645fd74dbaa813bf0d2c4d"
+    }
+  ],
+  "kvm": [
+    "kvm.allow_unsafe_mappings=N",
+    "kvm.eager_page_split=Y",
+    "kvm.enable_pmu=Y",
+    "kvm.enable_virt_at_load=Y",
+    "kvm.enable_vmware_backdoor=N",
+    "kvm.flush_on_reuse=N",
+    "kvm.force_emulation_prefix=0",
+    "kvm.halt_poll_ns=200000",
+    "kvm.halt_poll_ns_grow=2",
+    "kvm.halt_poll_ns_grow_start=10000",
+    "kvm.halt_poll_ns_shrink=2",
+    "kvm.ignore_msrs=N",
+    "kvm.lapic_timer_advance=Y",
+    "kvm.min_timer_period_us=200",
+    "kvm.mitigate_smt_rsb=N",
+    "kvm.mmio_caching=Y",
+    "kvm.nx_huge_pages=N",
+    "kvm.nx_huge_pages_recovery_period_ms=0",
+    "kvm.nx_huge_pages_recovery_ratio=60",
+    "kvm.pi_inject_timer=0",
+    "kvm.report_ignored_msrs=Y",
+    "kvm.tdp_mmu=Y",
+    "kvm.tsc_tolerance_ppm=250",
+    "kvm.vector_hashing=Y",
+    "kvm_amd.avic=N",
+    "kvm_amd.ciphertext_hiding_asids=0",
+    "kvm_amd.dump_invalid_vmcb=N",
+    "kvm_amd.enable_device_posted_irqs=N",
+    "kvm_amd.enable_ipiv=N",
+    "kvm_amd.enable_mediated_pmu=N",
+    "kvm_amd.force_avic=N",
+    "kvm_amd.intercept_smi=Y",
+    "kvm_amd.lbrv=1",
+    "kvm_amd.nested=1",
+    "kvm_amd.npt=Y",
+    "kvm_amd.nrips=1",
+    "kvm_amd.pause_filter_count=3000",
+    "kvm_amd.pause_filter_count_grow=2",
+    "kvm_amd.pause_filter_count_max=65535",
+    "kvm_amd.pause_filter_count_shrink=0",
+    "kvm_amd.pause_filter_thresh=128",
+    "kvm_amd.sev=N",
+    "kvm_amd.sev_es=N",
+    "kvm_amd.sev_snp=N",
+    "kvm_amd.tsc_scaling=1",
+    "kvm_amd.vgif=1",
+    "kvm_amd.vls=1",
+    "kvm_amd.vnmi=Y"
+  ],
+  "abilities": "296505aa20a2c008192099bb7fe532e9c803f81efafe15b8cd6829a9c8485626",
+  "module": [
+    "virtax_host.keep_at=4294967296",
+    "virtax_host.keep_size=1073741824",
+    "virtax_host.keep_room=16777216"
+  ],
+  "switches": [
+    "nousershstk",
+    "setcpuid=tsc_known_freq"
+  ],
+  "cards": [
+    "0000:00:01.0 1af4:1000 virtio-pci free",
+    "0000:00:02.0 1af4:1000 virtio-pci free",
+    "0000:00:04.0 8086:10d3 e1000e held",
+    "0000:00:05.0 1b36:0010 nvme held",
+    "0000:00:08.0 1af4:1001 virtio-pci free",
+    "0000:00:09.0 1af4:1001 virtio-pci free",
+    "0000:00:1f.2 8086:2922 ahci held"
+  ],
+  "gone": [],
+  "reach": [
+    "card 0000:00:01.0 (1af4:1000, virtio-pci) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it",
+    "card 0000:00:02.0 (1af4:1000, virtio-pci) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it",
+    "card 0000:00:08.0 (1af4:1001, virtio-pci) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it",
+    "card 0000:00:09.0 (1af4:1001, virtio-pci) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it"
+  ],
+  "watchdogs": [
+    "iTCO_wdt"
+  ],
+  "network": false,
+  "boot": "4c811016-ee72-4c01-a4b6-b23721359115"
+}

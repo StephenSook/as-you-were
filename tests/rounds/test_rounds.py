@@ -2,6 +2,7 @@
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -79,11 +80,40 @@ def test_barriers_and_order():
     assert [t["round"] for t in a] == [1, 1, 1, 2, 2, 2]
     assert {r["case"] for r in a} == {"live", "restart", "panic"}
     verify_barriers(cases)
-    with pytest.raises(ValueError, match="planned"):
-        verify_barriers(cases, {"A6"})
+    verify_barriers(cases, {"A6", "A7", "A8"})
+    # A crash point that is shown does not hold its owner back. One that is open does.
+    verify_barriers(cases, {"B6"})
+    first = next(row for row in cases["barriers"] if row["state"] == "open")
+    with pytest.raises(ValueError, match="open barrier " + first["name"] + "$"):
+        verify_barriers(cases, {first["owner"]})
     cases["barriers"][0]["state"] = "built"
     with pytest.raises(ValueError, match="missing"):
         verify_barriers(cases)
+    for state, field, said in ("shown", "by", "no proof"), ("shown", "how", "no proof"), ("open", "left", "nothing said"):
+        cases = catalog()
+        next(row for row in cases["barriers"] if row["state"] == state).pop(field)
+        with pytest.raises(ValueError, match=said):
+            verify_barriers(cases)
+
+
+def lines(file, wanted):
+    """How many lines of a file in results/ are as `wanted` says."""
+    assert file.startswith("results/") and ".." not in file
+    text = (RESULTS.parent / file).read_text(encoding="utf-8")
+    return sum(bool(re.search(wanted, line)) for line in text.splitlines())
+
+
+def test_each_crash_point_that_counts_as_shown_is_in_its_file():
+    """cases.json says where each point was played. The lines have to be there, as many as it says and not one more."""
+    proofs = 0
+    for row in catalog()["barriers"]:
+        for by in row.get("by", ()):
+            proofs += 1
+            assert by["count"] > 0 and lines(by["file"], by["lines"]) == by["count"], (row["name"], by["file"])
+            # Where some did not come out as they must, `all` says how many were played.
+            assert by.keys() in ({"file", "lines", "count"}, {"file", "lines", "count", "of", "all"}), row["name"]
+            assert "of" not in by or lines(by["file"], by["of"]) == by["all"] > by["count"], row["name"]
+    assert proofs > 20
 
 
 def test_who_speaks_first_does_not_depend_on_the_number():
@@ -426,10 +456,12 @@ def test_pulse_waited_in_the_buffer(request, replay, words):
 @pytest.mark.parametrize("reason,silence,counts", [
     ("TimeoutError", 5000, False), ("TimeoutError", 119_999, False),
     ("TimeoutError", 120_000, True), ("new_start", 5000, True)])
-def test_silence_given_up_too_early(seeded, reason, silence, counts):
+def test_silence_given_up_too_early(untold, tmp_path, reason, silence, counts):
     from run import observed
-    path = seeded / "2-panic"
+    path = shutil.copytree(untold, tmp_path / "round")
     trial = json.loads((path / "meta.json").read_text())["trial"]
+    stopped, = [json.loads(line)["data"] for line in (path / "events.jsonl").read_text().splitlines() if '"traffic_stopped"' in line]
+    assert stopped == {"reason": "new_start"} and observed(path, trial)
     last = json.loads((path / "guest.jsonl").read_text().splitlines()[-1])["t_ms"]
     def wait(rows):
         n = next(n for n, e in enumerate(rows) if e["step"] == "traffic_stopped")

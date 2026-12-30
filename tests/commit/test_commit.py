@@ -3,13 +3,14 @@
 console and its network card. It goes on after a crash or starts again, and faults are planted in it. Each has to turn the one
 answer to NO that it belongs to, and leave the others alone."""
 from argparse import Namespace
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from copy import deepcopy
 import gzip
 import json
 from pathlib import Path
 import random
 import re
+import secrets
 import socket
 import struct
 import subprocess
@@ -46,6 +47,7 @@ class World:
         self.log, self.linux, self.sessions, self.missing = "", None, [], None
         # Who may log in stands in a file that the image writes at its first start and does not sync. How far has it come?
         self.written, self.lets_in = dict(machine=False, server=False, kept=False), True
+        self.key = secrets.token_hex(20)
         self.start("shut down")
         self.wire, self.sender = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
         folder.mkdir()
@@ -77,7 +79,10 @@ class World:
                 file.write('{"QMP": {}}\n')
                 file.flush()
                 for line in file:
-                    self.order(**json.loads(line))
+                    try:
+                        self.order(**json.loads(line))
+                    except OSError:
+                        break
                     file.write('{"event": "NMI"}\n{"return": {}}\n')
                     file.flush()
 
@@ -89,6 +94,8 @@ class World:
                 self.next_linux()
         elif execute == "blockdev-snapshot-sync":
             assert arguments == {"device": "virtio0", "snapshot-file": str(self.folder / "later.qcow2"), "format": "qcow2"}
+            if "breaks off" in self.faults:
+                raise OSError("QEMU is gone")
             self.kept = deepcopy(self.drive)
             self.written["kept"] = self.written["server" if self.kind == "plain" else "machine"]
             if "lost row" in self.faults:
@@ -108,6 +115,8 @@ class World:
         self.linux = None if self.kind == "plain" or "no second" in self.faults else {"boot": "x"}
         self.orders += 1
         self.prints(BOOTS if self.kind == "plain" else SECOND)
+        if "key in the console" in self.faults:
+            self.prints(f"[ 1.0] somebody said {self.key} there\n")
 
     def ask(self, question):
         if not self.lets_in:
@@ -150,7 +159,17 @@ class World:
         return self.linux
 
     def desk(self, command):
-        return self.log
+        return self.log + f"LOG:  somebody said {self.key} there\n" * ("key in the log" in self.faults)
+
+    @contextmanager
+    def keys(self, folder):
+        assert folder == self.folder
+        path = folder / "api"
+        path.write_text(self.key + "\n")
+        try:
+            yield [] if "no key file" in self.faults else [path]
+        finally:
+            path.unlink()
 
 
 class Session:
@@ -225,7 +244,8 @@ def play(tmp_path, monkeypatch):
         monkeypatch.setattr(loop, "Console", Console)
         monkeypatch.setattr(loop, "Psql", lambda stack, book, name, args: Session(world, book, name))
         monkeypatch.setattr(loop.Loop, "ask", lambda self, question: world.ask(question))
-        monkeypatch.setattr(loop.Loop, "protected", lambda self: ["starts without room for the second Linux: 0"])
+        monkeypatch.setattr(loop.Loop, "protected", lambda self: [
+            "starts without room for the second Linux: 0", *[world.key] * ("key in an answer" in world.faults)])
         monkeypatch.setattr(loop.stock, "service", lambda *_, **__: ("m-1", ["127.0.0.1", str(PORT)]))
         monkeypatch.setattr(loop, "listen", lambda target: nullcontext(world.wire))
         monkeypatch.setattr(loop, "own_port", lambda process, to: OWN)
@@ -262,6 +282,67 @@ def test_the_second_part_of_a_series_has_the_times_that_are_left(play, tmp_path)
     play("plain", rounds=2, more=("--seed", "7", "--skip", "1"), pause=(0, 0.05))
     assert [json.loads((tmp_path / "out" / n / "times.json").read_text())["pause_s"] for n in "12"] == whole[1:]
     assert json.loads((tmp_path / "out" / "series.json").read_text())["skip"] == 1
+
+
+def scans(folder):
+    return {path.parent.name: json.loads(path.read_text())["key_scan"] for path in folder.glob("*/key-scan.json")}
+
+
+@KINDS
+def test_the_files_of_each_round_are_searched_for_the_keys_of_the_server(play, kind, tmp_path):
+    play(kind)
+    assert scans(tmp_path / "out") == {"1": "checked", "2": "checked"}
+
+
+@pytest.mark.parametrize("kind", ["ours", "plain"])
+@pytest.mark.parametrize("fault", ["key in the console", "key in the log", "key in an answer"])
+def test_a_series_ends_with_the_round_that_holds_a_key(play, kind, fault, tmp_path, capsys):
+    with pytest.raises(ValueError, match="FOUND"):
+        play(kind, fault)
+    assert scans(tmp_path / "out") == {"1": "FOUND"} and not (tmp_path / "out/2").exists()
+    assert "round 1 holds a key of its server. Keep this folder private." in capsys.readouterr().out
+    with pytest.raises(ValueError, match="round 1: .*FOUND"):
+        judge.series(tmp_path / "out")
+
+
+@pytest.mark.parametrize("more, said", [((), "checked"), (("key in an answer",), "FOUND")])
+def test_a_round_that_breaks_off_is_searched_too(play, more, said, tmp_path, capsys):
+    """What broke it off is still what the loop says. The round has no times, and the judge looks at its search all the same."""
+    with pytest.raises(RuntimeError, match="the crash did not go as it should"):
+        play("ours", "breaks off", *more)
+    assert scans(tmp_path / "out") == {"1": said} and not (tmp_path / "out/1/times.json").exists()
+    assert ("holds a key of its server" in capsys.readouterr().out) == bool(more)
+    if more:
+        with pytest.raises(ValueError, match="round 1: .*FOUND"):
+            judge.series(tmp_path / "out")
+    else:
+        assert judge.series(tmp_path / "out")[1] == []
+
+
+def test_without_a_search_no_round_counts(play, tmp_path):
+    with pytest.raises(ValueError, match="unchecked"):
+        play("ours", "no key file")
+    assert scans(tmp_path / "out") == {"1": "unchecked"} and not (tmp_path / "out/2").exists()
+
+
+def test_a_search_that_does_not_end_is_written_down(play, tmp_path, monkeypatch):
+    def never(keys, folder):
+        raise subprocess.TimeoutExpired("keys.sh", 120)
+    monkeypatch.setattr(loop, "key_scan", never)
+    with pytest.raises(ValueError, match="TimeoutExpired"):
+        play("ours")
+    assert scans(tmp_path / "out") == {"1": "TimeoutExpired"}
+
+
+@pytest.mark.parametrize("change", [
+    Path.unlink, lambda f: f.write_text(""), lambda f: f.write_text("[]"), lambda f: f.write_text('{"key_scan": null}'),
+    lambda f: f.write_text('{"key_scan": "unchecked"}'), lambda f: f.write_text('{"key_scan": "FOUND"}')])
+def test_the_judge_refuses_a_round_that_was_not_searched(play, change, tmp_path):
+    play("ours")
+    assert judge.main(tmp_path / "out") == 0
+    change(tmp_path / "out/2/key-scan.json")
+    with pytest.raises(ValueError, match="round 2: "):
+        judge.series(tmp_path / "out")
 
 
 @pytest.mark.parametrize("fault, wrong", [

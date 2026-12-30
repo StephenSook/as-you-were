@@ -371,32 +371,130 @@ fn a_disk_on_its_way_to_another_server_is_refused_until_it_goes_on_here() {
         .unwrap();
     drops(&kept);
     // Taken over from another server: it is this one's once it is resumed.
-    let mut theirs = volume(&[], "l1");
-    theirs.open = Some("there".into());
-    let mut place = held(1, "l1");
-    place.usage = Use::Held {
-        by: "there".into(),
-        layer: disk("l1"),
-    };
-    let kept = Kept {
-        keep: keep.clone(),
-        link: Arc::new(Worker::with(theirs.clone(), vec![place])),
-    };
-    kept.volume(&name()).unwrap();
-    keep.opened(&theirs, By::Worker, true).unwrap();
+    taken_over(&keep);
+    waits(&server.boots("a", Some("a")));
+    keep.released(&name()).unwrap();
     assert_eq!(
         why(server.boots("a", Some("a")).saved(&name()).expect("raised")),
         Refusal::Moving
     );
     keep.resumed(&name()).unwrap();
-    assert_eq!(
-        server
-            .boots("a", Some("a"))
-            .saved(&name())
-            .expect("raised")
-            .unwrap(),
-        (volume(&[], "l1"), vec![held(1, "l1")])
-    );
+    let (ours, places) = server
+        .boots("a", Some("a"))
+        .saved(&name())
+        .expect("raised")
+        .unwrap();
+    assert_eq!(ours.open, Some("here".into()));
+    assert_eq!(ours.chain, volume(&[], "l1").chain);
+    assert_eq!(places, [held(1, "l1")]);
+}
+
+/// Takes the disk over from server `there` for a machine that a move brings
+/// here, the live layer let go of with 5 batches. The cluster has agreed to the
+/// move before that, and has the disk open here.
+fn taken_over(keep: &Arc<Keep>) {
+    let kept = asking(keep, left_with(5, Some("here")));
+    let (ours, _) = kept.volume(&name()).unwrap();
+    keep.mark(&"l1".into(), 5).unwrap();
+    keep.opened(&ours, By::Worker, true).unwrap();
+}
+
+/// The disk is neither served nor refused, and what is said of it has why.
+fn waits(keep: &Keep) {
+    match keep.saved(&name()).expect("raised") {
+        Err(EngineError::Unanswered(why)) => assert!(why.contains("a move"), "{why}"),
+        other => panic!("it does not wait: {other:?}"),
+    }
+    assert_eq!(keep.is_old(&name()), None);
+}
+
+/// The cluster's record of the disk with it open on `on`, where the last
+/// server that let go of it left its live layer with `batches`.
+fn left_with(batches: u64, on: Option<&str>) -> Worker {
+    let mut said = volume(&[], "l1");
+    said.open = on.map(NodeName::from);
+    said.left = Some(LiveLeft {
+        layer: "l1".into(),
+        end: 4096,
+        sequence: batches,
+    });
+    Worker::with(said, vec![held(1, "l1")])
+}
+
+/// A move had brought the disk here, and its machine did not write yet, when
+/// Linux crashed. It opens by the cluster's record alone, and only if that has
+/// it here as the move left it. Any other word shuts it for good to the machine
+/// from before the crash, also when the disk comes here later.
+#[test]
+fn a_disk_brought_here_by_a_move_waits_after_a_crash_for_the_record_that_has_it_here() {
+    let elsewhere = Refusal::Elsewhere("there".into());
+    for (word, shut) in [
+        (left_with(5, Some("here")), None),
+        (left_with(6, Some("here")), Some(Refusal::Old)),
+        (left_with(5, Some("there")), Some(elsewhere)),
+        (left_with(5, None), Some(Refusal::Gone)),
+    ] {
+        let server = Server::new();
+        taken_over(&server.boots("a", None));
+        waits(&server.boots("b", Some("a")));
+        // A crash while it waits leaves it as it was.
+        let next = server.boots("c", Some("b"));
+        waits(&next);
+        assert_eq!(next.worker_is_back().unwrap(), [name()]);
+        assert!(next.unsure(&name()));
+
+        let (said, _) = asking(&next, word).volume(&name()).unwrap();
+        assert!(!next.unsure(&name()));
+        assert_eq!(next.is_old(&name()), shut);
+        if shut.is_none() {
+            next.opened(&said, By::Worker, false).unwrap();
+            let after = server.boots("d", Some("c"));
+            after.saved(&name()).expect("raised").unwrap();
+            continue;
+        }
+        let after = server.boots("d", Some("c")).saved(&name());
+        let refused = why(after.expect("raised"));
+        match &shut {
+            Some(Refusal::Elsewhere(_)) => assert_eq!(Some(refused), shut),
+            _ => assert_eq!(refused, Refusal::Missing),
+        }
+        let again = asking(&next, left_with(5, Some("here")));
+        again.volume(&name()).unwrap();
+        assert_eq!(next.is_old(&name()), shut, "it is here again");
+        // Only an order opens it, which forgets first what is here of it.
+        next.forget_old(&name());
+        let (said, _) = again.volume(&name()).unwrap();
+        next.opened(&said, By::Worker, false).unwrap();
+        assert_eq!(next.is_old(&name()), None);
+    }
+}
+
+/// The storage server alone starts again: without a crash, or after one, once
+/// the worker is back and before its word was kept. The word counts as before.
+#[test]
+fn a_disk_brought_here_by_a_move_goes_by_the_word_after_a_restart_of_the_storage_server() {
+    for crashed in [false, true] {
+        for (word, shut) in [
+            (left_with(5, Some("here")), None),
+            (left_with(6, Some("here")), Some(Refusal::Old)),
+            (left_with(6, None), Some(Refusal::Old)),
+            (left_with(5, None), Some(Refusal::Gone)),
+        ] {
+            let server = Server::new();
+            taken_over(&server.boots("a", None));
+            let now = if crashed { "b" } else { "a" };
+            if crashed {
+                let since = server.boots(now, Some("a"));
+                waits(&since);
+                assert_eq!(since.worker_is_back().unwrap(), [name()]);
+            }
+            let again = server.boots(now, None);
+            assert!(again.saved(&name()).is_none(), "the worker is asked");
+            assert_eq!(again.worker_is_back().unwrap(), [name()]);
+            asking(&again, word).volume(&name()).unwrap();
+            assert_eq!(again.is_old(&name()), shut, "{crashed}");
+        }
+    }
 }
 
 #[test]
@@ -548,6 +646,9 @@ fn a_disk_writes_no_place_that_the_cluster_does_not_have_as_its_own() {
         // This server froze it, and the cluster has not heard of it.
         (true, &[], "l1", vec![held(1, "l1"), held(2, "l1")], true),
         (true, &[], "l1", vec![held(1, "l1")], false),
+        // It knows none of the layers that were kept here.
+        (true, &[], "l9", vec![], false),
+        (true, &["l9"], "l10", vec![held(5, "l10")], false),
     ] {
         let server = Server::new();
         let first = server.boots("a", None);
@@ -979,25 +1080,7 @@ impl Lost {
     pub(crate) fn since_a_crash() -> Self {
         let server = Server::new();
         let answer = volume(&[], "l1");
-        let of = |keep: &Arc<Keep>, answer| {
-            let file = crate::config::PoolSource::File {
-                path: server.dir.path().join("pool"),
-                size: 4 * crate::engine::CHUNK,
-            };
-            let engine = crate::engine::Engine::new(crate::engine::EngineConfig {
-                node: "here".into(),
-                local: server.local(),
-                pools: crate::pools::open(&[("pool".to_owned(), file)].into()).unwrap(),
-                chunk: crate::engine::CHUNK,
-                segment: crate::engine::SEGMENT,
-                cluster: Arc::new(asking(keep, Worker::with(answer, Vec::new()))),
-                pieces: 4,
-            })
-            .unwrap();
-            engine.keep_through_crash(keep.clone());
-            engine
-        };
-        let first = of(&server.boots("a", None), answer.clone());
+        let first = Self::engine_of(&server, &server.boots("a", None), answer.clone());
         first.warm(&name()).unwrap();
         assert!(first.stop());
         fs::write(server.answer().with_file_name("inflight"), []).unwrap();
@@ -1005,12 +1088,45 @@ impl Lost {
             open: Some("w2".into()),
             ..answer
         };
-        let engine = of(&server.boots("b", Some("a")), gone);
+        let engine = Self::engine_of(&server, &server.boots("b", Some("a")), gone);
         Self {
             server,
             engine,
             volume: name(),
         }
+    }
+
+    /// The crash came while a move was bringing the disk here.
+    pub(crate) fn since_a_crash_in_a_move() -> Self {
+        let server = Server::new();
+        taken_over(&server.boots("a", None));
+        let mut gone = volume(&[], "l1");
+        gone.open = Some("there".into());
+        let engine = Self::engine_of(&server, &server.boots("b", Some("a")), gone);
+        Self {
+            server,
+            engine,
+            volume: name(),
+        }
+    }
+
+    fn engine_of(server: &Server, keep: &Arc<Keep>, answer: Volume) -> Arc<crate::engine::Engine> {
+        let file = crate::config::PoolSource::File {
+            path: server.dir.path().join("pool"),
+            size: 4 * crate::engine::CHUNK,
+        };
+        let engine = crate::engine::Engine::new(crate::engine::EngineConfig {
+            node: "here".into(),
+            local: server.local(),
+            pools: crate::pools::open(&[("pool".to_owned(), file)].into()).unwrap(),
+            chunk: crate::engine::CHUNK,
+            segment: crate::engine::SEGMENT,
+            cluster: Arc::new(asking(keep, Worker::with(answer, Vec::new()))),
+            pieces: 4,
+        })
+        .unwrap();
+        engine.keep_through_crash(keep.clone());
+        engine
     }
 
     /// The worker comes and is asked, as the link has it done.

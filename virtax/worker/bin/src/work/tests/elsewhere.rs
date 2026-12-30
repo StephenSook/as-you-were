@@ -43,7 +43,7 @@ impl Host {
 
     /// The disks dropped, which writes them to the pool, and those given up as
     /// another worker's, of which nothing is written.
-    fn pushed_and_not(&self) -> (Vec<String>, Vec<String>) {
+    pub(super) fn pushed_and_not(&self) -> (Vec<String>, Vec<String>) {
         let here = self.here.lock().unwrap();
         (here.dropped.clone(), here.elsewhere.clone())
     }

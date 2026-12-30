@@ -1584,6 +1584,10 @@ mod slowed {
             self.0.usage(usage)
         }
 
+        fn record(&self, told: Usage) -> impl Future<Output = ()> + Send {
+            self.0.record(told)
+        }
+
         fn sizes(&self, sizes: std::collections::BTreeMap<String, u64>) {
             self.0.sizes(sizes)
         }

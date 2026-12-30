@@ -63,6 +63,30 @@ def test_a_list_that_says_something_else_is_refused(series, old, new, words):
         ordered.match(series)
 
 
+def past_midnight(series, line="  From here on it is 25 December 2026.\n"):
+    """The second run begins one day later, and its machines were made then."""
+    text = (series / "orders.txt").read_text()
+    late = text.replace("  10:05:10 a/two begins", line + "  00:05:10 a/two begins").replace("10:09:00 a/two", "00:09:00 a/two")
+    assert late.count("00:0") == text.count("00:0") + 2 and line in late
+    (series / "orders.txt").write_text(late)
+    path = series / "2/control.jsonl"
+    path.write_text(path.read_text().replace("2026-12-24T10:06", "2026-12-25T00:06"))
+
+
+def test_a_list_can_go_on_after_midnight(series):
+    past_midnight(series)
+    assert ordered.match(series) == {"1": ("a/one", 0), "2": ("a/two", 1)}
+
+
+@pytest.mark.parametrize("line,words", [
+    ("", "2 is no run that"), ("  From here on it is 26 December 2026.\n", "2 is no run that"),
+    ("  From here on it is 24 December 2026.\n", "does not come after"), ("  From here on it is 23 December 2026.\n", "does not come after")])
+def test_another_day_has_to_be_said_and_it_has_to_be_the_right_one(series, line, words):
+    past_midnight(series, line)
+    with pytest.raises(ValueError, match=words):
+        ordered.match(series)
+
+
 def test_a_run_that_nobody_ordered_is_refused(series):
     show(series, "3", "one", "10:20:00")
     with pytest.raises(ValueError, match="3 is no run that"):
@@ -134,6 +158,20 @@ def test_a_list_of_its_own_takes_no_run_out_of_the_shared_one(three):
 def test_without_a_list_there_is_nothing_to_say(tmp_path):
     show(tmp_path, "1", "one", "10:01:00")
     assert ordered.match(tmp_path) is None
+
+
+def test_a_list_with_columns_and_one_that_takes_its_place(tmp_path):
+    """As the 28 runs of tests/rounds/died.py were ordered: the first list was held back as a whole."""
+    (tmp_path / "orders.txt").write_text("""How these runs were ordered. 26 December 2026.
+The list, written at 09:47:07.973 with the tests of commit aaaaaaaaa, before its first run began.
+  plain/triple-1       ways NEW triple            expected: the server starts again
+  ours/triple-1        page NEW triple    release expected: the server starts again
+  plain/triple-1 was held back: the test looked for another word
+  ours/triple-1 was held back: the test looked for another word
+The list, written at 10:23:10.343 with the tests of commit bbbbbbbbb, before its first run began.
+  ours/triple-1        ways NEW triple    release expected: the server starts again
+""")
+    assert ordered.read(tmp_path / "orders.txt") == {"ours/triple-1": dict(written="2026-12-26T10:23:10.343", tests="bbbbbbbbb")}
 
 
 def test_the_recorded_lists_can_be_read():

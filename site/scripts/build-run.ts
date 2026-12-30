@@ -125,11 +125,16 @@ class Results {
     return said
   }
 
-  // Which build is the release now. A round only knows its own.
+  // The commit of the build that is handed in, as its own rounds have it.
+  handedIn(): string | undefined {
+    return this.facts['rented-11-rounds-held']?.commit ?? undefined
+  }
+
+  // Which build is the 100-round build. A round only knows its own.
   release(): string {
     const file = join(this.docs, 'LIMITS.md')
     const release = existsSync(file) ? releaseIn(readFileSync(file, 'utf8')) : undefined
-    if (!release) throw new Refused('docs/LIMITS.md does not say which build is the release')
+    if (!release) throw new Refused('docs/LIMITS.md does not say which build is the 100-round build')
     return release
   }
 
@@ -375,7 +380,9 @@ function toRun(id: string, name: string, results: Results, sample: boolean, plai
       results.at(file)
     }
   }
-  const earlier = !sample && !buildIn(run).startsWith(results.release())
+  // Where no fact names the build that is handed in, the 100-round build is the last one.
+  const [build, handed, release] = [buildIn(run), results.handedIn(), results.release()]
+  const earlier = !sample && !(handed ? handed.startsWith(build) : build.startsWith(release))
   return { id, earlier, storage: run.servers > 1 ? results.storage() : null, caller: run.real ? results.caller(name) : null, ...results.at(name), ...run, ...results.open(name, raw.answers), pause_ms, silences, then_ms, recovery, ...counts, ...(underLoads ? overLoads(results, name, waits, counts.of.value) : {}), longest, third: other ? placed(results, other) : null, plain }
 }
 

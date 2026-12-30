@@ -1,0 +1,33 @@
+   857 ms the worker is told of 1 machines
+   858 ms this program's place among those that are ended when memory runs out: -999
+  1160 ms the server's own drives are there
+  1231 ms the storage server is started
+  2876 ms the network is there
+  2906 ms machine mch_3645f1722e3f353f6f61 runs, and waits for its disks: boot
+  2911 ms machine mch_3645f1722e3f353f6f61 goes on
+  2912 ms of this crash no machine is known to be the cause
+  2913 ms 4 processors run
+  2914 ms what the dead Linux died of is kept
+  6508 ms card 0000:00:1f.2 (8086:2922) offers no reset: it has its driver now, ahci
+  6508 ms card 0000:00:1f.3 (8086:2930) has no driver here and never had the bus in the dead Linux: nothing to forget
+  6509 ms loaded: Linux 7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, 5 cards that can write
+  6509 ms line: memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 no_timer_check reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=4ea6912f5a04fc38@0x101000000 raise.boot=6a4e3fb6-bbbe-46dc-baf7-90e4e18a8cc8
+  6510 ms note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+  6510 ms note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+  6511 ms this Linux has 3971 MiB and 4 processors, before it had 1923 MiB; the dead one had 4377 more
+  6511 ms 0 pieces with 0 bytes stay away because they are in use
+  6512 ms 127 MiB at 0x0 stay away: this Linux woke in a part of it
+  6513 ms 112 MiB at 0x68000000 stay away: this Linux woke in a part of it
+  6513 ms 15 MiB at 0x78000000 stay away: this Linux woke in a part of it
+  6514 ms 32 MiB at 0x1e8000000 stay away: this Linux woke in a part of it
+  6514 ms 64 MiB at 0x258000000 stay away: this Linux woke in a part of it
+  6515 ms 824 ms: looked
+  6515 ms 824 ms: marked
+  6516 ms 958 ms: place
+  6516 ms 958 ms: enough
+  6517 ms 3229 ms: loaded
+  6517 ms 3290 ms: memory
+  6518 ms 3591 ms: checked
+  6518 ms this start's list of the network is written
+{"boot":"ba452552-87c3-4ac5-adae-1b04e34ba31e","ended":null,"machines":["mch_3645f1722e3f353f6f61"],"refused":{},"network":true}
+{"boot":"ba452552-87c3-4ac5-adae-1b04e34ba31e","utc":1798518790,"keeps":"machines","after_ms":757,"processors":4,"asleep":null,"interrupts":[{"processor":0,"way":"x2APIC","version":327700,"ended":[],"stuck":null,"wrong":null}],"cards":["0000:00:01.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:02.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:03.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:04.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:1f.2 off the bus, until then it could write anywhere","0000:00:1f.3 never had the bus: not when this was loaded, and not after the crash"],"differences":[],"counter_khz":3792854,"found":{"regions":1,"layers":1,"bytes":205234176},"went_on":true,"unclear":null,"looked_us":471,"reasons":[]}

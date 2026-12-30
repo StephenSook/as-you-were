@@ -1,0 +1,5 @@
+  1  panic 01:33:11.280 on processor 1 of 4, silent 3,904 and 3,917 ms, protected again after 10.9 s, 3 processors, 3,716 MiB, 352 MiB stays away, lines to 1,373 and 709, up 78 s
+  2  panic 01:34:08.795 on processor 0 of 3, silent 3,432 and 2,238 ms, protected again after 6.6 s, 3 processors, 3,814 MiB, 256 MiB stays away, lines to 2,354 and 1,227, up 134 s
+  3  panic 01:34:56.258 on processor 0 of 3, silent 2,278 and 2,288 ms, protected again after 6.5 s, 3 processors, 3,814 MiB, 256 MiB stays away, lines to 3,156 and 1,641, up 179 s
+  4  panic 01:35:52.984 on processor 0 of 3, silent 3,413 and 1,908 ms, protected again after 6.2 s, 3 processors, 3,814 MiB, 256 MiB stays away, lines to 4,131 and 2,157, up 234 s
+  5  panic 01:37:07.645 on processor 1 of 3, silent 2,241 and 2,254 ms, protected again after 6.8 s, 3 processors, 3,814 MiB, 256 MiB stays away, lines to 5,501 and 2,866, up 309 s

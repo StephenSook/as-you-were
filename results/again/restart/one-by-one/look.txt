@@ -1,0 +1,19 @@
+20:56:06.763 no monitor: FileNotFoundError(2, 'No such file or directory')
+20:56:08.763 a server, the last bytes of its firmware: f7007e1acb4f890e68c77e2fb44e8800de82b596b21ff745baeaa366c55a082d000000000000000000000000565446000f20c0a8017405e92cffffffe911ff90
+20:56:20.669 event RESET {"guest": true, "reason": "guest-reset"}, 0.000 s ago
+20:56:22.814 a usual start: the console spoke 1 s after the reset, Linux began 2 s after it
+20:57:06.085 event RESET {"guest": true, "reason": "guest-reset"}, 0.000 s ago
+20:57:07.250 a usual start: the console spoke 1 s after the reset, Linux began 1 s after it
+20:57:42.632 event RESET {"guest": true, "reason": "guest-reset"}, 0.000 s ago
+20:57:43.796 a usual start: the console spoke 1 s after the reset, Linux began 1 s after it
+20:58:18.638 event RESET {"guest": true, "reason": "guest-reset"}, 0.000 s ago
+20:58:19.801 a usual start: the console spoke 1 s after the reset, Linux began 1 s after it
+20:58:54.446 event RESET {"guest": true, "reason": "guest-reset"}, 0.000 s ago
+20:58:55.609 a usual start: the console spoke 1 s after the reset, Linux began 1 s after it
+20:59:29.482 event RESET {"guest": true, "reason": "guest-reset"}, 0.000 s ago
+20:59:30.644 a usual start: the console spoke 1 s after the reset, Linux began 1 s after it
+21:00:03.699 event RESET {"guest": true, "reason": "guest-reset"}, 0.000 s ago
+21:00:04.865 a usual start: the console spoke 1 s after the reset, Linux began 1 s after it
+21:00:18.530 event SHUTDOWN {"guest": false, "reason": "host-qmp-quit"}, 0.000 s ago
+21:00:18.533 no monitor: ConnectionResetError(104, 'Connection reset by peer')
+21:00:20.533 over

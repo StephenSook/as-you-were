@@ -333,8 +333,13 @@ impl<'a> Processor<'a> {
         // Linux waits a second for the server's processors and then goes on without those that gave no answer. When this
         // one stopped only after that, the guest may have run on from the registers that were copied. Otherwise its stop
         // comes first: the one that crashed has seen it before it looks at the counter. A late one that ran nothing of the
-        // machine's does no harm: it had no time, and takes the order to stop before it does anything else.
-        if host.as_ref().is_some_and(|host| host.counter > record.head.counter) {
+        // machine's does no harm: it had no time, and takes the order to stop before it does anything else. The same is so
+        // for a thread that was out of KVM_RUN: all that is the guest's was in memory then. That the guest did not run
+        // since the copy is seen by the notes, which are written in their place: the exit that was copied is the newest.
+        // The mark that its registers are still in that processor would say something else, so then it is not taken.
+        let in_memory = fpstate.get(FPSTATE_IN_USE) == 0 && fpstate.get(FPSTATE_LOADED) & record::LOADED == 0;
+        let out = phase == Phase::Away && in_memory && vcpu.get(VCPU_LEFT) > entry.left;
+        if !out && host.as_ref().is_some_and(|host| host.counter > record.head.counter) {
             return Err(format!("the server's processor {} stopped only when the copying had begun", entry.host));
         }
         let hyperv = if vcpu.get(VCPU_HYPERV) == 0 {
@@ -382,7 +387,12 @@ impl<'a> Processor<'a> {
                 return Err(why.into());
             }
         }
-        Ok(())
+        match msrs::lost(self) {
+            Some(index) => {
+                Err(format!("it has a value in the register {index:#x}, and this kernel's KVM does not take it back"))
+            }
+            None => Ok(()),
+        }
     }
 
     fn state(&mut self) -> Result<saved::Processor, String> {
@@ -446,6 +456,7 @@ impl<'a> Processor<'a> {
         let used = self.vcpu.get(VCPU_XCR0) >> 9 & 1 != 0 || self.vcpu.get(VCPU_CR4) >> 22 & 1 != 0;
         let kept = self.vcpu.get(VCPU_PKRU) as u32;
         match self.phase {
+            _ if self.record.names.pkru_kept => Ok(kept),
             Phase::Entering | Phase::Inside if used => {
                 let host = self.host.as_ref().ok_or_else(Self::silent)?;
                 Ok(if host.flags & record::HAS_PKRU != 0 { host.pkru } else { kept })
@@ -1058,8 +1069,12 @@ mod tests {
         /// The guest's registers were in the server's processor 1. That one stopped, and the copying began, when the
         /// counter stood there.
         fn on_a_host(stopped: u32, copied: u32) -> Self {
+            Self::on_a_host_with(stopped, copied, |_| {})
+        }
+
+        fn on_a_host_with(stopped: u32, copied: u32, change: impl FnOnce(&mut Places)) -> Self {
             const SIZE: usize = size_of::<record::Host>();
-            let mut made = Self::new();
+            let mut made = Self::with(change);
             let hosts = made.raw.len();
             made.raw.resize(hosts + 2 * SIZE, 0);
             for (at, value) in [
@@ -1382,6 +1397,46 @@ mod tests {
     }
 
     #[test]
+    fn the_rights_of_protection_keys_are_taken_from_where_they_are() {
+        // Where they are always in KVM's field, they are taken from there at every step.
+        assert_eq!(rights_at_each_step(false), [Ok(3), Ok(1), Ok(1), Ok(2), Ok(3), Ok(3)]);
+        assert_eq!(rights_at_each_step(true), [Ok(3), Ok(3), Ok(3), Ok(3), Ok(3), Ok(3)]);
+    }
+
+    fn rights_at_each_step(always_kept: bool) -> [Result<u32, String>; 6] {
+        // The server's processor has 1, the module's note of the last entry says 2, and KVM's field 3.
+        let mut made = Made::on_a_host_with(6_999, 7_000, |places| places.pkru_kept = always_kept);
+        let host = word(&made.raw, offset_of!(Head, hosts)) as usize + size_of::<record::Host>();
+        made.word(host + offset_of!(record::Host, flags), record::HAS_PKRU);
+        made.word(host + offset_of!(record::Host, pkru), 1);
+        made.entry(offset_of!(record::Processor, pkru), 2);
+        made.entry(offset_of!(record::Processor, pkru_in), 5);
+        made.set(record::SVM, VCPU_PKRU, 3);
+        let at = |made: &Made, phase| {
+            made.ask(|processor| {
+                assert_eq!(processor.phase, phase);
+                processor.pkru()
+            })
+        };
+        // As long as the guest may not use them, KVM leaves the server's in the processor.
+        let unused = at(&made, Phase::Entering);
+        made.set(record::SVM, VCPU_CR4, 1 << 22);
+        let entering = at(&made, Phase::Entering);
+        made.entry(offset_of!(record::Processor, inside), 1);
+        made.set(record::VMCB, VMCB_EXIT, 0x61);
+        let inside = at(&made, Phase::Inside);
+        made.entry(offset_of!(record::Processor, inside), 0);
+        made.set(record::SVM, VCPU_LEFT, 700);
+        made.entry(offset_of!(record::Processor, left), 700);
+        let leaving = at(&made, Phase::Leaving);
+        // A note of an entry before that one says nothing.
+        made.entry(offset_of!(record::Processor, pkru_in), 4);
+        let noted_before = at(&made, Phase::Leaving);
+        made.set(record::SVM, VCPU_LEFT, 701);
+        [unused, entering, inside, leaving, noted_before, at(&made, Phase::Away)]
+    }
+
+    #[test]
     fn a_number_that_two_machines_have_is_the_one_of_none() {
         let mut raw = record::tests::empty();
         let first = raw.len();
@@ -1434,6 +1489,35 @@ mod tests {
     }
 
     #[test]
+    fn a_value_that_this_kvm_does_not_take_back_is_refused_by_name() {
+        const LAST: [(u32, Name); 5] = [
+            (0x1d9, VMCB_DEBUGCTL),
+            (0x1db, VMCB_BRANCH_FROM),
+            (0x1dc, VMCB_BRANCH_TO),
+            (0x1dd, VMCB_EXCEPTION_FROM),
+            (0x1de, VMCB_EXCEPTION_TO),
+        ];
+        let listed = |places: &mut Places| places.msrs.extend(LAST.map(|(index, _)| index));
+        // As in Linux 6.17, which lists none of them. A machine that never used them goes on.
+        assert_eq!(Made::new().whole().map(drop), Ok(()));
+        for (index, name) in LAST {
+            let mut made = Made::new();
+            made.set(record::VMCB, name, 1);
+            let said = made.whole().map(drop).expect_err("it would be lost");
+            assert!(
+                said.contains(&format!("it has a value in the register {index:#x}, and this kernel's KVM")),
+                "{said}"
+            );
+            // As in Linux 7.0, which lists all five: it goes on with the value.
+            let mut made = Made::with(listed);
+            made.set(record::VMCB, name, 1);
+            let whole = made.whole().expect("nothing is lost");
+            let msrs = &whole.state.processors[0].msrs;
+            assert_eq!(msrs.iter().find(|msr| msr.index == index).map(|msr| msr.data), Some(1), "{index:#x}");
+        }
+    }
+
+    #[test]
     fn a_processor_that_stopped_only_during_the_copying_is_named() {
         assert_eq!(Made::on_a_host(6_999, 7_000).whole().map(drop), Ok(()));
         let said = Made::on_a_host(7_001, 7_000).whole().map(drop).expect_err("two moments are no state");
@@ -1444,6 +1528,40 @@ mod tests {
         let loaded = other.names.at(FPSTATE_LOADED).at as usize + 4;
         other.word(other.processor[record::FPSTATE] + loaded, 0);
         assert_eq!(other.whole().map(drop), Ok(()));
+    }
+
+    #[test]
+    fn a_thread_outside_of_kvm_run_may_have_been_on_a_processor_that_stopped_late() {
+        let left = offset_of!(record::Processor, left);
+        let outside = || {
+            let mut made = Made::on_a_host(7_001, 7_000);
+            let loaded = made.names.at(FPSTATE_LOADED).at as usize + 4;
+            made.word(made.processor[record::FPSTATE] + loaded, 0);
+            made.set(record::VMCB, VMCB_EXIT, 0x61);
+            made.set(record::FPSTATE, FPSTATE_IN_USE, 0);
+            made.set(record::SVM, VCPU_LEFT, 700);
+            made.entry(left, 600);
+            made
+        };
+        assert_eq!(outside().whole().map(drop), Ok(()));
+        type Set = fn(&mut Made);
+        let cases: [(&str, Set); 6] = [
+            ("in KVM_RUN, at an exit", |made| made.set(record::FPSTATE, FPSTATE_IN_USE, 1)),
+            ("with its registers still in the processor", |made| {
+                let loaded = made.names.at(FPSTATE_LOADED).at as usize + 4;
+                made.word(made.processor[record::FPSTATE] + loaded, (record::LOADED >> 32) as u32);
+            }),
+            ("in the guest since the copy", |made| made.entry(offset_of!(record::Processor, inside), 1)),
+            ("in the guest and out again since the copy", |made| made.entry(offset_of!(record::Processor, left), 700)),
+            ("that twice", |made| made.entry(offset_of!(record::Processor, left), 800)),
+            ("on the way into the guest", |made| made.set(record::VMCB, VMCB_EXIT, NOT_RUN)),
+        ];
+        for (name, set) in cases {
+            let mut made = outside();
+            set(&mut made);
+            let said = made.whole().map(drop).expect_err(name);
+            assert!(said.contains("stopped only when the copying had begun"), "{name}: {said}");
+        }
     }
 
     #[test]

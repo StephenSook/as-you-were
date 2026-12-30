@@ -430,6 +430,7 @@ mod giving_up;
 mod gone;
 mod handover;
 mod held;
+mod held_in_a_move;
 mod hibernation;
 mod known;
 mod lacking;
@@ -1209,6 +1210,8 @@ struct FakeKeeping {
     lacks_once_it_ran: Vec<String>,
     /// The vmms are of a build that keeps no machine.
     old: bool,
+    /// The vmms name nothing that is lacking, and say nothing else either.
+    wordless: bool,
     /// Why every vmm ends a machine that runs in it.
     ended: Option<String>,
     /// No vmm answers that it let its machine run.
@@ -1337,11 +1340,16 @@ impl Keeping for FakeVmm {
         }
         let once_it_ran = keeping.lacks_once_it_ran.iter().filter(|_| held.ran);
         let lacks = held.not_kept.iter().chain(&keeping.lacks);
-        Ok(Response::new(kept::Protection {
+        let mut said = kept::Protection {
             lacks: lacks.chain(once_it_ran).cloned().collect(),
             ended: keeping.ended.clone().unwrap_or_default(),
             ..Default::default()
-        }))
+        };
+        if !keeping.wordless {
+            (said.processors, said.written, said.started) = (2, 2, 1);
+            said.since = u64::from(said.lacks.is_empty());
+        }
+        Ok(Response::new(said))
     }
 }
 
@@ -4135,6 +4143,7 @@ async fn init_is_told_the_nets_after_each_start_and_again_only_when_what_it_is_t
                     gently: None,
                     held_still_at_most: None,
                     arriving: None,
+                    called_off: Default::default(),
                     begin: Some(begin_of("n", &[])),
                 },
             );
@@ -4387,6 +4396,7 @@ fn a_running_machine_the_state_places_elsewhere_by_mistake_is_kept() {
         gently: None,
         held_still_at_most: None,
         arriving: None,
+        called_off: Default::default(),
     };
     state
         .machines
@@ -7693,6 +7703,7 @@ fn a_move_carries_each_net_with_its_own_scope_and_never_guesses_one() {
         gently: None,
         held_still_at_most: None,
         arriving: None,
+        called_off: Default::default(),
     };
     let id = MachineId::from("m");
     let nets = crate::work::nets_with_scopes("vx-", &id, &machine);

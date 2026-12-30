@@ -1,0 +1,24 @@
+What we expect of the rounds of part 2, written before the first of them.
+
+The storage server closes the newest part of a machine's disk in a move through the pool, and all three control nodes stand still then, so
+the cluster does not hear of it. The move fails, the machine runs on where it was and writes into the new part. Then its server gets one
+of four things (tests/rounds/missed_freeze.py). Three virtual servers, each round once, in this order.
+
+The control has the release 592c7376d6, which lacks the repair. The SHA-256 of its release.txt is
+2fa436dc8835794e6b999efa86b4006beee301f63d14cf0b56d42e2388d85a1c. The others have the build with the repair: commit 7aef95a28,
+release.txt a5d0f53bf4dbedeaee9a26e0575df27635cd1a8b9e28f9417fa9f87c19ce9e92.
+
+  1-control-storage    the storage server is killed and starts again. Confirmed lines are missing after a start from the disk, or the machine
+                       does not start: FAIL confirmed_lost, disk_damaged or does_not_start
+  2-storage            the same with the repair. The machine goes on with its connection, and each confirmed line is there. The storage server
+                       says that the cluster did not hear of the freeze. PASS
+  3-linux              Linux crashes, and the second one takes over. The machine goes on with its connection, and each line is there. PASS
+  4-restart            the server is restarted as usual. The machine starts from its disk, and each line is there. PASS
+  5-stopped            the same, and the machine is stopped by order while its server is away. It starts later, and each line is there. PASS
+
+If the control loses nothing, part 2 does not show that the repair does anything, and we say so. A round is INCOMPLETE when the part was
+closed before all control nodes stood, or with fewer than 20 confirmed lines in the new part. Such a round says nothing. It can be played
+once more under its name with a b, if there is time, and both are kept.
+
+This program has never run on servers before the first of these rounds. If it fails by a fault of its own, we say that, and the fault is
+mended before the next round.

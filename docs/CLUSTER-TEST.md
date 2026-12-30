@@ -4,7 +4,7 @@ Three servers run one virtax cluster, with eight machines on two of them. A call
 
 With my build all machines went on, in each of six runs: three with the build 59704e324c85, and three before them with the build 00354d0e3820. With virtax alone none went on, in nine. The servers are virtual ones on one computer, and the crash is a panic of their Linux, not a loss of power.
 
-**How long the callers waited.** With the newer build of the two, 59704e324c85, which is the one before the release, the silences are about twice as long as in the runs before it. A silence is the longest time without an answer that a caller saw on its one connection, and the middle value is the mean of the two in the middle.
+**How long the callers waited.** With the newer build of the two, 59704e324c85, which is the one before the 100-round build, the silences are about twice as long as in the runs before it. A silence is the longest time without an answer that a caller saw on its one connection, and the middle value is the mean of the two in the middle.
 
 | | With 59704e324c85 | With 00354d0e3820, before it |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ They are virtual servers on one computer, each with two processors. virtax comes
 4. The callers go on asking on the same connections. When the servers are back, a new connection looks at each machine: is it the same start of it, are its confirmed writes on its disk, do its processors, its timers and its console work?
 5. The three control nodes are asked what the cluster is made of, before the crash and at least 40 s after it. <!-- not a result: a setting of the test, GIVEN_UP in tests/rounds/cluster.py -->
 
-Two programs in two languages judge each round from its files alone (`judge.py` and `recheck.go`, see [tests/rounds/README.md](../tests/rounds/README.md)). `cluster_judge.py` decides about the run: was it one crash, within one second, and did it meet a request on every machine? <!-- not a result: what the judge asks for -->
+Two programs in two languages judge each round from its files alone (`judge.py` and `recheck.go`, see [tests/rounds/README.md](../tests/rounds/README.md)). `cluster_judge.py` decides about the run: was it one crash, within one second, and did it meet a request, or a line that the machine had to send, on every machine? <!-- not a result: what the judge asks for -->
 
 ## With my build: what the crash does
 
@@ -120,10 +120,12 @@ In all these runs the four machines on server 2 went on, and each question to th
 **Reset and power.** The server was switched on again after 45 seconds, and virtax calls one dead after 30. Its machines waited for it all the same. The word "dead" stands at the server alone (`fn health` in `virtax/cluster/src/apply.rs`, line 1301), and a new machine is not put there (`virtax/cluster/src/apply/place.rs`, line 262). Nothing takes away the machines that it has. <!-- not a result: settings of the test and of virtax, and lines of its source -->
 That is virtax's documented way. Its page on [a failed worker](https://docs.virtax.dev/setup/worker-failure) says: "Its machines can't be started on another worker, so you bring the worker back, and it starts its machines again." It names one exception, a machine that was being moved at that moment.
 
-**The hang.** With my build nearly all of the time is Linux' own watchdog, which has to find the hang. Its alarm came 30.0 s after the hang at the latest, and what comes after that is a few seconds, as after a panic. It looks only every so often, so a hang can also last somewhat longer than mine did. <!-- fact: ways-to-die-ours-hang-alarm-s -->
+**The hang.** With my build nearly all of the time is Linux' own watchdog, which has to find the hang. Its alarm came 30.0 s after the hang at the latest, and what comes after that is a few seconds, as after a panic. It looks only every so often, so a hang can also last somewhat longer than mine did. <!-- fact: ways-to-die-ours-hang-alarm-s --> On a real server, with the build that I hand in, one connection heard nothing for 61,962 ms at the longest in [five hangs](../results/rented-12/README.md#what-a-client-felt). <!-- fact: rented-12-lockup-silent-every -->
 With virtax alone Linux writes the hang into its log and stands still. Nothing starts that server again by itself. The test pressed reset after 121.7 s, as a person would do it at some time, and then its machines started again from their disks. How long that took is mostly my own hand, so it is not to be held against the time of my build. <!-- fact: ways-to-die-plain-hang-reset-by-hand-s -->
 
 The test switched that alarm on in both (`kernel.nmi_watchdog=1`), because Linux leaves it off in a virtual server. On the real server where I looked, with Ubuntu 24.04 and before my installer ran, it was on, and `kernel.hardlockup_panic` was 0. Such a server notices the hang, writes it down and stands still. My installer sets the second one to 1. <!-- not a result: settings that were read, not measured -->
+
+**Linux dies of a fault.** In the tests above I ordered the panic, or stopped the server from outside. In 28 more runs I planted a fault, and Linux died of it by itself. With my build the machines went on after a wrong write in the kernel, after memory that was used up and after a full stack. They did not after a triple fault, which restarts the computer without a word of Linux. The 100-round build also went on after an error of the processor, and it should not. [The table with virtax alone beside it](../results/planted-faults/README.md). <!-- not a result: the length of the list, the page has the numbers -->
 
 ## What a power cut leaves on the disks
 
@@ -183,7 +185,7 @@ Nothing that a machine confirmed in that time was on its disk afterwards, in all
 - The servers are virtual, on one computer. They have one kind of processor and one clock, and their network is inside that computer. No real server is in these runs.
 - The crash is a panic planted by `sysrq`. It is not a loss of power: after that nothing is left in memory, and a machine starts from its disk with my build too, as shown above for one server. All three without power at once was not tried.
 - The second Linux was loaded on all three servers before the crash. On a server without it, the machines have nothing that they could go on from: one run above tried it. <!-- not a result: a condition of the runs -->
-- Each server crashed once since its last start. One on which machines came back has to be restarted in the usual way before it is ready for another crash. <!-- not a result: a limit of the test -->
+- Each server crashed once since its last start. The builds of these rounds had to be restarted in the usual way before they were ready for another crash. A newer one makes itself ready ([how](DESIGN.md#whole-again)), and that was not tried with three servers. <!-- not a result: a limit of the test -->
 - How the cluster is made ready again after all three crashed was tried once with the build 59704e324c85, and is not counted. All machines were moved to server 3 and server 2 was restarted, then all to server 2 and server 3 was restarted, then one machine went home and server 1 was restarted. Both machines that had been there at the crash ran on with the same start, and no confirmed line was missing. From the order to restart a server it took about 11 s until a second Linux waited there, and a move took 2.8 to 5.1 s. The files of this round are not in the repository. <!-- not a result: one try that is not counted -->
 - The callers of my test cluster come in through one ingress node, server 1. A restart of that server ends their open connections. That was seen once, in the same round: they were reset 7.4 s after the order, the machines ran on, and new connections worked again after about 9 s. A cluster with more than one ingress node was not tried. <!-- not a result: one try that is not counted -->
 - The panics lie within one second. Crashes that are spread over a minute were not tried, and no server crashed while another one was coming back. <!-- not a result: what was not tried -->

@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """How move_crash.py finds the step in which a crash came, and how it tells one copy of a machine from two."""
+import contextlib
+import hashlib
 import itertools
 import json
 from pathlib import Path
@@ -13,11 +15,15 @@ import time
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import away  # noqa: E402
+import away_crash  # noqa: E402
+import elsewhere  # noqa: E402
 import move_crash  # noqa: E402
 import move_crash_aim as aim  # noqa: E402
 
 SLOT = 8192
 RECORDED = Path(__file__).resolve().parents[2] / "results/move-crash"
+HELD = Path(__file__).resolve().parents[2] / "results/move-held"
 
 
 def order(phase, prepared=b"\x08\x01" * 700):
@@ -47,6 +53,38 @@ def test_a_record_that_is_being_written_does_not_count():
     data = kept((0, order(3)), (5, order(1)))
     assert aim.newest(data) == (5, aim.PAGE + SLOT)
     assert aim.phase(data, aim.PAGE + SLOT) == "RUNNING"
+
+
+def journal(*objects):
+    """A file as journald writes it: a header of 272 bytes with the place of the last object at 136, then the objects."""
+    data, last = bytearray(272), 0
+    for body in objects:
+        data += bytes(-len(data) % 8)
+        last = len(data)
+        data += b"\1" + bytes(7) + (64 + len(body)).to_bytes(8, "little") + bytes(48) + body
+    data[136:144] = last.to_bytes(8, "little")
+    return bytes(data)
+
+
+def test_a_round_is_heard_from_the_file_of_the_journal():
+    def line(machine, number):
+        return (f"MESSAGE=\x1b[2m2026-12-26T22:00:00Z\x1b[0m INFO a round of the move begins \x1b[3mid\x1b[0m\x1b[2m=\x1b[0m{machine} "
+                f"\x1b[3mround\x1b[0m\x1b[2m=\x1b[0m{number} units=3").encode()
+    before = [b"MESSAGE=something else", b"an entry"]
+    _, end = aim.written(journal(*before), 0)
+    now = [*before, line("mch_1", 0), b"an entry", line("mch_2", 7), b"an entry"]
+    text, then = aim.written(journal(*now), end)
+    assert aim.begun("mch_1", text) == [0] and aim.begun("mch_2", text) == [7]
+    text, then = aim.written(journal(*now, line("mch_1", 1)), then)
+    assert aim.begun("mch_1", text) == []  # The last object can be half written.
+    text, then = aim.written(journal(*now, line("mch_1", 1), b"an entry"), then)
+    assert aim.begun("mch_1", text) == [1]
+    assert aim.written(journal(*now, line("mch_1", 1), b"an entry"), then) == (b"", then)
+
+
+def test_the_words_of_a_round_are_those_of_the_worker():
+    said = (Path(__file__).resolve().parents[2] / "virtax/worker/bin/src/work.rs").read_text()
+    assert said.count('"a round of the move begins"') == 1 and re.search(r'%id, %to, round, [^;]*"a round of the move begins"', said)
 
 
 def test_the_phases_are_those_of_the_monitor():
@@ -95,8 +133,8 @@ def test_without_a_crash_there_is_no_step():
 
 def watched(boot, begin, used, guest=None, pid=7):
     """A server's rows, twice a second, with the processor time that the monitor of the machine had used at each. `guest` is how much of
-    it was the machine's own, with KVM's count of it. The rows of the first rounds have neither."""
-    more = itertools.repeat({}) if guest is None else (dict(guest=one, exits=round(one * 1000)) for one in guest)
+    it was the machine's own, with KVM's folder and count of it. The rows of the first rounds have neither."""
+    more = itertools.repeat({}) if guest is None else (dict(guest=one, exits=round(one * 1000), kvm=f"{pid}-9") for one in guest)
     return [dict(ns=int((begin + at / 2) * 1e9), boot=boot, monitors=[] if one is None else [dict(pid=pid, used=one, **has)])
             for (at, one), has in zip(enumerate(used), more)]
 
@@ -166,6 +204,8 @@ def files(*new, second="does NOT go on: the machine's state was handed out"):
                 stages=[dict(stage="before", ns=90 * s, look=look),
                         dict(stage="after", ns=200 * s, look=dict(look, **one(*new[-1][1:])) | dict(count=99), get=dict(on="worker-1", phase="running"), a={}, b={})],
                 crash=dict(panic_seen_ns=dict(a=100 * s)), record=[dict(asked=101 * s, said=dict(on="worker-1"))], moves=[],
+                # As in the first rounds, whose looks had no counts.
+                **{"watch-a": watched("one", 97, WORK)},
                 **{"console-a": f"raise-next: machine mch_1 {second}\n"})
 
 
@@ -315,8 +355,36 @@ def test_a_copy_that_ran_where_the_cluster_did_not_want_it_is_seen_however_short
 def test_what_a_monitor_had_counted_last_before_it_ended_is_looked_at_too():
     has = counted(*AGREED)
     has["watch-a"] = without(has["watch-a"], 108, 300)
-    has["watch-a"][12].update(gone=[dict(pid=7, up=1, guest=0.0, exits=3)])
+    has["watch-a"][12].update(gone=[dict(pid=7, up=1, guest=0.0, exits=3, kvm="7-9")])
     assert [name for name, _ in move_crash.judge(has)[0]] == ["two_copies"]
+
+
+@pytest.mark.parametrize("ran, wrong", [(0, []), (0.07, ["two_copies"])])
+def test_a_copy_that_had_no_machine_at_any_look_is_not_said_to_have_a_count(ran, wrong):
+    """In the control of 26 December the old copy had run and lost its disk before one could log in to its server. The monitor was still
+    there, without a machine, and it was said that KVM had counted 0 exits."""
+    has = counted(*AGREED, a=ran, b=9)
+    for row in has["watch-a"][6:]:
+        row["monitors"][0].update(exits=0, kvm=None)
+    if not wrong:
+        with pytest.raises(move_crash.Incomplete, match="had no machine at any look at server a"):
+            move_crash.judge(has)
+        for row in has["watch-a"][9:]:  # It had not made it yet at the first looks.
+            row["monitors"][0].update(kvm="7-9")
+        assert move_crash.judge(has)[0] == []
+        return
+    faults, _, _ = move_crash.judge(has)
+    assert [name for name, _ in faults] == wrong and "had run for 0.07 s, and KVM's count of it is not known" in faults[0][1]
+
+
+def test_the_count_of_one_monitor_is_told_beside_another_that_had_no_machine():
+    has = counted(*AGREED, b=9)
+    for row in has["watch-a"][6:]:
+        row["monitors"][0].update(exits=40)
+        row["monitors"].append(dict(pid=8, used=0, guest=0, exits=0, kvm=None))
+    faults, _, _ = move_crash.judge(has)
+    assert [name for name, _ in faults] == ["two_copies"]
+    assert "KVM counted 40 exits of it, and another monitor of it had no machine at any look" in faults[0][1]
 
 
 def test_a_copy_whose_last_counts_nothing_told_is_not_said_to_have_stood_still():
@@ -488,7 +556,7 @@ def test_two_that_run_on_one_server_are_two_copies():
         row["monitors"].append(dict(row["monitors"][0], pid=8))
     assert [name for name, _ in move_crash.judge(has)[0]] == ["two_copies"]
     has = counted(*CALLED_OFF, then=0.1)  # One ends and the next one begins within the same half second.
-    has["watch-a"][30]["monitors"].append(dict(pid=8, used=0, guest=0, exits=0))
+    has["watch-a"][30]["monitors"].append(dict(pid=8, used=0, guest=0, exits=0, kvm=None))
     has["watch-a"][31]["monitors"].append(dict(has["watch-a"][31]["monitors"][0], pid=8))
     for row in has["watch-a"][32:]:
         row["monitors"][0]["pid"] = 8
@@ -552,6 +620,27 @@ def test_where_the_counts_are_missing_or_stand_still_before_the_crash_the_round_
         move_crash.judge(has)
 
 
+def test_looks_that_could_not_tell_whose_a_monitor_is_are_none():
+    has = counted(*AGREED, b=9)
+    for row in has["watch-a"][30:50]:
+        row["unsure"] = [7]
+    with pytest.raises(move_crash.Incomplete, match="server a was not looked at all the time"):
+        move_crash.judge(has)
+
+
+@pytest.mark.parametrize("which", [["a"], ["a", "b"]])
+def test_looks_that_never_have_the_machine_are_no_recording_from_before_the_counts(which):
+    has = counted(*AGREED, b=9)
+    assert move_crash.judge(has)[0] == []
+    for server in which:
+        has[f"watch-{server}"] = without(has[f"watch-{server}"], 0, 300)
+    with pytest.raises(move_crash.Incomplete, match="no look at the first server shows a monitor"):
+        move_crash.judge(has)
+    # What is wrong for another reason stays wrong.
+    has["new"].append(dict(has["new"][0], ns=has["new"][0]["ns"] + 1))
+    assert "two_copies" in [name for name, _ in move_crash.judge(has)[0]]
+
+
 def test_a_fault_is_said_also_where_the_counts_are_missing():
     has = counted(*CALLED_OFF, came=103)
     has["watch-a"][8]["monitors"][0].update(exits=None)
@@ -567,6 +656,7 @@ def held(*new, phase="paused", **more):
     has, s = still(*new), 10 ** 9
     has["meta"] = dict(has["meta"], held=True)
     has["stages"].insert(1, dict(stage="held", ns=170 * s, look={}, get=dict(on="worker-1", phase=phase, **more)))
+    has["aim"].insert(0, dict(server="a", ns=round(96.5 * s), up_ns=0, saw="PAUSED"))
     return dict(has, record=record((101, MOVES), (105, STAYS)), new=[dict(one, asked=one["ns"] - s // 100) for one in has["new"]],
                 operator=[dict(words=["pause"], asked=95 * s, answered=96 * s, code=0, answer=""), dict(words=["resume"], asked=175 * s, answered=176 * s, code=0, answer="")])
 
@@ -578,7 +668,8 @@ def test_what_its_owner_paused_did_not_run_for_a_moment(ran, wrong, server):
     has, s = held((177, "one", 7, 1)), 10 ** 9
     has["old"][0].update(ns=94 * s, asked=93 * s)
     paused, runs = watched("two", 101, [1] * 149, [0] * 20 + [ran] * 129), watched("two", 175.5, WORK, WORK)
-    has["watch-a"] = watched("one", 90, WORK, WORK) + (paused + runs if server == "a" else watched("two", 101, [1] * 198, [0] * 198))
+    before = watched("one", 90, WORK, WORK) + watched("one", 97, [0.7] * 6, WORK[-1:] * 6)
+    has["watch-a"] = before + (paused + runs if server == "a" else watched("two", 101, [1] * 198, [0] * 198))
     has["watch-b"] = watched("other", 97, [1] * 206, [0] * 206) if server == "a" else [dict(row, boot="other") for row in paused + runs]
     if server == "b":
         has["record"] = record((99, STAYS), (99.5, MOVES), (101, MOVED))
@@ -587,6 +678,37 @@ def test_what_its_owner_paused_did_not_run_for_a_moment(ran, wrong, server):
     faults, notes, _ = move_crash.judge(has)
     assert [name for name, _ in faults] == wrong
     assert any(f"on server {server}, while its owner had it paused, had run for 0.00 s" in one for one in (*notes, *(why for _, why in faults)))
+
+
+@pytest.mark.parametrize("asked, wrong", [(96.4, []), (96.6, ["ran_while_paused"])])
+def test_a_machine_is_paused_from_the_word_of_its_monitor_on(asked, wrong):
+    """virtax's word for the order comes when the cluster has taken it, and that is some ms before the machine stands still."""
+    has, s = held((177, "one", 7, 1)), 10 ** 9
+    has["old"][0].update(ns=round((asked + 0.01) * s), asked=round(asked * s))
+    assert [name for name, _ in move_crash.judge(has)[0]] == wrong
+
+
+@pytest.mark.parametrize("came, wrong", [(96.55, []), (98, ["ran_while_paused"])])
+def test_an_answer_that_was_asked_for_before_the_pause_does_not_come_long_after_it(came, wrong):
+    """One is always asked for at that moment, because the next one is asked for 20 ms after the last came."""
+    has, s = held((177, "one", 7, 1)), 10 ** 9
+    has["old"][0].update(ns=round(came * s), asked=round(96.499 * s))
+    faults, notes, _ = move_crash.judge(has)
+    assert [name for name, _ in faults] == wrong and "its monitor held it 1.500 s after the order to pause" in notes
+
+
+@pytest.mark.parametrize("more, wrong", [([0, 0, 0], []), ([0, 0, 0.001], ["ran_while_paused"])])
+def test_what_kvm_counts_between_the_pause_and_the_crash_is_looked_at(more, wrong):
+    has, s = held((177, "one", 7, 1)), 10 ** 9
+    has["old"][0].update(ns=94 * s, asked=93 * s)
+    runs = watched("two", 101, [1] * 149, [0] * 149) + watched("two", 175.5, WORK, WORK)
+    has["watch-a"] = watched("one", 94, WORK[:5], WORK[:5]) + watched("one", 97, [0.7] * 3, [0.7 + one for one in more]) + runs
+    has["watch-b"] = watched("other", 97, [1] * 206, [0] * 206)
+    faults, _, _ = move_crash.judge(has)
+    assert [name for name, _ in faults] == wrong and (not wrong or "KVM counted 1 exits of it between the pause and the crash" in faults[0][1])
+    has["watch-a"] = [row for row in has["watch-a"] if not 97.2 * s < row["ns"] < 100 * s]
+    with pytest.raises(move_crash.Incomplete, match="not looked at twice between the pause and the crash"):
+        move_crash.judge(has)
 
 
 def test_what_its_owner_paused_stays_paused():
@@ -647,7 +769,7 @@ def test_an_old_copy_that_runs_is_seen(wrong, has):
 def test_the_old_copy_is_told_from_the_new_start_of_the_machine(ran, wrong):
     has = returned((119, "two", 1, 7))
     has["watch-a"] = watched("one", 90, WORK, WORK) + watched("two", 117, [0.4, 0.4], [ran] * 2) + watched("two", 118, range(1, 165), range(1, 165), pid=8)
-    has["watch-a"][8].update(gone=[dict(pid=7, up=1, guest=ran, exits=round(ran * 1000))])
+    has["watch-a"][8].update(gone=[dict(pid=7, up=1, guest=ran, exits=round(ran * 1000), kvm="7-9")])
     assert [name for name, _ in move_crash.judge(has)[0]] == wrong
 
 
@@ -671,6 +793,51 @@ def test_a_server_that_takes_no_new_machine_is_a_fault():
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="there are no process groups there")
+@pytest.mark.parametrize("recorder", [elsewhere, away, away_crash, move_crash], ids=lambda one: one.__name__)
+def test_no_line_comes_into_a_round_after_its_sums(monkeypatch, tmp_path, recorder):
+    """Seen in a round that broke off: the machine is left as it is then, and what it sent came into a file after the file's sum."""
+    monkeypatch.setattr(away, "FAR", 0)
+    asked, folder = socket.create_server(("127.0.0.1", 0)), tmp_path / "1"
+
+    class Broke:
+        def __init__(self, folder, _):
+            self.far, self.old = away.Far(folder / "far.jsonl"), away.Old(*asked.getsockname(), folder / "old.jsonl")
+
+        def run(self):
+            self.far.start()
+            self.old.start()
+            machine.append(socket.create_connection(("127.0.0.1", self.far.door.getsockname()[1]), 5))
+            machine.append(asked.accept()[0])
+            assert machine[1].recv(100)  # From its first question on our thread waits for an answer, and not before.
+            machine.append(self.old)
+            assert says("1") == "1\n"
+            raise elsewhere.Incomplete("the machine does not move")
+
+        def end(self):
+            self.far.door.close()
+            self.old.over.set()
+
+    def says(word):
+        with machine[0].makefile("rw") as f:
+            f.write(word + "\n")
+            f.flush()
+            return f.readline()
+
+    machine = []
+    monkeypatch.setattr(elsewhere, "searched_after", lambda *_: contextlib.nullcontext())  # test_searched_runs.py is about that.
+    monkeypatch.setattr(recorder, "Round", Broke)
+    monkeypatch.setattr(recorder, "check", lambda folder: 2)
+    assert recorder.run(folder, None) == 2
+    # It goes on: it is answered as before, and it lets go of the connection that one of our threads still waits on.
+    assert says("2") == "2\n"
+    machine[1].close()
+    machine[2].join(5)
+    assert machine[2].ended
+    taken = dict(reversed(line.split("  ")) for line in (folder / "SHA256SUMS").read_text().splitlines())
+    assert set(taken) == {"far.jsonl", "old.jsonl", "broke_off.txt"}
+    assert {name: hashlib.sha256((folder / name).read_bytes()).hexdigest() for name in taken} == taken
+
+
 def test_a_login_ends_with_all_that_it_started():
     """server.sh runs ssh below it, and that one went on writing when only server.sh was ended."""
     child = subprocess.Popen(["bash", "-c", "sleep 60 & echo there; wait"], stdout=subprocess.PIPE, text=True, start_new_session=True)
@@ -696,3 +863,65 @@ def test_the_page_says_of_each_recorded_round_what_its_files_show(tmp_path):
         assert silent == (f"{numbers['silent_s']} s" if code == 0 else "")
         assert "after a start from the disk alone: " in words and f"{lines} that were confirmed outside" in words
         assert 4.6 <= numbers["new_machine_s"] <= 5.2
+
+
+def test_the_page_on_a_state_that_was_given_out_says_what_its_files_show(tmp_path):
+    with tarfile.open(HELD / "rounds.tar.xz") as packed:
+        packed.extractall(tmp_path, filter="data")
+    page = [[cell.strip() for cell in line.strip("|\n").split("|")] for line in (HELD / "README.md").read_text().splitlines()
+            if re.match(r"\| `\d+-", line)]
+    rounds = {path.name for path in (tmp_path / "rounds").iterdir() if path.is_dir()}
+    assert rounds and sorted(row[0].strip("`") for row in page) == sorted(rounds)
+    # The machine of this round went on calling after the round broke off. The line that this left is no part of what the sum is of.
+    late = tmp_path / "rounds/9-way/far.jsonl"
+    assert move_crash.look(late.parent)[2] == "INCOMPLETE 9-way: far.jsonl was changed"
+    late.write_bytes(b"".join(late.read_bytes().splitlines(keepends=True)[:-1]))
+    for name, verdict, crash, which, _, did, silent, lines, decided in page:
+        code, faults, words, numbers = move_crash.look(tmp_path / "rounds" / name.strip("`"))
+        if name == "`2-taken-held`":  # The page tells the verdict of that evening. What was wrong in the judge is mended since.
+            assert verdict.startswith("FAIL ran_while_paused") and (code, faults) == (0, []), (name, words)
+        else:
+            assert ["PASS", "FAIL", "INCOMPLETE"][code] == verdict.split()[0] and all(fault in verdict for fault in faults), (name, words)
+        assert crash.startswith(f"{numbers['after_ms']:g} ms"), (name, numbers)
+        assert ("started again from its disk" in words) == did.startswith("started from its disk"), (name, words)
+        assert did.startswith("went on nowhere") == (faults == ["goes_on_nowhere"]), (name, words)
+        assert ("both servers" in words) == (which == "both"), name
+        assert silent == (f"{numbers['silent_s']} s" if numbers.get("silent_s") is not None else ""), (name, numbers)
+        if name == "`9-way`":
+            assert lines.startswith("not read") and "after a start from the disk alone: " not in words
+        else:
+            assert "after a start from the disk alone: " in words and f"{lines} that were confirmed outside" in words, (name, words)
+        what, first, last = re.fullmatch(r"(called the move off|agreed to the move), (-?[\d.]+) to (-?[\d.]+)", decided).groups()
+        assert (what, [float(first), float(last)]) == (numbers["decided"], numbers["decided_s"]), (name, numbers)
+        assert numbers["history"] == what, name
+    text = (HELD / "README.md").read_text()
+    [said] = re.findall(r"In (\w+) rounds of the table that went well KVM's count was not read: ([^.]+)\.", " ".join(text.split()))
+    counts = {name: any("exits" in one for row in map(json.loads, (tmp_path / "rounds" / name / "watch-a.jsonl").read_text().splitlines())
+                        for one in row["monitors"]) for name in rounds}
+    without_counts = [row[0].strip("`") for row in page if row[1] == "PASS" and not counts[row[0].strip("`")]]
+    assert (said[0], sorted(re.findall(r"`([\w-]+)`", said[1]))) == ("five", sorted(without_counts))
+    more = [row for row in page if "-way" in row[0]]
+    assert len(more) == 6 and all(row[5] == "went on there, the same connection" for row in more)
+    assert sum(row[3] == "both" for row in more) == 3
+    ends = [row[5] for row in page if row[0] != "`1-control-2`" and row not in more]
+    assert len(ends) == 16 and sum("the same connection" in one for one in ends) == 12
+    assert sum(one.startswith("started from its disk") for one in ends) == 1 and sum(one.startswith("went on nowhere") for one in ends) == 3
+    assert not any(row[1].startswith("FAIL two_copies") for row in page if row[0] not in ("`1-control-2`", "`6-agreed-alone`"))
+    code, faults, words, _ = move_crash.look(tmp_path / "no-crash/3-rounds-2")
+    assert (code, faults) == (2, []) and "a server panics: not within 120 s" in words
+    # The four rounds before those of the table, as the judge reads them today
+    before = {"1-control": (0, []), "2-control-corner": (1, ["old_copy_ran", "stopped", "two_copies"]), "3-corner": (0, []), "4-taken-alone": (0, [])}
+    assert {path.name for path in (tmp_path / "earlier").iterdir() if path.is_dir()} == set(before)
+    for name, seen in before.items():
+        code, faults, _, _ = move_crash.look(tmp_path / "earlier" / name)
+        assert (code, sorted(faults)) == seen, name
+
+
+def test_a_machine_that_its_owner_paused_is_not_let_in_once():
+    """From this the rule has its 0: KVM's count of the exits of a paused machine, looked at for 65 s."""
+    marks = {word: float(at) for at, word in (line.split() for line in (HELD / "paused/marks.txt").read_text().splitlines())}
+    looks = [json.loads(line) for line in (HELD / "paused/watch.jsonl").read_text().splitlines()]
+    paused = [one["exits"] for look in looks if marks["paused"] < look["up"] < marks["resume"] for one in look["monitors"]]
+    assert len(paused) > 100 and set(paused) == {54664} and round(marks["resume"] - marks["paused"]) == 65
+    beside = [int(line.split()[3]) for line in (HELD / "paused/folders.txt").read_text().splitlines() if line.startswith("paused 1314-13")]
+    assert beside == [67166, 92812]

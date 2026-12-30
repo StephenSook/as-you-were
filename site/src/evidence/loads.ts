@@ -1,5 +1,6 @@
 // A long series of one crash under several loads: how often the machine went on, how long each caller waited, and what that can show.
 import { escape, linesOf } from '../data/link.ts'
+import type { HandedIn } from '../data/handed.ts'
 import { buildIn } from '../data/release.ts'
 import type { Counted, Loads, Long, Said } from '../data/run.ts'
 import { buildOf, crashOf, loadsOf, shown } from '../stage/render.ts'
@@ -39,7 +40,7 @@ ${groups.join('\n')}
 </svg>`
 }
 
-export function loadsHtml(one: Long, repo: string, release: string): string {
+export function loadsHtml(one: Long, repo: string, release: string, handed: HandedIn | null = null): string {
   const { id, loads, folder, kept, rounds, went_on, of } = one
   const link = (to: Counted, text = shown(to.value)): string => `<a href="${linesOf(repo, to)}">${text}</a>`
   const quote = (to: Said): string => `<a href="${linesOf(repo, to)}">${escape(to.text)}</a>`
@@ -47,7 +48,7 @@ export function loadsHtml(one: Long, repo: string, release: string): string {
   const server = crashOf(one).replace(/ crash.*$/, '').toLowerCase()
   return `<section id="${id}" data-tally="${id}">
 <h2>${shown(rounds.value)} crashes of ${server}</h2>
-<p>I crashed its Linux under ${loadsOf(loads)}. The machine went on after ${share(went_on, of)} crashes. This was ${buildIn(one).startsWith(release) ? 'the release, ' : ''}${buildOf(one)}.</p>
+<p>I crashed its Linux under ${loadsOf(loads)}${handed ? ', and restarted the server before each crash' : ''}. The machine went on after ${share(went_on, of)} crashes. ${handed ? `My <a href="${escape(handed.hundred.href)}">third count</a> of the same rounds says so of ${handed.hundred.went} and leaves ${handed.hundred.open} undecided. This was an earlier build, ${buildIn(one)}.` : `This was ${buildOf(one)}.`}</p>
 <figure class="waited">
 ${waitsSvg(id, loads)}
 <figcaption class="small">One bar for each crash: how long its caller heard nothing, from ${link(loads.shortest)} to ${link(loads.longest)} ms. In ${link(loads.over)} of them it was more than 3 s. "${quote(loads.same)}." The caller's own TCP asked again later.</figcaption>

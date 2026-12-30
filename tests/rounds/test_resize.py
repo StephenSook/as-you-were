@@ -43,6 +43,7 @@ def played(tmp_path):
             "machine-2": answers([look(n, 8, beside, [0], 1000 * at + 1) for n, at in ((1, 2), (2, 4), (4, 6))], (0,))}
     made["machine-2"][6][2]["said"]["checked 4"]["0"] |= {"wrong": 1, "first": [[7, "names page 7"]]}
     (tmp_path / "console.txt").write_text("[ 60.0] Kernel panic - not syncing: sysrq triggered crash\n")
+    (tmp_path / "key-scan.json").write_text('{"key_scan": "checked"}')
 
     def verdict():
         for name, rows in made.items():

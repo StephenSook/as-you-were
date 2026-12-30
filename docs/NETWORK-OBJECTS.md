@@ -14,6 +14,9 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
 
 - It writes the list again when the kernel tells of a change of a device, an address, a route or a rule, when virtax' tables
   are not what they were (looked at every 200 ms), and when a setting has changed (every 5 s). <!-- not a result: intervals set in raise/net/src/follow.rs -->
+  The position of a net in the cluster's state alone is no change: each thing that the cluster agrees on gives all nets a
+  later one, several times a second under load. So the list can have an earlier one than the table, and that is harmless (see
+  below, where the two are compared after a crash). One that went back is a change. `raise-net status` compares in the same way.
   On a slow server it looks less often, so that it takes about a fiftieth of one processor. The pause is never longer than 10 s, so it is more where one look and one list cost more than 0.2 s. <!-- not a result: limits set in raise/net/src/follow.rs -->
 - Each time that it found the list right or wrote a new one, it leaves the time from before it looked in `/run/raise/followed`,
   in milliseconds since this Linux started, and at most once in 5 s. <!-- not a result: an interval set in raise/net/src/follow.rs --> That says that the list is up to date, and not that a second
@@ -33,8 +36,10 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
   read is not put back: it waits until virtax itself writes it from the state of its cluster. A key that was gone by then
   stays gone, and a machine that had no tap any more gets none. A machine gets its tap only if it had one alone and its
   net pointed at that tap. The one exception is `VIRTAX_NODES`, which only forbids: there one that says so is enough. Of a
-  net, both may have a different position in the cluster's state; the earlier one is written, because virtax writes over
-  an entry only from the same position on.
+  net, both may have a different position in the cluster's state, and the earlier one is written. Only virtax' worker and ingress programs
+  and my `raise-net` read it, and only to compare: virtax' programs write over an entry from the same position on (`replaces` in
+  `virtax/worker/network/src/entries.rs`). So an earlier one keeps nothing from being written, and a later one could. The programs in the
+  kernel that send a packet on read the network, the kind and the place of a net, and never its position.
 - What waits is counted (`keys` in the answer: `same`, `gone`, `different`, `unread`) and named, one line `LEFT OUT` for
   each public port and each machine. A caller of a port that waits hears nothing, neither an answer nor a reset: the rules
   for that are in the nft table `ip raise-net`, on the host and in the ingress node's namespace, and stay until this Linux
@@ -50,7 +55,8 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
   when everything is in the list. Only root can read the list and the file beside it, because it says where things lie in
   the kernel's memory; anybody else who asks gets `NOT PROTECTED` with that reason. That a program follows is told by its
   lock for writing on the file beside the list, and no other lock counts. `raise-net take <file>` writes the list once, for
-  a server where the unit does not run. A line `NOTE: <words>` names a node that is on a bond, a bridge or a VLAN: after a
+  a server where the unit does not run. `raise-net take <file> after-put` does so right after a comeback, and only when
+  the cards and virtax's settings are those of the list in the file. A line `NOTE: <words>` names a node that is on a bond, a bridge or a VLAN: after a
   crash nothing of the network is put back there, and it is back when the server's own system has made that device and virtax
   has opened its network by itself. That was seen with a VLAN; for a bond and a bridge it is read in the code. The line does
   not make `status` end with 1. `raise-net notes <file>` prints these lines alone, and `raise status` shows them.
@@ -98,6 +104,7 @@ Linux and has to come from the kept memory.
 | The cards' drivers and their firmware | udev | nothing | the same way |
 | `/sys/fs/bpf` | systemd | nothing | `put` mounts it |
 | The host's settings for networks: `net.core.default_qdisc`, `net.ipv4.conf` of all, default, lo and the cards, `net.netfilter` | sysctl.d, udev, systemd-networkd | what they were | `put`, before it makes a device |
+| Three of the host's settings for the neighbours of each card, `net.ipv4.neigh.<card>`: `retrans_time_ms`, `mcast_solicit`, `unres_qlen_bytes` | sysctl.d | what they were. `put` gives them other values for the time until then, see "Hardware addresses of the neighbours" | `raise-net follow`, when it starts in the server's own system |
 | The card's name | udev | the name before | `put` names it, by its hardware address, and waits up to 10 s for the driver to find it <!-- not a result: a limit set in raise/net/src/ground.rs --> |
 | The card's addresses, routes, up | systemd-networkd | what they were | `put`, as they were when `take` ran; the card goes up last |
 | `net.ipv4.ip_forward=1` on the host | `ingress/bin/src/single_node.rs:353`, or the installer's file on a server of a cluster | settings | `put`, before the other settings, because the kernel changes some of them with it |
@@ -175,7 +182,7 @@ The hardware address of `virtax-net0` is on that path. What a machine sends to i
 | Connections that nodes opened to machines | `VIRTAX_BY_NODES`: state, and for ended ones a time | the node's connection, whose other end is dead as well |
 | When a machine was last heard | `VIRTAX_SEEN` | nothing breaks |
 | **Address and port translation of connections to the outside** | the kernel's connection table (nf_conntrack) | the far end's data meets no connection, and the host answers with a reset, as after an ordinary restart of virtax alone up to v0.1.21 ([issue 2172](https://github.com/boxd-sh/virtax/issues/2172)) |
-| Hardware addresses of the neighbours | the kernel | asked for again, every 50 ms and not every second as Linux does by itself, because a switch often passes nothing in the first moment after a card came up. The packets wait until the answer is there. An address kept from before the crash would send them into the closed switch, and a wrong one to a wrong computer. For this `put` changes three settings of each card: `retrans_time_ms` from 1000 to 50, `mcast_solicit` from 3 to 100 and `unres_qlen_bytes` from 212992 to 1048576. `raise-net follow` sets them back as the first thing when it starts in the server's own system, to what the new Linux began with (`results/net/settings-back`) <!-- not a result: settings of raise-net and of Linux --> |
+| Hardware addresses of the neighbours | the kernel | asked for again, every 50 ms and not every second as Linux does by itself, because a switch often passes nothing in the first moment after a card came up. The packets wait until the answer is there. An address kept from before the crash would send them into the closed switch, and a wrong one to a wrong computer. For this `put` changes three settings of each card: `retrans_time_ms` from 1000 to 50, `mcast_solicit` from 3 to 100 and `unres_qlen_bytes` from 212992 to 1048576. `raise-net follow` sets them back as the first thing when it starts in the server's own system, to what they were before the crash. The 100-round build, `de53afe1b208`, gave back what the new Linux began with (`results/net/settings-back`) <!-- not a result: settings of raise-net and of Linux --> |
 
 Two kinds of values cannot be copied as they are:
 
@@ -198,8 +205,9 @@ Two kinds of values cannot be copied as they are:
 
 What is in the dead Linux' memory cannot be old. `put` reads there every table that says who gets a packet, and the
 connections. The rest it takes from the list and compares with nothing. Read from the source, not tried: an old value here
-can cost a machine its network, and leads no packet to another machine. Which address belongs to which device is in the
-tables, and they are compared; the name of that device is the one thing here that a wrong machine could come from.
+can cost a machine its network, and I know of none that leads a packet to another machine. Which address belongs to which
+device is in the tables, and they are compared; the name of that device is the one thing here that a wrong machine could
+come from.
 
 | In the list alone | In the dead Linux' memory too? | How old it can be |
 |---|---|---|

@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use std::{fs, io, thread};
 
-use crate::known::{self, Known};
+use crate::known::{self, Card, Known, Look};
 use crate::left;
 use crate::living;
 use crate::shape::Shape;
@@ -45,7 +45,7 @@ const SIGN_EACH: Duration = LOOK_AT_ALL;
 pub struct Keeper {
     file: PathBuf,
     /// Open for as long as this one writes.
-    _alone: File,
+    alone: File,
     /// Where things lie in the kernel. To ask for it takes most of the time, so it is kept also when a list fails.
     kernel: Option<Shape>,
 }
@@ -66,26 +66,90 @@ impl Keeper {
         }
         match fs::set_permissions(file, fs::Permissions::from_mode(known::OWNERS)) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => Err(format!("{}: {error}", file.display())),
-            _ => Ok(Self { file: file.to_owned(), _alone: alone, kernel: None }),
+            _ => Ok(Self { file: file.to_owned(), alone, kernel: None }),
         }
     }
 
-    /// Writes the list if it is not what the file says, and gives it then.
-    pub fn take(&mut self) -> Result<Option<Known>, String> {
+    /// Writes the list with virtax' tables as they were at this look, if the file does not say that already, and gives it
+    /// then.
+    pub fn take(&mut self, look: &Look) -> Result<Option<Known>, String> {
+        self.take_if(look, |_, _| Ok(()))
+    }
+
+    /// The same right after `raise-net put` has made the network out of the list in this file. What the new list takes from
+    /// the server's own drive, and its cards, have to be what that list says. Else it would not be the network that was put
+    /// back, and a crash before virtax's network is open again would bring another one.
+    pub fn take_after_put(&mut self, look: &Look) -> Result<Option<Known>, String> {
+        self.take_if(look, as_put)
+    }
+
+    fn take_if(
+        &mut self,
+        look: &Look,
+        fits: impl FnOnce(Result<&Known, &String>, &Known) -> Result<(), String>,
+    ) -> Result<Option<Known>, String> {
         let kernel = match self.kernel.take() {
             Some(kernel) if known::stands(&kernel) => kernel,
             _ => known::kernel()?,
         };
         self.kernel = Some(kernel.clone());
-        let mut now = Known::now(kernel)?;
-        // The file may have been taken away or be from an earlier start.
-        let last = Known::read(&self.file).ok().filter(|last| last.boot == now.boot);
-        now.number = last.as_ref().map_or(0, |last| last.number);
-        if last.as_ref() == Some(&now) {
-            return Ok(None);
-        }
-        now.number += 1;
-        now.write(&self.file).map(|()| Some(now))
+        // One of an earlier start too: it says what the owner had set before a crash.
+        let last = Known::read(&self.file);
+        let now = Known::of(kernel, look, last.as_ref().map_or(&[], |last| last.settings.as_slice()))?;
+        fits(last.as_ref(), &now)?;
+        let Some(new) = next(last.ok(), now) else { return Ok(None) };
+        new.write(&self.file).map(|()| Some(new))
+    }
+}
+
+/// What a list takes from the server's own drive and not from the network: virtax's settings of the way out for machines
+/// and of an ingress node of its own. And with a way out the size of the kernel's table of connections, which put sets
+/// from the list before.
+fn from_the_drive(known: &Known) -> serde_json::Value {
+    let outside = known.worker.as_ref().map(|worker| &worker.outside);
+    let alone = known.alone.as_ref().map(|alone| (&alone.up, &alone.namespace));
+    serde_json::json!([outside, alone, known.connections])
+}
+
+/// Its cards with their names, addresses and routes, in the order of their names: the kernel may number them otherwise
+/// at another start.
+fn cards(known: &Known) -> serde_json::Value {
+    let mut cards: Vec<&Card> = known.cards.iter().collect();
+    cards.sort_by(|one, other| one.name.cmp(&other.name));
+    serde_json::json!(cards)
+}
+
+const NOT_AS_PUT: &str = "virtax's settings are not those of the list that the network was put back from";
+const OTHER_CARDS: &str = "the server has other cards than the list that the network was put back from";
+
+fn as_put(last: Result<&Known, &String>, now: &Known) -> Result<(), String> {
+    let last = last.map_err(|why| format!("there is no list that the network was put back from: {why}"))?;
+    if from_the_drive(last) != from_the_drive(now) {
+        return Err(NOT_AS_PUT.into());
+    }
+    if cards(last) != cards(now) {
+        return Err(OTHER_CARDS.into());
+    }
+    Ok(())
+}
+
+/// The list to write when there is this now, or none if the last one still says it. There may be no last one, and one of an
+/// earlier start is none.
+fn next(last: Option<Known>, now: Known) -> Option<Known> {
+    let last = last.filter(|last| last.boot == now.boot);
+    if last.as_ref().is_some_and(|last| last.still(&now)) {
+        return None;
+    }
+    Some(Known { number: last.map_or(0, |last| last.number) + 1, ..now })
+}
+
+impl Drop for Keeper {
+    /// To close the file is not enough: a program that another thread is just starting has it too until it is loaded.
+    fn drop(&mut self) {
+        let mut asked = whole(libc::F_UNLCK);
+        // SAFETY: the file is open, and the kernel reads one such structure.
+        // ignored: then it is free as soon as the last one that has it is loaded or ends
+        let _ = unsafe { libc::fcntl(self.alone.as_raw_fd(), libc::F_OFD_SETLK, &raw mut asked) };
     }
 }
 
@@ -95,11 +159,12 @@ pub fn follow(file: &Path, mut say: impl FnMut(Result<&Known, &str>)) -> Result<
     let mut keeper = begin(file, &mut sign)?;
     let messages = Messages::open()?;
     let mut said = None;
-    turns(&messages, known::look, || {
-        // What changes while the list is made may be missing there, so the time from before that counts.
-        let from = since_start();
-        let taken = keeper.take();
-        sign.after(from, taken.is_ok());
+    // What changes while virtax' tables are read may be missing in the list, so the time from before that counts.
+    let look = || (since_start(), Look::now());
+    let still = |(_, before): &(Duration, Look), (_, now): &(Duration, Look)| before.still(now);
+    turns(&messages, look, still, |(from, look)| {
+        let taken = keeper.take(look);
+        sign.after(*from, taken.is_ok());
         match taken {
             Err(why) if said.as_ref() == Some(&why) => {}
             Err(why) => {
@@ -198,16 +263,19 @@ fn clock(which: libc::clockid_t) -> Duration {
     Duration::from_secs(time.tv_sec.unsigned_abs()) + Duration::from_nanos(time.tv_nsec.unsigned_abs())
 }
 
-/// Looks again and again, and takes everything when a look finds something new, when the kernel says so, or after a while.
-fn turns<T: PartialEq>(
+/// Looks again and again, and takes everything when a look does not say what the last one that was taken `still` says, when
+/// the kernel says so, or after a while. `take` gets what the look found and reads none of it again: or what is there for a
+/// moment alone could get into the list, and the next look would find all as before.
+fn turns<T>(
     messages: &Messages,
     look: impl Fn() -> T,
-    mut take: impl FnMut(),
+    still: impl Fn(&T, &T) -> bool,
+    mut take: impl FnMut(&T),
 ) -> Result<Infallible, String> {
     // The first list asks the kernel where things lie, and that costs more than hundreds of looks. It is made once in a start
     // and is not counted: or what comes right after a start would not be seen for ten seconds.
     let mut before = look();
-    take();
+    take(&before);
     let mut share = Share::new();
     loop {
         let from = Instant::now();
@@ -219,12 +287,12 @@ fn turns<T: PartialEq>(
             }
             // What changes from here on is seen by the next look, also while the list is written.
             let now = share.of(&look);
-            if told || now != before || from.elapsed() >= LOOK_AT_ALL {
+            if told || !still(&before, &now) || from.elapsed() >= LOOK_AT_ALL {
                 break now;
             }
         };
         // What the look before this found is not old yet, so this does not wait for its part: it is counted afterwards.
-        share.of(&mut take);
+        share.of(|| take(&before));
     }
 }
 
@@ -260,17 +328,19 @@ impl Share {
 /// What `raise-net status` says, line by line, and whether it ends with 0. Only a reason keeps a second Linux from being
 /// loaded, and without one all machines are lost for certain. So what comes back later than the rest is a note.
 pub fn status(file: &Path, left_out: &Path) -> (Vec<String>, bool) {
-    let reasons = reasons(file);
-    let right = reasons.is_empty();
-    let mut lines: Vec<String> = reasons.iter().map(|why| format!("NOT PROTECTED: {why}")).collect();
     // `reasons` says when there is no list.
-    lines.extend(notes(file).unwrap_or_default());
+    told(&reasons(file), notes(file).unwrap_or_default(), left::said(left_out))
+}
+
+fn told(reasons: &[String], notes: Vec<String>, left: Result<Vec<String>, String>) -> (Vec<String>, bool) {
+    let mut lines: Vec<String> = reasons.iter().map(|why| format!("NOT PROTECTED: {why}")).collect();
+    lines.extend(notes);
     // This is over and says nothing about the next crash.
-    match left::said(left_out) {
+    match left {
         Ok(left) => lines.extend(left.iter().map(|line| format!("LEFT OUT: {line}"))),
         Err(why) => lines.push(format!("LEFT OUT: it cannot be known: {why}")),
     }
-    (lines, right)
+    (lines, reasons.is_empty())
 }
 
 /// What a person should know of this list although it is no reason. It only reads the file.
@@ -289,26 +359,16 @@ fn reasons(file: &Path) -> Vec<String> {
     }
     let lacks = || {
         let last = Known::read(file).map_err(|why| format!("there is no list of the network: {why}"))?;
-        Known::now(last.kernel.clone()).map(|now| last.lacks(&now))
+        Known::now(&last).map(|now| last.lacks(&now))
     };
-    // What changed a moment ago is about to be written, on a slow server some seconds later. So only what is still missing
-    // after that counts, and without a program that writes it there is nothing to wait for.
-    let mut missing = lacks();
-    for pause in [2 * LOOK, MOST] {
-        if kept != Ok(true) || missing.as_ref().map_or(true, Vec::is_empty) {
-            break;
-        }
-        thread::sleep(pause);
-        missing = lacks();
-    }
-    match missing {
+    match settled(kept == Ok(true), lacks, thread::sleep) {
         Ok(missing) => found.extend(missing),
         Err(why) => {
             found.push(why);
             return found;
         }
     }
-    let read = || living::check(&Known::now(Known::read(file)?.kernel)?);
+    let read = || living::check(&Known::now(&Known::read(file)?)?);
     // Something can change while it is read, so one look that finds everything is enough.
     if let Err(why) = read().or_else(|_| read()).or_else(|_| read()) {
         found.push(format!(
@@ -316,6 +376,22 @@ fn reasons(file: &Path) -> Vec<String> {
         ));
     }
     found
+}
+
+/// What changed a moment ago is about to be written, on a slow server some seconds later. So only what is still missing
+/// after that counts, and without a program that writes it there is nothing to wait for.
+fn settled(
+    is_kept: bool,
+    lacks: impl Fn() -> Result<Vec<String>, String>,
+    rest: impl Fn(Duration),
+) -> Result<Vec<String>, String> {
+    let (mut missing, mut waited) = (lacks(), Duration::ZERO);
+    while is_kept && waited < MOST && missing.as_ref().is_ok_and(|missing| !missing.is_empty()) {
+        rest(2 * LOOK);
+        waited += 2 * LOOK;
+        missing = lacks();
+    }
+    missing
 }
 
 /// Whether a program that may write the list is there. To ask makes nothing, and what cannot be asked is not kept.
@@ -429,12 +505,88 @@ impl Messages {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
     use std::sync::atomic::{AtomicU32, Ordering};
-    use std::sync::{Arc, RwLock};
+    use std::sync::{Arc, Mutex, RwLock};
 
     use super::*;
-    use crate::known::Card;
-    use crate::known::made_up::a_list;
+    use crate::known::made_up::{a_list, a_net, harmful, table, with_nets};
+    use crate::known::{Alone, Card, Outside};
+    use virtax_network_maps::Net;
+
+    /// Right after a comeback a new list is written only when it has what was put back: else the list before stays.
+    #[test]
+    fn a_list_after_put_has_the_settings_and_cards_that_were_put_back() {
+        let card = |name: &str, hardware: &str| Card {
+            name: name.to_owned(),
+            hardware: hardware.to_owned(),
+            mtu: 1500,
+            addresses: vec!["192.0.2.7/24 brd +".to_owned()],
+            routes: vec!["default via 192.0.2.1 dev eth0".to_owned()],
+        };
+        let last = Known {
+            cards: vec![card("eth0", "02:00:00:00:00:07"), card("eth1", "02:00:00:00:00:08")],
+            ..a_list(Shape::of(&[], &[]))
+        };
+        assert_eq!(as_put(Ok(&last), &last), Ok(()));
+        // The network itself may say more or less: that is what a new list is for. And the kernel may number the cards anew.
+        let fewer = Known { taps: Vec::new(), cards: last.cards.iter().rev().cloned().collect(), ..last.clone() };
+        assert_eq!(as_put(Ok(&last), &fewer), Ok(()));
+        let refused = Err(NOT_AS_PUT.to_owned());
+        let mut outside = last.clone();
+        outside.worker.as_mut().expect("a worker").outside = Some(Outside { card: "eth0".to_owned(), ports: None });
+        assert_eq!(as_put(Ok(&last), &outside), refused);
+        assert_eq!(as_put(Ok(&Known { connections: Some([4096, 1024]), ..outside.clone() }), &outside), refused);
+        let alone = |up: &str, namespace: &str| Alone {
+            up: vec![up.to_owned()],
+            namespace: namespace.to_owned(),
+            hardware: "02:00:00:00:00:01".to_owned(),
+            ports: table("ports", &[]),
+        };
+        let before = Known { alone: Some(alone("--a", "vx-ingress")), ..last.clone() };
+        assert_eq!(as_put(Ok(&before), &Known { alone: Some(alone("--b", "vx-ingress")), ..last.clone() }), refused);
+        assert_eq!(as_put(Ok(&before), &Known { alone: Some(alone("--a", "other")), ..last.clone() }), refused);
+        assert_eq!(as_put(Ok(&before), &before), Ok(()));
+        // A card that the comeback did not put back, or one with another address, is no part of the network it made.
+        let other = Err(OTHER_CARDS.to_owned());
+        let more =
+            Known { cards: [last.cards.clone(), vec![card("eth2", "02:00:00:00:00:09")]].concat(), ..last.clone() };
+        assert_eq!(as_put(Ok(&last), &more), other);
+        let mut moved = last.clone();
+        moved.cards[0].addresses = vec!["192.0.2.8/24 brd +".to_owned()];
+        assert_eq!(as_put(Ok(&last), &moved), other);
+        let why = "/keep/raise/net.json: expected value at line 1 column 1".to_owned();
+        let none = Err(format!("there is no list that the network was put back from: {why}"));
+        assert_eq!(as_put(Err(&why), &last), none);
+    }
+
+    /// After a comeback a person asks while the list is written. It has to be seen soon after it is there.
+    #[test]
+    fn who_asks_waits_for_the_list_and_not_much_longer() {
+        let asked = |right: u64, is_kept: bool| {
+            let at = Cell::new(Duration::ZERO);
+            let lacks = || {
+                Ok(if at.get() < Duration::from_millis(right) {
+                    vec!["tap7 is not in it".to_owned()]
+                } else {
+                    Vec::new()
+                })
+            };
+            let found = settled(is_kept, lacks, |pause| at.set(at.get() + pause)).expect("it can be read");
+            (found.len(), at.get())
+        };
+        assert_eq!(asked(0, true), (0, Duration::ZERO));
+        for right in [300, 500, 2_700, 9_900] {
+            let (missing, waited) = asked(right, true);
+            assert_eq!(missing, 0, "{right} ms");
+            assert!(waited < Duration::from_millis(right) + 2 * LOOK, "right after {right} ms, seen after {waited:?}");
+        }
+        // One that stays wrong is said, and not before a slow server had its time.
+        let (missing, waited) = asked(60_000, true);
+        assert_eq!(missing, 1);
+        assert!((MOST..MOST + 4 * LOOK).contains(&waited), "{waited:?}");
+        assert_eq!(asked(500, false), (1, Duration::ZERO));
+    }
 
     #[test]
     fn one_program_at_a_time_writes_the_list() {
@@ -448,6 +600,19 @@ mod tests {
         drop(first);
         assert_eq!(is_kept(&file), Ok(false));
         assert!(Keeper::new(&file, false).is_ok());
+        fs::remove_dir_all(&folder).expect("the folder goes away");
+    }
+
+    #[test]
+    fn a_program_that_is_just_started_does_not_keep_the_list() {
+        let folder = std::env::temp_dir().join(format!("raise-net-started-{}", std::process::id()));
+        let file = folder.join("net.json");
+        let first = Keeper::new(&file, false).expect("the first one");
+        let as_a_child_has_it = first.alone.try_clone().expect("the same open file");
+        drop(first);
+        assert_eq!(is_kept(&file), Ok(false));
+        assert!(Keeper::new(&file, false).is_ok());
+        drop(as_a_child_has_it);
         fs::remove_dir_all(&folder).expect("the folder goes away");
     }
 
@@ -558,6 +723,18 @@ mod tests {
     }
 
     #[test]
+    fn only_a_reason_makes_the_status_a_no() {
+        let one = |text: &str| vec![text.to_owned()];
+        assert_eq!(told(&[], Vec::new(), Ok(Vec::new())), (Vec::new(), true));
+        let (lines, right) = told(&[], one("NOTE: later"), Ok(one("a machine")));
+        assert_eq!((&lines[..], right), (&["NOTE: later".to_owned(), "LEFT OUT: a machine".to_owned()][..], true));
+        let (lines, right) = told(&[], Vec::new(), Err("no right to read".to_owned()));
+        assert_eq!((&lines[..], right), (&["LEFT OUT: it cannot be known: no right to read".to_owned()][..], true));
+        let (lines, right) = told(&one("no list"), one("NOTE: later"), Ok(Vec::new()));
+        assert_eq!((&lines[..], right), (&["NOT PROTECTED: no list".to_owned(), "NOTE: later".to_owned()][..], false));
+    }
+
+    #[test]
     fn a_node_on_a_device_that_is_no_card_is_a_note_and_no_reason() {
         let folder = std::env::temp_dir().join(format!("raise-net-devices-{}", std::process::id()));
         fs::create_dir_all(&folder).expect("a folder");
@@ -588,7 +765,7 @@ mod tests {
         let one = &new(said("198.51.100.7/24 brd +", "enp1s0"))[..];
         assert!(matches!(one, [note] if note.starts_with("NOTE: 192.0.2.7, this server's address")), "{one:?}");
         // The callers come in on one.
-        let one = &new(said("192.0.2.7/24 brd +", "enp1s0:2063"))[..];
+        let one = &new(said("192.0.2.7/24 brd +", "enp1s0.2063"))[..];
         assert!(matches!(one, [note] if note.starts_with("NOTE: enp1s0.2063, on which")), "{one:?}");
         fs::remove_dir_all(&folder).expect("the folder goes away");
     }
@@ -600,6 +777,76 @@ mod tests {
         assert!(found[0].contains("no program follows"), "{found:?}");
         assert!(found[1].contains("there is no list"), "{found:?}");
         assert!(!folder.exists(), "to ask makes nothing");
+    }
+
+    #[test]
+    fn a_list_is_written_for_each_change_and_for_no_position_alone() {
+        let list = with_nets(a_net(5), a_net(5));
+        let number = |now: Known| next(Some(list.clone()), now).map(|new| new.number);
+        assert_eq!(number(with_nets(a_net(6), a_net(9))), None);
+        assert_eq!(number(with_nets(a_net(4), a_net(5))), Some(4), "one that went back");
+        for at in [4, 5, 6] {
+            for (what, net) in harmful(at) {
+                for now in [with_nets(net, a_net(6)), with_nets(a_net(6), net)] {
+                    let new = next(Some(list.clone()), now.clone()).expect(what);
+                    assert_eq!((new.number, new.still(&now), list.still(&now)), (4, true, false), "{what}, {at}");
+                }
+            }
+        }
+        // Without a list of this start there is a new one, whatever it says.
+        assert_eq!(next(None, list.clone()).map(|new| new.number), Some(1));
+        let earlier = Known { boot: "another".to_owned(), ..list.clone() };
+        assert_eq!(next(Some(earlier), list.clone()).map(|new| new.number), Some(1));
+    }
+
+    /// A server with one net, whose position goes on between any two looks. `during` gets the net while a list is being made,
+    /// after all for it was read, with the number of the list before. Gives the last list, and the net a moment later.
+    fn followed(during: impl Fn(u64, &mut Net) + Send + 'static) -> (Known, Net) {
+        let _together = COUNTED.read();
+        let net = Arc::new(Mutex::new(a_net(5)));
+        let list = Arc::new(Mutex::new(None));
+        let (of_it, written) = (Arc::clone(&net), Arc::clone(&list));
+        thread::spawn(move || {
+            let messages = Messages::open().expect("a socket");
+            let look = || {
+                let mut net = of_it.lock().expect("a net");
+                net.at += 1;
+                *net
+            };
+            let still = |before: &Net, now: &Net| with_nets(*before, a_net(5)).still(&with_nets(*now, a_net(5)));
+            turns(&messages, look, still, |seen| {
+                let mut list = written.lock().expect("a list");
+                during(list.as_ref().map_or(0, |list: &Known| list.number), &mut of_it.lock().expect("a net"));
+                if let Some(new) = next(list.clone(), with_nets(*seen, a_net(5))) {
+                    *list = Some(new);
+                }
+            })
+        });
+        thread::sleep(6 * LOOK);
+        let list = list.lock().expect("a list").clone().expect("the first one");
+        let net = *net.lock().expect("a net");
+        (list, net)
+    }
+
+    #[test]
+    fn a_change_that_comes_while_the_list_is_written_gets_into_the_next_one() {
+        for which in 0..4 {
+            let (list, net) = followed(move |number, net| {
+                if number == 0 {
+                    *net = harmful(net.at + 1)[which].1;
+                }
+            });
+            let (what, _) = harmful(0)[which];
+            assert!(list.still(&with_nets(net, a_net(5))), "{what}: {net:?} and {list:?}");
+            assert_eq!(list.number, 2, "{what}");
+        }
+    }
+
+    #[test]
+    fn positions_that_go_on_write_no_list() {
+        let (list, net) = followed(|_, _| {});
+        assert!(net.at >= 8, "it was looked at again and again: {net:?}");
+        assert_eq!((list.number, list.still(&with_nets(net, a_net(5)))), (1, true));
     }
 
     /// What a program costs is counted for the whole process, so for all tests that run at that moment. The one that runs
@@ -626,7 +873,8 @@ mod tests {
                 look();
                 of_it[0].fetch_add(1, Ordering::Relaxed)
             };
-            turns(&messages, looked, || {
+            let still = |before: &u32, now: &u32| before == now;
+            turns(&messages, looked, still, |_| {
                 take();
                 of_it[1].fetch_add(1, Ordering::Relaxed);
             })

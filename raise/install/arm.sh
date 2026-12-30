@@ -8,7 +8,7 @@
 #   same    makes one too and changes nothing. It fails when that is another one than the one that is there, and says why
 #   watch   looks at all of it, which raise watch asks for when something has changed: tries again when the reasons are new
 #           or 10 minutes old, and says them when they are new or an hour old. It fails as long as there is one, but not in a
-#           second Linux: that none waits behind it is as it should be
+#           second Linux without a place for the next one: waiting does not help there, and raise grow has said why
 #   remember   copies what is known of crashes from /keep to the server's own drive. watch does it too, and the second Linux
 #           at its start, before anybody restarts it
 # What fails here is written down in /run/raise/unready, and raise loaded has it among its reasons until it is right.
@@ -26,19 +26,24 @@ install -d -m 0700 /run/raise "$unready"
 # The same input has to give the same image, whoever calls this.
 umask 022
 
-# After a crash there is no place for one more Linux, and the module has the places of the one before for the machines.
-comeback() { grep -q 'raise\.boot=' /proc/cmdline; }
+# After a crash there is no place for one more Linux until raise grow has made one, and it loads the first one itself.
+no_place() {
+  grep -q 'raise\.boot=' /proc/cmdline || return 1
+  # In this order: the kernel cannot write its list of memory while somebody asks it for that size.
+  [ -e /run/raise/growing ] || [ "$(cat /sys/kernel/kexec_crash_size)" = 0 ]
+}
 fail() { # fail <where it is written down> <reason>: a line for each
   # In one step, so that nobody finds a file without the reason in it.
-  echo "${2//NOT PROTECTED: /}" | tee "$unready.new"
-  mv "$unready.new" "$unready/$1"
+  # Under a name of its own: the start of the worker does not wait for the one that makes an image.
+  echo "${2//NOT PROTECTED: /}" | tee "$unready.new.$$"
+  mv "$unready.new.$$" "$unready/$1"
   exit 1
 }
 
 state() {
   local said
   # When it does not answer raise loaded says so.
-  ! comeback && [ "$(timeout -k 2 20 bash "$lib/role.sh")" = machines ] || return 0
+  [ "$(timeout -k 2 20 bash "$lib/role.sh")" = machines ] || return 0
   # With machines on it the module has the places already, and it does not take others under these.
   if ! grep -q . /sys/module/virtax_host/parameters/crash_kept; then
     said=$("$lib/raise-state" arm 2>&1) || fail state "after a crash no machine could go on: ${said#raise-state: }"
@@ -76,7 +81,7 @@ same() {
 
 now() {
   local work said live end=$((SECONDS + 120)) since begun
-  ! comeback || { echo 'this is a second Linux already, and none waits behind it'; return 0; }
+  ! no_place || { echo 'this is a second Linux, and there is no place for the next one'; return 0; }
   # Not two at a time: this one waits, and then finds that nothing has changed.
   exec 9> /run/raise/arm.lock
   flock 9
@@ -98,7 +103,11 @@ now() {
   # The list is right only when virtax has made its network, some time after its services have started.
   doing 'virtax has not made all of its network yet'
   until said=$(timeout -k 2 20 "$lib/raise-net" status /keep/raise/net.json); do
-    [ "$SECONDS" -lt "$end" ] || fail image "${said:-NOT PROTECTED: raise-net status does not say what is wrong}"
+    if [ "$SECONDS" -ge "$end" ]; then
+      # It says besides what it left out and what a person should know, and those are no reasons.
+      said=$(sed -n '/^NOT PROTECTED: /p' <<< "$said")
+      fail image "${said:-NOT PROTECTED: raise-net status does not say what is wrong}"
+    fi
     sleep 1
   done
   doing 'its image is made'
@@ -159,8 +168,8 @@ over() {
   local ended=$?
   watched
   if [ "$ended" != 0 ] && "$lib/raise" loaded > /dev/null; then
-    echo "the second Linux' image was not made anew: what makes it ended with $ended and gave no reason" > "$unready.new"
-    mv "$unready.new" "$unready/image"
+    echo "the second Linux' image was not made anew: what makes it ended with $ended and gave no reason" > "$unready.new.$$"
+    mv "$unready.new.$$" "$unready/image"
   fi
   # ignored: these are the reasons that watch compares its own with, and this was a look as well.
   "$lib/raise" loaded > "$tried" || true
@@ -180,7 +189,7 @@ remember() (
     exec 8> "${SEEN:-}/run/raise/remember.lock" && flock -w 20 8 || return 1
     # First, because all that follows can fail or be ended. Those of an earlier version could be read by everybody, and so
     # could what one that was ended had begun: a file that is there keeps its mode when it is written again.
-    for file in wakes.jsonl went.json; do
+    for file in wakes.jsonl went.json words.json; do
       rm -f "$to/$file.new" || return 1
       # Not where the mode is right already: to set the same one is a change to the file too, and raise-watch looks at
       # everything after each change.
@@ -192,12 +201,16 @@ remember() (
       names=$(ls -A "$to") || return 1
       files=("$from/wakes.jsonl")
       [[ $'\n'$names$'\n' != *$'\nwakes.jsonl\n'* ]] || files=("$to/wakes.jsonl" "${files[@]}")
-      cat "${files[@]}" | awk '!there[$0]++' > "$to/wakes.jsonl.new" || return 1
+      # Each file ends with a line of its own, also one that was cut off there.
+      for file in "${files[@]}"; do cat "$file" || exit 1; echo; done |
+        awk '$0 != "" && !there[$0]++' > "$to/wakes.jsonl.new" || return 1
       if cmp -s "$to/wakes.jsonl.new" "$to/wakes.jsonl"; then rm "$to/wakes.jsonl.new"; else put wakes.jsonl || return 1; fi
     fi
-    if [ -f "$from/went.json" ] && ! cmp -s "$from/went.json" "$to/went.json"; then
-      cp "$from/went.json" "$to/went.json.new" && put went.json || return 1
-    fi
+    # Each of these is about the newest crash alone. One without a word in it says nothing about it.
+    for file in went.json words.json; do
+      [ -s "$from/$file" ] || continue
+      cmp -s "$from/$file" "$to/$file" || { cp "$from/$file" "$to/$file.new" && put "$file"; } || return 1
+    done
   }
   copy || { echo "note: what is known of crashes could not be copied to $to"; return 1; }
 )
@@ -209,7 +222,7 @@ watch() {
   # ignored: it says so itself, and the look goes on.
   remember || true
   said=$("$lib/raise" loaded) || rc=$?
-  if ! comeback && ! theirs && due "$rc" "$said"; then
+  if ! no_place && ! theirs && due "$rc" "$said"; then
     # ignored: the next line asks again, and has its reasons too.
     bash "$lib/arm.sh" now || true
     rc=0
@@ -221,7 +234,7 @@ watch() {
   elif [ -z "$(find "$told" -mmin -60 2> /dev/null)" ] || [ "$said" != "$(cat "$told")" ]; then
     echo "$said" | tee "$told"
   fi
-  comeback || return "$rc"
+  no_place || return "$rc"
 }
 
 case ${1:-} in

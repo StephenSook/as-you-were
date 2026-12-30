@@ -1,0 +1,8 @@
+# The files of the release of 592c7376d606 (left) and of daaf1fff1e64 (right), unpacked from builds/build-<id>, and the SHA-256 of each one that differs.
+# 83 and 83 files; the same names in both: yes
+./manifest.json f7c645100fb08aaf3f24bfe2afc21d1a9d3414d8882408f6cde24283d56c4f95 2f0165ff22388cf5da5b70208a96855edbf092aab6266a676b4eb3af69913a25
+./raise/bin/raise 3e92a7f070fcec6ea48d1f0d20e892059ddb5233297dc461205538010886bcbb dabbebe7996839c18e3fd0597824e36204a4e11da4ed6934cf0a95982f071bee
+./raise/bin/release 54a127d687205704c9b20f9873db4bc66b5dc704153be6434ffde469ba171ca4 22af33adf53c8be36e9cba96b76be518276445dd202249e107aa5134f5ad801e
+./virtax-control 0d157b469177ab41141f3d5dbb06918877092e6a530b36c2a54d9f1732b6ac2c 06b47403c72d989b38fa4f00ee4cfdb22a45501c3fef713dd93495281f15a9d3
+./vx 3cb45cbaf8cd05b234e6556a23d90da3c92206bee4e8ff11f315b94fa44506f4 990567e07bd48515c5657b0f1020f04ca2b28b6be347a5da863ff3a5d050293e
+files that differ: 5

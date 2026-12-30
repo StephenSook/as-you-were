@@ -114,7 +114,7 @@ impl Engine {
         let Some(keep) = self.kept() else {
             return Ok(false);
         };
-        if keep.is_old(volume) || self.still_ours(volume).is_err() {
+        if keep.is_old(volume).is_some() || self.still_ours(volume).is_err() {
             return Ok(true);
         }
         if self.disk(volume).is_none() {
@@ -146,7 +146,7 @@ impl Engine {
                 word => drop(word?),
             }
         }
-        Ok(keep.is_old(volume))
+        Ok(keep.is_old(volume).is_some())
     }
 
     /// Forgets what is here of `volume`, which is old, so that the worker has

@@ -1,0 +1,16 @@
+{"crash": 1, "kind": "usual", "shortest_ms": 200, "silent_ms": 6619, "after_cable_ms": 1747, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "capped", "shortest_ms": 200, "silent_ms": 5811, "after_cable_ms": 920, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "thin", "shortest_ms": 200, "silent_ms": 6764, "after_cable_ms": 1880, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "both", "shortest_ms": 200, "silent_ms": 5858, "after_cable_ms": 978, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "usual", "shortest_ms": 170, "silent_ms": 5707, "after_cable_ms": 786, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "capped", "shortest_ms": 170, "silent_ms": 5611, "after_cable_ms": 723, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "thin", "shortest_ms": 170, "silent_ms": 5726, "after_cable_ms": 850, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "both", "shortest_ms": 170, "silent_ms": 5614, "after_cable_ms": 725, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "usual", "shortest_ms": 140, "silent_ms": 9968, "after_cable_ms": 5074, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "capped", "shortest_ms": 140, "silent_ms": 5326, "after_cable_ms": 407, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "thin", "shortest_ms": 140, "silent_ms": 9435, "after_cable_ms": 4562, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "both", "shortest_ms": 140, "silent_ms": 5353, "after_cable_ms": 467, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "usual", "shortest_ms": 120, "silent_ms": 8193, "after_cable_ms": 3308, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "capped", "shortest_ms": 120, "silent_ms": 5170, "after_cable_ms": 287, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "thin", "shortest_ms": 120, "silent_ms": 8025, "after_cable_ms": 3154, "ended": null, "starts": 1, "wrong": 0}
+{"crash": 1, "kind": "both", "shortest_ms": 120, "silent_ms": 5166, "after_cable_ms": 291, "ended": null, "starts": 1, "wrong": 0}

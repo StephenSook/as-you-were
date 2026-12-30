@@ -1,0 +1,28 @@
+05:57:00 server 6 is ready and keeps machines
+05:57:18.862 16 more callers ask; the namespace has tcp_rto_max_ms 1000
+  1  panic 05:57:47.634 on processor 0 of 4, silent 4,836 and 4,159 ms, protected again after 11.1 s, 4 processors, 3,715 MiB, 352 MiB stays away, lines to 968 and 510, up 58 s
+05:58:05.847 crash 1: the cable was off for 4.385 s and lost 135 packets; the judged caller heard again 440 ms after it was back, the others: usual 2197 1303 333 3667; capped 441 202 950 726; thin 2195 1302 324 3668; both 442 191 931 727
+  2  panic 05:58:14.061 on processor 1 of 4, silent 5,801 and 5,099 ms, protected again after 6.6 s, 3 processors, 3,814 MiB, 256 MiB stays away, lines to 1,228 and 686, up 78 s
+05:58:25.633 crash 2: the cable was off for 5.280 s and lost 207 packets; the judged caller heard again 486 ms after it was back, the others: usual 1315 356 4198 2731; capped 485 247 48 867; thin 1316 355 4197 2733; both 484 293 51 869
+  3  panic 05:58:42.544 on processor 1 of 3, silent 5,788 and 7,200 ms, protected again after 8.6 s, 3 processors, 3,814 MiB, 256 MiB stays away, lines to 1,770 and 1,011, up 113 s
+05:59:00.959 crash 3: the cable was off for 5.280 s and lost 206 packets; the judged caller heard again 480 ms after it was back, the others: usual 1372 413 4381 2717; capped 541 285 76 860; thin 1375 414 4383 2719; both 543 286 111 861
+  4  panic 05:59:09.973 on processor 0 of 3, silent 4,788 and 3,829 ms, protected again after 6.6 s, 3 processors, 3,814 MiB, 256 MiB stays away, lines to 2,135 and 1,235, up 138 s
+05:59:25.874 crash 4: the cable was off for 3.953 s and lost 168 packets; the judged caller heard again 809 ms after it was back, the others: usual 2792 1900 906 267; capped 917 618 362 272; thin 2730 1898 965 270; both 910 617 361 257
+  5  panic 05:59:43.497 on processor 1 of 3, silent 4,803 and 4,009 ms, protected again after 5.7 s, 3 processors, 3,814 MiB, 256 MiB stays away, lines to 2,611 and 1,518, up 168 s
+05:59:56.156 crash 5: the cable was off for 4.259 s and lost 181 packets; the judged caller heard again 533 ms after it was back, the others: usual 2369 1410 452 3777; capped 525 266 170 832; thin 2368 1409 449 3714; both 528 332 147 895
+  6  panic 06:00:19.003 on processor 1 of 3, silent 4,797 and 3,649 ms, protected again after 5.7 s, 3 processors, 3,814 MiB, 256 MiB stays away, lines to 3,174 and 1,843, up 203 s
+06:00:30.929 crash 6: the cable was off for 3.872 s and lost 170 packets; the judged caller heard again 916 ms after it was back, the others: usual 2769 1810 783 171; capped 914 658 403 216; thin 2768 1808 847 176; both 913 657 407 213
+  7  panic 06:00:46.517 on processor 2 of 3, silent 5,836 and 6,980 ms, protected again after 8.3 s, 3 processors, 3,814 MiB, 256 MiB stays away, lines to 3,643 and 2,128, up 234 s
+06:01:01.678 crash 7: the cable was off for 5.473 s and lost 212 packets; the judged caller heard again 342 ms after it was back, the others: usual 1171 211 4118 2519; capped 276 101 853 661; thin 1107 213 4120 2517; both 278 116 852 660
+  8  panic 06:01:19.061 on processor 0 of 3, silent 5,832 and 4,872 ms, protected again after 6.7 s, 3 processors, 3,814 MiB, 256 MiB stays away, lines to 4,089 and 2,404, up 264 s
+06:01:31.544 crash 8: the cable was off for 5.063 s and lost 204 packets; the judged caller heard again 730 ms after it was back, the others: usual 1562 601 4249 3097; capped 730 473 217 110; thin 1560 600 4251 3098; both 728 472 218 149
+  9  panic 06:01:49.591 on processor 0 of 3, silent 5,837 and 4,589 ms, protected again after 6.8 s, 3 processors, 3,814 MiB, 256 MiB stays away, lines to 4,522 and 2,675, up 294 s
+06:02:01.678 crash 9: the cable was off for 4.835 s and lost 202 packets; the judged caller heard again 965 ms after it was back, the others: usual 1780 868 4660 3187; capped 970 755 434 254; thin 1779 869 4659 3189; both 1012 690 435 257
+ 10  panic 06:02:22.070 on processor 0 of 3, silent 4,792 and 4,455 ms, protected again after 5.7 s, 3 processors, 3,814 MiB, 256 MiB stays away, lines to 5,057 and 2,987, up 329 s
+06:02:37.038 crash 10: the cable was off for 4.638 s and lost 197 packets; the judged caller heard again 154 ms after it was back, the others: usual 2012 1136 91 3355; capped 93 924 668 475; thin 2011 1138 57 3353; both 94 923 730 474
+asks: HELD: 5,106 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+listens: HELD: 3,015 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+10 of 10 rounds, ended as planned
+S143 cap 1000: HELD; the namespace has 120000 again
+06:02:40 ended with 0, faults 0
+06:02:40 down

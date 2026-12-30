@@ -1,0 +1,18 @@
+== joined-44-1
+release 0c6fcfa0f832384c4eae844b706a80969fa05be1
+archive c6dbaccbf08846888a78625afa9ab2b021b18bdbc78525a2bb7c0002076ec894
+raise/bin/release 4b030514c8efe3cdebfc81f1fc82e3edb7733a24e979ba2fb769c4aa2c4abbc4
+tests 0c6fcfa0f832384c4eae844b706a80969fa05be1
+written 2026-12-27 18:19:50 UTC, before the server was started
+ok    kernel        7.0.0-44-generic (machines are kept on: 7.0.0-56-generic, 7.0.0-44-generic, 6.17.0-42-generic)
+protected against a crash of this server's Linux: yes
+Linux 7.0.0-44-generic started 2026-12-27T18:20:32Z, in the usual way
+== joined-617-1
+release 0c6fcfa0f832384c4eae844b706a80969fa05be1
+archive c6dbaccbf08846888a78625afa9ab2b021b18bdbc78525a2bb7c0002076ec894
+raise/bin/release 4b030514c8efe3cdebfc81f1fc82e3edb7733a24e979ba2fb769c4aa2c4abbc4
+tests 0c6fcfa0f832384c4eae844b706a80969fa05be1
+written 2026-12-27 18:23:18 UTC, before the server was started
+ok    kernel        6.17.0-42-generic (machines are kept on: 7.0.0-56-generic, 7.0.0-44-generic, 6.17.0-42-generic)
+protected against a crash of this server's Linux: yes
+Linux 6.17.0-42-generic started 2026-12-27T18:23:57Z, in the usual way

@@ -1,0 +1,14 @@
+# storage.sh: the storage tests of our reports 2024, 2057 and 2069 on two releases of virtax, 10 runs each
+set -u; here=s244; cd $here; . env.sh
+[ -d virtax ] || git clone -q --filter=blob:none https://github.com/boxd-sh/virtax virtax || exit 2
+for tag in v0.1.20 v0.1.25; do
+  t=$here/src-$tag; [ -d $t ] || git -C virtax worktree add -q --detach $t $tag || exit 2; echo "== $tag $(git -C $t rev-parse HEAD)"
+  cp overwritten.rs $t/worker/storage/tests/overwritten.rs; git -C $t checkout -q -- worker/storage/tests/engine.rs; cat t2057.rs t2069.rs >> $t/worker/storage/tests/engine.rs
+  cd $t; export CARGO_TARGET_DIR=$here/target-$tag
+  for test in overwritten engine; do nice -n 19 cargo test --locked -p virtax-storage --test $test --no-run > $here/build-$tag-$test.txt 2>&1; echo "$tag $test builds: $?"; done
+  for i in $(seq 10); do
+    nice -n 19 cargo test --locked -p virtax-storage --test overwritten -- --nocapture > $here/run-$tag-2024-$i.txt 2>&1; echo "$tag 2024 run $i: $? $(grep -c 'the disk reads' $here/run-$tag-2024-$i.txt)"
+    nice -n 19 cargo test --locked -p virtax-storage --test engine -- a_write_after_a_freeze > $here/run-$tag-2057-$i.txt 2>&1; echo "$tag 2057 run $i: $? $(grep -E '^test ' $here/run-$tag-2057-$i.txt | sed 's/^test //' | tr '\n' ';' | cut -c1-260)"
+    nice -n 19 cargo test --locked -p virtax-storage --test engine -- a_disk_is_as_flushed_when > $here/run-$tag-2069-$i.txt 2>&1; echo "$tag 2069 run $i: $? $(grep -E '^test ' $here/run-$tag-2069-$i.txt | sed 's/^test //' | tr '\n' ';' | cut -c1-300)"
+  done; cd $here
+done; echo "OVER $(date -u +%T)"

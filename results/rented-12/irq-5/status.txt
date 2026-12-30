@@ -1,0 +1,15 @@
+---- after crash 1, 9.3 s after the panic, 08:22:40.914 UTC
+protected against a crash of this server's Linux: yes
+status 0
+---- all of it, after crash 1, 9.3 s after the panic
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 2 now
+Linux 7.0.0-56-generic started 2026-12-29T08:22:32Z, as a second Linux after a crash
+since then it was 2.6 s without a second Linux
+comebacks written down: 70; the last crash 2026-12-29T08:22:33Z: it went on in a second Linux with 2 of 2 machines. It died of: a fault of its own (Oops): kernel BUG at die.c:43!
+note: card 0000:07:00.0 (1002:13c0, no driver) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+note: this server has no picture of its own until it is restarted: card 0000:07:00.0 (1002:13c0) could not be reset after the crash, so it is kept off the bus and gets no driver
+note: 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+note: until the next start this server's drives and cards take fewer requests at a time, and 547 MiB of its memory stay away: raise grow says which
+status 0

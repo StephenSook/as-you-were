@@ -19,9 +19,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::raised::{Entry, WAITS_FOR_VIEW, another_ones};
-use super::{
-    Cluster, Expected, Hand, Holding, Job, Processes, Shared, Worker, durable, holding, lock,
-};
+use super::{Cluster, Expected, Hand, Holding, Job, Processes, Shared, Worker, holding, lock};
 use crate::names::{MachineId, NodeName, VolumeName};
 use crate::state::{Machine, Phase, State};
 use crate::vmm::Process;
@@ -59,11 +57,16 @@ impl View {
     pub(super) fn has_settled(&self, node: &NodeName, id: &MachineId) -> bool {
         let agreed = self.agreed.machines.get(id);
         self.followed.is_some()
-            && agreed.is_some_and(|machine| {
-                machine.on.as_ref() == Some(node)
-                    && machine.arriving.is_none()
-                    && matches!(machine.phase, Phase::Running | Phase::Paused)
-            })
+            && agreed
+                .is_some_and(|machine| machine.on.as_ref() == Some(node) && machine.has_settled())
+    }
+
+    /// Whether `id` is on `node` as the cluster agreed, and on its way there
+    /// still: this worker's own word that it is there does not end that.
+    pub(super) fn still_comes(&self, node: &NodeName, id: &MachineId) -> bool {
+        let agreed = self.agreed.machines.get(id);
+        agreed
+            .is_some_and(|machine| machine.on.as_ref() == Some(node) && machine.arriving.is_some())
     }
 
     /// Whether the cluster agreed that `id` is over on `node`: there is no such
@@ -242,22 +245,13 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         self.look_whether_it_follows();
         let (seen, position) = (cluster.generation(), cluster.position());
         let (state, followed) = (cluster.state(), self.followed(position));
-        if self.raised.is_none() {
-            return View {
-                seen,
-                position,
-                agreed: Arc::clone(&state),
-                state,
-                followed,
-            };
-        }
         let agreed = cluster.agreed();
         View {
             seen,
             position,
             state: match followed {
-                Some(_) => without_own_word(state, &agreed, &self.node()),
-                None => state,
+                Some(_) if self.raised.is_some() => without_own_word(state, &agreed, &self.node()),
+                _ => state,
             },
             followed,
             agreed,
@@ -457,23 +451,21 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         vmms.said.retain(|_, (_, process)| !process.is_gone());
     }
 
-    /// Notes, and writes down for the worker after this one, that the vmm at
-    /// `socket` has `id`. That worker does without it when it is not on disk.
-    pub(super) fn notes_its_vmm(&self, id: &MachineId, socket: &Path) {
+    /// Notes that the vmm at `socket` has `id`, and answers whether that has yet
+    /// to be written down, for the worker after this one.
+    #[must_use]
+    pub(super) fn notes_its_vmm(&self, id: &MachineId, socket: &Path) -> bool {
         if self.raised.is_none() {
-            return;
+            return false;
         }
         self.says(id, socket);
-        let noted = lock(&self.held).0.get_mut(id).is_some_and(|held| {
+        lock(&self.held).0.get_mut(id).is_some_and(|held| {
             let memory = held.regions.first().map(|region| region.name.clone());
             let vmm = memory.map(|memory| (memory, socket.to_owned()));
             let new = held.vmm != vmm;
             held.vmm = vmm;
             new
-        });
-        if noted {
-            self.keep_held(durable::Keeping::InHeldStill);
-        }
+        })
     }
 
     /// Whether a vmm is still there that listened on `socket`: its process,

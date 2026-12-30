@@ -1,0 +1,37 @@
+diff --git a/raise/first/src/main.rs b/raise/first/src/main.rs
+index df4401695..97dd465f4 100644
+--- a/raise/first/src/main.rs
++++ b/raise/first/src/main.rs
+@@ -111,6 +111,7 @@ fn main() {
+         std::process::exit(2);
+     }
+     sys::close();
++    test_only(&[2]);
+     let mut wake = Wake::default();
+     // Without that word it is judged as a server with machines, which has more to lose.
+     let keeps = read(&format!("/{}", keeps::FILE)).and_then(|word| Keeps::read(&word));
+@@ -215,8 +216,11 @@ fn begin(wake: &mut Wake, machines: bool) -> Result<(), String> {
+         sys::mount(kind, to, kind, 0, options)?;
+     }
+     consoles::open();
++    // SAFETY: a call that takes nothing and gives a number.
++    say(&format!("TEST-ONLY BUILD: the first program begins on processor {}", unsafe { libc::sched_getcpu() }));
+     // The first of all: until then no card and no serial port may be heard on this processor.
+     end_interrupts(wake);
++    test_only(&[u64::MAX; 16]);
+     // Without it nothing is taken from the machines.
+     let log = named::log().unwrap_or_else(|error| {
+         say(&error);
+@@ -560,6 +564,12 @@ fn tell(wake: &Wake, why: &str) -> Result<(), String> {
+         .unwrap_or_else(|| Err(format!("the drive did not take it in {} s", PATIENCE.as_secs())))
+ }
+ 
++/// On these processors only, if one of them runs.
++fn test_only(set: &[u64]) {
++    // SAFETY: the kernel reads as many bytes as it is told, and they live until the call is over.
++    unsafe { libc::sched_setaffinity(0, size_of_val(set), set.as_ptr().cast()) };
++}
++
+ fn say(text: &str) {
+     consoles::say(&format!("raise-first: {text}"));
+ }

@@ -1,0 +1,15 @@
+ 21:41:56 up 0 min,  1 user,  load average: 0.28, 0.06, 0.02
+elfcorehdr=0x1a0000000 memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 no_timer_check reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792861 setcpuid=tsc_known_freq raise.still=2c1b1b1d9a52f41a@0x101000000 raise.boot=fae5787d-4ed0-4c98-bd6d-ff345102522b
+  0:          0          0          0 IR-IO-APIC   0-edge      timer
+  1:          9          0          0 IR-IO-APIC   1-edge      i8042
+  4:         86          0          0 IR-IO-APIC   4-edge      ttyS0
+  8:          1          0          0 IR-IO-APIC   8-edge      rtc0
+  9:          0          0          0 IR-IO-APIC   9-fasteoi   acpi
+ 12:        144          0          0 IR-IO-APIC  12-edge      i8042
+ 16:          0          0          0 IR-IO-APIC  16-fasteoi   i801_smbus
+LOC:      13721      12961      13986   Local timer interrupts
+[    0.003601] ACPI: HP nx6115 laptop detected: Ignoring BIOS IRQ0 override
+[    0.003699] ACPI: BIOS IRQ0 override ignored.
+[    0.036948] Spurious LAPIC timer interrupt on cpu 0
+[    0.051698] ..TIMER: vector=0x30 apic1=0 pin1=0 apic2=-1 pin2=-1
+[    0.148806] AMD-Vi: Interrupt remapping enabled

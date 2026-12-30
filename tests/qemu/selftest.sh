@@ -406,9 +406,17 @@ says 'a failure that a script looks at itself does not count as one' 'through' b
 
 
 # The console of a server is read while it is written.
-seen_so_far() { printf '[   21.6] sysrq: Trigger a crash\n[   21.6] Kernel panic - not syncing: sysrq t%s' "$1" | whole_line 'Kernel panic' || echo 'not yet'; }
+seen_so_far() { printf '[   21.6] sysrq: Trigger a crash\n[   21.6] Kernel panic - not syncing: sysrq t%s' "$1" | planted_end sysrq || echo 'not yet'; }
 says 'half a line is not taken for a line' 'not yet' seen_so_far ''
 says 'and the whole one is' '[   21.6] Kernel panic - not syncing: sysrq triggered crash' seen_so_far $'riggered crash\n[   21.7] CPU: 2'
+# Linux 6.17 says nothing there of a panic that came out of an interrupt from outside, and the second one says it instead.
+told=$'[   10.0] EXT4-fs (nvme0n1): mounted\n[    0.0] Linux version 6.17.0-42-generic\nraise-first: what ended the dead Linux is not known: it ended for an NMI, which can be a person\'s order or an error of the hardware'
+ended_as() { printf '%s' "$2" | planted_end "$1" || echo 'not yet'; }
+says 'the second Linux says that the first ended for an interrupt' "${told##*$'\n'}" ended_as nmi "$told"$'\n'
+says 'and half of that line is not taken for it' 'not yet' ended_as nmi "$told"
+says 'nor is it when the panic was to come from somewhere else' 'not yet' ended_as sysrq "$told"$'\n'
+says 'a panic that is on the console comes first' '[   21.6] Kernel panic - not syncing: NMI: Not continuing' \
+  ended_as nmi $'[   21.6] Kernel panic - not syncing: NMI: Not continuing\n'"$told"$'\n'
 
 # A place on the internet that does not answer, and one that does not have what we ask for.
 fetches() { # fetches <what apt says>: the last line and the code of a test script in which this is all that happens
@@ -419,4 +427,4 @@ fetches() { # fetches <what apt says>: the last line and the code of a test scri
 says 'a place that does not answer is no failure, and no success' $'planted: 0 of 1, 1 not reached\nended with 2' fetches '503  Service Unavailable'
 says 'one that does not have it is a failure' $'planted: 0 of 1\nended with 1' fetches '404  Not Found'
 
-finish selftest 119
+finish selftest 123

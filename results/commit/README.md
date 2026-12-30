@@ -36,6 +36,8 @@ Before the first round of a series the machine and the server write out once wha
 
 **What this does not show.** [The plan](PLAN.md#what-this-cannot-say) says it: no loss of power, no real server, one machine and one database, and twenty rounds say little about a fault that comes seldom. All 25 crashes are of one kind: an interrupt from QEMU, after which the console says `Kernel panic - not syncing: NMI: Not continuing`. The drive is a virtual one. <!-- not a result: the length of the series and how each crash was made -->
 
+**Keys of the servers.** All these rounds were played before the loop searched each round for the keys of its server. Their files were searched afterwards, on 27 December 2026. None of 30 private keys of my test servers is in them, each one a key that `ssh-keygen` can read, and none of the 4 API keys of virtax on the 4 servers that played these series, which were read from the servers' drives. Each search had to find a line first that it had planted itself. Since then `commit_loop.py` searches the files of every round, and `commit_judge.py` refuses a new round without that. So [`tests/commit`](../../tests/commit/README.md) has changed after these rounds. The plan's tree id stands for them: commit c4c0724cf has that tree, and `order.txt` names it for both counted series. What `commit_judge.py` says of these rounds did not change. <!-- not a result: searches by hand over the files of this folder. The rest is asked in tests/rounds/test_commit_sum.py -->
+
 | File | What it is |
 | --- | --- |
 | `PLAN.md` | What was fixed before the first round that counts |

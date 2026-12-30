@@ -1,0 +1,6 @@
+free 16463 MiB, taken 8192 MiB
+filled after 13.1 s
+look 1 after 16.3 s: 0 of 8192 pieces wrong
+look 2 after 22.6 s: 0 of 8192 pieces wrong
+look 3 after 29.0 s: 0 of 8192 pieces wrong
+END: 3 looks at 8192 MiB in 32 s, 0 pieces wrong

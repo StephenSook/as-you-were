@@ -15,13 +15,16 @@ When a processor finds an error that cannot be repaired, it tells Linux in a mac
 
 **This is a fault of the release and not a success.** "Processor Context Corrupt" says that the state of the processor is damaged. A machine that it worked for can be damaged with it. My second Linux does not look at why the first one ended, so it goes on with the machines as after any other panic. They should start again from their disks. I had expected that they go on when I ordered the rounds, and only the status in the log showed me that they should not.
 
+**A later build looks at it.** After the same error it lets nothing go on, and `raise status` says why ([its rounds](../hardware-refusal/README.md)).
+
 **What the test looked at in each of the four machines.** It had not started again. Two connections that were open before went on with each number in its order. Two secrets in its memory were the same, one in a program and one in a file in memory. A line on its disk was there. The test found nothing wrong. <!-- not a result: what the caller of each round checks, tests/rounds/README.md -->
+
+**With virtax v0.1.19 alone** the server started again after the same error, and its machines started from their disks. 0 of 8 went on in two runs. <!-- fact: planted-faults-plain-hardware-went-on -->
 
 **What this does not show.**
 
 - That nothing in the machines was damaged. The test looks at a small part of a machine's memory.
 - What a real error does. QEMU only reported one, and the processor below was whole.
-- What virtax alone does. I expect that the server starts again and its machines from their disks, and those rounds are not played yet.
 - An error that the server's firmware reports, or one on the bus. The release does not look at these either. That is from reading, I did not play one.
 
 Two builds ran on the same computer during both rounds. The times above are no measurement for that reason. <!-- not a result: what ran beside the rounds -->
@@ -31,4 +34,4 @@ Two builds ran on the same computer during both rounds. The times above are no m
 | `hardware-1.txt`, `hardware-2.txt` | What Linux wrote about the error, and below it what the second Linux found in the registers of the processor when it started. It runs on the same processor and calls it CPU 0: the other one of the two sleeps then |
 | `hardware-1.tar.xz`, `hardware-2.tar.xz` | All files of a round: what each caller and each machine wrote down, the server's console, and `way.json` with what became of the machines |
 
-The rounds are part of a list of 28 that is still being played, about ways in which a server can die. Its test (`tests/rounds/died.py` with the way `hardware`) and the rest of the list come with it. <!-- not a result: the length of a list -->
+The rounds are part of a list of 28, about ways in which a server's Linux can die. Its test is `tests/rounds/died.py` with the way `hardware`, and all 28 are in [`planted-faults`](../planted-faults/README.md). <!-- not a result: the length of a list -->

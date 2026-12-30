@@ -330,6 +330,14 @@ def test_a_disk_that_does_not_start_again_is_a_fault_with_the_reason(round_):
     assert any("of the 930 lines were heard outside" in note for note in notes)
 
 
+@pytest.mark.parametrize("line", ["runs, and waits for its disks: boot", "does NOT go on: it ran again, and was ended: x"])
+def test_a_machine_ran_on_the_target_also_when_it_was_ended_again(line):
+    files = good()
+    files["said"]["steps"] = [f"raise-next:   1230 ms machine {M} {line}"]
+    faults, notes = elsewhere.judge(files)
+    assert faults == elsewhere.judge(good())[0] and any(line in note for note in notes)
+
+
 def no_steps(files):
     files["said"]["steps"] = [f"machine {M} does NOT go on: a page is missing"]
 
@@ -382,6 +390,7 @@ def written(folder, files):
         elif kind == "jsonl":
             what = "".join(json.dumps(one) + "\n" for one in what)
         (folder / name).write_text(what)
+    (folder / "key-scan.json").write_text('{"key_scan": "checked"}')
     seal(folder)
     return folder
 
@@ -605,6 +614,28 @@ def test_what_the_machine_itself_ran_is_told_from_what_its_monitor_did(tmp_path,
     assert (has["guest"], has["exits"], has["sent"]) == (0.3, exits, 5)
 
 
+def test_a_monitor_of_which_nothing_says_whose_it_is_is_told_and_not_left_out(tmp_path, monkeypatch):
+    proc, sys = monitor(tmp_path)
+    (proc / "97/cmdline").write_bytes(b"/usr/lib/virtax/virtax-vmm\0--socket\0/run/virtax/vmm/7.sock\0")
+    held = tmp_path / "held.json"
+    # A worker that has held nothing yet has no such file, and the monitor is not this machine's.
+    for said, has, unsure in ((None, 0, []), ('{"mch_1": {"taps": ["tap7"]}}', 1, []), ('{"mch_2": {"taps": ["tap7"]}}', 0, []), ('{"mch_1', 0, [97]), ("", 0, [97])):
+        if said is not None:
+            held.write_text(said)
+        counts = elsewhere.Counts("mch_1", proc, sys, held)
+        assert (len(counts.look()[0]), counts.unsure) == (has, unsure), said
+        monkeypatch.setattr(elsewhere.monitors, "__defaults__", (proc, sys, held, None))
+        if unsure:
+            with pytest.raises(SystemExit, match="is not known"):
+                elsewhere.all_monitors("mch_1")
+        else:
+            assert len(elsewhere.all_monitors("mch_1")) == has
+    # One that names the machine is its, whatever the record says.
+    (proc / "97/cmdline").write_bytes(b"/usr/lib/virtax/virtax-vmm\0--socket\0/run/virtax/vmm/raised-mch_1.sock\0")
+    counts = elsewhere.Counts("mch_1", proc, sys, held)
+    assert (len(counts.look()[0]), counts.unsure) == (1, [])
+
+
 def test_the_highest_count_of_a_machine_stays_when_its_monitor_ends(tmp_path):
     proc, sys = monitor(tmp_path)
     kvm(sys, "103-8", "0\n", 0)
@@ -642,6 +673,42 @@ def test_a_machine_that_came_and_went_between_two_looks_is_told_if_it_ran(tmp_pa
     counts.read()
     shutil.rmtree(sys / "kernel/debug/kvm/202-9")
     assert [one["exits"] for one in counts.look()[2]] == [5]
+
+
+def unseen(files, **more):
+    for one in files["to"]:
+        one.update(monitors=[], **more)
+    return files
+
+
+@pytest.mark.parametrize("round_", [good, cut, lambda: alive(1030)])
+def test_that_no_look_has_the_machine_does_not_say_that_it_had_ended(round_):
+    with pytest.raises(elsewhere.Incomplete, match="shows a monitor of the machine, and by its journal it had one until [0-9.]+ s after the first look"):
+        elsewhere.judge(unseen(round_()))
+    files = unseen(round_())
+    files["said"]["journal"] = []
+    with pytest.raises(elsewhere.Incomplete, match="its worker does not write that it ended it"):
+        elsewhere.judge(files)
+    # With another fault it is one of the notes.
+    files["end"]["machine"].update(phase="stopped")
+    faults, notes = elsewhere.judge(files)
+    assert [name for name, _ in faults] == ["wrong_owner"] and any("no look at the target shows" in note for note in notes)
+    assert not any("had ended on the target" in note for note in notes)
+
+
+def test_a_machine_that_ended_before_the_first_look_did_so_by_the_journal():
+    files = unseen(good())  # Its Linux began at 1005 s, and the first look came at 1020 s.
+    files["said"]["journal"] = [one.replace("[  40.2]", "[  14.2]") for one in files["said"]["journal"]]
+    faults, notes = elsewhere.judge(files)
+    assert faults == [] and "the machine had ended on the target before it could be looked at" in notes
+
+
+def test_a_look_that_could_not_tell_whose_a_monitor_is_did_not_see_the_target():
+    files = good()
+    for one in files["to"][100:120]:
+        one["unsure"] = [70]
+    with pytest.raises(elsewhere.Incomplete, match="not watched long enough, or the target not all the time"):
+        elsewhere.judge(files)
 
 
 def test_for_how_long_there_were_two_is_said_also_when_the_machine_never_ended():

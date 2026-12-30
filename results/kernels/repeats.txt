@@ -1,0 +1,160 @@
+# capture | build | rig | connection | ms until the machine was back | ms more until it confirmed | how
+results/k3s/1-ours/1-panic | de53afe1b208c09a2c00ff13f55d13dd59431939 | qemu | 33471-42408 | 2722 | 0 | at once
+results/k3s/1-ours/1-panic | de53afe1b208c09a2c00ff13f55d13dd59431939 | qemu | 51111-30320 | 2722 | 0 | at once
+results/k3s/1-plain/1-panic | vx 0.1.19 | qemu | - | - | - | no question repeated twice
+results/k3s/2-ours.tar.xz:2-ours/1-panic | de53afe1b208c09a2c00ff13f55d13dd59431939 | qemu | 35905-51626 | 2629 | 0 | at once
+results/k3s/2-ours.tar.xz:2-ours/1-panic | de53afe1b208c09a2c00ff13f55d13dd59431939 | qemu | 36911-30749 | 2629 | 0 | at once
+results/k3s/2-plain.tar.xz:2-plain/1-panic | vx 0.1.19 | qemu | - | - | - | no question repeated twice
+results/k3s/3-ours.tar.xz:3-ours/1-panic | de53afe1b208c09a2c00ff13f55d13dd59431939 | qemu | - | - | - | no question repeated twice
+results/k3s/3-plain.tar.xz:3-plain/1-panic | vx 0.1.19 | qemu | - | - | - | no question repeated twice
+results/kernels/installed-44-1/judged/1-panic | 6db2bdf1b09a8c44240aaa62e945622cdd5c8f91 | qemu | 43793-52148 | 1551 | 0 | at once
+results/kernels/installed-44-1/judged/1-panic | 6db2bdf1b09a8c44240aaa62e945622cdd5c8f91 | qemu | 50045-31102 | 1551 | 0 | at once
+results/kernels/installed-44-2/judged/2-panic | 6db2bdf1b09a8c44240aaa62e945622cdd5c8f91 | qemu | - | - | - | no question repeated twice
+results/kernels/installed-44-3/judged/3-panic | 6db2bdf1b09a8c44240aaa62e945622cdd5c8f91 | qemu | - | - | - | no question repeated twice
+results/kernels/installed-617-1/judged/1-panic | 6db2bdf1b09a8c44240aaa62e945622cdd5c8f91 | qemu | 38489-48106 | 1402 | 0 | at once
+results/kernels/installed-617-1/judged/1-panic | 6db2bdf1b09a8c44240aaa62e945622cdd5c8f91 | qemu | 55173-32058 | 1402 | 0 | at once
+results/kernels/installed-617-2/judged/2-panic | 6db2bdf1b09a8c44240aaa62e945622cdd5c8f91 | qemu | - | - | - | no question repeated twice
+results/kernels/installed-617-3/judged/3-panic | 6db2bdf1b09a8c44240aaa62e945622cdd5c8f91 | qemu | - | - | - | no question repeated twice
+results/kernels/joined-44-1/judged/1-panic | 0c6fcfa0f832384c4eae844b706a80969fa05be1 | qemu | 33441-49452 | 3832 | 0 | at once
+results/kernels/joined-44-1/judged/1-panic | 0c6fcfa0f832384c4eae844b706a80969fa05be1 | qemu | 48267-32418 | 3832 | 0 | at once
+results/kernels/joined-56-1/judged/1-panic | 0c6fcfa0f832384c4eae844b706a80969fa05be1 | qemu | 35599-45688 | 3435 | 3282 | waited
+results/kernels/joined-56-1/judged/1-panic | 0c6fcfa0f832384c4eae844b706a80969fa05be1 | qemu | 47749-30265 | 3435 | 4 | at once
+results/kernels/joined-617-1/judged/1-panic | 0c6fcfa0f832384c4eae844b706a80969fa05be1 | qemu | 33143-35600 | 3424 | 7 | at once
+results/kernels/joined-617-1/judged/1-panic | 0c6fcfa0f832384c4eae844b706a80969fa05be1 | qemu | 52501-32707 | 3424 | 9 | at once
+results/kernels/repaired-617-1/judged/1-panic | 6db2bdf1b09a8c44240aaa62e945622cdd5c8f91 | qemu | 37645-60622 | 1506 | 0 | at once
+results/kernels/repaired-617-1/judged/1-panic | 6db2bdf1b09a8c44240aaa62e945622cdd5c8f91 | qemu | 57751-30147 | 1506 | 0 | at once
+results/kernels/repaired-617-2/judged/2-panic | 6db2bdf1b09a8c44240aaa62e945622cdd5c8f91 | qemu | 40251-30473 | 940 | 0 | at once
+results/kernels/repaired-617-2/judged/2-panic | 6db2bdf1b09a8c44240aaa62e945622cdd5c8f91 | qemu | 42493-40930 | 940 | 0 | at once
+results/kernels/repaired-617-3/judged/3-panic | 6db2bdf1b09a8c44240aaa62e945622cdd5c8f91 | qemu | - | - | - | no question repeated twice
+results/kernels/trial-installed-617.tar.xz:installed-617-trial/1-panic | 6db2bdf1b09a8c44240aaa62e945622cdd5c8f91 | qemu | 33747-35782 | 1501 | 215 | waited
+results/kernels/trial-installed-617.tar.xz:installed-617-trial/1-panic | 6db2bdf1b09a8c44240aaa62e945622cdd5c8f91 | qemu | 46685-32007 | 1501 | 43 | at once
+results/kernels/trial-installed.tar.xz:installed-44-trial-2/1-panic | 6db2bdf1b09a8c44240aaa62e945622cdd5c8f91 | qemu | 36493-30368 | 3216 | 89 | at once
+results/kernels/trial-installed.tar.xz:installed-44-trial-2/1-panic | 6db2bdf1b09a8c44240aaa62e945622cdd5c8f91 | qemu | 42609-50446 | 3216 | 45 | at once
+results/new-worker/w7-worker-2/judged/1-panic | 35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec | qemu | 35857-32568 | 1621 | 0 | at once
+results/new-worker/w7-worker-2/judged/1-panic | 35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec | qemu | 37353-35816 | 1621 | 0 | at once
+results/rented-1/r-1/judged/1-panic | 35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec | metal | 40927-57776 | 2129 | 0 | at once
+results/rented-1/r-1/judged/1-panic | 35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec | metal | 54599-31541 | 2129 | 0 | at once
+results/rented-1/r-2/judged/2-panic | 35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec | metal | 33867-46650 | 2153 | 0 | at once
+results/rented-1/r-2/judged/2-panic | 35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec | metal | 57085-30626 | 2153 | 0 | at once
+results/rented-1/r-3/judged/3-panic | 35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec | metal | 53221-32267 | 2170 | 1234 | waited
+results/rented-2/b-1/judged/1-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | metal | 38163-53384 | 1929 | 0 | at once
+results/rented-2/b-1/judged/1-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | metal | 45587-32384 | 1929 | 0 | at once
+results/rented-2/b-2/judged/2-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | metal | - | - | - | no question repeated twice
+results/rented-2/b-3/judged/3-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | metal | - | - | - | no question repeated twice
+results/rented-3/e-1/judged/1-panic | de53afe1b208c09a2c00ff13f55d13dd59431939 | metal | 39311-55982 | 2330 | 1034 | waited
+results/rented-3/e-2/judged/2-panic | de53afe1b208c09a2c00ff13f55d13dd59431939 | metal | - | - | - | no question repeated twice
+results/rented-3/e-3/judged/3-panic | de53afe1b208c09a2c00ff13f55d13dd59431939 | metal | 43789-33060 | 1844 | 0 | at once
+results/rented-3/e-3/judged/3-panic | de53afe1b208c09a2c00ff13f55d13dd59431939 | metal | 57543-31949 | 1844 | 0 | at once
+results/rented-3/first-3/first-3/judged/1-panic | de53afe1b208c09a2c00ff13f55d13dd59431939 | metal | 41477-40868 | 1885 | 0 | at once
+results/rented-3/first-3/first-3/judged/1-panic | de53afe1b208c09a2c00ff13f55d13dd59431939 | metal | 49459-30801 | 1885 | 0 | at once
+results/rented-controls-1/c-makers/judged/1-panic | vx 0.1.19 | metal | - | - | - | no question repeated twice
+results/rented-controls-1/c-no-capture/judged/3-panic | 35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec | metal | - | - | - | no question repeated twice
+results/rented-controls-1/c-no-disk/judged/2-panic | 35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec | metal | 42669-45476 | - | - | never confirmed
+results/rented-controls-2/d-makers-1/judged/1-panic | vx 0.1.19 | metal | 38399-32535 | - | - | never confirmed
+results/rented-controls-2/d-makers-1/judged/1-panic | vx 0.1.19 | metal | 41975-53424 | - | - | never confirmed
+results/rented-controls-2/d-makers-2/judged/2-panic | vx 0.1.19 | metal | 38207-38300 | - | - | never confirmed
+results/rented-controls-2/d-makers-2/judged/2-panic | vx 0.1.19 | metal | 40131-31575 | - | - | never confirmed
+results/rented-controls-2/d-makers-3/judged/3-panic | vx 0.1.19 | metal | - | - | - | no question repeated twice
+results/rented-controls-2/d-no-capture/judged/5-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | metal | - | - | - | no question repeated twice
+results/rented-controls-2/d-no-disk/judged/4-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | metal | 34229-32351 | - | - | never confirmed
+results/stock/1-ours/1-panic | 35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec | qemu | 39369-51264 | 2997 | 0 | at once
+results/stock/1-ours/1-panic | 35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec | qemu | 40291-30494 | 2997 | 0 | at once
+results/stock/1-plain/1-panic | vx 0.1.19 | qemu | 36771-30588 | - | - | never confirmed
+results/stock/1-plain/1-panic | vx 0.1.19 | qemu | 42733-43386 | - | - | never confirmed
+results/stock/2-ours.tar.xz:2-ours/1-panic | 35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec | qemu | - | - | - | no question repeated twice
+results/stock/2-plain.tar.xz:2-plain/1-panic | vx 0.1.19 | qemu | - | - | - | no question repeated twice
+results/stock/3-ours.tar.xz:3-ours/1-panic | 35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec | qemu | 42319-46532 | 2094 | 0 | at once
+results/stock/3-ours.tar.xz:3-ours/1-panic | 35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec | qemu | 43027-30169 | 2094 | 0 | at once
+results/stock/3-plain.tar.xz:3-plain/1-panic | vx 0.1.19 | qemu | - | - | - | no question repeated twice
+results/three-59704e324/all/1.tar.xz:1/1-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 35379-27374 | 2733 | 0 | at once
+results/three-59704e324/all/1.tar.xz:1/2-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | - | - | - | no question repeated twice
+results/three-59704e324/all/1.tar.xz:1/3-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 49697-12318 | 2909 | 0 | at once
+results/three-59704e324/all/1.tar.xz:1/4-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 56165-21560 | 2827 | 0 | at once
+results/three-59704e324/all/1.tar.xz:1/5-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 33439-15103 | 2680 | 0 | at once
+results/three-59704e324/all/1.tar.xz:1/6-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | - | - | - | no question repeated twice
+results/three-59704e324/all/1.tar.xz:1/7-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 36005-15246 | 2842 | 0 | at once
+results/three-59704e324/all/1.tar.xz:1/8-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | - | - | - | no question repeated twice
+results/three-59704e324/all/2.tar.xz:2/1-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 59213-20435 | 3443 | 0 | at once
+results/three-59704e324/all/2.tar.xz:2/2-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | - | - | - | no question repeated twice
+results/three-59704e324/all/2.tar.xz:2/3-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | - | - | - | no question repeated twice
+results/three-59704e324/all/2.tar.xz:2/4-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 59915-13392 | 3179 | 0 | at once
+results/three-59704e324/all/2.tar.xz:2/5-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | - | - | - | no question repeated twice
+results/three-59704e324/all/2.tar.xz:2/6-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 58307-11973 | 3430 | 0 | at once
+results/three-59704e324/all/2.tar.xz:2/7-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | - | - | - | no question repeated twice
+results/three-59704e324/all/2.tar.xz:2/8-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 56105-28551 | 3141 | 0 | at once
+results/three-59704e324/all/3.tar.xz:3/1-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 35871-12307 | 3396 | 0 | at once
+results/three-59704e324/all/3.tar.xz:3/2-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | - | - | - | no question repeated twice
+results/three-59704e324/all/3.tar.xz:3/3-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 43347-15530 | 3431 | 0 | at once
+results/three-59704e324/all/3.tar.xz:3/4-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | - | - | - | no question repeated twice
+results/three-59704e324/all/3.tar.xz:3/5-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 37291-22279 | 3371 | 0 | at once
+results/three-59704e324/all/3.tar.xz:3/6-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 43961-26184 | 3781 | 0 | at once
+results/three-59704e324/all/3.tar.xz:3/7-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 50087-30418 | 3441 | 0 | at once
+results/three-59704e324/all/3.tar.xz:3/8-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | - | - | - | no question repeated twice
+results/three-59704e324/one/1.tar.xz:1/3-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | - | - | - | no question repeated twice
+results/three-59704e324/one/1.tar.xz:1/4-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 37397-50832 | 2840 | 0 | at once
+results/three-59704e324/one/1.tar.xz:1/4-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 38571-23327 | 2840 | 0 | at once
+results/three-59704e324/one/1.tar.xz:1/7-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 33845-49972 | 2841 | 0 | at once
+results/three-59704e324/one/1.tar.xz:1/7-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 52515-26811 | 2841 | 0 | at once
+results/three-59704e324/one/1.tar.xz:1/8-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 34541-10704 | 2795 | 0 | at once
+results/three-59704e324/one/1.tar.xz:1/8-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 39679-55038 | 2795 | 0 | at once
+results/three-59704e324/one/2.tar.xz:2/1-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | - | - | - | no question repeated twice
+results/three-59704e324/one/2.tar.xz:2/2-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 35341-42900 | 2784 | 16 | at once
+results/three-59704e324/one/2.tar.xz:2/2-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 36027-10275 | 2784 | 0 | at once
+results/three-59704e324/one/2.tar.xz:2/5-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | - | - | - | no question repeated twice
+results/three-59704e324/one/2.tar.xz:2/6-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 41859-41372 | 2780 | 9 | at once
+results/three-59704e324/one/2.tar.xz:2/6-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 57499-22079 | 2780 | 0 | at once
+results/three-59704e324/one/3.tar.xz:3/3-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 41673-10102 | 3131 | 645 | waited
+results/three-59704e324/one/3.tar.xz:3/3-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 44043-46430 | 3131 | 581 | waited
+results/three-59704e324/one/3.tar.xz:3/4-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 33783-48452 | 3154 | 0 | at once
+results/three-59704e324/one/3.tar.xz:3/4-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 44829-17526 | 3154 | 0 | at once
+results/three-59704e324/one/3.tar.xz:3/7-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 33637-25408 | 3056 | 651 | waited
+results/three-59704e324/one/3.tar.xz:3/7-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 41225-33186 | 3056 | 651 | waited
+results/three-59704e324/one/3.tar.xz:3/8-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 45601-51042 | 3069 | 636 | waited
+results/three-59704e324/one/3.tar.xz:3/8-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 58873-25140 | 3069 | 636 | waited
+results/three-disks/control/1-panic | vx 0.1.19 | qemu | 40289-44698 | - | - | never confirmed
+results/three-disks/control/1-panic | vx 0.1.19 | qemu | 53155-32196 | - | - | never confirmed
+results/three-disks/control/2-panic | vx 0.1.19 | qemu | 34245-57566 | - | - | never confirmed
+results/three-disks/control/2-panic | vx 0.1.19 | qemu | 36899-32112 | - | - | never confirmed
+results/three-disks/three-disks-1/1-panic | de53afe1b208c09a2c00ff13f55d13dd59431939 | qemu | 37893-33608 | 2600 | 0 | at once
+results/three-disks/three-disks-1/1-panic | de53afe1b208c09a2c00ff13f55d13dd59431939 | qemu | 38343-31504 | 2600 | 0 | at once
+results/three-disks/three-disks-1/2-panic | de53afe1b208c09a2c00ff13f55d13dd59431939 | qemu | - | - | - | no question repeated twice
+results/three-disks/three-disks-2/1-panic | de53afe1b208c09a2c00ff13f55d13dd59431939 | qemu | - | - | - | no question repeated twice
+results/three-disks/three-disks-2/2-panic | de53afe1b208c09a2c00ff13f55d13dd59431939 | qemu | - | - | - | no question repeated twice
+results/three-disks/three-disks-3/1-panic | de53afe1b208c09a2c00ff13f55d13dd59431939 | qemu | 42329-59720 | 1512 | 0 | at once
+results/three-disks/three-disks-3/1-panic | de53afe1b208c09a2c00ff13f55d13dd59431939 | qemu | 57437-30033 | 1512 | 0 | at once
+results/three-disks/three-disks-3/2-panic | de53afe1b208c09a2c00ff13f55d13dd59431939 | qemu | - | - | - | no question repeated twice
+results/two-builds/new-1.tar.xz:new-1/1-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | - | - | - | no question repeated twice
+results/two-builds/new-1.tar.xz:new-1/2-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | - | - | - | no question repeated twice
+results/two-builds/new-1.tar.xz:new-1/3-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | - | - | - | no question repeated twice
+results/two-builds/new-1.tar.xz:new-1/4-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | - | - | - | no question repeated twice
+results/two-builds/new-1.tar.xz:new-1/5-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | - | - | - | no question repeated twice
+results/two-builds/new-1.tar.xz:new-1/6-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | - | - | - | no question repeated twice
+results/two-builds/new-1.tar.xz:new-1/7-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | - | - | - | no question repeated twice
+results/two-builds/new-1.tar.xz:new-1/8-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | - | - | - | no question repeated twice
+results/two-builds/new-2.tar.xz:new-2/1-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 42333-31406 | 2808 | 0 | at once
+results/two-builds/new-2.tar.xz:new-2/2-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 41555-25289 | 2812 | 0 | at once
+results/two-builds/new-2.tar.xz:new-2/3-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | - | - | - | no question repeated twice
+results/two-builds/new-2.tar.xz:new-2/4-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 50333-19531 | 3082 | 0 | at once
+results/two-builds/new-2.tar.xz:new-2/5-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 45095-22913 | 2800 | 0 | at once
+results/two-builds/new-2.tar.xz:new-2/6-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 58977-14778 | 2783 | 0 | at once
+results/two-builds/new-2.tar.xz:new-2/7-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 57143-11449 | 3094 | 0 | at once
+results/two-builds/new-2.tar.xz:new-2/8-panic | 59704e324c8510093f8a6c4f6685b693088d2d46 | qemu | 34383-26438 | 3073 | 0 | at once
+results/two-builds/old-1.tar.xz:old-1/1-panic | 00354d0e382012ab06546da6e6a9bf002b944e12 | qemu | - | - | - | no question repeated twice
+results/two-builds/old-1.tar.xz:old-1/2-panic | 00354d0e382012ab06546da6e6a9bf002b944e12 | qemu | 43797-12829 | 3651 | 0 | at once
+results/two-builds/old-1.tar.xz:old-1/3-panic | 00354d0e382012ab06546da6e6a9bf002b944e12 | qemu | - | - | - | no question repeated twice
+results/two-builds/old-1.tar.xz:old-1/4-panic | 00354d0e382012ab06546da6e6a9bf002b944e12 | qemu | 44369-28734 | 3259 | 215 | at once
+results/two-builds/old-1.tar.xz:old-1/5-panic | 00354d0e382012ab06546da6e6a9bf002b944e12 | qemu | 56517-11086 | 3637 | 0 | at once
+results/two-builds/old-1.tar.xz:old-1/6-panic | 00354d0e382012ab06546da6e6a9bf002b944e12 | qemu | - | - | - | no question repeated twice
+results/two-builds/old-1.tar.xz:old-1/7-panic | 00354d0e382012ab06546da6e6a9bf002b944e12 | qemu | - | - | - | no question repeated twice
+results/two-builds/old-1.tar.xz:old-1/8-panic | 00354d0e382012ab06546da6e6a9bf002b944e12 | qemu | - | - | - | no question repeated twice
+results/two-builds/old-2.tar.xz:old-2/1-panic | 00354d0e382012ab06546da6e6a9bf002b944e12 | qemu | - | - | - | no question repeated twice
+results/two-builds/old-2.tar.xz:old-2/2-panic | 00354d0e382012ab06546da6e6a9bf002b944e12 | qemu | 46035-24123 | 3610 | 0 | at once
+results/two-builds/old-2.tar.xz:old-2/3-panic | 00354d0e382012ab06546da6e6a9bf002b944e12 | qemu | - | - | - | no question repeated twice
+results/two-builds/old-2.tar.xz:old-2/4-panic | 00354d0e382012ab06546da6e6a9bf002b944e12 | qemu | 50567-25133 | 3170 | 0 | at once
+results/two-builds/old-2.tar.xz:old-2/5-panic | 00354d0e382012ab06546da6e6a9bf002b944e12 | qemu | - | - | - | no question repeated twice
+results/two-builds/old-2.tar.xz:old-2/6-panic | 00354d0e382012ab06546da6e6a9bf002b944e12 | qemu | - | - | - | no question repeated twice
+results/two-builds/old-2.tar.xz:old-2/7-panic | 00354d0e382012ab06546da6e6a9bf002b944e12 | qemu | - | - | - | no question repeated twice
+results/two-builds/old-2.tar.xz:old-2/8-panic | 00354d0e382012ab06546da6e6a9bf002b944e12 | qemu | - | - | - | no question repeated twice
+results/witness-packets/1-panic | vx 0.1.19 | qemu | 37269-30353 | - | - | never confirmed
+results/witness-packets/1-panic | vx 0.1.19 | qemu | 37335-32912 | - | - | never confirmed
+results/witness-packets/2-panic | vx 0.1.19 | qemu | - | - | - | no question repeated twice

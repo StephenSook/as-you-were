@@ -50,6 +50,9 @@ pub const RESERVE: u64 = 16 << 20;
 /// worker could not give yet asked for again.
 pub const AGAIN: Duration = Duration::from_secs(1);
 
+/// Why a disk that a move was bringing here at the crash is not opened yet.
+const CAME: &str = "a move was bringing the disk here when this server's Linux crashed, and the cluster's record of it is not known here since";
+
 /// Why a disk is not served from what was kept of it.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum Refusal {
@@ -119,6 +122,8 @@ struct Saved {
     moving: bool,
     #[prost(bool, tag = "11")]
     froze: bool,
+    #[prost(bool, tag = "12")]
+    came: bool,
 }
 
 impl Saved {
@@ -164,6 +169,8 @@ struct Record {
     places: BTreeMap<(String, u64), Use>,
     /// Let go for a switch, or taken over and not resumed yet.
     moving: bool,
+    /// Taken over, of the two. The cluster has it open here in both.
+    came: bool,
     /// Its live layer was frozen here since the worker's answer, which the
     /// cluster may not have heard.
     froze: bool,
@@ -206,6 +213,7 @@ impl Record {
                 .map(|segment| (key(&(segment.on, segment.at)), segment.usage))
                 .collect(),
             moving: false,
+            came: false,
             froze: false,
         }
     }
@@ -222,12 +230,12 @@ impl Record {
 
     /// What of this disk, served as this record says since a crash, the
     /// cluster `says` is not its own. A place that is not can be granted to
-    /// another disk. It has not heard of the last freeze here, if one `froze`.
+    /// another disk. It may not have heard of the last freeze here, if one
+    /// `froze`: then it can lack the newest layers, and not all of them.
     fn at_odds(&self, says: &Self) -> Option<String> {
         let lacks = |layer: &&LayerName| !says.has(&AnyLayer::Disk((*layer).clone()));
-        if !self.froze
-            && let Some(layer) = self.layers().find(lacks)
-        {
+        let may_lack = self.froze && !self.layers().all(|layer| lacks(&layer));
+        if !may_lack && let Some(layer) = self.layers().find(lacks) {
             return Some(format!(
                 "the cluster does not have layer {layer} of the disk"
             ));
@@ -388,6 +396,7 @@ impl Record {
                 .collect(),
             moving: self.moving,
             froze: self.froze,
+            came: self.came,
         }
         .encode_to_vec();
         let mut bytes = Vec::with_capacity(MAGIC.len() + 32 + body.len());
@@ -440,6 +449,7 @@ impl Record {
             },
             places,
             moving: saved.moving,
+            came: saved.came,
             froze: saved.froze,
         })
     }
@@ -469,6 +479,11 @@ struct Held {
     word: Option<Refusal>,
     /// Whether that word ended its serving here, until it is dropped.
     lost: bool,
+    /// Whether a move was bringing it here when it was last kept. Its machine
+    /// can have run here by then, and nothing that it wrote was answered. The
+    /// worker's word alone opens it: once that is not this server, nobody from
+    /// before gets it.
+    came: bool,
 }
 
 impl Held {
@@ -506,10 +521,13 @@ impl Records {
         !self.held.values().any(ours)
     }
 
-    /// Whether another server had `volume` since it was open here.
-    fn is_old(&self, volume: &VolumeName) -> bool {
-        let held = self.held.get(volume);
-        held.is_some_and(|held| held.word == Some(Refusal::Old))
+    /// Why nobody from before the crash gets `volume` again: another server had
+    /// it since it was open here, or has it by now though a move was bringing
+    /// it here.
+    fn is_old(&self, volume: &VolumeName) -> Option<&Refusal> {
+        let held = self.held.get(volume)?;
+        let word = held.word.as_ref()?;
+        (held.came || *word == Refusal::Old).then_some(word)
     }
 
     fn still_ours(&self, volume: &VolumeName) -> Result<(), EngineError> {
@@ -950,6 +968,7 @@ impl Keep {
             let held = self.held(&mut records, volume)?;
             match &held.word {
                 Some(why) => Err(Self::refused(volume, why.clone())),
+                None if held.came => Err(EngineError::Unanswered(CAME.to_owned())),
                 None => Ok((held.record.volume.clone(), held.record.segments())),
             }
         })
@@ -974,6 +993,7 @@ impl Keep {
                 self.unagreed().extend(record.layers().cloned());
             }
             let held = Held {
+                came: record.came,
                 record,
                 open: false,
                 unsure: true,
@@ -1014,6 +1034,7 @@ impl Keep {
         };
         let record = Record::decode(&bytes, volume, &self.node, self.store()).map_err(refused)?;
         match &record.volume.open {
+            _ if record.came => Ok(record),
             _ if record.moving => Err(refused(Refusal::Moving)),
             Some(on) if on.as_str() != self.node => {
                 Err(refused(Refusal::Elsewhere(on.as_str().to_owned())))
@@ -1184,7 +1205,7 @@ impl Keep {
         record.froze |= record.volume.chain != disk.chain;
         record.volume.chain = disk.chain.clone();
         record.volume.size = disk.size;
-        record.moving = moving;
+        (record.moving, record.came) = (moving, moving);
         if !moving {
             record.goes_on_at(&self.node);
         }
@@ -1200,6 +1221,7 @@ impl Keep {
             stale: false,
             word: None,
             lost: false,
+            came: false,
         };
         records.held.insert(volume.clone(), held);
         Ok(())
@@ -1255,7 +1277,9 @@ impl Keep {
 
     /// The disk is let go for a switch: not to be served here after a crash.
     pub fn released(&self, volume: &VolumeName) -> Result<(), EngineError> {
-        self.change(volume, |record| record.moving = true)
+        self.change(volume, |record| {
+            (record.moving, record.came) = (true, false);
+        })
     }
 
     /// The worker ordered the disk to go on here, which is its word as well,
@@ -1267,7 +1291,7 @@ impl Keep {
             return Ok(());
         };
         let mut next = held.record.clone();
-        next.moving = false;
+        (next.moving, next.came) = (false, false);
         next.goes_on_at(&self.node);
         self.write(volume, &next)
             .map_err(|error| Self::cannot_keep(volume, error))?;
@@ -1489,7 +1513,8 @@ impl Keep {
         // A move keeps by its own steps whose it is, and what it kept is
         // refused after a crash. One lost stays so, whatever comes later, and
         // of one that was another's in between what was kept is old.
-        if held.record.moving || held.lost || (ours && !held.open && held.word.is_some()) {
+        let moves = held.record.moving && !held.came;
+        if moves || held.lost || (ours && !held.open && held.word.is_some()) {
             if held.stale {
                 self.settle(volume, held)?;
             }
@@ -1544,6 +1569,8 @@ impl Keep {
             (_, None) => Refusal::Gone,
         };
         held.record.volume.open = on.cloned();
+        // The next crash finds it refused, and waits for nothing.
+        (held.record.moving, held.record.came) = (false, false);
         held.word = Some(why);
         // One the worker had agreed to is let go of by its orders.
         held.lost = held.open && held.unsure;
@@ -1566,16 +1593,17 @@ impl Keep {
         records.held.get(volume).is_some_and(|held| held.unsure)
     }
 
-    /// Whether the worker's word was that another server had `volume` since.
-    pub fn is_old(&self, volume: &VolumeName) -> bool {
-        self.records().is_old(volume)
+    /// Why nobody from before the crash gets `volume` again, by the worker's
+    /// word. Only an order opens it, once what is here of it is forgotten.
+    pub fn is_old(&self, volume: &VolumeName) -> Option<Refusal> {
+        self.records().is_old(volume).cloned()
     }
 
     /// Nothing of the old `volume` is here any more: it is opened next by what
     /// the worker says of it.
     pub fn forget_old(&self, volume: &VolumeName) {
         let mut records = self.records();
-        if !records.is_old(volume) {
+        if records.is_old(volume).is_none() {
             return;
         }
         if let Some(held) = records.held.remove(volume) {

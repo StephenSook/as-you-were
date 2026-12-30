@@ -1,0 +1,26 @@
+# The places of cpu/places in the KVM of Ubuntu's 6.17.0-42-generic: the same steps, and what a line says is explained
+# there. Seen in what the compiler made of the six functions. The offset differs in five lines. Four of them are the same
+# instruction with other code before it. At "left" the kernel itself differs: here KVM has taken back the server's own
+# extended registers and protection keys by then, and on 7.0 it does so later.
+#
+# <name> <function> <offset of the instruction that comes next>[/<interrupt>]  what KVM has done before it
+module    kvm      fb09d163750a43bf025cf4f1ca67938baacb7b27
+module    kvm_amd  839c11c90a7792006322c22339d0d7407632272e
+take      kvm_apic_ack_interrupt       0x5    it is about to take an interrupt that waits
+gone      kvm_apic_ack_interrupt       0x8b   the interrupt does not wait any more, and is not in service yet
+gone-timer     kvm_apic_ack_interrupt  0x8b/236  the same
+service   kvm_apic_ack_interrupt       0xeb   it is in service, and nothing says that the guest has to get it
+service-timer  kvm_apic_ack_interrupt  0xeb/236  the same
+marked    svm_inject_irq               0x5    KVM's own field says that the guest has to get it
+handed    svm_inject_irq               0x5e   it stands in the control block
+trap      kvm_check_and_inject_events  0x177  an exception waits, and is not in the control block yet
+trapped   kvm_check_and_inject_events  0x182  the exception stands there, and still waits as well
+written   kvm_lapic_sync_to_vapic      0x181  the guest's memory says that it may end its interrupt there, and KVM knows of no offer yet
+offered   kvm_lapic_sync_to_vapic      0x192  KVM has offered the guest to end its interrupt in memory
+entry     svm_vcpu_run                 0x1c0  the guest is to run, and has not
+left      svm_vcpu_run                 0x2bf  the guest has run, and KVM has not looked why it stopped
+told      svm_vcpu_run                 0x373  KVM has said that the guest stopped, and still has what it had handed it
+back      svm_vcpu_run                 0x378  KVM has looked what the guest did not get
+withdrawn apic_sync_pv_eoi_from_guest  0xb1   KVM has taken back the offer to end an interrupt in memory, and still knows of one
+interrupt -                            0      nothing certain: see above
+ended     apic_sync_pv_eoi_from_guest  0xb5   the guest had ended an interrupt so, and it is still in service

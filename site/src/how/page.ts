@@ -3,7 +3,7 @@
 import { escape, lineOf } from '../data/link.ts'
 import type { Recovery, Run } from '../data/run.ts'
 import { panicOf } from '../data/window.ts'
-import { buildOf, mark, shown, span, words as counts } from '../stage/render.ts'
+import { buildOf, mark, mine, shown, span, words as counts } from '../stage/render.ts'
 import { words } from '../stage/recovery.ts'
 
 export const drawing = { wide: 'how.svg', narrow: 'how-narrow.svg' }
@@ -90,7 +90,7 @@ function stepsHtml({ run, repo, lines, at, page }: How): string {
   }
   return `<section id="steps" data-run="${escape(run.id)}">
 <h2>${shown(run.pause_ms)} ms, step by step</h2>
-<p>This is the crash that the first page plays, with my ${buildOf(run)}. <a href="../">Play it</a></p>
+<p>This is the crash that the first page plays, with ${run.earlier ? mine(run) : `my ${buildOf(run)}`}. <a href="../">Play it</a></p>
 <div class="edge crash">
 <p>The Linux of the server panics. I ordered it.</p>
 <p><a href="${lineOf(repo, run, panic.file, panic.line)}"><code>${escape(panic.text)}</code></a></p>

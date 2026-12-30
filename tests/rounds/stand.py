@@ -83,6 +83,11 @@ exec(compile(source.replace("IDLE = 150 ", f"IDLE = {idle} "), work, "exec"),
      {"__name__": "__main__", "__file__": work})
 """
 
+# What a real server has where vx is, and what it is called here: five secrets that lie only there.
+VIRTAX = "/root/cluster/.virtax-state/"
+HOLDS = {VIRTAX + "api-key": "api", VIRTAX + "kek": "kek", VIRTAX + "node-key": "node", VIRTAX + "ca-key.pem": "ca",
+         "/root/.ssh/id_ed25519": "inner"}
+
 
 class Stand(Rig):
     patience = 2
@@ -116,8 +121,9 @@ class Stand(Rig):
         self.deaf = False  # Does the console show nothing of what the server says?
         self.worker, self.found = uuid4().hex, 0  # This start of virtax's worker, and when it had found the machine.
         self.finds = 0.3  # So many seconds after its start it has.
+        self.tells = 1.5  # So many seconds after a new start the caller hears that its old connections are gone. None: not from here.
         self.began = clock() - 100 * 10**9  # Since when does this Linux run?
-        self.played = {name: 2 * uuid4().hex for name in ("login", "host", "api")}  # Its keys.
+        self.played = {name: 2 * uuid4().hex for name in ("login", "host", *HOLDS.values())}  # Its keys.
         for name, file in (("login", "key"), ("host", "ssh_host_ed25519_key")):
             (folder / file).write_text(f"-----BEGIN PLAYED-----\n{self.played[name]}\n-----END PLAYED-----\n")
         # What the driver of a real server says of it, and of the other one that hears its console.
@@ -203,8 +209,10 @@ class Stand(Rig):
                 return f"{sha256(b'vx').hexdigest()}  /usr/local/bin/vx\n"
             if "/run/raise/load.json" in args[0]:
                 return json.dumps(self.holds())
-            if "api-key" in args[0]:
-                return self.played["api"] + "\n"
+            if args[0].startswith("cat /root/"):
+                return self.played[HOLDS[args[0].removeprefix("cat ")]] + "\n"
+            if args[0] == "cat /etc/ssh/ssh_host_*_key":
+                return (self.folder / "ssh_host_ed25519_key").read_text()
             if "/proc/cpuinfo" in args[0]:
                 return f"6.8.0-played\nmodel name : played\n{self.arguments}\n"
             if "SHA256SUMS" in args[0]:
@@ -233,9 +241,9 @@ class Stand(Rig):
         if action == "wait":
             time.sleep(self.boots)
             self.text += self.after_crash + self.extra
-            if self.new:
+            if self.new and self.tells is not None:
                 # The old connections are known to no program there now. The caller hears that a moment later.
-                self.later(1.5, self.children[-2].kill)
+                self.later(self.tells, self.children[-2].kill)
             return ""
         assert action == "crash"
         before, start, self.loaded = self.boot, len(self.text), False

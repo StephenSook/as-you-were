@@ -1,0 +1,128 @@
+trial
+RIGHT      1-odd-1: all of it went on
+1-odd: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+the last processor of the server had stopped 1029.6 to 1029.6 us before the copying began, in 1 rounds
+places-stopped
+WRONG      CONTROL-odd-1: registers: 79 changed in turn 302: TSC_AUX, STAR, LSTAR, CSTAR, SFMASK, FS_BASE, GS_BASE, KERNEL_GS_BASE, SYSENTER_CS, SYSENTER_ESP, SYSENTER_EIP, PAT, SPEC_CTRL, VIRT_SPEC_CTRL, HWCR, TSC_RATIO, PERF_CTL0, PERF_CTR0, PERF_CTL5, PERF_CTR5, TSC_ADJUST, MISC_FEATURES, POLL_CONTROL, X2APIC_LVT_THERMAL, X2APIC_LVT_COUNTERS, X2APIC_LVT_ERROR, X2APIC_DIVIDE, DEBUGCTL, BRANCH_FROM, BRANCH_TO, EXCEPTION_FROM, EXCEPTION_TO, CR0, CR2, CR3, CR4, CR8, XCR0, EFER, DR0, DR1, DR2, DR3, DR6, DR7, ds, es, fs, gs, ldtr, ldt, tr, gdt-limit, idt-limit, rax, rbx, rdx, rsi, rdi, rbp, r8, r9, r10, r11, r12, r13, r14, r15, rsp, flags, x87, MXCSR, st, xmm, ymm, k, zmm-high, zmm16-31, PKRU
+CONTROL-odd: 1 rounds, 0 as it has to be, 0 INVALID, 0 INCOMPLETE
+trial-2
+RIGHT      1-odd-1: all of it went on
+1-odd: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+the last processor of the server had stopped 1028.3 to 1028.3 us before the copying began, in 1 rounds
+places
+RIGHT      1-odd-1: all of it went on
+INCOMPLETE 1-odd-2: the server crashed while the machine did not hold all of its registers
+INCOMPLETE 1-odd-at-back-1: the server crashed while the machine did not hold all of its registers
+INCOMPLETE 1-odd-at-back-2: no processor stood at 'back'
+INCOMPLETE 1-odd-at-entry-1: no processor stood at 'entry'
+INCOMPLETE 1-odd-at-entry-2: no processor stood at 'entry'
+RIGHT      1-odd-at-interrupt-1: all of it went on
+RIGHT      1-odd-at-interrupt-2: all of it went on
+INCOMPLETE 1-odd-at-left-1: the server crashed while the machine did not hold all of its registers
+INCOMPLETE 1-odd-at-left-2: no processor stood at 'left'
+RIGHT      1-odd-at-told-1: all of it went on
+INCOMPLETE 1-odd-at-told-2: the server crashed while the machine did not hold all of its registers
+RIGHT      1-odd-calls-1: all of it went on
+RIGHT      1-odd-calls-2: all of it went on
+RIGHT      1-odd-nmi-1: all of it went on
+RIGHT      1-odd-nmi-2: all of it went on
+WRONG      CONTROL-odd-1: registers: all 76 that it held came back changed; registers: 76 changed in turn 282: TSC_AUX, STAR, LSTAR, CSTAR, SFMASK, FS_BASE, GS_BASE, KERNEL_GS_BASE, SYSENTER_CS, SYSENTER_ESP, SYSENTER_EIP, PAT, SPEC_CTRL, VIRT_SPEC_CTRL, HWCR, TSC_RATIO, PERF_CTL0, PERF_CTR0, PERF_CTL5, PERF_CTR5, TSC_ADJUST, MISC_ENABLE, MISC_FEATURES, POLL_CONTROL, X2APIC_LVT_THERMAL, X2APIC_LVT_COUNTERS, X2APIC_LVT_ERROR, X2APIC_DIVIDE, DEBUGCTL, CR0, CR2, CR3, CR4, CR8, XCR0, EFER, DR0, DR1, DR2, DR3, DR6, DR7, ds, es, fs, gs, ldtr, ldt, tr, gdt-limit, idt-limit, rax, rbx, rdx, rsi, rdi, rbp, r8, r9, r10, r11, r12, r13, r14, r15, rsp, flags, x87, MXCSR, st, xmm, ymm, k, zmm-high, zmm16-31, PKRU
+WRONG      CONTROL-odd-2: registers: all 76 that it held came back changed; registers: 76 changed in turn 294: TSC_AUX, STAR, LSTAR, CSTAR, SFMASK, FS_BASE, GS_BASE, KERNEL_GS_BASE, SYSENTER_CS, SYSENTER_ESP, SYSENTER_EIP, PAT, SPEC_CTRL, VIRT_SPEC_CTRL, HWCR, TSC_RATIO, PERF_CTL0, PERF_CTR0, PERF_CTL5, PERF_CTR5, TSC_ADJUST, MISC_ENABLE, MISC_FEATURES, POLL_CONTROL, X2APIC_LVT_THERMAL, X2APIC_LVT_COUNTERS, X2APIC_LVT_ERROR, X2APIC_DIVIDE, DEBUGCTL, CR0, CR2, CR3, CR4, CR8, XCR0, EFER, DR0, DR1, DR2, DR3, DR6, DR7, ds, es, fs, gs, ldtr, ldt, tr, gdt-limit, idt-limit, rax, rbx, rdx, rsi, rdi, rbp, r8, r9, r10, r11, r12, r13, r14, r15, rsp, flags, x87, MXCSR, st, xmm, ymm, k, zmm-high, zmm16-31, PKRU
+1-odd: 2 rounds, 1 as it has to be, 0 INVALID, 1 INCOMPLETE
+1-odd-at-back: 2 rounds, 0 as it has to be, 0 INVALID, 2 INCOMPLETE
+1-odd-at-entry: 2 rounds, 0 as it has to be, 0 INVALID, 2 INCOMPLETE
+1-odd-at-interrupt: 2 rounds, 2 as it has to be, 0 INVALID, 0 INCOMPLETE
+1-odd-at-left: 2 rounds, 0 as it has to be, 0 INVALID, 2 INCOMPLETE
+1-odd-at-told: 2 rounds, 1 as it has to be, 0 INVALID, 1 INCOMPLETE
+1-odd-calls: 2 rounds, 2 as it has to be, 0 INVALID, 0 INCOMPLETE
+1-odd-nmi: 2 rounds, 2 as it has to be, 0 INVALID, 0 INCOMPLETE
+CONTROL-odd: 2 rounds, 2 as it has to be, 0 INVALID, 0 INCOMPLETE
+the last processor of the server had stopped 1025.9 to 1049.4 us before the copying began, in 10 rounds
+chance
+RIGHT      1-odd-1: all of it went on
+RIGHT      1-odd-2: all of it went on
+RIGHT      1-odd-at-interrupt-1: all of it went on
+RIGHT      1-odd-at-interrupt-2: all of it went on
+RIGHT      1-odd-nmi-1: all of it went on
+RIGHT      1-odd-nmi-2: all of it went on
+1-odd: 2 rounds, 2 as it has to be, 0 INVALID, 0 INCOMPLETE
+1-odd-at-interrupt: 2 rounds, 2 as it has to be, 0 INVALID, 0 INCOMPLETE
+1-odd-nmi: 2 rounds, 2 as it has to be, 0 INVALID, 0 INCOMPLETE
+the last processor of the server had stopped 1028.0 to 1038.6 us before the copying began, in 6 rounds
+trial-3
+RIGHT      1-odd-at-left-1: all of it went on
+1-odd-at-left: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+the last processor of the server had stopped 1027.1 to 1027.1 us before the copying began, in 1 rounds
+replays-one
+RIGHT      1-odd-1: all of it went on
+RIGHT      1-odd-at-back-1: all of it went on
+RIGHT      1-odd-at-entry-1: all of it went on
+RIGHT      1-odd-at-left-1: all of it went on
+1-odd: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+1-odd-at-back: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+1-odd-at-entry: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+1-odd-at-left: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+the last processor of the server had stopped 1009.0 to 1036.3 us before the copying began, in 4 rounds
+replays-two
+RIGHT      1-odd-at-back-1: all of it went on
+RIGHT      1-odd-at-entry-1: all of it went on
+RIGHT      1-odd-at-left-1: all of it went on
+RIGHT      1-odd-at-told-1: all of it went on
+1-odd-at-back: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+1-odd-at-entry: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+1-odd-at-left: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+1-odd-at-told: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+the last processor of the server had stopped 1027.0 to 1030.7 us before the copying began, in 4 rounds
+installed-trial
+INCOMPLETE installed-trial: after.txt is not there or empty
+1-odd-installed: 1 rounds, 0 as it has to be, 0 INVALID, 1 INCOMPLETE
+installed-trial-2
+RIGHT      installed-trial-2: all of it went on
+1-odd-installed: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+installed
+RIGHT      installed: all of it went on
+1-odd-installed: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+shadow-trial
+INCOMPLETE 1-odd-1: the server crashed while the machine did not hold all of its registers
+1-odd: 1 rounds, 0 as it has to be, 0 INVALID, 1 INCOMPLETE
+shadow-stacks
+RIGHT      1-odd-1: all of it went on
+WRONG      1-odd-nmi-1: registers: 5 changed in turn 261: PL0_SSP, PL1_SSP, PL2_SSP, PL3_SSP, ISST
+WRONG      CONTROL-odd-1: registers: all 88 that it held came back changed; registers: 88 changed in turn 362: TSC_AUX, STAR, LSTAR, CSTAR, SFMASK, FS_BASE, GS_BASE, KERNEL_GS_BASE, SYSENTER_CS, SYSENTER_ESP, SYSENTER_EIP, PAT, SPEC_CTRL, VIRT_SPEC_CTRL, XSS, U_CET, S_CET, PL0_SSP, PL1_SSP, PL2_SSP, PL3_SSP, ISST, HWCR, TSC_RATIO, PERF_CTL0, PERF_CTR0, PERF_CTL5, PERF_CTR5, TSC_ADJUST, MISC_ENABLE, MISC_FEATURES, POLL_CONTROL, X2APIC_LVT_THERMAL, X2APIC_LVT_COUNTERS, X2APIC_LVT_ERROR, X2APIC_DIVIDE, DEBUGCTL, BRANCH_FROM, BRANCH_TO, EXCEPTION_FROM, EXCEPTION_TO, CR0, CR2, CR3, CR4, CR8, XCR0, EFER, DR0, DR1, DR2, DR3, DR6, DR7, ds, es, fs, gs, ldtr, ldt, tr, gdt-limit, idt-limit, rax, rbx, rdx, rsi, rdi, rbp, r8, r9, r10, r11, r12, r13, r14, r15, rsp, flags, x87, MXCSR, st, xmm, ymm, k, zmm-high, zmm16-31, PKRU
+1-odd: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+1-odd-nmi: 1 rounds, 0 as it has to be, 0 INVALID, 0 INCOMPLETE
+CONTROL-odd: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+the last processor of the server had stopped 1026.7 to 1027.2 us before the copying began, in 2 rounds
+shadow-trial-2
+RIGHT      1-odd-1: all of it went on
+1-odd: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+the last processor of the server had stopped 1026.7 to 1026.7 us before the copying began, in 1 rounds
+shadow-stacks-2
+RIGHT      1-odd-1: all of it went on
+INCOMPLETE 1-odd-at-back-1: the server crashed while the machine did not hold all of its registers
+RIGHT      1-odd-at-entry-1: all of it went on
+RIGHT      1-odd-at-interrupt-1: all of it went on
+RIGHT      1-odd-at-left-1: all of it went on
+RIGHT      1-odd-at-told-1: all of it went on
+INCOMPLETE 1-odd-nmi-1: the server crashed while the machine did not hold all of its registers
+WRONG      CONTROL-odd-1: registers: all 88 that it held came back changed; registers: 88 changed in turn 278: TSC_AUX, STAR, LSTAR, CSTAR, SFMASK, FS_BASE, GS_BASE, KERNEL_GS_BASE, SYSENTER_CS, SYSENTER_ESP, SYSENTER_EIP, PAT, SPEC_CTRL, VIRT_SPEC_CTRL, XSS, U_CET, S_CET, PL0_SSP, PL1_SSP, PL2_SSP, PL3_SSP, ISST, HWCR, TSC_RATIO, PERF_CTL0, PERF_CTR0, PERF_CTL5, PERF_CTR5, TSC_ADJUST, MISC_ENABLE, MISC_FEATURES, POLL_CONTROL, X2APIC_LVT_THERMAL, X2APIC_LVT_COUNTERS, X2APIC_LVT_ERROR, X2APIC_DIVIDE, DEBUGCTL, BRANCH_FROM, BRANCH_TO, EXCEPTION_FROM, EXCEPTION_TO, CR0, CR2, CR3, CR4, CR8, XCR0, EFER, DR0, DR1, DR2, DR3, DR6, DR7, ds, es, fs, gs, ldtr, ldt, tr, gdt-limit, idt-limit, rax, rbx, rdx, rsi, rdi, rbp, r8, r9, r10, r11, r12, r13, r14, r15, rsp, flags, x87, MXCSR, st, xmm, ymm, k, zmm-high, zmm16-31, PKRU
+1-odd: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+1-odd-at-back: 1 rounds, 0 as it has to be, 0 INVALID, 1 INCOMPLETE
+1-odd-at-entry: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+1-odd-at-interrupt: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+1-odd-at-left: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+1-odd-at-told: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+1-odd-nmi: 1 rounds, 0 as it has to be, 0 INVALID, 1 INCOMPLETE
+CONTROL-odd: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+the last processor of the server had stopped 1026.7 to 1037.3 us before the copying began, in 6 rounds
+shadow-replays-2
+RIGHT      1-odd-at-back-1: all of it went on
+RIGHT      1-odd-nmi-1: all of it went on
+1-odd-at-back: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+1-odd-nmi: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+the last processor of the server had stopped 1029.9 to 1038.4 us before the copying began, in 2 rounds
+shadow-nmi
+RIGHT      1-odd-nmi-1: all of it went on
+RIGHT      1-odd-nmi-2: all of it went on
+1-odd-nmi: 2 rounds, 2 as it has to be, 0 INVALID, 0 INCOMPLETE
+the last processor of the server had stopped 1033.5 to 1035.8 us before the copying began, in 2 rounds

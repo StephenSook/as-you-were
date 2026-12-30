@@ -1,0 +1,11 @@
+  1  panic 13:37:07.445 on processor 11 of 12, silent 1,753 and 1,724 ms, tee enabled: yes, protected again after 8.4 s, 11 processors, 17,678 MiB, lines to 7,614 and 3,834, END: 46 looks at 8192 MiB in 303 s, 0 pieces wrong
+  2  panic 13:44:21.494 on processor 0 of 11, silent 3,392 and 2,475 ms, tee enabled: yes, protected again after 7.6 s, 11 processors, 17,616 MiB, lines to 16,137 and 8,137, END: 46 looks at 8192 MiB in 303 s, 0 pieces wrong
+  3  panic 13:51:47.571 on processor 10 of 11, silent 1,893 and 1,951 ms, tee enabled: yes, protected again after 7.2 s, 11 processors, 17,616 MiB, lines to 24,886 and 12,543, END: 46 looks at 8192 MiB in 303 s, 0 pieces wrong
+  4  panic 13:59:04.624 on processor 2 of 11, silent 3,361 and 2,132 ms, tee enabled: yes, protected again after 7.0 s, 11 processors, 17,616 MiB, lines to 33,434 and 16,863, END: 46 looks at 8192 MiB in 303 s, 0 pieces wrong
+  5  panic 14:06:58.657 on processor 10 of 11, silent 1,758 and 1,735 ms, tee enabled: yes, protected again after 7.0 s, 11 processors, 17,616 MiB, lines to 42,774 and 21,570, END: 46 looks at 8192 MiB in 303 s, 0 pieces wrong
+  6  panic 14:14:12.723 on processor 6 of 11, silent 2,021 and 2,038 ms, tee enabled: yes, protected again after 7.1 s, 11 processors, 17,616 MiB, lines to 51,224 and 25,829, END: 46 looks at 8192 MiB in 303 s, 0 pieces wrong
+  7  panic 14:21:29.802 on processor 8 of 11, silent 1,773 and 1,837 ms, tee enabled: yes, protected again after 7.1 s, 11 processors, 17,616 MiB, lines to 59,869 and 30,186, END: 46 looks at 8192 MiB in 303 s, 0 pieces wrong
+  8  panic 14:29:16.860 on processor 9 of 11, silent 1,827 and 1,865 ms, tee enabled: yes, protected again after 8.6 s, 11 processors, 17,616 MiB, lines to 69,018 and 34,797, END: 46 looks at 8192 MiB in 303 s, 0 pieces wrong
+asks: HELD: 69,019 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+listens: HELD: 34,798 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+8 of 8 rounds, ended as planned

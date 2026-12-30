@@ -1,12 +1,12 @@
 # Set aside
 
-These rounds ran with earlier versions of the witness. Their files lack things that the present judge asks for, so it calls them INCOMPLETE or can only read a failure from them. No fact, count or page uses them. They stay because they happened.
+These rounds ran with earlier versions of the witness. Their files lack things that the present judge asks for, so it calls them INCOMPLETE or can only read a failure from them. No fact or count uses them, and a page that names them says so. They stay because they happened.
 
 - witness-identity: one connection only, nothing measured of processors, timer, disk and console.
 - witness-traffic, witness-seeded, witness-rounds: the same, with a seeded order and planted crashes.
 - witness-duplex: both connections and the devices, but one timer for all processors and no server record.
 - witness-checks: the same with a server record, but its date is the time of the commit (source.json) and its server console was not scanned for faults of the test computer.
-- stock-one, stock-two: stock database clients beside the earlier witness, with one timer for all processors.
+- stock-one, stock-two: stock database clients beside the earlier witness, with one timer for all processors. They were played on 23 December 2026 at 19:20 and 19:22 UTC with scripts that were not committed yet. So the sums of stock.py, test_stock.py and virtax.py in their meta.json are not those of the commit that it names, `00e46632ffc7`. The next commit, `07a2c601e808`, has the virtax.py of both and the stock.py of stock-two. The stock.py of stock-one and the test_stock.py of both are in no commit of this history.
 - witness-schema-3: twelve rounds with a timer for each processor. The console check read the guest's own log, a new guest could learn the chosen word, and the time of a crash was the time of the order. An `offset_ms` in them is that of the order.
 - cluster-plain, cluster-repeat: three plain servers that crashed at the same time, eight machines each. An earlier caller judged them, and the present judges ask for files that it did not write. In the one all eight markers on the machines' disks were gone afterwards, in the other all eight were there; how old the machines were was not written down.
 - witness-form-4, witness-form-4-silent, stock-form-4: nine rounds of plain virtax 0.1.18, two silent ones, and the stock clients beside the witness. Today's judges say INCOMPLETE recorded_before_form_5: the caller's Linux was not asked for its two connections, and the server had not said the name of the round on its console. The same rounds with virtax 0.1.19 in the form of today are in results/witness-checks and witness-silent.

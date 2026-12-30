@@ -1,0 +1,17 @@
+== v0.1.21 defc4b89c7bf02fb8206424f1e828d8444fabe9f
+v0.1.21: the report's patch as it stands
+v0.1.21 builds: 0
+v0.1.21 2164 run 1: 101 work::tests::two_workers::late::a_worker_beside_a_vmm_that_answers_after_1_s ... ok;work::tests::two_workers::late::a_worker_beside_a_vmm_that_answers_after_3_s ... FAILED;result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 989 filtered out; finished in 28.40s;
+v0.1.21 2164 run 2: 101 work::tests::two_workers::late::a_worker_beside_a_vmm_that_answers_after_3_s ... FAILED;work::tests::two_workers::late::a_worker_beside_a_vmm_that_answers_after_1_s ... ok;result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 989 filtered out; finished in 29.35s;
+v0.1.21 2164 run 3: 101 work::tests::two_workers::late::a_worker_beside_a_vmm_that_answers_after_3_s ... FAILED;work::tests::two_workers::late::a_worker_beside_a_vmm_that_answers_after_1_s ... ok;result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 989 filtered out; finished in 28.37s;
+v0.1.21 2164 run 4: 101 work::tests::two_workers::late::a_worker_beside_a_vmm_that_answers_after_3_s ... FAILED;work::tests::two_workers::late::a_worker_beside_a_vmm_that_answers_after_1_s ... ok;result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 989 filtered out; finished in 29.36s;
+v0.1.21 2164 run 5: 101 work::tests::two_workers::late::a_worker_beside_a_vmm_that_answers_after_3_s ... FAILED;work::tests::two_workers::late::a_worker_beside_a_vmm_that_answers_after_1_s ... ok;result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 989 filtered out; finished in 28.37s;
+== v0.1.25 b04059eb6d59dd6b3a74f2d1f6763a46e4064843
+v0.1.25: put in by patch, with moved places: 1 1 places, 2 failed
+v0.1.25 builds: 101
+v0.1.25 2164 run 1: 101 
+v0.1.25 2164 run 2: 101 
+v0.1.25 2164 run 3: 101 
+v0.1.25 2164 run 4: 101 
+v0.1.25 2164 run 5: 101 
+OVER 03:21:18

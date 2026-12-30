@@ -1,0 +1,292 @@
+== after crash 1, 7.6 s after the panic, 05:21:23.406 UTC
+            CPU0       CPU1       CPU2       CPU3       CPU4       CPU5       CPU6       CPU7       CPU8       CPU9       CPU10      
+   0:        125          0          0          0          0          0          0          0          0          0          0 IR-IO-APIC    2-edge      timer
+   3:        343          0          0          0          0          0          0          0          0          0          0 IR-IO-APIC    3-edge      ttyS1
+   7:          0          0          0          0          0          0          0          0          0          0          0 IR-IO-APIC    7-fasteoi   pinctrl_amd
+   8:          0          0          0          0          0          0          0          0          0          0          0 IR-IO-APIC    8-edge      rtc0
+   9:          0          0          0          0          0          0          0          0          0          0          0 IR-IO-APIC    9-fasteoi   acpi
+  25:          0          0          0          0          0          0          0          0          0          0          0 PCI-MSI-0000:00:00.2    0-edge      AMD-Vi
+  26:          0          0          0          0          0          0          0          0          0          0          0 amd_gpio   10  ACPI:Event
+  27:          0          0          0          0          0          0          0          0          0          0          0 amd_gpio    3  ACPI:Event
+  28:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:00:01.1    0-edge      PCIe PME, PCIe bwctrl
+  29:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:00:02.1    0-edge      PCIe PME, PCIe bwctrl
+  30:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:00:02.2    0-edge      PCIe PME, PCIe bwctrl
+  31:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:00:03.1    0-edge      PCIe PME, PCIe bwctrl
+  32:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:00:03.3    0-edge      PCIe PME, PCIe bwctrl
+  33:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:00:08.1    0-edge      PCIe PME, PCIe bwctrl
+  34:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:00:08.3    0-edge      PCIe PME, PCIe bwctrl
+  37:         82          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:07:00.3    0-edge      xhci_hcd
+  40:         45          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:07:00.4    0-edge      xhci_hcd
+  43:          0          5          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:01:00.0    0-edge      ice-0000:01:00.0:misc
+  44:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:01:00.0    1-edge      ice-0000:01:00.0:ll_ts
+  45:        703          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:01:00.0    2-edge      ice-enp1s0f0np0-TxRx-0
+  47:          0          0          0         49          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:03:00.0    0-edge      nvme0q0
+  48:          0          0          0          0         49          0          0          0          0          0          0 IR-PCI-MSIX-0000:02:00.0    0-edge      nvme1q0
+  49:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:01:00.0    3-edge      ice-0000:01:00.0:ctrl-TxRx-0
+  50:          0          0          0          0          0        795          0          0          0          0          0 IR-PCI-MSIX-0000:02:00.0    1-edge      nvme1q1
+  51:          0          0          0        636          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:02:00.0    2-edge      nvme1q2
+  52:          0          0          0          0          0          0          0          0        183          0          0 IR-PCI-MSIX-0000:02:00.0    3-edge      nvme1q3
+  53:          0        145          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:02:00.0    4-edge      nvme1q4
+  54:          0          0          0          0          0          0       1180          0          0          0          0 IR-PCI-MSIX-0000:02:00.0    5-edge      nvme1q5
+  55:          0          0          0          0        459          0          0          0          0          0          0 IR-PCI-MSIX-0000:02:00.0    6-edge      nvme1q6
+  56:          0          0          0          0          0          0          0          0          0          0        655 IR-PCI-MSIX-0000:02:00.0    7-edge      nvme1q7
+  57:          0          0        328          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:02:00.0    8-edge      nvme1q8
+  58:          0          0          0          0          0          0          0        342          0          0          0 IR-PCI-MSIX-0000:02:00.0    9-edge      nvme1q9
+  59:        308          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:02:00.0   10-edge      nvme1q10
+  60:          0          0          0          0          0          0          0          0          0        261          0 IR-PCI-MSIX-0000:02:00.0   11-edge      nvme1q11
+  61:          0          0          0          0          0       2467          0          0          0          0          0 IR-PCI-MSIX-0000:03:00.0    1-edge      nvme0q1
+  62:          0          0          0       1664          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:03:00.0    2-edge      nvme0q2
+  63:          0          0          0          0          0          0          0          0        933          0          0 IR-PCI-MSIX-0000:03:00.0    3-edge      nvme0q3
+  64:          0        921          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:03:00.0    4-edge      nvme0q4
+  65:          0          0          0          0          0          0       3681          0          0          0          0 IR-PCI-MSIX-0000:03:00.0    5-edge      nvme0q5
+  66:          0          0          0          0       1081          0          0          0          0          0          0 IR-PCI-MSIX-0000:03:00.0    6-edge      nvme0q6
+  67:          0          0          0          0          0          0          0          0          0          0        751 IR-PCI-MSIX-0000:03:00.0    7-edge      nvme0q7
+  68:          0          0       2928          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:03:00.0    8-edge      nvme0q8
+  69:          0          0          0          0          0          0          0       1471          0          0          0 IR-PCI-MSIX-0000:03:00.0    9-edge      nvme0q9
+  70:       6179          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:03:00.0   10-edge      nvme0q10
+  71:          0          0          0          0          0          0          0          0          0       4971          0 IR-PCI-MSIX-0000:03:00.0   11-edge      nvme0q11
+  72:          0          0          0          0          0          0          1          0          0          0          0 IR-PCI-MSIX-0000:01:00.1    0-edge      ice-0000:01:00.1:misc
+  73:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:01:00.1    1-edge      ice-0000:01:00.1:ll_ts
+  74:          7          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:01:00.1    2-edge      ice-enp1s0f1np1-TxRx-0
+  75:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:01:00.1    3-edge      ice-0000:01:00.1:ctrl-TxRx-0
+  77:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:07:00.2    0-edge      psp-1
+  80:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:06:00.0    0-edge      ahci[0000:06:00.0]
+ NMI:          0          0          0          0          0          0          0          0          0          0          0   Non-maskable interrupts
+ LOC:      10282       6575      14636       5540       4986       4760       5068       4248       5203       4661       4597   Local timer interrupts
+ SPU:          0          0          0          0          0          0          0          0          0          0          0   Spurious interrupts
+ PMI:          0          0          0          0          0          0          0          0          0          0          0   Performance monitoring interrupts
+ IWI:         26         16         12          9         19         10          2         14          3          7         10   IRQ work interrupts
+ RTR:          0          0          0          0          0          0          0          0          0          0          0   APIC ICR read retries
+ RES:         27         22         90         71         39         57         25        170        102         17         26   Rescheduling interrupts
+ CAL:       9022       7767       7377       7171       8969       8612       8683       8663       6288       8693       8678   Function call interrupts
+ TLB:        246        185        201        211        217        195        134        201        268        214        202   TLB shootdowns
+ TRM:          0          0          0          0          0          0          0          0          0          0          0   Thermal event interrupts
+ THR:          0          0          0          0          0          0          0          0          0          0          0   Threshold APIC interrupts
+ DFR:          0          0          0          0          0          0          0          0          0          0          0   Deferred Error APIC interrupts
+ MCE:          0          0          0          0          0          0          0          0          0          0          0   Machine check exceptions
+ MCP:          1          1          1          1          1          1          1          1          1          1          1   Machine check polls
+ ERR:          0
+ MIS:          0
+ PIN:          0          0          0          0          0          0          0          0          0          0          0   Posted-interrupt notification event
+ NPI:          0          0          0          0          0          0          0          0          0          0          0   Nested posted-interrupt event
+ PIW:          0          0          0          0          0          0          0          0          0          0          0   Posted-interrupt wakeup event
+VPMI:          0          0          0          0          0          0          0          0          0          0          0  Perf Guest Mediated PMI
+== after crash 1, 14.4 s after the panic, 05:21:30.199 UTC
+            CPU0       CPU1       CPU2       CPU3       CPU4       CPU5       CPU6       CPU7       CPU8       CPU9       CPU10      
+   0:        125          0          0          0          0          0          0          0          0          0          0 IR-IO-APIC    2-edge      timer
+   3:        348          0          0          0          0          0          0          0          0          0          0 IR-IO-APIC    3-edge      ttyS1
+   7:          0          0          0          0          0          0          0          0          0          0          0 IR-IO-APIC    7-fasteoi   pinctrl_amd
+   8:          0          0          0          0          0          0          0          0          0          0          0 IR-IO-APIC    8-edge      rtc0
+   9:          0          0          0          0          0          0          0          0          0          0          0 IR-IO-APIC    9-fasteoi   acpi
+  25:          0          0          0          0          0          0          0          0          0          0          0 PCI-MSI-0000:00:00.2    0-edge      AMD-Vi
+  26:          0          0          0          0          0          0          0          0          0          0          0 amd_gpio   10  ACPI:Event
+  27:          0          0          0          0          0          0          0          0          0          0          0 amd_gpio    3  ACPI:Event
+  28:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:00:01.1    0-edge      PCIe PME, PCIe bwctrl
+  29:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:00:02.1    0-edge      PCIe PME, PCIe bwctrl
+  30:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:00:02.2    0-edge      PCIe PME, PCIe bwctrl
+  31:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:00:03.1    0-edge      PCIe PME, PCIe bwctrl
+  32:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:00:03.3    0-edge      PCIe PME, PCIe bwctrl
+  33:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:00:08.1    0-edge      PCIe PME, PCIe bwctrl
+  34:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:00:08.3    0-edge      PCIe PME, PCIe bwctrl
+  37:         82          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:07:00.3    0-edge      xhci_hcd
+  40:         45          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:07:00.4    0-edge      xhci_hcd
+  43:          0          5          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:01:00.0    0-edge      ice-0000:01:00.0:misc
+  44:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:01:00.0    1-edge      ice-0000:01:00.0:ll_ts
+  45:       1549          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:01:00.0    2-edge      ice-enp1s0f0np0-TxRx-0
+  47:          0          0          0         49          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:03:00.0    0-edge      nvme0q0
+  48:          0          0          0          0         49          0          0          0          0          0          0 IR-PCI-MSIX-0000:02:00.0    0-edge      nvme1q0
+  49:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:01:00.0    3-edge      ice-0000:01:00.0:ctrl-TxRx-0
+  50:          0          0          0          0          0       1491          0          0          0          0          0 IR-PCI-MSIX-0000:02:00.0    1-edge      nvme1q1
+  51:          0          0          0       1290          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:02:00.0    2-edge      nvme1q2
+  52:          0          0          0          0          0          0          0          0       1007          0          0 IR-PCI-MSIX-0000:02:00.0    3-edge      nvme1q3
+  53:          0       1013          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:02:00.0    4-edge      nvme1q4
+  54:          0          0          0          0          0          0       2040          0          0          0          0 IR-PCI-MSIX-0000:02:00.0    5-edge      nvme1q5
+  55:          0          0          0          0       1142          0          0          0          0          0          0 IR-PCI-MSIX-0000:02:00.0    6-edge      nvme1q6
+  56:          0          0          0          0          0          0          0          0          0          0       1716 IR-PCI-MSIX-0000:02:00.0    7-edge      nvme1q7
+  57:          0          0       1104          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:02:00.0    8-edge      nvme1q8
+  58:          0          0          0          0          0          0          0       1542          0          0          0 IR-PCI-MSIX-0000:02:00.0    9-edge      nvme1q9
+  59:       1236          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:02:00.0   10-edge      nvme1q10
+  60:          0          0          0          0          0          0          0          0          0       1583          0 IR-PCI-MSIX-0000:02:00.0   11-edge      nvme1q11
+  61:          0          0          0          0          0       4644          0          0          0          0          0 IR-PCI-MSIX-0000:03:00.0    1-edge      nvme0q1
+  62:          0          0          0       5024          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:03:00.0    2-edge      nvme0q2
+  63:          0          0          0          0          0          0          0          0       2059          0          0 IR-PCI-MSIX-0000:03:00.0    3-edge      nvme0q3
+  64:          0       2941          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:03:00.0    4-edge      nvme0q4
+  65:          0          0          0          0          0          0       5811          0          0          0          0 IR-PCI-MSIX-0000:03:00.0    5-edge      nvme0q5
+  66:          0          0          0          0       2436          0          0          0          0          0          0 IR-PCI-MSIX-0000:03:00.0    6-edge      nvme0q6
+  67:          0          0          0          0          0          0          0          0          0          0       3586 IR-PCI-MSIX-0000:03:00.0    7-edge      nvme0q7
+  68:          0          0       4279          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:03:00.0    8-edge      nvme0q8
+  69:          0          0          0          0          0          0          0       3771          0          0          0 IR-PCI-MSIX-0000:03:00.0    9-edge      nvme0q9
+  70:       7514          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:03:00.0   10-edge      nvme0q10
+  71:          0          0          0          0          0          0          0          0          0       6216          0 IR-PCI-MSIX-0000:03:00.0   11-edge      nvme0q11
+  72:          0          0          0          0          0          0          1          0          0          0          0 IR-PCI-MSIX-0000:01:00.1    0-edge      ice-0000:01:00.1:misc
+  73:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:01:00.1    1-edge      ice-0000:01:00.1:ll_ts
+  74:         13          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:01:00.1    2-edge      ice-enp1s0f1np1-TxRx-0
+  75:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:01:00.1    3-edge      ice-0000:01:00.1:ctrl-TxRx-0
+  77:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:07:00.2    0-edge      psp-1
+  80:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:06:00.0    0-edge      ahci[0000:06:00.0]
+ NMI:          0          0          0          0          0          0          0          0          0          0          0   Non-maskable interrupts
+ LOC:      15332      10923      17555       9719       8406       7531       8878       7989       8175       8487       8148   Local timer interrupts
+ SPU:          0          0          0          0          0          0          0          0          0          0          0   Spurious interrupts
+ PMI:          0          0          0          0          0          0          0          0          0          0          0   Performance monitoring interrupts
+ IWI:         30         18         12          9         19         13          2         14          3         10         12   IRQ work interrupts
+ RTR:          0          0          0          0          0          0          0          0          0          0          0   APIC ICR read retries
+ RES:         35         29        154        172         56         94        126        238        136         27        130   Rescheduling interrupts
+ CAL:       9357       8103       7624       7700       9205       8969       8972       9074       6704       9210       9008   Function call interrupts
+ TLB:        461        305        325        324        332        343        254        406        481        649        372   TLB shootdowns
+ TRM:          0          0          0          0          0          0          0          0          0          0          0   Thermal event interrupts
+ THR:          0          0          0          0          0          0          0          0          0          0          0   Threshold APIC interrupts
+ DFR:          0          0          0          0          0          0          0          0          0          0          0   Deferred Error APIC interrupts
+ MCE:          0          0          0          0          0          0          0          0          0          0          0   Machine check exceptions
+ MCP:          1          1          1          1          1          1          1          1          1          1          1   Machine check polls
+ ERR:          0
+ MIS:          0
+ PIN:          0          0          0          0          0          0          0          0          0          0          0   Posted-interrupt notification event
+ NPI:          0          0          0          0          0          0          0          0          0          0          0   Nested posted-interrupt event
+ PIW:          0          0          0          0          0          0          0          0          0          0          0   Posted-interrupt wakeup event
+VPMI:          0          0          0          0          0          0          0          0          0          0          0  Perf Guest Mediated PMI
+== after crash 2, 7.3 s after the panic, 05:23:06.936 UTC
+            CPU0       CPU1       CPU2       CPU3       CPU4       CPU5       CPU6       CPU7       CPU8       CPU9       CPU10      
+   0:          1          0          0          0          0          0          0          0          0          0          0 IR-IO-APIC    2-edge      timer
+   3:        355          0          0          0          0          0          0          0          0          0          0 IR-IO-APIC    3-edge      ttyS1
+   7:          0          0          0          0          0          0          0          0          0          0          0 IR-IO-APIC    7-fasteoi   pinctrl_amd
+   8:          0          0          0          0          0          0          0          0          0          0          0 IR-IO-APIC    8-edge      rtc0
+   9:          0          0          0          0          0          0          0          0          0          0          0 IR-IO-APIC    9-fasteoi   acpi
+  25:          0          0          0          0          0          0          0          0          0          0          0 PCI-MSI-0000:00:00.2    0-edge      AMD-Vi
+  26:          0          0          0          0          0          0          0          0          0          0          0 amd_gpio   10  ACPI:Event
+  27:          0          0          0          0          0          0          0          0          0          0          0 amd_gpio    3  ACPI:Event
+  28:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:00:01.1    0-edge      PCIe PME, PCIe bwctrl
+  29:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:00:02.1    0-edge      PCIe PME, PCIe bwctrl
+  30:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:00:02.2    0-edge      PCIe PME, PCIe bwctrl
+  31:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:00:03.1    0-edge      PCIe PME, PCIe bwctrl
+  32:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:00:03.3    0-edge      PCIe PME, PCIe bwctrl
+  33:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:00:08.1    0-edge      PCIe PME, PCIe bwctrl
+  34:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:00:08.3    0-edge      PCIe PME, PCIe bwctrl
+  37:         82          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:07:00.3    0-edge      xhci_hcd
+  40:         45          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:07:00.4    0-edge      xhci_hcd
+  43:          0          5          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:01:00.0    0-edge      ice-0000:01:00.0:misc
+  44:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:01:00.0    1-edge      ice-0000:01:00.0:ll_ts
+  45:        522          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:01:00.0    2-edge      ice-enp1s0f0np0-TxRx-0
+  47:          0          0          0         46          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:03:00.0    0-edge      nvme0q0
+  48:          0          0          0          0         46          0          0          0          0          0          0 IR-PCI-MSIX-0000:02:00.0    0-edge      nvme1q0
+  49:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:01:00.0    3-edge      ice-0000:01:00.0:ctrl-TxRx-0
+  50:          0          0          0          0          0       2365          0          0          0          0          0 IR-PCI-MSIX-0000:03:00.0    1-edge      nvme0q1
+  51:          0          0          0        463          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:03:00.0    2-edge      nvme0q2
+  52:          0          0          0          0          0          0          0          0        557          0          0 IR-PCI-MSIX-0000:03:00.0    3-edge      nvme0q3
+  53:          0       1817          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:03:00.0    4-edge      nvme0q4
+  54:          0          0          0          0          0          0        629          0          0          0          0 IR-PCI-MSIX-0000:03:00.0    5-edge      nvme0q5
+  55:          0          0          0          0       1629          0          0          0          0          0          0 IR-PCI-MSIX-0000:03:00.0    6-edge      nvme0q6
+  56:          0          0          0          0          0          0          0          0          0          0       3356 IR-PCI-MSIX-0000:03:00.0    7-edge      nvme0q7
+  57:          0          0       6982          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:03:00.0    8-edge      nvme0q8
+  58:          0          0          0          0          0          0          0       5936          0          0          0 IR-PCI-MSIX-0000:03:00.0    9-edge      nvme0q9
+  59:       1380          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:03:00.0   10-edge      nvme0q10
+  60:          0          0          0          0          0          0          0          0          0       1042          0 IR-PCI-MSIX-0000:03:00.0   11-edge      nvme0q11
+  61:          0          0          0          0          0        259          0          0          0          0          0 IR-PCI-MSIX-0000:02:00.0    1-edge      nvme1q1
+  62:          0          0          0        405          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:02:00.0    2-edge      nvme1q2
+  63:          0          0          0          0          0          0          0          0        533          0          0 IR-PCI-MSIX-0000:02:00.0    3-edge      nvme1q3
+  64:          0        342          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:02:00.0    4-edge      nvme1q4
+  65:          0          0          0          0          0          0        116          0          0          0          0 IR-PCI-MSIX-0000:02:00.0    5-edge      nvme1q5
+  66:          0          0          0          0        634          0          0          0          0          0          0 IR-PCI-MSIX-0000:02:00.0    6-edge      nvme1q6
+  67:          0          0          0          0          0          0          0          0          0          0        261 IR-PCI-MSIX-0000:02:00.0    7-edge      nvme1q7
+  68:          0          0        530          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:02:00.0    8-edge      nvme1q8
+  69:          0          0          0          0          0          0          0        525          0          0          0 IR-PCI-MSIX-0000:02:00.0    9-edge      nvme1q9
+  70:        674          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:02:00.0   10-edge      nvme1q10
+  71:          0          0          0          0          0          0          0          0          0        151          0 IR-PCI-MSIX-0000:02:00.0   11-edge      nvme1q11
+  72:          0          0          0          0          0          0          1          0          0          0          0 IR-PCI-MSIX-0000:01:00.1    0-edge      ice-0000:01:00.1:misc
+  73:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:01:00.1    1-edge      ice-0000:01:00.1:ll_ts
+  74:          8          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:01:00.1    2-edge      ice-enp1s0f1np1-TxRx-0
+  75:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:01:00.1    3-edge      ice-0000:01:00.1:ctrl-TxRx-0
+  77:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:07:00.2    0-edge      psp-1
+  80:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:06:00.0    0-edge      ahci[0000:06:00.0]
+ NMI:          0          0          0          0          0          0          0          0          0          0          0   Non-maskable interrupts
+ LOC:      12324       5812      11512       4579       4853       7614       5458       5305       5504       4978       4619   Local timer interrupts
+ SPU:          0          0          0          0          0          0          0          0          0          0          0   Spurious interrupts
+ PMI:          0          0          0          0          0          0          0          0          0          0          0   Performance monitoring interrupts
+ IWI:         14         19         21          9         14         14         10          4         14          5         10   IRQ work interrupts
+ RTR:          0          0          0          0          0          0          0          0          0          0          0   APIC ICR read retries
+ RES:         23         23         40         87         30         18         47         39         41         20         46   Rescheduling interrupts
+ CAL:       8578       8774       8238       7475       8741       8414       7892       8592       8563       8871       6251   Function call interrupts
+ TLB:        179        172        201        221        159        193        168        221        236        165        164   TLB shootdowns
+ TRM:          0          0          0          0          0          0          0          0          0          0          0   Thermal event interrupts
+ THR:          0          0          0          0          0          0          0          0          0          0          0   Threshold APIC interrupts
+ DFR:          0          0          0          0          0          0          0          0          0          0          0   Deferred Error APIC interrupts
+ MCE:          0          0          0          0          0          0          0          0          0          0          0   Machine check exceptions
+ MCP:          1          1          1          1          1          1          1          1          1          1          1   Machine check polls
+ ERR:          2
+ MIS:          0
+ PIN:          0          0          0          0          0          0          0          0          0          0          0   Posted-interrupt notification event
+ NPI:          0          0          0          0          0          0          0          0          0          0          0   Nested posted-interrupt event
+ PIW:          0          0          0          0          0          0          0          0          0          0          0   Posted-interrupt wakeup event
+VPMI:          0          0          0          0          0          0          0          0          0          0          0  Perf Guest Mediated PMI
+== after crash 2, 14.2 s after the panic, 05:23:13.762 UTC
+            CPU0       CPU1       CPU2       CPU3       CPU4       CPU5       CPU6       CPU7       CPU8       CPU9       CPU10      
+   0:          1          0          0          0          0          0          0          0          0          0          0 IR-IO-APIC    2-edge      timer
+   3:        360          0          0          0          0          0          0          0          0          0          0 IR-IO-APIC    3-edge      ttyS1
+   7:          0          0          0          0          0          0          0          0          0          0          0 IR-IO-APIC    7-fasteoi   pinctrl_amd
+   8:          0          0          0          0          0          0          0          0          0          0          0 IR-IO-APIC    8-edge      rtc0
+   9:          0          0          0          0          0          0          0          0          0          0          0 IR-IO-APIC    9-fasteoi   acpi
+  25:          0          0          0          0          0          0          0          0          0          0          0 PCI-MSI-0000:00:00.2    0-edge      AMD-Vi
+  26:          0          0          0          0          0          0          0          0          0          0          0 amd_gpio   10  ACPI:Event
+  27:          0          0          0          0          0          0          0          0          0          0          0 amd_gpio    3  ACPI:Event
+  28:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:00:01.1    0-edge      PCIe PME, PCIe bwctrl
+  29:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:00:02.1    0-edge      PCIe PME, PCIe bwctrl
+  30:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:00:02.2    0-edge      PCIe PME, PCIe bwctrl
+  31:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:00:03.1    0-edge      PCIe PME, PCIe bwctrl
+  32:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:00:03.3    0-edge      PCIe PME, PCIe bwctrl
+  33:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:00:08.1    0-edge      PCIe PME, PCIe bwctrl
+  34:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:00:08.3    0-edge      PCIe PME, PCIe bwctrl
+  37:         82          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:07:00.3    0-edge      xhci_hcd
+  40:         45          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:07:00.4    0-edge      xhci_hcd
+  43:          0          5          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:01:00.0    0-edge      ice-0000:01:00.0:misc
+  44:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:01:00.0    1-edge      ice-0000:01:00.0:ll_ts
+  45:       1361          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:01:00.0    2-edge      ice-enp1s0f0np0-TxRx-0
+  47:          0          0          0         46          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:03:00.0    0-edge      nvme0q0
+  48:          0          0          0          0         46          0          0          0          0          0          0 IR-PCI-MSIX-0000:02:00.0    0-edge      nvme1q0
+  49:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:01:00.0    3-edge      ice-0000:01:00.0:ctrl-TxRx-0
+  50:          0          0          0          0          0       4227          0          0          0          0          0 IR-PCI-MSIX-0000:03:00.0    1-edge      nvme0q1
+  51:          0          0          0       1167          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:03:00.0    2-edge      nvme0q2
+  52:          0          0          0          0          0          0          0          0       1999          0          0 IR-PCI-MSIX-0000:03:00.0    3-edge      nvme0q3
+  53:          0       4646          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:03:00.0    4-edge      nvme0q4
+  54:          0          0          0          0          0          0       2055          0          0          0          0 IR-PCI-MSIX-0000:03:00.0    5-edge      nvme0q5
+  55:          0          0          0          0       2556          0          0          0          0          0          0 IR-PCI-MSIX-0000:03:00.0    6-edge      nvme0q6
+  56:          0          0          0          0          0          0          0          0          0          0       6727 IR-PCI-MSIX-0000:03:00.0    7-edge      nvme0q7
+  57:          0          0       8773          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:03:00.0    8-edge      nvme0q8
+  58:          0          0          0          0          0          0          0       8890          0          0          0 IR-PCI-MSIX-0000:03:00.0    9-edge      nvme0q9
+  59:       2222          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:03:00.0   10-edge      nvme0q10
+  60:          0          0          0          0          0          0          0          0          0       5006          0 IR-PCI-MSIX-0000:03:00.0   11-edge      nvme0q11
+  61:          0          0          0          0          0       1688          0          0          0          0          0 IR-PCI-MSIX-0000:02:00.0    1-edge      nvme1q1
+  62:          0          0          0       1117          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:02:00.0    2-edge      nvme1q2
+  63:          0          0          0          0          0          0          0          0       1384          0          0 IR-PCI-MSIX-0000:02:00.0    3-edge      nvme1q3
+  64:          0       1583          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:02:00.0    4-edge      nvme1q4
+  65:          0          0          0          0          0          0       1071          0          0          0          0 IR-PCI-MSIX-0000:02:00.0    5-edge      nvme1q5
+  66:          0          0          0          0       1166          0          0          0          0          0          0 IR-PCI-MSIX-0000:02:00.0    6-edge      nvme1q6
+  67:          0          0          0          0          0          0          0          0          0          0        977 IR-PCI-MSIX-0000:02:00.0    7-edge      nvme1q7
+  68:          0          0       1373          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:02:00.0    8-edge      nvme1q8
+  69:          0          0          0          0          0          0          0       1055          0          0          0 IR-PCI-MSIX-0000:02:00.0    9-edge      nvme1q9
+  70:       1773          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:02:00.0   10-edge      nvme1q10
+  71:          0          0          0          0          0          0          0          0          0       1137          0 IR-PCI-MSIX-0000:02:00.0   11-edge      nvme1q11
+  72:          0          0          0          0          0          0          1          0          0          0          0 IR-PCI-MSIX-0000:01:00.1    0-edge      ice-0000:01:00.1:misc
+  73:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:01:00.1    1-edge      ice-0000:01:00.1:ll_ts
+  74:         16          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:01:00.1    2-edge      ice-enp1s0f1np1-TxRx-0
+  75:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:01:00.1    3-edge      ice-0000:01:00.1:ctrl-TxRx-0
+  77:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSIX-0000:07:00.2    0-edge      psp-1
+  80:          0          0          0          0          0          0          0          0          0          0          0 IR-PCI-MSI-0000:06:00.0    0-edge      ahci[0000:06:00.0]
+ NMI:          0          0          0          0          0          0          0          0          0          0          0   Non-maskable interrupts
+ LOC:      19851      10953      16199       8833       9084      12032       9072       9963       9457       8855       9680   Local timer interrupts
+ SPU:          0          0          0          0          0          0          0          0          0          0          0   Spurious interrupts
+ PMI:          0          0          0          0          0          0          0          0          0          0          0   Performance monitoring interrupts
+ IWI:         18         19         21         10         18         14         10          6         14          5         12   IRQ work interrupts
+ RTR:          0          0          0          0          0          0          0          0          0          0          0   APIC ICR read retries
+ RES:         50         62         94        109         66         75         60        148        110         81         72   Rescheduling interrupts
+ CAL:       8890       9078       8464       7672       8955       8648       8067       8827       8918       9193       6613   Function call interrupts
+ TLB:        350        278        296        289        312        289        244        352        440        360        274   TLB shootdowns
+ TRM:          0          0          0          0          0          0          0          0          0          0          0   Thermal event interrupts
+ THR:          0          0          0          0          0          0          0          0          0          0          0   Threshold APIC interrupts
+ DFR:          0          0          0          0          0          0          0          0          0          0          0   Deferred Error APIC interrupts
+ MCE:          0          0          0          0          0          0          0          0          0          0          0   Machine check exceptions
+ MCP:          1          1          1          1          1          1          1          1          1          1          1   Machine check polls
+ ERR:          2
+ MIS:          0
+ PIN:          0          0          0          0          0          0          0          0          0          0          0   Posted-interrupt notification event
+ NPI:          0          0          0          0          0          0          0          0          0          0          0   Nested posted-interrupt event
+ PIW:          0          0          0          0          0          0          0          0          0          0          0   Posted-interrupt wakeup event
+VPMI:          0          0          0          0          0          0          0          0          0          0          0  Perf Guest Mediated PMI

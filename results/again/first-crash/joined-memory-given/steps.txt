@@ -1,0 +1,29 @@
+   808 ms the worker is told of 1 machines
+   808 ms this program's place among those that are ended when memory runs out: -999
+  1031 ms the server's own drives are there
+  1062 ms the storage server is started
+  1476 ms the network is there
+  1504 ms machine mch_1a135ecda56e898cfbaf goes on
+  1504 ms of this crash no machine is known to be the cause
+  1505 ms 3 of 4 processors run: the one that this server started with (APIC id 0) stays out until the next start
+  1506 ms what the dead Linux died of is kept
+  3823 ms card 0000:00:1f.2 (8086:2922) offers no reset: it has its driver now, ahci
+  3824 ms card 0000:00:1f.3 (8086:2930) has no driver here and never had the bus in the dead Linux: nothing to forget
+  3826 ms loaded: Linux 7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, 5 cards that can write
+  3828 ms line: memmap=2048M$0x100000000 memmap=1024M!0x180000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=ed4c325060d8cb3d@0x101200000 raise.boot=881027f9-d62e-4543-b7d3-be28668190a3
+  3833 ms note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+  3835 ms note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+  3836 ms this Linux has 2950 MiB and 3 processors, before it had 1798 MiB; the dead one had 3481 more
+  3838 ms 0 pieces with 0 bytes stay away because they are in use
+  3839 ms 127 MiB at 0x0 stay away: this Linux woke in a part of it
+  3840 ms 80 MiB at 0x60000000 stay away: this Linux woke in a part of it
+  3841 ms 15 MiB at 0x78000000 stay away: this Linux woke in a part of it
+  3843 ms 64 MiB at 0x1f8000000 stay away: this Linux woke in a part of it
+  3844 ms 32 MiB at 0x258000000 stay away: this Linux woke in a part of it
+  3845 ms 813 ms: looked
+  3846 ms 813 ms: marked
+  3847 ms 930 ms: place
+  3847 ms 931 ms: enough
+  3848 ms 1962 ms: loaded
+  3849 ms 2076 ms: memory
+  3849 ms 2312 ms: checked

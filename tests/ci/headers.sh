@@ -2,6 +2,8 @@
 # Fetches the headers of the pinned kernel (kernel.txt), checks them and prints where they are.
 # Nothing is installed: the packages are unpacked into a folder of their own. The downloaded packages
 # are kept in a folder that only this user may write, and are checked against their hash at every use.
+# All calls for the same packages give the same folder. Each one unpacks them anew, compares that with
+# what is there, file by file, and takes its own copy away again.
 set -euo pipefail
 # shellcheck source=/dev/null
 . "$(dirname "${BASH_SOURCE[0]}")/fetch.sh"
@@ -16,7 +18,8 @@ if [ -L "$cache" ] || [ ! -d "$cache" ] || [ ! -O "$cache" ] || [ "$(stat -c %a 
   echo "$cache is not private: it must be a folder of this user with mode 0700, not a link" >&2
   exit 1
 fi
-root=$(mktemp -d "$cache/root.XXXXXX")
+new=$(mktemp -d "$cache/new.XXXXXX")
+trap '[ ! -d "$new" ] || rm -r -- "$new"' EXIT
 
 seen=0
 while read -r _ file sum; do
@@ -28,13 +31,21 @@ while read -r _ file sum; do
     mv -fT "$part" "$cache/$file"
   fi
   echo "$sum  $cache/$file" | sha256sum --check >&2
-  dpkg-deb -x "$cache/$file" "$root"
+  dpkg-deb -x "$cache/$file" "$new"
 done < <(grep '^package ' "$list")
 if [ "$seen" -lt 1 ] || [ -z "$release" ]; then
   echo 'kernel.txt names no kernel' >&2
   exit 1
 fi
 
-headers=$root/usr/src/linux-headers-$release
-[ -d "$headers" ] || { echo "the packages hold no $headers" >&2; exit 1; }
-echo "$headers"
+headers=usr/src/linux-headers-$release
+[ -d "$new/$headers" ] || { echo "the packages hold no $headers" >&2; exit 1; }
+root=$cache/root-$(grep '^package ' "$list" | sha256sum | cut -c1-16)
+# When two calls come at once, one of them gives the folder its name, and the other one finds it there.
+if [ -e "$root" ] || ! mv -T "$new" "$root" 2> /dev/null; then
+  if ! diff -r --no-dereference "$new" "$root" >&2; then
+    echo "$root is not what the packages hold: a program wrote into it. Take that folder away and call this again" >&2
+    exit 1
+  fi
+fi
+echo "$root/$headers"

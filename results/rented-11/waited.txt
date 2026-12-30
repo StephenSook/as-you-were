@@ -1,0 +1,34 @@
+rented-9/row               crash 2 on processor 0 of a second Linux that had started with 1: NO COMEBACK, no log
+rented-9/cause/1           crash 2 on processor 0 of a second Linux that had started with 1: NO COMEBACK, no log
+rented-9/cause/2           crash 2 on processor 7 of a second Linux that had started with 1: came back, none of the messages
+rented-9/cause/2           crash 3 on processor 9 of a second Linux that had started with 7: came back, none of the messages
+rented-9/cause/2           crash 4 on processor 0 of a second Linux that had started with 7: came back, 0.37, 10.34
+rented-9/cause/2           crash 5 on processor 3 of a second Linux that had started with 7: came back, none of the messages
+rented-9/cause/2           crash 6 on processor 0 of a second Linux that had started with 1: came back, IRQ1
+rented-9/cause/2           crash 7 on processor 2 of a second Linux that had started with 1: came back, none of the messages
+rented-9/cause/2           crash 8 on processor 0 of a second Linux that had started with 1: came back, IRQ1
+rented-9-trials/word-only  crash 2 on processor 0 of a second Linux that had started with 1: NO COMEBACK, no log
+rented-9-trials/cause      crash 2 on processor 0 of a second Linux that had started with 1: NO COMEBACK, IRQ1, IRQ3, Stale ISR
+rented-9-trials/round-1    crash 2 on processor 0 of a second Linux that had started with 1: came back, IRQ1
+rented-9-trials/round-2    crash 2 on processor 0 of a second Linux that had started with 1: came back, IRQ1
+rented-9-trials/round-3    crash 2 on processor 0 of a second Linux that had started with 7: came back, 0.36
+rented-9-trials/round-4    crash 2 on processor 0 of a second Linux that had started with 1: came back, IRQ1
+rented-9-trials/round-5    crash 2 on processor 0 of a second Linux that had started with 7: came back, 0.36, 0.37
+rented-11/round-1          crash 2 on processor 0 of a second Linux that had started with 1: came back, IRQ1
+rented-11/round-2          crash 2 on processor 0 of a second Linux that had started with 1: came back, IRQ1
+rented-11/round-3          crash 2 on processor 0 of a second Linux that had started with 7: came back, 0.36
+rented-11/round-4          crash 2 on processor 0 of a second Linux that had started with 1: came back, IRQ1
+rented-11/round-5          crash 2 on processor 0 of a second Linux that had started with 7: came back, 0.36
+rented-11/round-6          crash 2 on processor 0 of a second Linux that had started with 7: came back, 0.36, 0.37
+rented-11/round-7          crash 2 on processor 0 of a second Linux that had started with 1: came back, IRQ1
+rented-11/round-8          crash 2 on processor 0 of a second Linux that had started with 7: came back, 0.36
+rented-11/round-9          crash 2 on processor 0 of a second Linux that had started with 1: came back, IRQ1, IRQ3, Stale ISR
+rented-11/round-10         crash 2 on processor 0 of a second Linux that had started with 7: came back, 0.36
+
+The Linux that crashed, and where                      crashes  came back  with a log  IRQ1  IRQ3 too  Stale ISR  No irq handler
+the usual Linux                                             46         44          44     0         0          0             13
+one that had started with one, on processor 0               14         10          11    11         2          2              0
+one that had started with one, on another                    2          2           2     0         0          0              0
+one that had started with seven, on processor 0              8          8           8     0         0          0              8
+one that had started with seven, on another                  2          2           2     0         0          0              0
+all                                                         72

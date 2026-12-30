@@ -1,0 +1,9 @@
+21:04:57.155 no monitor: FileNotFoundError(2, 'No such file or directory')
+21:04:59.156 a server, the last bytes of its firmware: f7007e1acb4f890e68c77e2fb44e8800de82b596b21ff745baeaa366c55a082d000000000000000000000000565446000f20c0a8017405e92cffffffe911ff90
+21:05:12.765 event RESET {"guest": true, "reason": "guest-reset"}, 0.000 s ago
+21:05:14.914 a usual start: the console spoke 1 s after the reset, Linux began 2 s after it
+21:06:04.604 event RESET {"guest": true, "reason": "guest-reset"}, 0.000 s ago
+21:06:06.767 a usual start: the console spoke 1 s after the reset, Linux began 2 s after it
+21:06:18.831 event SHUTDOWN {"guest": false, "reason": "host-qmp-quit"}, 0.000 s ago
+21:06:18.833 no monitor: EOFError()
+21:06:20.833 over

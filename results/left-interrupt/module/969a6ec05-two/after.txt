@@ -1,0 +1,24 @@
+elfcorehdr=0x218000000 memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 no_timer_check reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=14a3aa42648cb718@0x101000000 
+two                    12288  0
+Dec 29 01:37:10 ayw94-6 kernel: x2apic: enabled by BIOS, switching to x2apic ops
+Dec 29 01:37:10 ayw94-6 kernel: APIC: Switched APIC routing to: cluster x2apic
+Dec 29 01:37:10 ayw94-6 kernel: Spurious LAPIC timer interrupt on cpu 0
+Dec 29 01:37:10 ayw94-6 kernel: spurious 8259A interrupt: IRQ5.
+Dec 29 01:37:10 ayw94-6 kernel: APIC: Switched APIC routing to: physical x2apic
+Dec 29 01:37:10 ayw94-6 kernel: spurious 8259A interrupt: IRQ1.
+Dec 29 01:37:10 ayw94-6 kernel: APIC: Stale ISR: 00000000,00000000,00000000,00000000,00000000,00000000,00020000,00000000
+Dec 29 01:37:10 ayw94-6 kernel: ..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
+Dec 29 01:37:10 ayw94-6 raise-first: the local APIC of processor 0 (x2APIC, version 0x50014): interrupts of the dead Linux were left in it and are ended now: 0x31 on processor 0
+  0:          2          0          0  IO-APIC   2-edge      timer
+ 24:          0          0          0 PCI-MSIX-0000:00:01.0   0-edge      virtio0-config
+ 25:        780          0          0 PCI-MSIX-0000:00:01.0   1-edge      virtio0-input.0
+ 26:        618          0          0 PCI-MSIX-0000:00:01.0   2-edge      virtio0-output.0
+ 27:          0          0          0 PCI-MSIX-0000:00:02.0   0-edge      virtio1-config
+ 28:          4          0          0 PCI-MSIX-0000:00:02.0   1-edge      virtio1-input.0
+ 29:         12          0          0 PCI-MSIX-0000:00:02.0   2-edge      virtio1-output.0
+ 30:          0      16155          0 PCI-MSI-0000:00:1f.2   0-edge      ahci[0000:00:1f.2]
+{"boot":"7144daca-346b-4d1e-94c9-9e361253420b","utc":1798507991,"keeps":"machines","after_ms":1208,"processors":4,"asleep":0,"interrupts":[{"processor":0,"way":"x2APIC","version":327700,"ended":[49],"stuck":null,"wrong":null}],"cards":["0000:00:01.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:02.0 reset by virtio-pci, a part of this kernel, until then it could write anywhe
+{"boot":"353cc3bb-084f-4864-8060-aedf1122834a","utc":1798508049,"keeps":"machines","after_ms":1225,"processors":3,"asleep":0,"interrupts":[{"processor":0,"way":"x2APIC","version":327700,"ended":[49],"stuck":null,"wrong":null}],"cards":["0000:00:01.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:02.0 reset by virtio-pci, a part of this kernel, until then it could write anywhe
+{"boot":"275bf2e8-6754-4764-9f88-87ccd0900bdb","utc":1798508096,"keeps":"machines","after_ms":959,"processors":3,"asleep":0,"interrupts":[{"processor":0,"way":"x2APIC","version":327700,"ended":[49],"stuck":null,"wrong":null}],"cards":["0000:00:01.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:02.0 reset by virtio-pci, a part of this kernel, until then it could write anywher
+{"boot":"08c8d29f-1af1-4aec-bf0b-a472a8eb1c41","utc":1798508152,"keeps":"machines","after_ms":841,"processors":3,"asleep":0,"interrupts":[{"processor":0,"way":"x2APIC","version":327700,"ended":[49],"stuck":null,"wrong":null}],"cards":["0000:00:01.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:02.0 reset by virtio-pci, a part of this kernel, until then it could write anywher
+{"boot":"bd2ee860-ed9c-4c6c-9a05-2f2c72d5ac44","utc":1798508227,"keeps":"machines","after_ms":818,"processors":3,"asleep":0,"interrupts":[{"processor":0,"way":"x2APIC","version":327700,"ended":[49],"stuck":null,"wrong":null}],"cards":["0000:00:01.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:02.0 reset by virtio-pci, a part of this kernel, until then it could write anywher

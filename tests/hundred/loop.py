@@ -50,6 +50,8 @@ from packets import Capture, way  # noqa: E402
 YES = "protected against a crash of this server's Linux: yes"
 NONE = "this server keeps machines: 0 now"
 PANIC = "Kernel panic - not syncing: sysrq triggered crash"
+# The last words of the second Linux about a machine that runs (`told` in raise/next/src/main.rs), and when it said them.
+RUNS = re.compile(r"(\d+) ms machine \S+ (?:goes on|still waits for its disks)")
 PAUSES, PROCESSORS = (90, 110), 2  # s from one crash to the next, and how many processors each of the two servers has
 # In seconds: until the caller that asks has its next line after a crash, and from then until the one that listens has one.
 ANSWERS, SPEAKS = dict(run=180, control=60), 60
@@ -69,8 +71,9 @@ for unit in {UNITS}; do echo "$(systemctl show -P ActiveEnterTimestampMonotonic 
 grep -H . /run/raise/steps.txt /run/raise/net.txt 2> /dev/null; true"""
 STATUS = ("/usr/lib/raise/raise status 2>&1; echo $?; cat /proc/sys/kernel/random/boot_id; free -m | sed -n 2p; "
           "df -m --output=avail / /keep | tail -n +2 | xargs")
-# Runs in a server: how many monitors there have this machine. One of virtax's that waits for its first machine is not counted.
-HAVE = "import sys; its = dict(__name__='part', __file__='/part/part.py'); exec(sys.stdin.read(), its); print(len(its['monitors'](sys.argv[1])))"
+# Runs in a server: how many monitors there have this machine, or an error when that cannot be told of each. One of virtax's that waits for
+# its first machine is not counted.
+HAVE = "import sys; its = dict(__name__='part', __file__='/part/part.py'); exec(sys.stdin.read(), its); print(len(its['all_monitors'](sys.argv[1])))"
 # What a control leaves out, and what has to come of it: whether the connection that asks is kept, whether the one that listens is, and
 # what a look at the machine says of its start after that.
 LEAVES_OUT = dict(second="systemctl stop raise-watch.timer; sysctl -qw kernel.panic=2; /usr/lib/raise/raise disarm; grep -qx 0 /sys/kernel/kexec_crash_loaded",
@@ -373,7 +376,9 @@ class Loop(elsewhere.Round):
             return panic, round(silent), round(quiet), None, {}
         self.until("the crashed server has another Linux", lambda: self.boot_of(n) != boot, 180)
         took = dict(answers=round((back - panic) / 1e6), speaks=round((speaks - panic) / 1e6), login=round((now() - panic) / 1e6))
-        said = self.until("its console says that the machine goes on", lambda: re.search(r"(\d+) ms machine \S+ goes on", self.console(n, begin).decode(errors="replace")), 60)
+        # This is the time until each disk of the machine is attached, or until the starter stopped waiting for that. The build de53afe1b
+        # said "goes on" as soon as the machine ran. So the two times are never set side by side without that word.
+        said = self.until("its console says that the machine runs", lambda: RUNS.search(self.console(n, begin).decode(errors="replace")), 60)
         return panic, round(silent), round(quiet), int(said[1]), took
 
     def round(self, number, due, processor):

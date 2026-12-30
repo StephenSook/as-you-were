@@ -1,0 +1,6 @@
+LOST in round 1 at 21:44:15.132 UTC: the machine answers after the crash: not within 60 s (None)
+the load: LOST the connection ended after 638 confirmed numbers: TimeoutError('timed out')
+asks: LOST after 429 lines: no line of the machine came for 430: 'ConnectionError: no line came until the end'
+listens: LOST after 358 lines: no line of the machine came for 359: 'ConnectionError: no line came until the end'
+0 of 1 rounds, control, stopped
+The control came as it had to, without the second: the connection that asks was lost, the one that listens lost, start of the machine: another

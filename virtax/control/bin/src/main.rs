@@ -42,6 +42,7 @@ mod own;
 mod pinned;
 mod point;
 mod port;
+mod protection;
 mod range;
 mod reach;
 mod registry;
@@ -51,6 +52,7 @@ mod services;
 mod signing;
 mod sizes;
 mod things;
+mod turns;
 mod usage;
 mod world;
 mod zone;
@@ -290,6 +292,7 @@ async fn run(Configuration { common, own }: Configuration) -> anyhow::Result<()>
         });
     }
     let cluster = Arc::clone(&api.cluster);
+    let leading = protection::leading(api.clone());
     let api_server = || {
         virtax_program::server()
             .add_service(gate.layer(api_layer.layer(ClusterServer::new(api.clone()))))
@@ -330,7 +333,9 @@ async fn run(Configuration { common, own }: Configuration) -> anyhow::Result<()>
             }
         },
         virtax_program::serve_tcp_within(
-            virtax_program::server().add_service(nodes_layer.layer(nodes)),
+            virtax_program::server()
+                .add_service(nodes_layer.layer(nodes))
+                .add_service(leading),
             SocketAddr::new(own.listen, ports::NODES),
             stop.clone(),
             STOPPING,

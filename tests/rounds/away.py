@@ -21,9 +21,14 @@ That shows which part of what a caller notices is virtax's own.
 It says PASS when the machine went on all the way: the one connection from outside answered to the end, it was one start of
 the machine and one run of its program, no page of its memory was wrong, each line that it had confirmed is on its disk, it was
 on one server at a time, and the server that crashed is ready for the next crash. It says FAIL with the name of each fault.
+
+Two faults were added on 27 December 2026, after the rounds that count: `times_go_back` on the one connection, and
+`look_out_of_time` when a look at the machine does not lie between its two steps. A server that was told to crash still
+answers for some ms, and in copies of the counted rounds the judge took an answer and a look that were put there.
 Once the order to crash was given (with --plain the order to move) a round counts, whatever ends it. INCOMPLETE is a round
-that ended before, or whose caller had no answer in the second before the crash was ordered. Exit code: 0, 1 or 2, and 3 when
-a server died of the computer under it.
+that ended before, or whose caller had no answer in the second before the crash was ordered. Exit code: 0, 1 or 2, and 3 when a
+server died of the computer under it. It is 4 when a file may hold a key of a server (key_search.py): then nobody else may see
+the folder.
 
 The machine opens a connection to the outside itself as well. That one still leaves by the server on which it was opened, so it
 can end when that server is restarted, with virtax alone as well. It is written down whether it did. Ending earlier is a fault.
@@ -68,7 +73,7 @@ class Old(threading.Thread):
 
     def run(self):
         q = 0
-        with open(self.path, "w", buffering=1) as out:
+        with elsewhere.Lines(self.path) as out:
             try:
                 with socket.create_connection(self.at, 5) as s, s.makefile("rw") as f:
                     s.settimeout(400)
@@ -100,7 +105,7 @@ class New(threading.Thread):
         self.at, self.path, self.over = (host, int(port)), path, threading.Event()
 
     def run(self):
-        with open(self.path, "w", buffering=1) as out:
+        with elsewhere.Lines(self.path) as out:
             while not self.over.is_set():
                 asked = now()
                 try:
@@ -123,7 +128,7 @@ class Far(threading.Thread):
         self.path, self.door, self.lock = path, socket.create_server(("0.0.0.0", FAR)), threading.Lock()
 
     def run(self):
-        with open(self.path, "w", buffering=1) as self.out:
+        with elsewhere.Lines(self.path) as self.out:
             while True:
                 try:
                     accepted = self.door.accept()
@@ -180,7 +185,7 @@ class Memory(threading.Thread):
         self.server, self.path, self.over, self.child = server, path, threading.Event(), None
 
     def run(self):
-        with open(self.path, "w", buffering=1) as out:
+        with elsewhere.Lines(self.path) as out:
             while not self.over.is_set():
                 self.child = subprocess.Popen(reach(self.server, "python3 -I -"), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                               stderr=subprocess.DEVNULL, text=True)
@@ -407,18 +412,18 @@ class Round(elsewhere.Round):
 
 def run(folder, args):
     folder.mkdir()
-    one, broke = Round(folder, args), None
-    one.meta = {}
-    try:
-        one.run()
-    except (Incomplete, RuntimeError, ValueError, KeyError, OSError, subprocess.SubprocessError) as error:
-        broke = f"{type(error).__name__}: {error}"
-    finally:
-        one.end()
-    if broke:
-        (folder / "broke_off.txt").write_text(broke + "\n")
-    sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in sorted(folder.iterdir()))
-    (folder / "SHA256SUMS").write_text(sums)
+    with elsewhere.searched_after(folder, args):
+        one, broke = Round(folder, args), None
+        one.meta = {}
+        try:
+            one.run()
+        except (Incomplete, RuntimeError, ValueError, KeyError, OSError, subprocess.SubprocessError) as error:
+            broke = f"{type(error).__name__}: {error}"
+        finally:
+            one.end()
+        if broke:
+            (folder / "broke_off.txt").write_text(broke + "\n")
+    elsewhere.sums(folder)
     return check(folder)
 
 
@@ -454,6 +459,8 @@ def judge(files):
             raise Incomplete("the caller had no answer in the second before the order to crash")
 
     # The one connection from outside, and who answered on it.
+    if any(b < a for a, b in zip(at, at[1:])):
+        fault("times_go_back", "an answer on the connection came before the one that it follows")
     if ended := [row["error"] for row in files["old"] if "error" in row]:
         fault("connection_ended", f"{(files['old'][-1]['ns'] - begun) / 1e9:.1f} s after the start of it all: {ended[0]}")
     if len([row for row in files["old"] if "local" in row]) != 1:
@@ -478,6 +485,13 @@ def judge(files):
     due = ["before", *(["back"] if meta["settle"] and not plain else []), "away", "restarted", "home"]
     if [name for name, _ in looks] != due:
         raise ValueError(f"the stations are {[name for name, _ in looks]} and not {due}")
+    # Each look comes after its step, and before the next one was ordered.
+    dead = begun if plain else int(crash["panic_after_ns"])
+    order = dict(before=(0, begun), back=(dead, steps["moved away"]["asked"]), away=(steps["moved away"]["there"], steps["restart"]["asked"]),
+                 restarted=(steps["ready"]["ns"], steps["moved home"]["asked"]), home=(steps["moved home"]["there"], float("inf")))
+    for name, (after, until) in order.items():
+        if name in stages and not after < stages[name]["ns"] < until:
+            fault("look_out_of_time", f"{name}: the look at the machine does not lie between its two steps")
     for name, one in looks:
         look = one.get("look")
         if not look:
@@ -580,6 +594,7 @@ def look(folder):
             digest, name = line.split("  ")
             if hashlib.sha256((folder / name).read_bytes()).hexdigest() != digest:
                 raise Incomplete(f"{name} was changed")
+        elsewhere.for_others(folder)
         if (folder / "faults.txt").read_text().strip():
             return 3, [], f"INVALID {folder.name}: a server died of the computer under it", {}
         if (folder / "broke_off.txt").exists():

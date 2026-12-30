@@ -651,18 +651,18 @@ test('a round that cannot be trusted is refused, and nothing is written', () => 
   console.log(`refusals checked: ${faults.length}`)
 })
 
-test('without the sentence about the fourth server three servers are refused, and every run without the name of the release', () => {
+test('without the sentence about the fourth server three servers are refused, and every run without the name of the 100-round build', () => {
   const [docs, out] = [temp('docs'), temp('data')]
   const text = readFileSync(join(site, '..', 'docs', 'CLUSTER-TEST.md'), 'utf8')
   writeFileSync(join(docs, 'CLUSTER-TEST.md'), text)
-  writeFileSync(join(docs, 'LIMITS.md'), 'In these cases the release, commit 0123456789ab, says yes.\n')
+  writeFileSync(join(docs, 'LIMITS.md'), 'In these cases the 100-round build, `0123456789ab`, says yes.\n')
   expect(build('--results', copy(), '--rounds', samples, '--docs', docs, '--out', out)).toMatchObject({ status: 0, stderr: '' })
   const before = bytes(out)
   edit(docs, 'CLUSTER-TEST.md', (all) => all.replace(/^.*fourth server.*stays up.*\n/m, ''))
   expect(build('--results', copy(), '--rounds', samples, '--docs', docs, '--out', out)).toMatchObject({ status: 1, stderr: expect.stringMatching(/^refused .*fourth server/) })
   writeFileSync(join(docs, 'CLUSTER-TEST.md'), text)
-  edit(docs, 'LIMITS.md', (all) => all.replace('the release, ', ''))
-  expect(build('--results', copy(), '--rounds', samples, '--docs', docs, '--out', out)).toMatchObject({ status: 1, stderr: expect.stringMatching(/^refused .*LIMITS\.md does not say which build is the release/) })
+  edit(docs, 'LIMITS.md', (all) => all.replace('the 100-round build, ', ''))
+  expect(build('--results', copy(), '--rounds', samples, '--docs', docs, '--out', out)).toMatchObject({ status: 1, stderr: expect.stringMatching(/^refused .*LIMITS\.md does not say which build is the 100-round build/) })
   expect(bytes(out)).toEqual(before)
 })
 
@@ -686,7 +686,7 @@ test('two answers in one millisecond, a slow caller and one that rests are taken
   expect(load(out, 'three')).toMatchObject({ silences: [[4000, 5200], [5200, 5900]], pause_ms: 1200, then_ms: 700 })
 })
 
-// How often a machine went on stands in the README, in docs/TESTS.md, where its other tests are, and on the page. Each such count of
+// How often a machine went on stands in the README, in the pages of docs/ with its other tests, and on the page. Each such count of
 // the two is on the page too, or here with the reason why not. And all of them say what results/facts.json says.
 const elsewhere: Record<string, string> = {
   'ways-to-die-ours-hang-went-on': 'the server hung, and the page has only panics',
@@ -695,9 +695,17 @@ const elsewhere: Record<string, string> = {
   'rented-1-went-on-metal-35828c8b-35828c8b': 'an earlier build on the same server, and the page has the rounds of the two after it',
   'rented-traps-1-went-on': 'eight machines at once, and the page shows one',
   'rented-traps-2-went-on': 'eight machines at once, and the page shows one',
+  'rented-4-old-went-on': 'the connection of another machine in ten of the 100 rounds, and the page shows the one that is judged',
   'rented-commit-1-went-on': 'one crash for one COMMIT, and no series',
   'three-disks-went-on': 'a machine with three disks, and no round of it is on the page',
   'away-ours-59704e324-went-on': 'the machine was moved after the crash',
+  'dozens-1-went-on': '32 machines at once, and the page shows one',
+  'dozens-2-went-on': '32 machines at once, and the page shows one',
+  'dozens-plain-2-went-on': '32 machines at once, and the page shows one',
+  'left-interrupt-planted-went-on': 'two waiting interrupts were planted, and no round of them is on the page',
+  'left-interrupt-planted-without-went-on': 'two waiting interrupts were planted, and no round of them is on the page',
+  'images-1-went-on': 'six other images, one crash each, and no round of them is on the page',
+  'images-plain-1-went-on': 'six other images, one crash each, and no round of them is on the page',
   'plain-0.1.24-lost': 'the same crash with a later release of virtax, and the page has the one of v0.1.21',
   'points-again-10s-list-went-on': 'beside virtax\'s saved points, and the page has no round with them',
   'points-again-10s-list-connection-went-on': 'beside virtax\'s saved points, and the page has no round with them',
@@ -749,7 +757,7 @@ test('the README and the page say the same of how often a machine went on', () =
   const out = temp('data')
   expect(build('--out', out).stderr).toBe('')
   const text = readFileSync(join(repo, 'results', 'facts.json'), 'utf8')
-  const [readme, facts, own] = [['README.md', 'docs/TESTS.md'].map((name) => readFileSync(join(repo, name), 'utf8')).join('\n'), JSON.parse(text) as Facts, text.split('\n')]
+  const [readme, facts, own] = [['README.md', 'docs/EARLIER-BUILDS.md', 'docs/MORE-TESTS.md', 'docs/TESTS.md'].map((name) => readFileSync(join(repo, name), 'utf8')).join('\n'), JSON.parse(text) as Facts, text.split('\n')]
   const series = Object.keys(rounds).map((id) => load(out, id) as Series)
   expect(differences(readme, facts, series, own)).toEqual([])
   expect(series.length).toBeGreaterThan(5)

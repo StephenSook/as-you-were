@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # How many machines does virtax place on a protected server whose kept region is larger than twice the memory that is left for
-# its own Linux? Then with `overcommit` as docs/INSTALL.md says: is a machine refused that is larger than what that Linux has
-# free, how many are placed now, does each of them answer when all have written their memory, and does a new machine get a place
-# after a crash and after the restart? About 10 minutes.
+# its own Linux? virtax is told the region as the memory of this server and promises it once (docs/INSTALL.md). So it places as
+# many as the region holds, unless that Linux could not carry one more. Does each of them answer when all have written their
+# memory, and does a new machine get a place after a crash and after the restart? About 10 minutes.
 #
 #   room.sh <n> <folder> <out>    <folder> as release.sh made it, <n> is the number of the server (server.sh). It is made anew.
 #                                 <out> is made: rows.jsonl has one row for each look, beside it is what the programs said
@@ -102,24 +102,7 @@ on 'raise loaded' || { on 'raise status'; exit 2; }
 net=$(on 'vx network create --json | jq -r .id')
 look 'no machine'
 fill
-look 'no room for one more, without the setting' "$(refused)"
-if [ $(((${#machines[@]} + 2) * each)) -lt $((region * 1024)) ]; then
-  # What docs/INSTALL.md says: the region divided by what the server's own Linux has, one digit after the point, rounded down.
-  times=$(on 'cat /proc/meminfo' | awk -v region="$region" '/^MemTotal:/ {print int(region * 1048576 / $2 * 10) / 10}')
-  # With one worker virtax-install wants its machines stopped for this: they have nowhere to move.
-  away
-  on "sed -i '/^\\[\\[worker\\]\\]/a overcommit = $times' /root/cluster/cluster.toml"
-  server virtax "$n" "$dir" > "$out/setting.txt" 2>&1 # virtax-install up cluster.toml
-  sleep 15
-  look "overcommit = $times"
-  # A machine that the region has room for, and that is larger than what the server's own Linux has free by virtax's count.
-  large=$(tail -n 1 "$out/rows.jsonl" | jq '.vx.memoryTotal - .vx.memoryInUse + 128')
-  make "$large"
-  look "a machine of $large MiB: $([ -n "$made" ] && echo made || echo no room)" "$(refused)"
-  [ -z "$made" ] || on "vx machine stop $made --force --wait && vx machine remove $made --disks boot" > /dev/null
-  fill
-  look 'no room for one more, with the setting' "$(refused)"
-fi
+look 'no room for one more' "$(refused)"
 
 same > "$out/start-1.txt"
 look 'before the machines write'

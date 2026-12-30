@@ -66,6 +66,7 @@ class Case:
         self.heard = lambda said, number: said
         self.shown = lambda said, number: said
         self.late = 0  # The last line before the crash comes so many ms late.
+        self.odd = None  # What the machine without a Linux says, before the crash and after it.
 
     def judged(self, folder):
         global STEP
@@ -93,8 +94,24 @@ class Case:
             console += f"round: stop {json.dumps(self.stop)}\nround: exits {exits}\nround:   677 ms went on\n"
         runs = f"round: {self.runs} ms still runs\n" if self.runs else ""
         console += "\n".join(after) + "\n" + runs + "\n".join(self.second) + "\n" + self.after
+        if self.odd:
+            self.files["start.txt"] = "\n".join(self.odd[0]) + "\n"
+            second = self.second if self.about and self.about["kind"].endswith("-unlisted") else [
+                "round: exits [[96, false, true]]", "round:   677 ms went on"]
+            console = (f"{self.panic}raise-first: all 4 processors of the dead Linux stopped, {self.stopped} ms ago\n"
+                       + "\n".join([*second, *self.odd[1]]) + f"\n{runs}")
+        if self.about and self.about["kind"].endswith("-installed"):
+            console = f"{self.panic}raise-first: all 4 processors of the dead Linux stopped, {self.stopped} ms ago\n"
+            for name, turns, said in zip(("before.txt", "after.txt"), (range(64, 257, 64), range(640, 1089, 64)), self.odd):
+                # Heard from the middle of a line on, and to the middle of one.
+                piece = [line.replace("odd: ", "odd: again: ", 1) for line in said if not line.startswith("odd: turn=")]
+                wrong = sum("WRONG" in line for line in said)
+                whole = [line for turn in turns for line in [*piece, f"odd: turn={turn} right={turn - bool(wrong)} wrong={wrong}"]]
+                self.files[name] = "\n".join(["ain: holds r", *whole, "odd: again: hol"])
         for name, text in (self.files | {"round.json": json.dumps(self.about), "far.txt": "\n".join(far) + "\n",
                                          "console.txt": console}).items():
+            if name == "far.txt" and self.odd:
+                continue
             if name != "round.json" or self.about:
                 (folder / name).write_text(text)
         count = [sys.executable, "-I", str(HERE / "count.py"), str(folder)]
@@ -721,6 +738,240 @@ def _(this):
 @case("a second Linux whose own note is lost", 2, "wake.jsonl is not there or empty")
 def _(this):
     this.files["wake.jsonl"] = ""
+
+
+# The machine without a Linux (odd/odd.c).
+REGISTERS = ["rax", "CR8", "PKRU", "TSC_AUX", "BRANCH_FROM", "BRANCH_TO", "EXCEPTION_FROM", "EXCEPTION_TO"]
+
+
+def odd(name, code, words, never=None, kind="1-odd"):
+    """A round with that machine. `change` gets what it says before the crash and after it."""
+    def add(change):
+        def whole(this):
+            before = ["odd: BEGIN seed=77 calls=0", *(f"odd: holds {held}" for held in REGISTERS), "odd: has no XSS",
+                      "odd: spins 1 2 3 4", "odd: turn=1 right=1 wrong=0", "odd: turn=64 right=64 wrong=0"]
+            after = ["odd: STOOD turn=100 cycles=6000000000 held=8",
+                     *(f"odd: turn={turn} right={turn} wrong=0" for turn in range(128, 577, 64))]
+            this.about |= {"kind": kind, "seed": 77}
+            this.never, this.odd = never, (before, after)
+            change(this, before, after)
+        CASES.append((name, code, words, 1, whole))
+    return add
+
+
+def named(after, names, turn=100, stood=0):
+    """The machine names these in this turn, and counts so from then on."""
+    for at, said in enumerate(after):
+        if said.startswith("odd: turn="):
+            now = int(said.split("=")[1].split()[0])
+            after[at] = f"odd: turn={now} right={now - 1} wrong={len(names)}"
+    after[stood:stood] = [f"odd: WRONG turn={turn} {name} was=1 is=2" for name in names]
+
+
+@odd("a machine without a Linux", 0, '"compared": 8, "turns_since": 476')
+def _(this, before, after):
+    pass
+
+
+@odd("the same while it notes its last branches", 0, '"compared": 4')
+def _(this, before, after):
+    after[0] = after[0].replace("held=8", "held=4")
+
+
+@odd("the same when it calls its monitor", 0, "all of it went on", kind="1-odd-calls-nmi")
+def _(this, before, after):
+    this.panic = INTERRUPTED
+
+
+LOST = ("round: FAILED refused: processor 0: it has a value in the register 0x1db, and this kernel's KVM does not take it back")
+
+
+def unlisted(name, code, words, said=LOST):
+    """The same machine on a server whose KVM does not list its last branches: it has to stay away."""
+    def add(change):
+        @odd(name, code, words, kind="1-odd-unlisted")
+        def whole(this, before, after):
+            before[1:1] = ["odd: holds DEBUGCTL bits=1"]
+            after.clear()
+            this.second, this.stop, this.runs = [said], None, None
+            change(this, before, after)
+    return add
+
+
+@unlisted("a machine whose last branches this KVM does not take back", 0, ": refused, as it has to be")
+def _(this, before, after):
+    pass
+
+
+@unlisted("the same, and nothing says why it stays away", 1, "nothing says so", said="round: FAILED refused: its state is encrypted")
+def _(this, before, after):
+    pass
+
+
+@unlisted("the same, and the reason names a register that is no part of it", 1, "nothing says so", said=LOST.replace("0x1db", "0x1da"))
+def _(this, before, after):
+    pass
+
+
+@unlisted("one that goes on all the same", 1, "it has to be refused, and goes on: the monitor says so")
+def _(this, before, after):
+    this.runs = 12684
+
+
+@unlisted("one that writes on its console afterwards", 1, "it has to be refused, and goes on: its console says so")
+def _(this, before, after):
+    after.append("odd: turn=128 right=128 wrong=0")
+
+
+@unlisted("one that held none of them", 2, "the machine did not hold the last branches before the crash")
+def _(this, before, after):
+    before.remove("odd: holds BRANCH_FROM")
+
+
+def installed(name, code, words, never=None):
+    """The same machine on a server on which a release is installed (installed.sh). In its memory lies what it said before."""
+    def add(change):
+        @odd(name, code, words, never, kind="1-odd-installed")
+        def whole(this, before, after):
+            this.about |= {"seed": 0, "watched_ms": 12000}
+            before[0] = "odd: BEGIN seed=0 calls=0"
+            after[:] = [*(line for line in before if not line.startswith(("odd: turn=", "odd: spins"))),
+                        "odd: STOOD turn=300 cycles=6000000000 held=8"]
+            this.files["status.txt"] = "yes: this server keeps machines: 1 now\nraise status ends with 0\n"
+            this.files["where.txt"] = f"7.0.0-56-generic\n{'a' * 64}  virtax-vmm\n{'b' * 64}  virtax-worker\n"
+            this.files["monitors.txt"] = f"{'a' * 64}  -\n/usr/bin/virtax-vmm --orders one\n" * 2
+            change(this, before, after)
+    return add
+
+
+@installed("a machine on a server with a release", 0, '"registers": 8, "not_there": ["XSS"]')
+def _(this, before, after):
+    pass
+
+
+@installed("a register that came back changed there", 1, "registers: 1 changed in turn 300: TSC_AUX")
+def _(this, before, after):
+    after.append("odd: WRONG turn=300 TSC_AUX was=1 is=2")
+
+
+@installed("a machine there that began again", 1, "the machine does not say that it stood still")
+def _(this, before, after):
+    after.pop()
+
+
+@installed("one there that began again and stood still later", 1, "it stood in turn 9, and had done 256 before the crash")
+def _(this, before, after):
+    after[-1] = "odd: STOOD turn=9 cycles=6000000000 held=8"
+
+
+@installed("a crash between two turns there", 2, "did not hold all of its registers")
+def _(this, before, after):
+    after[-1] = "odd: BETWEEN turn=300 cycles=6000000000"
+
+
+@installed("a pause there that was before the crash", 1, "does not say that it stood still")
+def _(this, before, after):
+    before.append("odd: STOOD turn=300 cycles=6000000000 held=8")
+
+
+@installed("a server that keeps nothing", 2, "did not say that it keeps this one machine")
+def _(this, before, after):
+    this.files["status.txt"] = "no: this server keeps machines: 1 now\nraise status ends with 1\n"
+
+
+@installed("a monitor there that is none of the release", 2, "are not those of the release")
+def _(this, before, after):
+    this.files["monitors.txt"] += f"{'b' * 64}  -\n/tmp/virtax-vmm --orders two\n"
+
+
+@installed("a second Linux that did not go on there", 1, "the second Linux did not go on: ['x']")
+def _(this, before, after):
+    this.files["wake.jsonl"] = json.dumps({"went_on": False, "reasons": ["x"]}) + "\n"
+
+
+@odd("a register that came back changed", 1, "registers: 1 changed in turn 100: TSC_AUX", "registers: all ")
+def _(this, before, after):
+    named(after, ["TSC_AUX"])
+
+
+@odd("one that changes long after the comeback", 1, "registers: 1 changed in turn 300: PKRU")
+def _(this, before, after):
+    named(after, ["PKRU"], 300, 4)
+
+
+@odd("a line of a changed register that was lost", 1, "counts 1 turns that were not right, and has named 0")
+def _(this, before, after):
+    named(after, [])
+
+
+@odd("a crash between two turns", 2, "did not hold all of its registers")
+def _(this, before, after):
+    after[0] = "odd: BETWEEN turn=100 cycles=6000000000"
+
+
+@odd("a register changed though the crash was between two turns", 1, "registers: 1 changed in turn 100: CR8")
+def _(this, before, after):
+    after[0] = "odd: BETWEEN turn=100 cycles=6000000000"
+    named(after, ["CR8"])
+
+
+@odd("a machine that names fewer than it compared", 2, "compared 7 registers")
+def _(this, before, after):
+    after[0] = after[0].replace("held=8", "held=7")
+
+
+@odd("a machine that does not go on", 1, "does not say that it stood still")
+def _(this, before, after):
+    del after[:]
+
+
+@odd("one that ends soon after", 1, "has done 28 turns since")
+def _(this, before, after):
+    del after[2:]
+
+
+@odd("a trap that nothing asked for", 1, "odd: FAULT turn=100 vector=13")
+def _(this, before, after):
+    after[1:] = ["odd: FAULT turn=100 vector=13 error=0 rip=1 cr2=2"]
+
+
+@odd("one that begins again", 1, "the machine started again")
+def _(this, before, after):
+    after.insert(1, "odd: BEGIN seed=77 calls=0")
+
+
+@odd("a register that was wrong before the crash", 2, "before the crash: odd: WRONG turn=9 CR2")
+def _(this, before, after):
+    before.append("odd: WRONG turn=9 CR2 was=1 is=2")
+
+
+@odd("a machine with another seed", 2, "did not begin once with the seed of this round")
+def _(this, before, after):
+    before[0] = "odd: BEGIN seed=78 calls=0"
+
+
+@odd("a machine that had compared nothing", 2, "had not compared its registers before the crash")
+def _(this, before, after):
+    del before[-2:]
+
+
+@odd("the control in which every register is another one", 0, "registers: all 8 that it held came back changed", kind="CONTROL-odd")
+def _(this, before, after):
+    after.insert(0, "round: planted by this test: Odd")
+    named(after, REGISTERS, stood=1)
+
+
+@odd("the same without the last branches", 0, "registers: all 4 that it held came back changed", kind="CONTROL-odd")
+def _(this, before, after):
+    after[0] = after[0].replace("held=8", "held=4")
+    after.insert(0, "round: planted by this test: Odd")
+    named(after, REGISTERS[:4], stood=1)
+
+
+@odd("that control with one register that is not named", 1, "registers: 7 changed in turn 100", "registers: all ", "CONTROL-odd")
+def _(this, before, after):
+    after.insert(0, "round: planted by this test: Odd")
+    named(after, REGISTERS[:3] + REGISTERS[4:], stood=1)
 
 
 # What was seen to be wrong stays so, however little was seen.

@@ -5,6 +5,8 @@ machine did not go on by itself: a person has to stop it and start it again from
 It depends on how far the move was. Seven rounds of 26 December 2026 with our build, commit de53afe1b, on virtual servers. No real
 server is in it, and one round has no result.
 
+In a later build such a machine goes on in more of these steps: [`../move-held`](../move-held).
+
 This is a rare case: a live move takes some seconds, and the crash has to fall into them. The page gives no rate for it. Each round is
 one crash in one step, so it says what can happen in that step, not how often.
 
@@ -34,7 +36,7 @@ these rounds a new machine was made, and it answered 4.6 to 5.2 s after the firs
   cannot know that. In `2-agreed` the new server says "the machine was still being started".
 - **`3-ran`.** The second Linux of the new server says "goes on", and a minute later the machine's monitor says that it does not run any
   more. By reading our code we take this for the cause: the disk was still written down as on its way there, because the new server
-  finishes that only some milliseconds after it lets the machine run, and such a disk is refused after a crash. The logs that would show
+  finishes that only some milliseconds after it lets the machine run, and this build refused such a disk after a crash. The logs that would show
   the refusal were not kept, so it is not shown.
 
 In all three, `vx machine stop` and then `vx machine start` brought the machine back from its disk with each line that it had confirmed to

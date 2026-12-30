@@ -1,0 +1,27 @@
+worker: ea89e864f95cc374, udev 255
+2199: wrong address in 0 of 150
+│ Waiting for the disk dsk_bd5c8bdcc513fa5a36f2…
+{"failure":"exhausted","reason":"no worker has room for the machine","why":"no worker can take machines now: none is alive and taking them"}
+2164: machine  on disk dsk_bd5c8bdcc513fa5a36f2
+{"failure":"invalid","field":"machine","reason":"the request leaves out a field"}
+2164 held-1: monitor 1153 virtax-vmm, phase 
+   before: --config names the node's configuration 
+   after:  --config names the node's configuration 
+{"failure":"invalid","field":"machine","reason":"the request leaves out a field"}
+2164 held-2: monitor 1153 virtax-vmm, phase 
+   before: --config names the node's configuration 
+   after:  --config names the node's configuration 
+{"failure":"invalid","field":"machine","reason":"the request leaves out a field"}
+2164 held-3: monitor 1153 virtax-vmm, phase 
+   before: --config names the node's configuration 
+   after:  --config names the node's configuration 
+{"failure":"invalid","field":"machine","reason":"the request leaves out a field"}
+2164 control-1: monitor 1153 virtax-vmm, phase 
+   before: --config names the node's configuration 
+   after:  --config names the node's configuration 
+   2026-12-29T03:18:56.730215Z  WARN virtax_worker::work: the machine has no vmm known here while a vmm here does not say what it holds: nothing is done for it until that
+{"failure":"invalid","field":"machine","reason":"the request leaves out a field"}
+2164 control-2: monitor 1153 , phase 
+   before: --config names the node's configuration 
+   after:  --config names the node's configuration 
+   2026-12-29T03:19:40.955851Z  WARN virtax_worker::work: the machine has no vmm known here while a vmm here does not say what it holds: nothing is done for it until that

@@ -1,0 +1,972 @@
+set: line cloud-init=disabled
+set: line console=tty1
+set: line console=ttyS0
+set: line elfcorehdr=0x20d000000
+set: line iommu=soft
+set: line kho=off
+set: line libahci.ignore_sss=1
+set: line maxcpus=1
+set: line memmap=1024M!0x140000000
+set: line memmap=1024M$0x100000000
+set: line module_blacklist=irdma
+set: line nousershstk
+set: line oops=panic
+set: line panic=-1
+set: line pci=lastbus=0
+set: line quiet
+set: line raise.boot=600fa72a-d602-4cc1-be90-abbb0132056d
+set: line raise.still=1ed549b21262a12f@0x101000000
+set: line reset_devices
+set: line setcpuid=tsc_known_freq
+set: line tsc_early_khz=3792854
+set: line watchdog.stop_on_reboot=0
+set: MemTotal:        3674316 kB
+set: MemFree:         3210300 kB
+set: DirectMap4k:       67708 kB
+set: DirectMap2M:     4290560 kB
+set: DirectMap1G:     3145728 kB
+set: free pieces Node 0, zone DMA 0 0 0 0 0 0 0 0 0 0 0
+set: free pieces Node 0, zone DMA32 0 0 0 0 0 0 1 1 1 1 303
+set: free pieces Node 0, zone Normal 414 847 833 320 208 40 46 19 35 15 446
+set: /proc/sys/kernel/acct = 4 2 30
+set: /proc/sys/kernel/acpi_video_flags = 0
+set: /proc/sys/kernel/apparmor_cache_timeout = 5
+set: /proc/sys/kernel/apparmor_display_secid_mode = 0
+set: /proc/sys/kernel/apparmor_packet_mediation = 0
+set: /proc/sys/kernel/apparmor_restrict_unprivileged_io_uring = 0
+set: /proc/sys/kernel/apparmor_restrict_unprivileged_unconfined = 0
+set: /proc/sys/kernel/apparmor_restrict_unprivileged_userns = 1
+set: /proc/sys/kernel/apparmor_restrict_unprivileged_userns_complain = 0
+set: /proc/sys/kernel/apparmor_restrict_unprivileged_userns_force = 0
+set: /proc/sys/kernel/arch = x86_64
+set: /proc/sys/kernel/auto_msgmni = 0
+set: /proc/sys/kernel/bootloader_type = 208
+set: /proc/sys/kernel/bootloader_version = 0
+set: /proc/sys/kernel/bpf_stats_enabled = 0
+set: /proc/sys/kernel/cad_pid = 1
+set: /proc/sys/kernel/cap_last_cap = 40
+set: /proc/sys/kernel/core_file_note_size_limit = 4194304
+set: /proc/sys/kernel/core_modes = file pipe socket
+set: /proc/sys/kernel/core_pattern = |/usr/share/apport/apport -p%p -s%s -c%c -d%d -P%P -u%u -g%g -F%F -- %E
+set: /proc/sys/kernel/core_pipe_limit = 10
+set: /proc/sys/kernel/core_sort_vma = 0
+set: /proc/sys/kernel/core_uses_pid = 0
+set: /proc/sys/kernel/ctrl-alt-del = 0
+set: /proc/sys/kernel/dmesg_restrict = 1
+set: /proc/sys/kernel/domainname = (none)
+set: /proc/sys/kernel/ftrace_dump_on_oops = 0
+set: /proc/sys/kernel/ftrace_enabled = 1
+set: /proc/sys/kernel/hardlockup_all_cpu_backtrace = 0
+set: /proc/sys/kernel/hardlockup_panic = 1
+set: /proc/sys/kernel/hardlockup_sys_info = 
+set: /proc/sys/kernel/hostname = ayw99-3
+set: /proc/sys/kernel/hotplug = 
+set: /proc/sys/kernel/hung_task_all_cpu_backtrace = 0
+set: /proc/sys/kernel/hung_task_check_count = 4194304
+set: /proc/sys/kernel/hung_task_check_interval_secs = 0
+set: /proc/sys/kernel/hung_task_detect_count = 0
+set: /proc/sys/kernel/hung_task_panic = 0
+set: /proc/sys/kernel/hung_task_sys_info = 
+set: /proc/sys/kernel/hung_task_timeout_secs = 120
+set: /proc/sys/kernel/hung_task_warnings = 10
+set: /proc/sys/kernel/io_delay_type = 1
+set: /proc/sys/kernel/io_uring_disabled = 0
+set: /proc/sys/kernel/io_uring_group = -1
+set: /proc/sys/kernel/kernel_sys_info = 
+set: /proc/sys/kernel/kexec_load_disabled = 0
+set: /proc/sys/kernel/kexec_load_limit_panic = -1
+set: /proc/sys/kernel/kexec_load_limit_reboot = -1
+set: /proc/sys/kernel/kptr_restrict = 1
+set: /proc/sys/kernel/latencytop = 0
+set: /proc/sys/kernel/max_lock_depth = 1024
+set: /proc/sys/kernel/max_rcu_stall_to_panic = 0
+set: /proc/sys/kernel/modprobe = /sbin/modprobe
+set: /proc/sys/kernel/modules_disabled = 0
+set: /proc/sys/kernel/msg_next_id = -1
+set: /proc/sys/kernel/msgmax = 8192
+set: /proc/sys/kernel/msgmnb = 16384
+set: /proc/sys/kernel/msgmni = 32000
+set: /proc/sys/kernel/ngroups_max = 65536
+set: /proc/sys/kernel/nmi_watchdog = 0
+set: /proc/sys/kernel/ns_last_pid = 2292
+set: /proc/sys/kernel/numa_balancing = 0
+set: /proc/sys/kernel/numa_balancing_promote_rate_limit_MBps = 65536
+set: /proc/sys/kernel/oops_all_cpu_backtrace = 0
+set: /proc/sys/kernel/oops_limit = 10000
+set: /proc/sys/kernel/osrelease = 7.0.0-56-generic
+set: /proc/sys/kernel/ostype = Linux
+set: /proc/sys/kernel/overflowgid = 65534
+set: /proc/sys/kernel/overflowuid = 65534
+set: /proc/sys/kernel/panic = 10
+set: /proc/sys/kernel/panic_on_io_nmi = 0
+set: /proc/sys/kernel/panic_on_oops = 1
+set: /proc/sys/kernel/panic_on_rcu_stall = 0
+set: /proc/sys/kernel/panic_on_unrecovered_nmi = 0
+set: /proc/sys/kernel/panic_on_warn = 0
+set: /proc/sys/kernel/panic_print = 0
+set: /proc/sys/kernel/panic_sys_info = 
+set: /proc/sys/kernel/perf_cpu_time_max_percent = 25
+set: /proc/sys/kernel/perf_event_max_contexts_per_stack = 8
+set: /proc/sys/kernel/perf_event_max_sample_rate = 100000
+set: /proc/sys/kernel/perf_event_max_stack = 127
+set: /proc/sys/kernel/perf_event_mlock_kb = 516
+set: /proc/sys/kernel/perf_event_paranoid = 4
+set: /proc/sys/kernel/pid_max = 4194304
+set: /proc/sys/kernel/poweroff_cmd = /sbin/poweroff
+set: /proc/sys/kernel/print-fatal-signals = 0
+set: /proc/sys/kernel/printk = 7 4 1 7
+set: /proc/sys/kernel/printk_delay = 0
+set: /proc/sys/kernel/printk_devkmsg = on
+set: /proc/sys/kernel/printk_ratelimit = 0
+set: /proc/sys/kernel/printk_ratelimit_burst = 10
+set: /proc/sys/kernel/randomize_va_space = 2
+set: /proc/sys/kernel/sched_autogroup_enabled = 1
+set: /proc/sys/kernel/sched_cfs_bandwidth_slice_us = 5000
+set: /proc/sys/kernel/sched_deadline_period_max_us = 4194304
+set: /proc/sys/kernel/sched_deadline_period_min_us = 100
+set: /proc/sys/kernel/sched_energy_aware = 
+set: /proc/sys/kernel/sched_rr_timeslice_ms = 100
+set: /proc/sys/kernel/sched_rt_period_us = 1000000
+set: /proc/sys/kernel/sched_rt_runtime_us = 950000
+set: /proc/sys/kernel/sched_schedstats = 0
+set: /proc/sys/kernel/sched_util_clamp_max = 1024
+set: /proc/sys/kernel/sched_util_clamp_min = 1024
+set: /proc/sys/kernel/sched_util_clamp_min_rt_default = 1024
+set: /proc/sys/kernel/sem = 32000 1024000000 500 32000
+set: /proc/sys/kernel/sem_next_id = -1
+set: /proc/sys/kernel/sg-big-buff = 32768
+set: /proc/sys/kernel/shm_next_id = -1
+set: /proc/sys/kernel/shm_rmid_forced = 0
+set: /proc/sys/kernel/shmall = 18446744073692774399
+set: /proc/sys/kernel/shmmax = 18446744073692774399
+set: /proc/sys/kernel/shmmni = 4096
+set: /proc/sys/kernel/soft_watchdog = 1
+set: /proc/sys/kernel/softlockup_all_cpu_backtrace = 0
+set: /proc/sys/kernel/softlockup_panic = 0
+set: /proc/sys/kernel/softlockup_sys_info = 
+set: /proc/sys/kernel/split_lock_mitigate = 1
+set: /proc/sys/kernel/stack_tracer_enabled = 0
+set: /proc/sys/kernel/sysctl_writes_strict = 1
+set: /proc/sys/kernel/sysrq = 176
+set: /proc/sys/kernel/tainted = 12356
+set: /proc/sys/kernel/task_delayacct = 0
+set: /proc/sys/kernel/threads-max = 15211
+set: /proc/sys/kernel/timer_migration = 1
+set: /proc/sys/kernel/traceoff_on_warning = 0
+set: /proc/sys/kernel/tracepoint_printk = 0
+set: /proc/sys/kernel/unknown_nmi_panic = 1
+set: /proc/sys/kernel/unprivileged_bpf_disabled = 2
+set: /proc/sys/kernel/unprivileged_userns_apparmor_policy = 1
+set: /proc/sys/kernel/unprivileged_userns_clone = 1
+set: /proc/sys/kernel/user_events_max = 32768
+set: /proc/sys/kernel/version = #56~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Thu Dec 10 13:49:54 UTC 2
+set: /proc/sys/kernel/warn_limit = 0
+set: /proc/sys/kernel/watchdog = 1
+set: /proc/sys/kernel/watchdog_cpumask = 0-2
+set: /proc/sys/kernel/watchdog_thresh = 10
+set: /proc/sys/vm/admin_reserve_kbytes = 8192
+set: /proc/sys/vm/compact_unevictable_allowed = 1
+set: /proc/sys/vm/compaction_proactiveness = 20
+set: /proc/sys/vm/defrag_mode = 0
+set: /proc/sys/vm/dirty_background_bytes = 0
+set: /proc/sys/vm/dirty_background_ratio = 10
+set: /proc/sys/vm/dirty_bytes = 0
+set: /proc/sys/vm/dirty_expire_centisecs = 3000
+set: /proc/sys/vm/dirty_ratio = 20
+set: /proc/sys/vm/dirty_writeback_centisecs = 500
+set: /proc/sys/vm/dirtytime_expire_seconds = 43200
+set: /proc/sys/vm/enable_soft_offline = 1
+set: /proc/sys/vm/extfrag_threshold = 500
+set: /proc/sys/vm/hugetlb_optimize_vmemmap = 0
+set: /proc/sys/vm/hugetlb_shm_group = 0
+set: /proc/sys/vm/laptop_mode = 0
+set: /proc/sys/vm/legacy_va_layout = 0
+set: /proc/sys/vm/lowmem_reserve_ratio = 256 256 32 0 0
+set: /proc/sys/vm/max_map_count = 1048576
+set: /proc/sys/vm/memfd_noexec = 0
+set: /proc/sys/vm/memory_failure_early_kill = 0
+set: /proc/sys/vm/memory_failure_recovery = 1
+set: /proc/sys/vm/min_free_kbytes = 67584
+set: /proc/sys/vm/min_slab_ratio = 5
+set: /proc/sys/vm/min_unmapped_ratio = 1
+set: /proc/sys/vm/mmap_min_addr = 65536
+set: /proc/sys/vm/mmap_rnd_bits = 32
+set: /proc/sys/vm/mmap_rnd_compat_bits = 16
+set: /proc/sys/vm/movable_gigantic_pages = 0
+set: /proc/sys/vm/nr_hugepages = 0
+set: /proc/sys/vm/nr_hugepages_mempolicy = 0
+set: /proc/sys/vm/nr_overcommit_hugepages = 0
+set: /proc/sys/vm/numa_stat = 1
+set: /proc/sys/vm/numa_zonelist_order = Node
+set: /proc/sys/vm/oom_dump_tasks = 1
+set: /proc/sys/vm/oom_kill_allocating_task = 0
+set: /proc/sys/vm/overcommit_kbytes = 0
+set: /proc/sys/vm/overcommit_memory = 0
+set: /proc/sys/vm/overcommit_ratio = 50
+set: /proc/sys/vm/page-cluster = 3
+set: /proc/sys/vm/page_lock_unfairness = 5
+set: /proc/sys/vm/panic_on_oom = 0
+set: /proc/sys/vm/percpu_pagelist_high_fraction = 0
+set: /proc/sys/vm/stat_interval = 1
+set: /proc/sys/vm/stat_refresh = 
+set: /proc/sys/vm/swappiness = 60
+set: /proc/sys/vm/unprivileged_userfaultfd = 0
+set: /proc/sys/vm/user_reserve_kbytes = 94590
+set: /proc/sys/vm/vfs_cache_pressure = 100
+set: /proc/sys/vm/vfs_cache_pressure_denom = 100
+set: /proc/sys/vm/watermark_boost_factor = 15000
+set: /proc/sys/vm/watermark_scale_factor = 10
+set: /proc/sys/vm/zone_reclaim_mode = 0
+set: /sys/block/nvme0n1/mq/0/cpu_list = 0
+set: /sys/block/nvme0n1/mq/0/nr_reserved_tags = 0
+set: /sys/block/nvme0n1/mq/0/nr_tags = 64
+set: /sys/block/nvme0n1/mq/1/cpu_list = 1
+set: /sys/block/nvme0n1/mq/1/nr_reserved_tags = 0
+set: /sys/block/nvme0n1/mq/1/nr_tags = 64
+set: /sys/block/nvme0n1/mq/2/cpu_list = 2
+set: /sys/block/nvme0n1/mq/2/nr_reserved_tags = 0
+set: /sys/block/nvme0n1/mq/2/nr_tags = 64
+set: /sys/block/nvme0n1/queue/add_random = 0
+set: /sys/block/nvme0n1/queue/async_depth = 64
+set: /sys/block/nvme0n1/queue/atomic_write_boundary_bytes = 0
+set: /sys/block/nvme0n1/queue/atomic_write_max_bytes = 512
+set: /sys/block/nvme0n1/queue/atomic_write_unit_max_bytes = 512
+set: /sys/block/nvme0n1/queue/atomic_write_unit_min_bytes = 512
+set: /sys/block/nvme0n1/queue/chunk_sectors = 0
+set: /sys/block/nvme0n1/queue/dax = 0
+set: /sys/block/nvme0n1/queue/discard_granularity = 512
+set: /sys/block/nvme0n1/queue/discard_max_bytes = 2147483136
+set: /sys/block/nvme0n1/queue/discard_max_hw_bytes = 2147483136
+set: /sys/block/nvme0n1/queue/discard_zeroes_data = 0
+set: /sys/block/nvme0n1/queue/dma_alignment = 3
+set: /sys/block/nvme0n1/queue/fua = 1
+set: /sys/block/nvme0n1/queue/hw_sector_size = 512
+set: /sys/block/nvme0n1/queue/io_poll = 0
+set: /sys/block/nvme0n1/queue/io_poll_delay = -1
+set: /sys/block/nvme0n1/queue/io_timeout = 30000
+set: /sys/block/nvme0n1/queue/iostats = 1
+set: /sys/block/nvme0n1/queue/iostats_passthrough = 0
+set: /sys/block/nvme0n1/queue/logical_block_size = 512
+set: /sys/block/nvme0n1/queue/max_discard_segments = 256
+set: /sys/block/nvme0n1/queue/max_hw_sectors_kb = 128
+set: /sys/block/nvme0n1/queue/max_integrity_segments = 1
+set: /sys/block/nvme0n1/queue/max_sectors_kb = 128
+set: /sys/block/nvme0n1/queue/max_segment_size = 4294967295
+set: /sys/block/nvme0n1/queue/max_segments = 33
+set: /sys/block/nvme0n1/queue/max_write_streams = 0
+set: /sys/block/nvme0n1/queue/minimum_io_size = 512
+set: /sys/block/nvme0n1/queue/nomerges = 0
+set: /sys/block/nvme0n1/queue/nr_requests = 64
+set: /sys/block/nvme0n1/queue/nr_zones = 0
+set: /sys/block/nvme0n1/queue/optimal_io_size = 0
+set: /sys/block/nvme0n1/queue/physical_block_size = 512
+set: /sys/block/nvme0n1/queue/read_ahead_kb = 128
+set: /sys/block/nvme0n1/queue/rotational = 0
+set: /sys/block/nvme0n1/queue/rq_affinity = 1
+set: /sys/block/nvme0n1/queue/scheduler = [none] mq-deadline
+set: /sys/block/nvme0n1/queue/stable_writes = 0
+set: /sys/block/nvme0n1/queue/virt_boundary_mask = 0
+set: /sys/block/nvme0n1/queue/wbt_lat_usec = 2000
+set: /sys/block/nvme0n1/queue/write_cache = write back
+set: /sys/block/nvme0n1/queue/write_same_max_bytes = 0
+set: /sys/block/nvme0n1/queue/write_stream_granularity = 0
+set: /sys/block/nvme0n1/queue/write_zeroes_max_bytes = 131072
+set: /sys/block/nvme0n1/queue/write_zeroes_unmap_max_bytes = 0
+set: /sys/block/nvme0n1/queue/write_zeroes_unmap_max_hw_bytes = 0
+set: /sys/block/nvme0n1/queue/zone_append_max_bytes = 0
+set: /sys/block/nvme0n1/queue/zone_write_granularity = 0
+set: /sys/block/nvme0n1/queue/zoned = none
+set: /sys/class/iommu/ivhd0/amd-iommu/cap = 1f03000f
+set: /sys/class/iommu/ivhd0/amd-iommu/features = 29d3:0
+set: /sys/class/iommu/ivhd0/device/ari_enabled = 0
+set: /sys/class/iommu/ivhd0/device/broken_parity_status = 0
+set: /sys/class/iommu/ivhd0/device/class = 0x080600
+set: /sys/class/iommu/ivhd0/device/config: UnicodeDecodeError
+set: /sys/class/iommu/ivhd0/device/consistent_dma_mask_bits = 32
+set: /sys/class/iommu/ivhd0/device/d3cold_allowed = 0
+set: /sys/class/iommu/ivhd0/device/device = 0x0000
+set: /sys/class/iommu/ivhd0/device/dma_mask_bits = 32
+set: /sys/class/iommu/ivhd0/device/driver_override = (null)
+set: /sys/class/iommu/ivhd0/device/enable = 1
+set: /sys/class/iommu/ivhd0/device/irq = 24
+set: /sys/class/iommu/ivhd0/device/local_cpulist = 0-2
+set: /sys/class/iommu/ivhd0/device/local_cpus = 7
+set: /sys/class/iommu/ivhd0/device/modalias = pci:v00001022d00000000sv00001AF4sd00001100bc08sc06i00
+set: /sys/class/iommu/ivhd0/device/msi_bus = 1
+set: /sys/class/iommu/ivhd0/device/numa_node = -1
+set: /sys/class/iommu/ivhd0/device/power_state = D0
+set: /sys/class/iommu/ivhd0/device/resource = 0x0000000000000000 0x0000000000000000 0x0000000000000000 0x0000000000000000 0x0000000000000000 0x0000000000000000 0x0000000000000000 0x0000000000000000 0x0000000000000000 0x0000000000000000 0x0000000000000000 0x0000000000000000 0x0000000000000000 0x0000000000000000 0x0000000000000000 0x0000000000000
+set: /sys/class/iommu/ivhd0/device/revision = 0x00
+set: /sys/class/iommu/ivhd0/device/subsystem_device = 0x1100
+set: /sys/class/iommu/ivhd0/device/subsystem_vendor = 0x1af4
+set: /sys/class/iommu/ivhd0/device/uevent = PCI_CLASS=80600 PCI_ID=1022:0000 PCI_SUBSYS_ID=1AF4:1100 PCI_SLOT_NAME=0000:00:03.0 MODALIAS=pci:v00001022d00000000sv00001AF4sd00001100bc08sc06i00
+set: /sys/class/iommu/ivhd0/device/vendor = 0x1022
+set: /sys/class/iommu/ivhd0/device/waiting_for_supplier = 0
+set: /sys/class/iommu/ivhd0/power/async = disabled
+set: /sys/class/iommu/ivhd0/power/autosuspend_delay_ms: OSError
+set: /sys/class/iommu/ivhd0/power/control = auto
+set: /sys/class/iommu/ivhd0/power/runtime_active_kids = 0
+set: /sys/class/iommu/ivhd0/power/runtime_active_time = 0
+set: /sys/class/iommu/ivhd0/power/runtime_enabled = disabled
+set: /sys/class/iommu/ivhd0/power/runtime_status = unsupported
+set: /sys/class/iommu/ivhd0/power/runtime_suspended_time = 0
+set: /sys/class/iommu/ivhd0/power/runtime_usage = 0
+set: /sys/class/nvme/nvme0/address = 0000:00:05.0
+set: /sys/class/nvme/nvme0/cntlid = 0
+set: /sys/class/nvme/nvme0/cntrltype = io
+set: /sys/class/nvme/nvme0/dctype = none
+set: /sys/class/nvme/nvme0/dev = 240:0
+set: /sys/class/nvme/nvme0/firmware_rev = 8.2.2
+set: /sys/class/nvme/nvme0/kato = 0
+set: /sys/class/nvme/nvme0/model = QEMU NVMe Ctrl
+set: /sys/class/nvme/nvme0/numa_node = -1
+set: /sys/class/nvme/nvme0/passthru_err_log_enabled = off
+set: /sys/class/nvme/nvme0/queue_count = 4
+set: /sys/class/nvme/nvme0/quirks = bogus_nid
+set: /sys/class/nvme/nvme0/serial = 1
+set: /sys/class/nvme/nvme0/sqsize = 1023
+set: /sys/class/nvme/nvme0/state = live
+set: /sys/class/nvme/nvme0/subsysnqn = nqn.2019-08.org.qemu:1
+set: /sys/class/nvme/nvme0/transport = pcie
+set: /sys/class/nvme/nvme0/uevent = MAJOR=240 MINOR=0 DEVNAME=nvme0 NVME_TRTYPE=pcie
+set: /sys/devices/system/clocksource/clocksource0/available_clocksource = tsc kvm-clock hpet acpi_pm
+set: /sys/devices/system/clocksource/clocksource0/current_clocksource = tsc
+set: /sys/devices/system/clocksource/clocksource0/uevent = 
+set: /sys/devices/system/cpu/vulnerabilities/gather_data_sampling = Not affected
+set: /sys/devices/system/cpu/vulnerabilities/ghostwrite = Not affected
+set: /sys/devices/system/cpu/vulnerabilities/indirect_target_selection = Not affected
+set: /sys/devices/system/cpu/vulnerabilities/itlb_multihit = Not affected
+set: /sys/devices/system/cpu/vulnerabilities/l1tf = Not affected
+set: /sys/devices/system/cpu/vulnerabilities/mds = Not affected
+set: /sys/devices/system/cpu/vulnerabilities/meltdown = Not affected
+set: /sys/devices/system/cpu/vulnerabilities/mmio_stale_data = Not affected
+set: /sys/devices/system/cpu/vulnerabilities/old_microcode = Not affected
+set: /sys/devices/system/cpu/vulnerabilities/reg_file_data_sampling = Not affected
+set: /sys/devices/system/cpu/vulnerabilities/retbleed = Not affected
+set: /sys/devices/system/cpu/vulnerabilities/spec_rstack_overflow = Mitigation: IBPB on VMEXIT only
+set: /sys/devices/system/cpu/vulnerabilities/spec_store_bypass = Mitigation: Speculative Store Bypass disabled via prctl
+set: /sys/devices/system/cpu/vulnerabilities/spectre_v1 = Mitigation: usercopy/swapgs barriers and __user pointer sanitization
+set: /sys/devices/system/cpu/vulnerabilities/spectre_v2 = Mitigation: Enhanced / Automatic IBRS; IBPB: conditional; STIBP: disabled; PBRSB-eIBRS: Not affected; BHI: Not affected
+set: /sys/devices/system/cpu/vulnerabilities/srbds = Not affected
+set: /sys/devices/system/cpu/vulnerabilities/tsa = Vulnerable: No microcode
+set: /sys/devices/system/cpu/vulnerabilities/tsx_async_abort = Not affected
+set: /sys/devices/system/cpu/vulnerabilities/vmscape = Not affected
+set: /sys/kernel/debug/sched/base_slice_ns = 1400000
+set: /sys/kernel/debug/sched/debug = Sched Debug Version: v0.11, 7.0.0-56-generic #56~24.04.1-Ubuntu ktime : 92558.381942 sched_clk : 92582.688298 cpu_clk : 92566.510150 jiffies : 4294759661 sched_clock_stable() : 1 sysctl_sched .sysctl_sched_base_slice : 1.400000 .sysctl_sched_features : 99674079 .sysctl_sched_tunable_scaling : 1 (log
+set: /sys/kernel/debug/sched/features = PLACE_LAG PLACE_DEADLINE_INITIAL PLACE_REL_DEADLINE RUN_TO_PARITY PREEMPT_SHORT NO_NEXT_BUDDY PICK_BUDDY CACHE_HOT_BUDDY DELAY_DEQUEUE DELAY_ZERO WAKEUP_PREEMPTION NO_HRTICK NO_HRTICK_DL NONTASK_CAPACITY TTWU_QUEUE SIS_UTIL NO_WARN_DOUBLE_CLOCK NO_RT_PUSH_IPI NO_RT_RUNTIME_SHARE NO_LB_MIN ATTACH_AGE
+set: /sys/kernel/debug/sched/latency_warn_ms = 100
+set: /sys/kernel/debug/sched/latency_warn_once = 1
+set: /sys/kernel/debug/sched/migration_cost_ns = 500000
+set: /sys/kernel/debug/sched/nr_migrate = 32
+set: /sys/kernel/debug/sched/preempt = full (lazy)
+set: /sys/kernel/debug/sched/tunable_scaling = 1
+set: /sys/kernel/debug/sched/verbose = N
+set: /sys/kernel/mm/transparent_hugepage/defrag = always defer defer+madvise [madvise] never
+set: /sys/kernel/mm/transparent_hugepage/enabled = always [madvise] never
+set: /sys/kernel/mm/transparent_hugepage/hpage_pmd_size = 2097152
+set: /sys/kernel/mm/transparent_hugepage/hugepages-1024kB/enabled = always inherit madvise [never]
+set: /sys/kernel/mm/transparent_hugepage/hugepages-1024kB/shmem_enabled = always inherit within_size advise [never]
+set: /sys/kernel/mm/transparent_hugepage/hugepages-128kB/enabled = always inherit madvise [never]
+set: /sys/kernel/mm/transparent_hugepage/hugepages-128kB/shmem_enabled = always inherit within_size advise [never]
+set: /sys/kernel/mm/transparent_hugepage/hugepages-16kB/enabled = always inherit madvise [never]
+set: /sys/kernel/mm/transparent_hugepage/hugepages-16kB/shmem_enabled = always inherit within_size advise [never]
+set: /sys/kernel/mm/transparent_hugepage/hugepages-2048kB/enabled = always [inherit] madvise never
+set: /sys/kernel/mm/transparent_hugepage/hugepages-2048kB/shmem_enabled = always [inherit] within_size advise never
+set: /sys/kernel/mm/transparent_hugepage/hugepages-256kB/enabled = always inherit madvise [never]
+set: /sys/kernel/mm/transparent_hugepage/hugepages-256kB/shmem_enabled = always inherit within_size advise [never]
+set: /sys/kernel/mm/transparent_hugepage/hugepages-32kB/enabled = always inherit madvise [never]
+set: /sys/kernel/mm/transparent_hugepage/hugepages-32kB/shmem_enabled = always inherit within_size advise [never]
+set: /sys/kernel/mm/transparent_hugepage/hugepages-512kB/enabled = always inherit madvise [never]
+set: /sys/kernel/mm/transparent_hugepage/hugepages-512kB/shmem_enabled = always inherit within_size advise [never]
+set: /sys/kernel/mm/transparent_hugepage/hugepages-64kB/enabled = always inherit madvise [never]
+set: /sys/kernel/mm/transparent_hugepage/hugepages-64kB/shmem_enabled = always inherit within_size advise [never]
+set: /sys/kernel/mm/transparent_hugepage/hugepages-8kB/shmem_enabled = always inherit within_size advise [never]
+set: /sys/kernel/mm/transparent_hugepage/khugepaged/alloc_sleep_millisecs = 60000
+set: /sys/kernel/mm/transparent_hugepage/khugepaged/defrag = 1
+set: /sys/kernel/mm/transparent_hugepage/khugepaged/full_scans = 0
+set: /sys/kernel/mm/transparent_hugepage/khugepaged/max_ptes_none = 511
+set: /sys/kernel/mm/transparent_hugepage/khugepaged/max_ptes_shared = 256
+set: /sys/kernel/mm/transparent_hugepage/khugepaged/max_ptes_swap = 64
+set: /sys/kernel/mm/transparent_hugepage/khugepaged/pages_collapsed = 0
+set: /sys/kernel/mm/transparent_hugepage/khugepaged/pages_to_scan = 4096
+set: /sys/kernel/mm/transparent_hugepage/khugepaged/scan_sleep_millisecs = 10000
+set: /sys/kernel/mm/transparent_hugepage/shmem_enabled = always within_size advise [never] deny force
+set: /sys/kernel/mm/transparent_hugepage/shrink_underused = 1
+set: /sys/kernel/mm/transparent_hugepage/use_zero_page = 1
+set: /sys/module/8250/parameters/nr_uarts = 32
+set: /sys/module/8250/parameters/share_irqs = Y
+set: /sys/module/8250/parameters/skip_txen_test = N
+set: /sys/module/8250_base/parameters/probe_rsa = 
+set: /sys/module/acpi/parameters/acpica_version = 20251212
+set: /sys/module/acpi/parameters/aml_debug_output = 0
+set: /sys/module/acpi/parameters/debug_layer = Description Hex SET ACPI_UTILITIES 0x00000001 [ ] ACPI_HARDWARE 0x00000002 [ ] ACPI_EVENTS 0x00000004 [ ] ACPI_TABLES 0x00000008 [ ] ACPI_NAMESPACE 0x00000010 [ ] ACPI_PARSER 0x00000020 [ ] ACPI_DISPATCHER 0x00000040 [ ] ACPI_EXECUTER 0x00000080 [ ] ACPI_RESOURCES 0x00000100 [ ] ACPI_CA_DEBUGGER 0x0
+set: /sys/module/acpi/parameters/debug_level = Description Hex SET ACPI_LV_INIT 0x00000001 [ ] ACPI_LV_DEBUG_OBJECT 0x00000002 [ ] ACPI_LV_INFO 0x00000004 [*] ACPI_LV_REPAIR 0x00000008 [*] ACPI_LV_TRACE_POINT 0x00000010 [ ] ACPI_LV_INIT_NAMES 0x00000020 [ ] ACPI_LV_PARSE 0x00000040 [ ] ACPI_LV_LOAD 0x00000080 [ ] ACPI_LV_DISPATCH 0x00000100 [ ] 
+set: /sys/module/acpi/parameters/ec_busy_polling = N
+set: /sys/module/acpi/parameters/ec_delay = 500
+set: /sys/module/acpi/parameters/ec_event_clearing = query
+set: /sys/module/acpi/parameters/ec_freeze_events = N
+set: /sys/module/acpi/parameters/ec_max_queries = 16
+set: /sys/module/acpi/parameters/ec_no_wakeup = N
+set: /sys/module/acpi/parameters/ec_polling_guard = 550
+set: /sys/module/acpi/parameters/ec_storm_threshold = 8
+set: /sys/module/acpi/parameters/immediate_undock = Y
+set: /sys/module/acpi/parameters/trace_debug_layer = 128
+set: /sys/module/acpi/parameters/trace_debug_level = 16
+set: /sys/module/acpi/parameters/trace_method_name = (null)
+set: /sys/module/acpi/parameters/trace_state = disable
+set: /sys/module/acpi_cpufreq/parameters/acpi_pstate_strict = 0
+set: /sys/module/acpi_x86/parameters/check_lps0_constraints = N
+set: /sys/module/acpi_x86/parameters/sleep_no_lps0 = N
+set: /sys/module/acpiphp/parameters/disable = N
+set: /sys/module/ahci/parameters/marvell_enable = 0
+set: /sys/module/ahci/parameters/mask_port_ext = (null)
+set: /sys/module/ahci/parameters/mask_port_map = (null)
+set: /sys/module/ahci/parameters/mobile_lpm_policy = -1
+set: /sys/module/apparmor/parameters/audit = normal
+set: /sys/module/apparmor/parameters/audit_header = Y
+set: /sys/module/apparmor/parameters/debug = N
+set: /sys/module/apparmor/parameters/enabled = Y
+set: /sys/module/apparmor/parameters/export_binary = Y
+set: /sys/module/apparmor/parameters/hash_policy = Y
+set: /sys/module/apparmor/parameters/lock_policy = N
+set: /sys/module/apparmor/parameters/logsyscall = N
+set: /sys/module/apparmor/parameters/mode = enforce
+set: /sys/module/apparmor/parameters/paranoid_load = Y
+set: /sys/module/apparmor/parameters/path_max = 8192
+set: /sys/module/apparmor/parameters/rawdata_compression_level = 3
+set: /sys/module/battery/parameters/cache_time = 1000
+set: /sys/module/blk_cgroup/parameters/blkcg_debug_stats = N
+set: /sys/module/blk_crypto/parameters/num_prealloc_crypt_ctxs = 128
+set: /sys/module/block/parameters/events_dfl_poll_msecs = 2000
+set: /sys/module/button/parameters/lid_init_state = ignore open [method] disabled
+set: /sys/module/button/parameters/lid_report_interval = 500
+set: /sys/module/ccp/parameters/dma_chan_attr = 0
+set: /sys/module/ccp/parameters/dmaengine = 1
+set: /sys/module/ccp/parameters/init_ex_path = (null)
+set: /sys/module/ccp/parameters/max_devs = 32
+set: /sys/module/ccp/parameters/nqueues = 0
+set: /sys/module/ccp/parameters/psp_cmd_timeout = 100
+set: /sys/module/ccp/parameters/psp_init_on_probe = Y
+set: /sys/module/ccp/parameters/psp_probe_timeout = 5
+set: /sys/module/ccp/parameters/tio = Y
+set: /sys/module/cfg80211/parameters/bss_entries_limit = 1000
+set: /sys/module/cfg80211/parameters/cfg80211_disable_40mhz_24ghz = N
+set: /sys/module/cfg80211/parameters/ieee80211_regdom = 00
+set: /sys/module/clocksource/parameters/verify_n_cpus = 8
+set: /sys/module/cpufreq/parameters/default_governor = schedutil
+set: /sys/module/cpufreq/parameters/off = 0
+set: /sys/module/cpuidle/parameters/governor = 
+set: /sys/module/cpuidle/parameters/off = 0
+set: /sys/module/cryptomgr/parameters/notests = N
+set: /sys/module/debug_core/parameters/kgdb_use_con = 0
+set: /sys/module/debug_core/parameters/kgdbreboot = 0
+set: /sys/module/device_hmem/parameters/disable = N
+set: /sys/module/dm_mod/parameters/dm_mq_nr_hw_queues = 1
+set: /sys/module/dm_mod/parameters/dm_mq_queue_depth = 2048
+set: /sys/module/dm_mod/parameters/dm_numa_node = -1
+set: /sys/module/dm_mod/parameters/kcopyd_subjob_size_kb = 512
+set: /sys/module/dm_mod/parameters/reserved_bio_based_ios = 16
+set: /sys/module/dm_mod/parameters/reserved_rq_based_ios = 256
+set: /sys/module/dm_mod/parameters/stats_current_allocated_bytes = 0
+set: /sys/module/dm_mod/parameters/swap_bios = 2048
+set: /sys/module/dm_mod/parameters/use_blk_mq = Y
+set: /sys/module/dm_multipath/parameters/queue_if_no_path_timeout_secs = 0
+set: /sys/module/dma_heap/parameters/mem_accounting = N
+set: /sys/module/dns_resolver/parameters/debug = 0
+set: /sys/module/drm/parameters/debug = 0
+set: /sys/module/drm/parameters/edid_firmware = 
+set: /sys/module/drm/parameters/edid_fixup = 6
+set: /sys/module/drm/parameters/panic_screen = user
+set: /sys/module/drm/parameters/timestamp_precision_usec = 20
+set: /sys/module/drm/parameters/vblankoffdelay = 5000
+set: /sys/module/drm_client_lib/parameters/active = fbdev
+set: /sys/module/drm_client_lib/parameters/scale = 1
+set: /sys/module/drm_kms_helper/parameters/drm_fbdev_overalloc = 100
+set: /sys/module/drm_kms_helper/parameters/fbdev_emulation = Y
+set: /sys/module/drm_kms_helper/parameters/poll = Y
+set: /sys/module/dynamic_debug/parameters/verbose = 0
+set: /sys/module/e1000e/parameters/copybreak = 256
+set: /sys/module/edac_core/parameters/check_pci_errors = 0
+set: /sys/module/edac_core/parameters/edac_mc_log_ce = 1
+set: /sys/module/edac_core/parameters/edac_mc_log_ue = 1
+set: /sys/module/edac_core/parameters/edac_mc_panic_on_ue = 0
+set: /sys/module/edac_core/parameters/edac_mc_poll_msec = 1000
+set: /sys/module/edac_core/parameters/edac_pci_panic_on_pe = 0
+set: /sys/module/efi_pstore/parameters/pstore_disable = N
+set: /sys/module/efi_pstore/parameters/record_size = 1024
+set: /sys/module/ehci_hcd/parameters/ignore_oc = N
+set: /sys/module/ehci_hcd/parameters/log2_irq_thresh = 0
+set: /sys/module/ehci_hcd/parameters/park = 0
+set: /sys/module/fb/parameters/lockless_register_fb = N
+set: /sys/module/firmware_class/parameters/path = 
+set: /sys/module/fscrypto/parameters/num_prealloc_crypto_pages = 32
+set: /sys/module/fuse/parameters/allow_sys_admin_access = N
+set: /sys/module/fuse/parameters/enable_uring = N
+set: /sys/module/fuse/parameters/inval_wq = 0
+set: /sys/module/fuse/parameters/max_user_bgreq = 620
+set: /sys/module/fuse/parameters/max_user_congthresh = 620
+set: /sys/module/gpiolib_acpi/parameters/ignore_interrupt = (null)
+set: /sys/module/gpiolib_acpi/parameters/ignore_wake = (null)
+set: /sys/module/gpiolib_acpi/parameters/run_edge_events_on_boot = 1
+set: /sys/module/grant_table/parameters/free_per_iteration = 10
+set: /sys/module/haltpoll/parameters/guest_halt_poll_allow_shrink = Y
+set: /sys/module/haltpoll/parameters/guest_halt_poll_grow = 2
+set: /sys/module/haltpoll/parameters/guest_halt_poll_grow_start = 50000
+set: /sys/module/haltpoll/parameters/guest_halt_poll_ns = 200000
+set: /sys/module/haltpoll/parameters/guest_halt_poll_shrink = 2
+set: /sys/module/hibernate/parameters/compressor = lzo
+set: /sys/module/hibernate/parameters/pm_test_delay = 5
+set: /sys/module/i2c_i801/parameters/disable_features = 0
+set: /sys/module/i8042/parameters/debug = N
+set: /sys/module/i8042/parameters/unmask_kbd_data = N
+set: /sys/module/ima/parameters/ahash_bufsize = 4096
+set: /sys/module/ima/parameters/ahash_minsize = 0
+set: /sys/module/intel_idle/parameters/force_irq_on = N
+set: /sys/module/intel_idle/parameters/ibrs_off = N
+set: /sys/module/intel_idle/parameters/max_cstate = 9
+set: /sys/module/intel_idle/parameters/no_acpi = N
+set: /sys/module/intel_idle/parameters/no_native = N
+set: /sys/module/intel_idle/parameters/states_off = 0
+set: /sys/module/intel_idle/parameters/table = 
+set: /sys/module/intel_idle/parameters/use_acpi = N
+set: /sys/module/ipe/parameters/enforce = Y
+set: /sys/module/ipe/parameters/success_audit = N
+set: /sys/module/ipv6/parameters/autoconf = 1
+set: /sys/module/ipv6/parameters/disable = 0
+set: /sys/module/ipv6/parameters/disable_ipv6 = 0
+set: /sys/module/kdb/parameters/cmd_enable = 1
+set: /sys/module/kernel/parameters/consoleblank = 0
+set: /sys/module/kernel/parameters/crash_kexec_post_notifiers = N
+set: /sys/module/kernel/parameters/ignore_rlimit_data = N
+set: /sys/module/kernel/parameters/initcall_debug = N
+set: /sys/module/kernel/parameters/module_blacklist = irdma
+set: /sys/module/kernel/parameters/panic = 10
+set: /sys/module/kernel/parameters/panic_console_replay = N
+set: /sys/module/kernel/parameters/panic_on_warn = 0
+set: /sys/module/kernel/parameters/panic_print = 0
+set: /sys/module/kernel/parameters/pause_on_oops = 0
+set: /sys/module/keyboard/parameters/brl_nbchords = 1
+set: /sys/module/keyboard/parameters/brl_timeout = 300
+set: /sys/module/kfence/parameters/burst = 0
+set: /sys/module/kfence/parameters/check_on_panic = N
+set: /sys/module/kfence/parameters/deferrable = N
+set: /sys/module/kfence/parameters/sample_interval = 0
+set: /sys/module/kfence/parameters/skip_covered_thresh = 75
+set: /sys/module/kgdboc/parameters/kgdboc = 
+set: /sys/module/kvm/parameters/allow_unsafe_mappings = N
+set: /sys/module/kvm/parameters/eager_page_split = Y
+set: /sys/module/kvm/parameters/enable_pmu = Y
+set: /sys/module/kvm/parameters/enable_virt_at_load = Y
+set: /sys/module/kvm/parameters/enable_vmware_backdoor = N
+set: /sys/module/kvm/parameters/flush_on_reuse = N
+set: /sys/module/kvm/parameters/force_emulation_prefix = 0
+set: /sys/module/kvm/parameters/halt_poll_ns = 200000
+set: /sys/module/kvm/parameters/halt_poll_ns_grow = 2
+set: /sys/module/kvm/parameters/halt_poll_ns_grow_start = 10000
+set: /sys/module/kvm/parameters/halt_poll_ns_shrink = 2
+set: /sys/module/kvm/parameters/ignore_msrs = N
+set: /sys/module/kvm/parameters/lapic_timer_advance = Y
+set: /sys/module/kvm/parameters/min_timer_period_us = 200
+set: /sys/module/kvm/parameters/mitigate_smt_rsb = N
+set: /sys/module/kvm/parameters/mmio_caching = Y
+set: /sys/module/kvm/parameters/nx_huge_pages = N
+set: /sys/module/kvm/parameters/nx_huge_pages_recovery_period_ms = 0
+set: /sys/module/kvm/parameters/nx_huge_pages_recovery_ratio = 60
+set: /sys/module/kvm/parameters/pi_inject_timer = 0
+set: /sys/module/kvm/parameters/report_ignored_msrs = Y
+set: /sys/module/kvm/parameters/tdp_mmu = Y
+set: /sys/module/kvm/parameters/tsc_tolerance_ppm = 250
+set: /sys/module/kvm/parameters/vector_hashing = Y
+set: /sys/module/kvm_amd/parameters/avic = N
+set: /sys/module/kvm_amd/parameters/ciphertext_hiding_asids = 0
+set: /sys/module/kvm_amd/parameters/dump_invalid_vmcb = N
+set: /sys/module/kvm_amd/parameters/enable_device_posted_irqs = N
+set: /sys/module/kvm_amd/parameters/enable_ipiv = N
+set: /sys/module/kvm_amd/parameters/enable_mediated_pmu = N
+set: /sys/module/kvm_amd/parameters/force_avic = N
+set: /sys/module/kvm_amd/parameters/intercept_smi = Y
+set: /sys/module/kvm_amd/parameters/lbrv = 1
+set: /sys/module/kvm_amd/parameters/nested = 1
+set: /sys/module/kvm_amd/parameters/npt = Y
+set: /sys/module/kvm_amd/parameters/nrips = 1
+set: /sys/module/kvm_amd/parameters/pause_filter_count = 3000
+set: /sys/module/kvm_amd/parameters/pause_filter_count_grow = 2
+set: /sys/module/kvm_amd/parameters/pause_filter_count_max = 65535
+set: /sys/module/kvm_amd/parameters/pause_filter_count_shrink = 0
+set: /sys/module/kvm_amd/parameters/pause_filter_thresh = 128
+set: /sys/module/kvm_amd/parameters/sev = N
+set: /sys/module/kvm_amd/parameters/sev_es = N
+set: /sys/module/kvm_amd/parameters/sev_snp = N
+set: /sys/module/kvm_amd/parameters/tsc_scaling = 1
+set: /sys/module/kvm_amd/parameters/vgif = 1
+set: /sys/module/kvm_amd/parameters/vls = 1
+set: /sys/module/kvm_amd/parameters/vnmi = Y
+set: /sys/module/libahci/parameters/ahci_em_messages = Y
+set: /sys/module/libahci/parameters/devslp_idle_timeout = 1000
+set: /sys/module/libahci/parameters/ignore_sss = 1
+set: /sys/module/libahci/parameters/skip_host_reset = 0
+set: /sys/module/libata/parameters/acpi_gtf_filter = 7
+set: /sys/module/libata/parameters/allow_tpm = 0
+set: /sys/module/libata/parameters/ata_probe_timeout = 0
+set: /sys/module/libata/parameters/atapi_an = 0
+set: /sys/module/libata/parameters/atapi_dmadir = 0
+set: /sys/module/libata/parameters/atapi_enabled = 1
+set: /sys/module/libata/parameters/atapi_passthru16 = 1
+set: /sys/module/libata/parameters/dma = 7
+set: /sys/module/libata/parameters/fua = 0
+set: /sys/module/libata/parameters/ignore_hpa = 0
+set: /sys/module/libata/parameters/noacpi = 0
+set: /sys/module/libata/parameters/zpodd_poweroff_delay = 30
+set: /sys/module/libnvdimm/parameters/key_revalidate = Y
+set: /sys/module/loop/parameters/hw_queue_depth = 128
+set: /sys/module/loop/parameters/max_loop = 8
+set: /sys/module/loop/parameters/max_part = 0
+set: /sys/module/md_mod/parameters/check_new_feature = Y
+set: /sys/module/md_mod/parameters/create_on_open = Y
+set: /sys/module/md_mod/parameters/legacy_async_del_gendisk = Y
+set: /sys/module/md_mod/parameters/start_dirty_degraded = 0
+set: /sys/module/md_mod/parameters/start_ro = 0
+set: /sys/module/memory_hotplug/parameters/auto_movable_numa_aware = Y
+set: /sys/module/memory_hotplug/parameters/auto_movable_ratio = 301
+set: /sys/module/memory_hotplug/parameters/memmap_on_memory = N
+set: /sys/module/memory_hotplug/parameters/online_policy = contig-zones
+set: /sys/module/module/parameters/async_probe = N
+set: /sys/module/module/parameters/sig_enforce = N
+set: /sys/module/mousedev/parameters/tap_time = 200
+set: /sys/module/mousedev/parameters/xres = 1024
+set: /sys/module/mousedev/parameters/yres = 768
+set: /sys/module/msr/parameters/allow_writes = default
+set: /sys/module/netpoll/parameters/carrier_timeout = 4
+set: /sys/module/nmi_backtrace/parameters/backtrace_idle = N
+set: /sys/module/nvme/parameters/io_queue_depth = 1024
+set: /sys/module/nvme/parameters/max_host_mem_size_mb = 128
+set: /sys/module/nvme/parameters/noacpi = N
+set: /sys/module/nvme/parameters/poll_queues = 0
+set: /sys/module/nvme/parameters/quirks = 
+set: /sys/module/nvme/parameters/sgl_threshold = 32768
+set: /sys/module/nvme/parameters/use_cmb_sqes = Y
+set: /sys/module/nvme/parameters/use_threaded_interrupts = 0
+set: /sys/module/nvme/parameters/write_queues = 0
+set: /sys/module/nvme_core/parameters/admin_timeout = 60
+set: /sys/module/nvme_core/parameters/apst_primary_latency_tol_us = 15000
+set: /sys/module/nvme_core/parameters/apst_primary_timeout_ms = 100
+set: /sys/module/nvme_core/parameters/apst_secondary_latency_tol_us = 100000
+set: /sys/module/nvme_core/parameters/apst_secondary_timeout_ms = 2000
+set: /sys/module/nvme_core/parameters/default_ps_max_latency_us = 100000
+set: /sys/module/nvme_core/parameters/disable_pi_offsets = N
+set: /sys/module/nvme_core/parameters/force_apst = N
+set: /sys/module/nvme_core/parameters/io_timeout = 30
+set: /sys/module/nvme_core/parameters/iopolicy = numa
+set: /sys/module/nvme_core/parameters/max_retries = 5
+set: /sys/module/nvme_core/parameters/multipath = Y
+set: /sys/module/nvme_core/parameters/multipath_always_on = N
+set: /sys/module/nvme_core/parameters/shutdown_timeout = 5
+set: /sys/module/page_alloc/parameters/shuffle = N
+set: /sys/module/page_reporting/parameters/page_reporting_order = -1
+set: /sys/module/pci_hotplug/parameters/debug = N
+set: /sys/module/pci_hotplug/parameters/debug_acpi = N
+set: /sys/module/pcie_aspm/parameters/policy = [default] performance powersave powersupersave
+set: /sys/module/pciehp/parameters/pciehp_poll_mode = N
+set: /sys/module/pciehp/parameters/pciehp_poll_time = 0
+set: /sys/module/ppp_generic/parameters/mp_protocol_compress = Y
+set: /sys/module/printk/parameters/always_kmsg_dump = N
+set: /sys/module/printk/parameters/console_no_auto_verbose = N
+set: /sys/module/printk/parameters/console_suspend = Y
+set: /sys/module/printk/parameters/ignore_loglevel = N
+set: /sys/module/printk/parameters/time = Y
+set: /sys/module/processor/parameters/bm_check_disable = N
+set: /sys/module/processor/parameters/ignore_ppc = 0
+set: /sys/module/processor/parameters/ignore_tpc = 0
+set: /sys/module/processor/parameters/latency_factor = 2
+set: /sys/module/processor/parameters/max_cstate = 8
+set: /sys/module/processor/parameters/nocst = N
+set: /sys/module/psmouse/parameters/a4tech_workaround = N
+set: /sys/module/psmouse/parameters/elantech_smbus = -1
+set: /sys/module/psmouse/parameters/proto = auto
+set: /sys/module/psmouse/parameters/rate = 100
+set: /sys/module/psmouse/parameters/resetafter = 5
+set: /sys/module/psmouse/parameters/resolution = 200
+set: /sys/module/psmouse/parameters/resync_time = 0
+set: /sys/module/psmouse/parameters/smartscroll = Y
+set: /sys/module/psmouse/parameters/synaptics_intertouch = -1
+set: /sys/module/pstore/parameters/backend = (null)
+set: /sys/module/pstore/parameters/compress = deflate
+set: /sys/module/pstore/parameters/kmsg_bytes = 10240
+set: /sys/module/pstore/parameters/update_ms = -1
+set: /sys/module/random/parameters/ratelimit_disable = 0
+set: /sys/module/rcupdate/parameters/rcu_cpu_stall_cputime = 1
+set: /sys/module/rcupdate/parameters/rcu_cpu_stall_ftrace_dump = 0
+set: /sys/module/rcupdate/parameters/rcu_cpu_stall_suppress = 0
+set: /sys/module/rcupdate/parameters/rcu_cpu_stall_suppress_at_boot = 0
+set: /sys/module/rcupdate/parameters/rcu_cpu_stall_timeout = 60
+set: /sys/module/rcupdate/parameters/rcu_exp_cpu_stall_timeout = 0
+set: /sys/module/rcupdate/parameters/rcu_exp_stall_task_details = N
+set: /sys/module/rcupdate/parameters/rcu_expedited = 0
+set: /sys/module/rcupdate/parameters/rcu_normal = 0
+set: /sys/module/rcupdate/parameters/rcu_normal_after_boot = 0
+set: /sys/module/rcupdate/parameters/rcu_task_collapse_lim = 10
+set: /sys/module/rcupdate/parameters/rcu_task_contend_lim = 100
+set: /sys/module/rcupdate/parameters/rcu_task_enqueue_lim = 1
+set: /sys/module/rcupdate/parameters/rcu_task_lazy_lim = 32
+set: /sys/module/rcupdate/parameters/rcu_task_stall_info = 10000
+set: /sys/module/rcupdate/parameters/rcu_task_stall_info_mult = 3
+set: /sys/module/rcupdate/parameters/rcu_task_stall_timeout = 600000
+set: /sys/module/rcupdate/parameters/rcu_tasks_lazy_ms = -1
+set: /sys/module/rcutree/parameters/blimit = 10
+set: /sys/module/rcutree/parameters/csd_lock_suppress_rcu_stall = N
+set: /sys/module/rcutree/parameters/do_rcu_barrier = 0
+set: /sys/module/rcutree/parameters/dump_tree = N
+set: /sys/module/rcutree/parameters/enable_rcu_lazy = N
+set: /sys/module/rcutree/parameters/gp_cleanup_delay = 0
+set: /sys/module/rcutree/parameters/gp_init_delay = 0
+set: /sys/module/rcutree/parameters/gp_preinit_delay = 0
+set: /sys/module/rcutree/parameters/jiffies_till_first_fqs = 3
+set: /sys/module/rcutree/parameters/jiffies_till_next_fqs = 3
+set: /sys/module/rcutree/parameters/jiffies_till_sched_qs = 18446744073709551615
+set: /sys/module/rcutree/parameters/jiffies_to_sched_qs = 100
+set: /sys/module/rcutree/parameters/kthread_prio = 0
+set: /sys/module/rcutree/parameters/nohz_full_patience_delay = 0
+set: /sys/module/rcutree/parameters/qhimark = 10000
+set: /sys/module/rcutree/parameters/qlowmark = 100
+set: /sys/module/rcutree/parameters/qovld = 20000
+set: /sys/module/rcutree/parameters/rcu_divisor = 7
+set: /sys/module/rcutree/parameters/rcu_fanout_exact = N
+set: /sys/module/rcutree/parameters/rcu_fanout_leaf = 16
+set: /sys/module/rcutree/parameters/rcu_kick_kthreads = N
+set: /sys/module/rcutree/parameters/rcu_nocb_gp_stride = -1
+set: /sys/module/rcutree/parameters/rcu_normal_wake_from_gp = 1
+set: /sys/module/rcutree/parameters/rcu_resched_ns = 3000000
+set: /sys/module/rcutree/parameters/sysrq_rcu = N
+set: /sys/module/rcutree/parameters/use_softirq = Y
+set: /sys/module/rfkill/parameters/default_state = 1
+set: /sys/module/rng_core/parameters/current_quality = 0
+set: /sys/module/rng_core/parameters/default_quality = 1024
+set: /sys/module/rtc_cmos/parameters/use_acpi_alarm = N
+set: /sys/module/sched_ext/parameters/bypass_lb_intv_us = 500000
+set: /sys/module/sched_ext/parameters/slice_bypass_us = 5000
+set: /sys/module/scsi_mod/parameters/default_dev_flags = 0
+set: /sys/module/scsi_mod/parameters/eh_deadline = -1
+set: /sys/module/scsi_mod/parameters/inq_timeout = 20
+set: /sys/module/scsi_mod/parameters/max_luns = 512
+set: /sys/module/scsi_mod/parameters/scan = async
+set: /sys/module/scsi_mod/parameters/scsi_logging_level = 0
+set: /sys/module/secretmem/parameters/enable = Y
+set: /sys/module/sg/parameters/allow_dio = 0
+set: /sys/module/sg/parameters/def_reserved_size = 32768
+set: /sys/module/sg/parameters/scatter_elem_sz = 32768
+set: /sys/module/shpchp/parameters/shpchp_poll_mode = N
+set: /sys/module/shpchp/parameters/shpchp_poll_time = 0
+set: /sys/module/slab_common/parameters/rcu_delay_page_cache_fill_msec = 5000
+set: /sys/module/slab_common/parameters/rcu_min_cached_objs = 5
+set: /sys/module/spurious/parameters/irqfixup = 0
+set: /sys/module/spurious/parameters/noirqdebug = N
+set: /sys/module/sr_mod/parameters/xa_test = 0
+set: /sys/module/srcutree/parameters/big_cpu_lim = 128
+set: /sys/module/srcutree/parameters/convert_to_big = 16
+set: /sys/module/srcutree/parameters/counter_wrap_check = 4611686018427387903
+set: /sys/module/srcutree/parameters/exp_holdoff = 25000
+set: /sys/module/srcutree/parameters/small_contention_lim = 100
+set: /sys/module/srcutree/parameters/srcu_max_nodelay = 400
+set: /sys/module/srcutree/parameters/srcu_max_nodelay_phase = 400
+set: /sys/module/srcutree/parameters/srcu_retry_check_delay = 5
+set: /sys/module/suspend/parameters/pm_test_delay = 5
+set: /sys/module/sysrq/parameters/reset_seq = 
+set: /sys/module/sysrq/parameters/sysrq_downtime_ms = 0
+set: /sys/module/tcp_cubic/parameters/beta = 717
+set: /sys/module/tcp_cubic/parameters/bic_scale = 41
+set: /sys/module/tcp_cubic/parameters/fast_convergence = 1
+set: /sys/module/tcp_cubic/parameters/hystart = 1
+set: /sys/module/tcp_cubic/parameters/hystart_ack_delta_us = 2000
+set: /sys/module/tcp_cubic/parameters/hystart_detect = 3
+set: /sys/module/tcp_cubic/parameters/hystart_low_window = 16
+set: /sys/module/tcp_cubic/parameters/initial_ssthresh = 0
+set: /sys/module/tcp_cubic/parameters/tcp_friendliness = 1
+set: /sys/module/thermal/parameters/act = 0
+set: /sys/module/thermal/parameters/crt = 0
+set: /sys/module/thermal/parameters/psv = 0
+set: /sys/module/thermal/parameters/tzp = 0
+set: /sys/module/tpm/parameters/disable_pcr_integrity = N
+set: /sys/module/tpm/parameters/suspend_pcr = 0
+set: /sys/module/tpm_tis/parameters/force = N
+set: /sys/module/tpm_tis/parameters/hid = 
+set: /sys/module/tpm_tis/parameters/interrupts = N
+set: /sys/module/tpm_tis/parameters/itpm = N
+set: /sys/module/udmabuf/parameters/list_limit = 1024
+set: /sys/module/udmabuf/parameters/size_limit_mb = 64
+set: /sys/module/uhci_hcd/parameters/debug = 1
+set: /sys/module/uhci_hcd/parameters/ignore_oc = N
+set: /sys/module/usbcore/parameters/authorized_default = 1
+set: /sys/module/usbcore/parameters/autosuspend = 2
+set: /sys/module/usbcore/parameters/blinkenlights = N
+set: /sys/module/usbcore/parameters/initial_descriptor_timeout = 5000
+set: /sys/module/usbcore/parameters/nousb = N
+set: /sys/module/usbcore/parameters/old_scheme_first = N
+set: /sys/module/usbcore/parameters/quirks = 
+set: /sys/module/usbcore/parameters/usbfs_memory_mb = 16
+set: /sys/module/usbcore/parameters/usbfs_snoop = N
+set: /sys/module/usbcore/parameters/usbfs_snoop_max = 65536
+set: /sys/module/usbcore/parameters/use_both_schemes = Y
+set: /sys/module/uv_nmi/parameters/action = dump
+set: /sys/module/uv_nmi/parameters/debug = 0
+set: /sys/module/uv_nmi/parameters/dump_loglevel = 7
+set: /sys/module/uv_nmi/parameters/initial_delay = 100
+set: /sys/module/uv_nmi/parameters/loop_delay = 100
+set: /sys/module/uv_nmi/parameters/nmi_count = 0
+set: /sys/module/uv_nmi/parameters/nmi_misses = 0
+set: /sys/module/uv_nmi/parameters/pch_init_enable = Y
+set: /sys/module/uv_nmi/parameters/pch_intr_enable = Y
+set: /sys/module/uv_nmi/parameters/ping_count = 0
+set: /sys/module/uv_nmi/parameters/ping_misses = 0
+set: /sys/module/uv_nmi/parameters/retry_count = 500
+set: /sys/module/uv_nmi/parameters/slave_delay = 100
+set: /sys/module/uv_nmi/parameters/trigger_delay = 10000
+set: /sys/module/uv_nmi/parameters/wait_count = 100
+set: /sys/module/vhost/parameters/fork_from_owner_default = Y
+set: /sys/module/vhost/parameters/max_iotlb_entries = 2048
+set: /sys/module/vhost/parameters/max_mem_regions = 64
+set: /sys/module/vhost_net/parameters/experimental_zcopytx = 0
+set: /sys/module/virtax_host/parameters/abi = 3
+set: /sys/module/virtax_host/parameters/copies_outside_locks = Y
+set: /sys/module/virtax_host/parameters/crash_kept = 
+set: /sys/module/virtax_host/parameters/keep_anew = N
+set: /sys/module/virtax_host/parameters/keep_at = 4294967296
+set: /sys/module/virtax_host/parameters/keep_room = 16777216
+set: /sys/module/virtax_host/parameters/keep_size = 1073741824
+set: /sys/module/virtax_host/parameters/keep_state = armed
+set: /sys/module/virtax_host/parameters/still = 71c2c9292c03f7a9 0x101000000
+set: /sys/module/virtax_host/parameters/still_watched = 3
+set: /sys/module/virtio_blk/parameters/num_request_queues = 0
+set: /sys/module/virtio_blk/parameters/poll_queues = 0
+set: /sys/module/virtio_blk/parameters/queue_depth = 0
+set: /sys/module/virtio_mmio/parameters/device = ?
+set: /sys/module/virtio_net/parameters/csum = Y
+set: /sys/module/virtio_net/parameters/gso = Y
+set: /sys/module/virtio_net/parameters/napi_tx = Y
+set: /sys/module/virtio_net/parameters/napi_weight = 64
+set: /sys/module/virtio_pci/parameters/force_legacy = N
+set: /sys/module/virtio_scsi/parameters/virtscsi_poll_queues = 0
+set: /sys/module/vt/parameters/color = 7
+set: /sys/module/vt/parameters/cur_default = 2
+set: /sys/module/vt/parameters/default_blu = 1,43,74,6,184,113,233,204,128,0,0,0,255,255,255,255
+set: /sys/module/vt/parameters/default_grn = 1,56,181,199,111,38,181,204,128,0,255,255,0,0,255,255
+set: /sys/module/vt/parameters/default_red = 1,222,57,255,0,118,44,204,128,255,0,255,0,255,0,255
+set: /sys/module/vt/parameters/default_utf8 = 1
+set: /sys/module/vt/parameters/global_cursor_default = 1
+set: /sys/module/vt/parameters/italic = 2
+set: /sys/module/vt/parameters/underline = 3
+set: /sys/module/watchdog/parameters/handle_boot_enabled = Y
+set: /sys/module/watchdog/parameters/open_timeout = 0
+set: /sys/module/watchdog/parameters/stop_on_reboot = 0
+set: /sys/module/workqueue/parameters/cpu_intensive_thresh_us = 10000
+set: /sys/module/workqueue/parameters/cpu_intensive_warning_thresh = 4
+set: /sys/module/workqueue/parameters/debug_force_rr_cpu = N
+set: /sys/module/workqueue/parameters/default_affinity_scope = cache
+set: /sys/module/workqueue/parameters/power_efficient = Y
+set: /sys/module/xen/parameters/balloon_boot_timeout = 180
+set: /sys/module/xen/parameters/event_eoi_delay = 10
+set: /sys/module/xen/parameters/event_loop_timeout = 2
+set: /sys/module/xen_acpi_processor/parameters/off = 0
+set: /sys/module/xen_blkfront/parameters/feature_persistent = Y
+set: /sys/module/xen_blkfront/parameters/max_indirect_segments = 32
+set: /sys/module/xen_blkfront/parameters/max_queues = 4
+set: /sys/module/xen_blkfront/parameters/max_ring_page_order = 0
+set: /sys/module/xen_blkfront/parameters/trusted = Y
+set: /sys/module/xen_netfront/parameters/max_queues = 0
+set: /sys/module/xen_netfront/parameters/trusted = Y
+set: /sys/module/xhci_hcd/parameters/link_quirk = 0
+set: /sys/module/xhci_hcd/parameters/quirks = 0
+set: /sys/module/zswap/parameters/accept_threshold_percent = 90
+set: /sys/module/zswap/parameters/compressor = lzo
+set: /sys/module/zswap/parameters/enabled = N
+set: /sys/module/zswap/parameters/max_pool_percent = 20
+set: /sys/module/zswap/parameters/shrinker_enabled = Y
+set: interrupt 2-edge timer: may go to 0-2, goes to 0: 36 0 0 IO-APIC 2-edge timer
+set: interrupt 1-edge i8042: may go to 0, goes to 0: 9 0 0 IO-APIC 1-edge i8042
+set: interrupt 4-edge ttyS0: may go to 0, goes to 0: 78 0 0 IO-APIC 4-edge ttyS0
+set: interrupt 8-edge rtc0: may go to 0, goes to 0: 1 0 0 IO-APIC 8-edge rtc0
+set: interrupt 9-fasteoi acpi: may go to 0, goes to 0: 0 0 0 IO-APIC 9-fasteoi acpi
+set: interrupt 12-edge i8042: may go to 0, goes to 0: 15 0 0 IO-APIC 12-edge i8042
+set: interrupt 16-fasteoi i801_smbus: may go to 0, goes to 0: 0 0 0 IO-APIC 16-fasteoi i801_smbus
+set: interrupt 0-edge AMD-Vi: may go to 0, goes to 0: 0 0 0 PCI-MSI-0000:00:03.0 0-edge AMD-Vi
+set: interrupt 0-edge virtio0-config: may go to 0, goes to 0: 0 0 0 PCI-MSIX-0000:00:01.0 0-edge virtio0-config
+set: interrupt 1-edge virtio0-input.0: may go to 0-2, goes to 0: 296882 0 0 PCI-MSIX-0000:00:01.0 1-edge virtio0-input.0
+set: interrupt 2-edge virtio0-output.0: may go to 0-2, goes to 0: 173919 0 0 PCI-MSIX-0000:00:01.0 2-edge virtio0-output.0
+set: interrupt 0-edge virtio1-config: may go to 0, goes to 0: 0 0 0 PCI-MSIX-0000:00:02.0 0-edge virtio1-config
+set: interrupt 1-edge virtio1-input.0: may go to 0-2, goes to 0: 780 0 0 PCI-MSIX-0000:00:02.0 1-edge virtio1-input.0
+set: interrupt 2-edge virtio1-output.0: may go to 0-2, goes to 0: 671 0 0 PCI-MSIX-0000:00:02.0 2-edge virtio1-output.0
+set: interrupt 0-edge virtio2-config: may go to 0, goes to 0: 0 0 0 PCI-MSIX-0000:00:08.0 0-edge virtio2-config
+set: interrupt 1-edge virtio2-req.0: may go to 0, goes to 0: 30216 0 0 PCI-MSIX-0000:00:08.0 1-edge virtio2-req.0
+set: interrupt 2-edge virtio2-req.1: may go to 1, goes to 1: 0 17408 0 PCI-MSIX-0000:00:08.0 2-edge virtio2-req.1
+set: interrupt 3-edge virtio2-req.2: may go to 2, goes to 2: 0 0 26371 PCI-MSIX-0000:00:08.0 3-edge virtio2-req.2
+set: interrupt 0-edge virtio3-config: may go to 0, goes to 0: 0 0 0 PCI-MSIX-0000:00:09.0 0-edge virtio3-config
+set: interrupt 1-edge virtio3-req.0: may go to 0, goes to 0: 31 0 0 PCI-MSIX-0000:00:09.0 1-edge virtio3-req.0
+set: interrupt 2-edge virtio3-req.1: may go to 1, goes to 1: 0 0 0 PCI-MSIX-0000:00:09.0 2-edge virtio3-req.1
+set: interrupt 3-edge virtio3-req.2: may go to 2, goes to 2: 0 0 0 PCI-MSIX-0000:00:09.0 3-edge virtio3-req.2
+set: interrupt 0-edge ahci[0000:00:1f.2]: may go to 0, goes to 0: 0 0 0 PCI-MSI-0000:00:1f.2 0-edge ahci[0000:00:1f.2]
+set: interrupt 0-edge nvme0q0: may go to 0, goes to 0: 32 0 0 PCI-MSIX-0000:00:05.0 0-edge nvme0q0
+set: interrupt 1-edge nvme0q1: may go to 0, goes to 0: 223542 0 0 PCI-MSIX-0000:00:05.0 1-edge nvme0q1
+set: interrupt 2-edge nvme0q2: may go to 1, goes to 1: 0 14933 0 PCI-MSIX-0000:00:05.0 2-edge nvme0q2
+set: interrupt 3-edge nvme0q3: may go to 2, goes to 2: 0 0 219491 PCI-MSIX-0000:00:05.0 3-edge nvme0q3
+set: interrupt 0-edge enp0s4-rx-0: may go to 0-2, goes to 1: 0 670 0 PCI-MSIX-0000:00:04.0 0-edge enp0s4-rx-0
+set: interrupt 1-edge enp0s4-tx-0: may go to 0-2, goes to 2: 0 0 114746 PCI-MSIX-0000:00:04.0 1-edge enp0s4-tx-0
+set: interrupt 2-edge enp0s4: may go to 0-2, goes to 1: 0 44304 0 PCI-MSIX-0000:00:04.0 2-edge enp0s4
+with 3 processors, beside:
+  busy: 60 s, drive 6898 MiB, network 336 MiB there and back, 0 pieces wrong
+  beside: 60 s, all loads: enp0s1 rx 11711, enp0s1 tx 17, enp0s4 rx 365, enp0s4 tx 340, nvme0n1 read 43377, nvme0n1 written 6898, seconds of session-14.scope 19, seconds of session-15.scope 44, seconds of still-load-1.service 14, seconds of still-load-2.service 14, seconds of still-load-3.service 15, seconds of still-load-4.service 15, seconds of still-load-5.service 6, seconds of user-0.slice 63, vda written 41251
+  beside: user 6 %, system 52 %, iowait 0 %, softirq 42 %, steal 0 %
+with 3 processors, alone:
+  busy: 60 s, drive 26547 MiB, network 457 MiB there and back, 0 pieces wrong
+  beside: 60 s, all loads: enp0s4 rx 497, enp0s4 tx 462, nvme0n1 read 26548, nvme0n1 written 26547, seconds of session-15.scope 119, seconds of user-0.slice 119, vda written 2
+  beside: user 3 %, system 58 %, idle 0 %, iowait 0 %, softirq 39 %, steal 0 %
+  how: processors 3, clock tsc, ways to the drive 4, card 0000:00:05.0, its addresses DMA, in use 0 of the bounce buffers
+  how: [    0.198492] AMD-Vi: Force device table to maximum size
+  how: [    0.204216] AMD-Vi: Using global IVHD EFR:0x0, EFR2:0x0
+  how: [    0.204232] AMD-Vi: Re-using command buffer from the previous kernel
+  how: [    0.204276] AMD-Vi: [Firmware Bug]: : IOAPIC[0] not in IVRS table
+  how: [    0.204279] AMD-Vi: [Firmware Bug]: : No southbridge IOAPIC found
+  how: [    0.204280] AMD-Vi: Disabling interrupt remapping
+  how: [    0.317248] iommu: Default domain type: Translated
+  how: [    0.317251] iommu: DMA domain TLB invalidation policy: lazy mode
+  how: [    0.321723] clocksource: Switched to clocksource kvm-clock
+  how: [    0.349848] AMD-Vi: Translation is already enabled - trying to reuse translation structures
+  how: [    0.349895] AMD-Vi: Reused DEV table from previous kernel.
+  how: [    0.360763] AMD-Vi: Re-using event buffer from the previous kernel
+  how: [    0.360882] AMD-Vi: Using strict mode due to virtualization
+  how: [    0.363203] AMD-Vi: Extended features (0x29d3, 0x0): PreF PPR GT IA GA HE
+  how: [    0.363551] PCI-DMA: Using software bounce buffering for IO (SWIOTLB)
+  how: [    0.363623] clocksource: Switched to clocksource tsc
+  how: one processor makes 902 MiB of random bytes a second and asks 10417963 times
+  how: 1 readers of 1024 KiB: 1558.0 MiB a second; system 31 %, idle 67 %, iowait 1 %
+  how: 4 readers of 1024 KiB: 1707.2 MiB a second; system 98 %, iowait 1 %
+  how: 1 readers of 4 KiB: 48.1 MiB a second; user 2 %, system 13 %, idle 75 %, iowait 10 %
+  how: 4 readers of 4 KiB: 60.0 MiB a second; user 2 %, system 85 %, iowait 13 %
+with 3 processors, beside:
+  busy: 60 s, drive 4425 MiB, network 297 MiB there and back, 0 pieces wrong
+  beside: 60 s, all loads: enp0s1 rx 18024, enp0s1 tx 27, enp0s4 rx 323, enp0s4 tx 301, nvme0n1 read 35889, nvme0n1 written 4425, seconds of session-14.scope 30, seconds of session-15.scope 35, seconds of still-load-1.service 14, seconds of still-load-2.service 14, seconds of still-load-3.service 15, seconds of still-load-4.service 14, seconds of still-load-5.service 5, seconds of user-0.slice 64, vda written 43966
+  beside: user 8 %, system 48 %, idle 0 %, iowait 0 %, softirq 44 %, steal 0 %
+with 3 processors, alone:
+  busy: 60 s, drive 24836 MiB, network 429 MiB there and back, 0 pieces wrong
+  beside: 60 s, all loads: enp0s4 rx 467, enp0s4 tx 435, nvme0n1 read 24839, nvme0n1 written 24836, seconds of session-15.scope 119, seconds of user-0.slice 119, vda read 8, vda written 4
+  beside: user 3 %, system 57 %, idle 0 %, iowait 0 %, softirq 40 %, steal 0 %
+  how: processors 3, clock tsc, ways to the drive 4, card 0000:00:05.0, its addresses DMA, in use 0 of the bounce buffers
+  how: [    0.198492] AMD-Vi: Force device table to maximum size
+  how: [    0.204216] AMD-Vi: Using global IVHD EFR:0x0, EFR2:0x0
+  how: [    0.204232] AMD-Vi: Re-using command buffer from the previous kernel
+  how: [    0.204276] AMD-Vi: [Firmware Bug]: : IOAPIC[0] not in IVRS table
+  how: [    0.204279] AMD-Vi: [Firmware Bug]: : No southbridge IOAPIC found
+  how: [    0.204280] AMD-Vi: Disabling interrupt remapping
+  how: [    0.317248] iommu: Default domain type: Translated
+  how: [    0.317251] iommu: DMA domain TLB invalidation policy: lazy mode
+  how: [    0.321723] clocksource: Switched to clocksource kvm-clock
+  how: [    0.349848] AMD-Vi: Translation is already enabled - trying to reuse translation structures
+  how: [    0.349895] AMD-Vi: Reused DEV table from previous kernel.
+  how: [    0.360763] AMD-Vi: Re-using event buffer from the previous kernel
+  how: [    0.360882] AMD-Vi: Using strict mode due to virtualization
+  how: [    0.363203] AMD-Vi: Extended features (0x29d3, 0x0): PreF PPR GT IA GA HE
+  how: [    0.363551] PCI-DMA: Using software bounce buffering for IO (SWIOTLB)
+  how: [    0.363623] clocksource: Switched to clocksource tsc
+  how: one processor makes 886 MiB of random bytes a second and asks 9962122 times
+  how: 1 readers of 1024 KiB: 1409.8 MiB a second; system 31 %, idle 68 %, iowait 2 %
+  how: 4 readers of 1024 KiB: 1481.0 MiB a second; system 98 %, iowait 1 %
+  how: 1 readers of 4 KiB: 43.0 MiB a second; user 1 %, system 12 %, idle 77 %, iowait 10 %
+  how: 4 readers of 4 KiB: 51.6 MiB a second; user 2 %, system 83 %, iowait 15 %

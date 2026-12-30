@@ -1,0 +1,234 @@
+planted-faults-ours: 14 runs in which server 3 died of something else than a panic
+
+run hardware-1, ordered as ours/hardware-1, began at 2026-12-26 12:21:37 UTC, tests of commit d8582526e55a6739a9d99a6e27ece55ccebb4778
+hardware of server 3, with a second Linux of ours: that one came up after Linux' words of the fault at 0.6 s, login after 12.0 s, virtax's worker after 13.3 s, load 6
+machine 0 on worker-2, then on worker-2: went on; no answer for at most 0.4 s; marker on its disk True; 165 of 165 questions answered
+machine 1 on worker-2, then on worker-2: went on; no answer for at most 0.4 s; marker on its disk True; 165 of 165 questions answered
+machine 2 on worker-3, then on worker-3: went on; no answer for at most 6.3 s; marker on its disk True; 102 of 103 questions answered
+machine 3 on worker-3, then on worker-3: went on; no answer for at most 6.0 s; marker on its disk True; 103 of 104 questions answered
+machine 4 on worker-2, then on worker-2: went on; no answer for at most 0.4 s; marker on its disk True; 165 of 165 questions answered
+machine 5 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 167 of 167 questions answered
+machine 6 on worker-3, then on worker-3: went on; no answer for at most 6.4 s; marker on its disk True; 104 of 105 questions answered
+machine 7 on worker-3, then on worker-3: went on; no answer for at most 6.3 s; marker on its disk True; 100 of 101 questions answered
+as expected
+
+run interrupt-1, ordered as ours/interrupt-1, began at 2026-12-26 12:24:39 UTC, tests of commit d8582526e55a6739a9d99a6e27ece55ccebb4778
+interrupt of server 3, with a second Linux of ours: that one came up after Linux' words of the fault at 0.8 s, login after 8.0 s, virtax's worker after 9.1 s, load 45
+machine 0 on worker-2, then on worker-2: went on; no answer for at most 0.4 s; marker on its disk True; 158 of 158 questions answered
+machine 1 on worker-2, then on worker-2: went on; no answer for at most 0.4 s; marker on its disk True; 159 of 159 questions answered
+machine 2 on worker-3, then on worker-3: went on; no answer for at most 4.3 s; marker on its disk True; 137 of 137 questions answered
+machine 3 on worker-3, then on worker-3: went on; no answer for at most 4.5 s; marker on its disk True; 134 of 134 questions answered
+machine 4 on worker-2, then on worker-2: went on; no answer for at most 0.4 s; marker on its disk True; 159 of 159 questions answered
+machine 5 on worker-2, then on worker-2: went on; no answer for at most 0.4 s; marker on its disk True; 160 of 160 questions answered
+machine 6 on worker-3, then on worker-3: went on; no answer for at most 4.5 s; marker on its disk True; 135 of 135 questions answered
+machine 7 on worker-3, then on worker-3: went on; no answer for at most 4.5 s; marker on its disk True; 136 of 136 questions answered
+as expected
+
+run program-1, ordered as ours/program-1, began at 2026-12-26 12:27:42 UTC, tests of commit d8582526e55a6739a9d99a6e27ece55ccebb4778
+program of server 3, with a second Linux of ours: that one came up after Linux' words of the fault at 0.8 s, login after 8.0 s, virtax's worker after 9.1 s, load 16
+machine 0 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 167 of 167 questions answered
+machine 1 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 165 of 165 questions answered
+machine 2 on worker-3, then on worker-3: went on; no answer for at most 4.2 s; marker on its disk True; 142 of 142 questions answered
+machine 3 on worker-3, then on worker-3: went on; no answer for at most 4.1 s; marker on its disk True; 142 of 142 questions answered
+machine 4 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 166 of 166 questions answered
+machine 5 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 166 of 166 questions answered
+machine 6 on worker-3, then on worker-3: went on; no answer for at most 4.4 s; marker on its disk True; 142 of 142 questions answered
+machine 7 on worker-3, then on worker-3: went on; no answer for at most 4.1 s; marker on its disk True; 141 of 141 questions answered
+as expected
+
+run receive-1, ordered as ours/receive-1, began at 2026-12-26 12:30:45 UTC, tests of commit d8582526e55a6739a9d99a6e27ece55ccebb4778
+receive of server 3, with a second Linux of ours: that one came up after Linux' words of the fault at 0.8 s, login after 10.6 s, virtax's worker after 11.8 s, load 18
+machine 0 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 168 of 168 questions answered
+machine 1 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 167 of 167 questions answered
+machine 2 on worker-3, then on worker-3: went on; no answer for at most 8.6 s; marker on its disk True; 109 of 110 questions answered
+machine 3 on worker-3, then on worker-3: went on; no answer for at most 8.6 s; marker on its disk True; 108 of 109 questions answered
+machine 4 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 167 of 167 questions answered
+machine 5 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 167 of 167 questions answered
+machine 6 on worker-3, then on worker-3: went on; no answer for at most 8.7 s; marker on its disk True; 107 of 108 questions answered
+machine 7 on worker-3, then on worker-3: went on; no answer for at most 9.2 s; marker on its disk True; 108 of 109 questions answered
+as expected
+
+run memory-1, ordered as ours/memory-1, began at 2026-12-26 12:33:48 UTC, tests of commit d8582526e55a6739a9d99a6e27ece55ccebb4778
+memory of server 3, with a second Linux of ours: that one came up after Linux' words of the fault at 3.8 s, login after 14.0 s, virtax's worker after 15.7 s, load 7
+machine 0 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 170 of 170 questions answered
+machine 1 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 170 of 170 questions answered
+machine 2 on worker-3, then on worker-3: went on; no answer for at most 5.1 s; marker on its disk True; 113 of 113 questions answered
+machine 3 on worker-3, then on worker-3: went on; no answer for at most 5.1 s; marker on its disk True; 114 of 114 questions answered
+machine 4 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 170 of 170 questions answered
+machine 5 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 171 of 171 questions answered
+machine 6 on worker-3, then on worker-3: went on; no answer for at most 4.9 s; marker on its disk True; 113 of 113 questions answered
+machine 7 on worker-3, then on worker-3: went on; no answer for at most 5.0 s; marker on its disk True; 113 of 113 questions answered
+as expected
+
+run stack-1, ordered as ours/stack-1, began at 2026-12-26 12:36:50 UTC, tests of commit d8582526e55a6739a9d99a6e27ece55ccebb4778
+stack of server 3, with a second Linux of ours: that one came up after Linux' words of the fault at 0.8 s, login after 6.8 s, virtax's worker after 7.8 s, load 2
+machine 0 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 168 of 168 questions answered
+machine 1 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 168 of 168 questions answered
+machine 2 on worker-3, then on worker-3: went on; no answer for at most 4.0 s; marker on its disk True; 148 of 148 questions answered
+machine 3 on worker-3, then on worker-3: went on; no answer for at most 4.0 s; marker on its disk True; 147 of 147 questions answered
+machine 4 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 168 of 168 questions answered
+machine 5 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 167 of 167 questions answered
+machine 6 on worker-3, then on worker-3: went on; no answer for at most 4.0 s; marker on its disk True; 148 of 148 questions answered
+machine 7 on worker-3, then on worker-3: went on; no answer for at most 4.1 s; marker on its disk True; 147 of 147 questions answered
+as expected
+
+run triple-1, ordered as ours/triple-1, began at 2026-12-26 12:39:49 UTC, tests of commit d8582526e55a6739a9d99a6e27ece55ccebb4778
+triple of server 3, with a second Linux of ours: the server started again as a computer does, login after 7.6 s, virtax's worker after 7.9 s, load 13
+machine 0 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 167 of 167 questions answered
+machine 1 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 167 of 167 questions answered
+machine 2 on worker-3, then on worker-3: started again (original_connection_lost); no answer for at most 13.5 s; marker on its disk True; 113 of 115 questions answered
+machine 3 on worker-3, then on worker-3: started again (original_connection_lost); no answer for at most 14.1 s; marker on its disk True; 111 of 113 questions answered
+machine 4 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 167 of 167 questions answered
+machine 5 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 168 of 168 questions answered
+machine 6 on worker-3, then on worker-3: started again (original_connection_lost); no answer for at most 13.9 s; marker on its disk True; 112 of 114 questions answered
+machine 7 on worker-3, then on worker-3: started again (original_connection_lost); no answer for at most 13.9 s; marker on its disk True; 112 of 114 questions answered
+as expected
+
+run hardware-2, ordered as ours/hardware-2, began at 2026-12-26 12:42:51 UTC, tests of commit d8582526e55a6739a9d99a6e27ece55ccebb4778
+hardware of server 3, with a second Linux of ours: that one came up after Linux' words of the fault at 0.6 s, login after 10.5 s, virtax's worker after 10.9 s, load 14
+machine 0 on worker-2, then on worker-2: went on; no answer for at most 0.4 s; marker on its disk True; 167 of 167 questions answered
+machine 1 on worker-2, then on worker-2: went on; no answer for at most 0.4 s; marker on its disk True; 166 of 166 questions answered
+machine 2 on worker-3, then on worker-3: went on; no answer for at most 5.1 s; marker on its disk True; 111 of 111 questions answered
+machine 3 on worker-3, then on worker-3: went on; no answer for at most 7.6 s; marker on its disk True; 109 of 110 questions answered
+machine 4 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 167 of 167 questions answered
+machine 5 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 167 of 167 questions answered
+machine 6 on worker-3, then on worker-3: went on; no answer for at most 5.1 s; marker on its disk True; 111 of 111 questions answered
+machine 7 on worker-3, then on worker-3: went on; no answer for at most 6.3 s; marker on its disk True; 110 of 111 questions answered
+as expected
+
+run interrupt-2, ordered as ours/interrupt-2, began at 2026-12-26 12:45:55 UTC, tests of commit d8582526e55a6739a9d99a6e27ece55ccebb4778
+interrupt of server 3, with a second Linux of ours: that one came up after Linux' words of the fault at 0.8 s, login after 13.8 s, virtax's worker after 14.3 s, load 13
+machine 0 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 165 of 165 questions answered
+machine 1 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 166 of 166 questions answered
+machine 2 on worker-3, then on worker-3: went on; no answer for at most 7.0 s; marker on its disk True; 94 of 95 questions answered
+machine 3 on worker-3, then on worker-3: went on; no answer for at most 7.0 s; marker on its disk True; 95 of 96 questions answered
+machine 4 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 165 of 165 questions answered
+machine 5 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 164 of 164 questions answered
+machine 6 on worker-3, then on worker-3: went on; no answer for at most 7.3 s; marker on its disk True; 92 of 93 questions answered
+machine 7 on worker-3, then on worker-3: went on; no answer for at most 6.9 s; marker on its disk True; 94 of 95 questions answered
+as expected
+
+run program-2, ordered as ours/program-2, began at 2026-12-26 12:48:58 UTC, tests of commit d8582526e55a6739a9d99a6e27ece55ccebb4778
+program of server 3, with a second Linux of ours: that one came up after Linux' words of the fault at 0.8 s, login after 7.7 s, virtax's worker after 8.9 s, load 9
+machine 0 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 168 of 168 questions answered
+machine 1 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 168 of 168 questions answered
+machine 2 on worker-3, then on worker-3: went on; no answer for at most 5.0 s; marker on its disk True; 139 of 139 questions answered
+machine 3 on worker-3, then on worker-3: went on; no answer for at most 5.0 s; marker on its disk True; 138 of 138 questions answered
+machine 4 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 168 of 168 questions answered
+machine 5 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 169 of 169 questions answered
+machine 6 on worker-3, then on worker-3: went on; no answer for at most 5.1 s; marker on its disk True; 138 of 138 questions answered
+machine 7 on worker-3, then on worker-3: went on; no answer for at most 4.9 s; marker on its disk True; 140 of 140 questions answered
+as expected
+
+run receive-2, ordered as ours/receive-2, began at 2026-12-26 12:52:00 UTC, tests of commit d8582526e55a6739a9d99a6e27ece55ccebb4778
+receive of server 3, with a second Linux of ours: that one came up after Linux' words of the fault at 1.2 s, login after 12.6 s, virtax's worker after 13.0 s, load 7
+machine 0 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 167 of 167 questions answered
+machine 1 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 167 of 167 questions answered
+machine 2 on worker-3, then on worker-3: went on; no answer for at most 4.6 s; marker on its disk True; 108 of 108 questions answered
+machine 3 on worker-3, then on worker-3: went on; no answer for at most 4.7 s; marker on its disk True; 111 of 111 questions answered
+machine 4 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 166 of 166 questions answered
+machine 5 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 167 of 167 questions answered
+machine 6 on worker-3, then on worker-3: went on; no answer for at most 6.2 s; marker on its disk True; 109 of 110 questions answered
+machine 7 on worker-3, then on worker-3: went on; no answer for at most 4.8 s; marker on its disk True; 110 of 110 questions answered
+as expected
+
+run memory-2, ordered as ours/memory-2, began at 2026-12-26 12:55:02 UTC, tests of commit d8582526e55a6739a9d99a6e27ece55ccebb4778
+memory of server 3, with a second Linux of ours: that one came up after Linux' words of the fault at 3.8 s, login after 14.9 s, virtax's worker after 15.2 s, load 7
+machine 0 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 167 of 167 questions answered
+machine 1 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 168 of 168 questions answered
+machine 2 on worker-3, then on worker-3: went on; no answer for at most 4.9 s; marker on its disk True; 129 of 129 questions answered
+machine 3 on worker-3, then on worker-3: went on; no answer for at most 4.6 s; marker on its disk True; 132 of 132 questions answered
+machine 4 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 168 of 168 questions answered
+machine 5 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 167 of 167 questions answered
+machine 6 on worker-3, then on worker-3: went on; no answer for at most 4.9 s; marker on its disk True; 131 of 131 questions answered
+machine 7 on worker-3, then on worker-3: went on; no answer for at most 5.0 s; marker on its disk True; 133 of 133 questions answered
+as expected
+
+run stack-2, ordered as ours/stack-2, began at 2026-12-27 04:05:53 UTC, tests of commit d8582526e55a6739a9d99a6e27ece55ccebb4778
+stack of server 3, with a second Linux of ours: that one came up after Linux' words of the fault at 0.8 s, login after 10.4 s, virtax's worker after 10.8 s, load 4
+machine 0 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 170 of 170 questions answered
+machine 1 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 168 of 168 questions answered
+machine 2 on worker-3, then on worker-3: went on; no answer for at most 5.0 s; marker on its disk True; 119 of 119 questions answered
+machine 3 on worker-3, then on worker-3: went on; no answer for at most 5.1 s; marker on its disk True; 115 of 115 questions answered
+machine 4 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 166 of 166 questions answered
+machine 5 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 169 of 169 questions answered
+machine 6 on worker-3, then on worker-3: went on; no answer for at most 4.6 s; marker on its disk True; 118 of 118 questions answered
+machine 7 on worker-3, then on worker-3: went on; no answer for at most 4.6 s; marker on its disk True; 118 of 118 questions answered
+as expected
+
+run triple-2, ordered as ours/triple-2, began at 2026-12-27 04:08:53 UTC, tests of commit d8582526e55a6739a9d99a6e27ece55ccebb4778
+triple of server 3, with a second Linux of ours: the server started again as a computer does, login after 7.4 s, virtax's worker after 7.7 s, load 3
+machine 0 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 170 of 170 questions answered
+machine 1 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 168 of 168 questions answered
+machine 2 on worker-3, then on worker-3: started again (original_connection_lost); no answer for at most 14.2 s; marker on its disk True; 111 of 113 questions answered
+machine 3 on worker-3, then on worker-3: started again (original_connection_lost); no answer for at most 14.9 s; marker on its disk True; 110 of 112 questions answered
+machine 4 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 170 of 170 questions answered
+machine 5 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 170 of 170 questions answered
+machine 6 on worker-3, then on worker-3: started again (original_connection_lost); no answer for at most 15.2 s; marker on its disk True; 108 of 110 questions answered
+machine 7 on worker-3, then on worker-3: started again (original_connection_lost); no answer for at most 14.8 s; marker on its disk True; 110 of 112 questions answered
+as expected
+
+The numbers of hardware are those of hardware-1, hardware-2, with the newest tests of it
+The numbers of interrupt are those of interrupt-1, interrupt-2, with the newest tests of it
+The numbers of memory are those of memory-1, memory-2, with the newest tests of it
+The numbers of program are those of program-1, program-2, with the newest tests of it
+The numbers of receive are those of receive-1, receive-2, with the newest tests of it
+The numbers of stack are those of stack-1, stack-2, with the newest tests of it
+The numbers of triple are those of triple-1, triple-2, with the newest tests of it
+
+FACT {"id": "planted-faults-ours-hardware-as-promised", "value": 2, "unit": "runs", "n": 2, "worst": null, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-hardware"}
+FACT {"id": "planted-faults-ours-hardware-went-on", "value": 8, "unit": "machines", "n": 8, "worst": 4, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-hardware"}
+FACT {"id": "planted-faults-ours-hardware-marker-kept", "value": 8, "unit": "machines", "n": 8, "worst": null, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-hardware"}
+FACT {"id": "planted-faults-ours-hardware-beside-went-on", "value": 8, "unit": "machines", "n": 8, "worst": null, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-hardware"}
+FACT {"id": "planted-faults-ours-hardware-silent-s", "value": 6.3, "unit": "seconds", "n": 8, "worst": 7.6, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-hardware"}
+FACT {"id": "planted-faults-ours-hardware-beside-silent-s", "value": 0.4, "unit": "seconds", "n": 8, "worst": 0.4, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-hardware"}
+FACT {"id": "planted-faults-ours-hardware-login-s", "value": 11.2, "unit": "seconds", "n": 2, "worst": 12.0, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-hardware"}
+FACT {"id": "planted-faults-ours-hardware-worker-s", "value": 12.1, "unit": "seconds", "n": 2, "worst": 13.3, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-hardware"}
+FACT {"id": "planted-faults-ours-interrupt-as-promised", "value": 2, "unit": "runs", "n": 2, "worst": null, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-interrupt"}
+FACT {"id": "planted-faults-ours-interrupt-went-on", "value": 8, "unit": "machines", "n": 8, "worst": 4, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-interrupt"}
+FACT {"id": "planted-faults-ours-interrupt-marker-kept", "value": 8, "unit": "machines", "n": 8, "worst": null, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-interrupt"}
+FACT {"id": "planted-faults-ours-interrupt-beside-went-on", "value": 8, "unit": "machines", "n": 8, "worst": null, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-interrupt"}
+FACT {"id": "planted-faults-ours-interrupt-silent-s", "value": 5.7, "unit": "seconds", "n": 8, "worst": 7.3, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-interrupt"}
+FACT {"id": "planted-faults-ours-interrupt-beside-silent-s", "value": 0.3, "unit": "seconds", "n": 8, "worst": 0.4, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-interrupt"}
+FACT {"id": "planted-faults-ours-interrupt-login-s", "value": 10.9, "unit": "seconds", "n": 2, "worst": 13.8, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-interrupt"}
+FACT {"id": "planted-faults-ours-interrupt-worker-s", "value": 11.7, "unit": "seconds", "n": 2, "worst": 14.3, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-interrupt"}
+FACT {"id": "planted-faults-ours-memory-as-promised", "value": 2, "unit": "runs", "n": 2, "worst": null, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-memory"}
+FACT {"id": "planted-faults-ours-memory-went-on", "value": 8, "unit": "machines", "n": 8, "worst": 4, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-memory"}
+FACT {"id": "planted-faults-ours-memory-marker-kept", "value": 8, "unit": "machines", "n": 8, "worst": null, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-memory"}
+FACT {"id": "planted-faults-ours-memory-beside-went-on", "value": 8, "unit": "machines", "n": 8, "worst": null, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-memory"}
+FACT {"id": "planted-faults-ours-memory-silent-s", "value": 4.9, "unit": "seconds", "n": 8, "worst": 5.1, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-memory"}
+FACT {"id": "planted-faults-ours-memory-beside-silent-s", "value": 0.3, "unit": "seconds", "n": 8, "worst": 0.3, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-memory"}
+FACT {"id": "planted-faults-ours-memory-login-s", "value": 14.4, "unit": "seconds", "n": 2, "worst": 14.9, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-memory"}
+FACT {"id": "planted-faults-ours-memory-worker-s", "value": 15.4, "unit": "seconds", "n": 2, "worst": 15.7, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-memory"}
+FACT {"id": "planted-faults-ours-program-as-promised", "value": 2, "unit": "runs", "n": 2, "worst": null, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-program"}
+FACT {"id": "planted-faults-ours-program-went-on", "value": 8, "unit": "machines", "n": 8, "worst": 4, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-program"}
+FACT {"id": "planted-faults-ours-program-marker-kept", "value": 8, "unit": "machines", "n": 8, "worst": null, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-program"}
+FACT {"id": "planted-faults-ours-program-beside-went-on", "value": 8, "unit": "machines", "n": 8, "worst": null, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-program"}
+FACT {"id": "planted-faults-ours-program-silent-s", "value": 4.6, "unit": "seconds", "n": 8, "worst": 5.1, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-program"}
+FACT {"id": "planted-faults-ours-program-beside-silent-s", "value": 0.3, "unit": "seconds", "n": 8, "worst": 0.3, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-program"}
+FACT {"id": "planted-faults-ours-program-login-s", "value": 7.8, "unit": "seconds", "n": 2, "worst": 8.0, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-program"}
+FACT {"id": "planted-faults-ours-program-worker-s", "value": 9.0, "unit": "seconds", "n": 2, "worst": 9.1, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-program"}
+FACT {"id": "planted-faults-ours-receive-as-promised", "value": 2, "unit": "runs", "n": 2, "worst": null, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-receive"}
+FACT {"id": "planted-faults-ours-receive-went-on", "value": 8, "unit": "machines", "n": 8, "worst": 4, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-receive"}
+FACT {"id": "planted-faults-ours-receive-marker-kept", "value": 8, "unit": "machines", "n": 8, "worst": null, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-receive"}
+FACT {"id": "planted-faults-ours-receive-beside-went-on", "value": 8, "unit": "machines", "n": 8, "worst": null, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-receive"}
+FACT {"id": "planted-faults-ours-receive-silent-s", "value": 7.4, "unit": "seconds", "n": 8, "worst": 9.2, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-receive"}
+FACT {"id": "planted-faults-ours-receive-beside-silent-s", "value": 0.3, "unit": "seconds", "n": 8, "worst": 0.3, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-receive"}
+FACT {"id": "planted-faults-ours-receive-login-s", "value": 11.6, "unit": "seconds", "n": 2, "worst": 12.6, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-receive"}
+FACT {"id": "planted-faults-ours-receive-worker-s", "value": 12.4, "unit": "seconds", "n": 2, "worst": 13.0, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-receive"}
+FACT {"id": "planted-faults-ours-stack-as-promised", "value": 2, "unit": "runs", "n": 2, "worst": null, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-stack"}
+FACT {"id": "planted-faults-ours-stack-went-on", "value": 8, "unit": "machines", "n": 8, "worst": 4, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-stack"}
+FACT {"id": "planted-faults-ours-stack-marker-kept", "value": 8, "unit": "machines", "n": 8, "worst": null, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-stack"}
+FACT {"id": "planted-faults-ours-stack-beside-went-on", "value": 8, "unit": "machines", "n": 8, "worst": null, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-stack"}
+FACT {"id": "planted-faults-ours-stack-silent-s", "value": 4.4, "unit": "seconds", "n": 8, "worst": 5.1, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-stack"}
+FACT {"id": "planted-faults-ours-stack-beside-silent-s", "value": 0.3, "unit": "seconds", "n": 8, "worst": 0.3, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-stack"}
+FACT {"id": "planted-faults-ours-stack-login-s", "value": 8.6, "unit": "seconds", "n": 2, "worst": 10.4, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-stack"}
+FACT {"id": "planted-faults-ours-stack-worker-s", "value": 9.3, "unit": "seconds", "n": 2, "worst": 10.8, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-stack"}
+FACT {"id": "planted-faults-ours-triple-as-promised", "value": 2, "unit": "runs", "n": 2, "worst": null, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-triple"}
+FACT {"id": "planted-faults-ours-triple-went-on", "value": 0, "unit": "machines", "n": 8, "worst": 0, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-triple"}
+FACT {"id": "planted-faults-ours-triple-marker-kept", "value": 8, "unit": "machines", "n": 8, "worst": null, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-triple"}
+FACT {"id": "planted-faults-ours-triple-beside-went-on", "value": 8, "unit": "machines", "n": 8, "worst": null, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-triple"}
+FACT {"id": "planted-faults-ours-triple-silent-s", "value": 14.2, "unit": "seconds", "n": 8, "worst": 15.2, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-triple"}
+FACT {"id": "planted-faults-ours-triple-beside-silent-s", "value": 0.3, "unit": "seconds", "n": 8, "worst": 0.3, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-triple"}
+FACT {"id": "planted-faults-ours-triple-login-s", "value": 7.5, "unit": "seconds", "n": 2, "worst": 7.6, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-triple"}
+FACT {"id": "planted-faults-ours-triple-worker-s", "value": 7.8, "unit": "seconds", "n": 2, "worst": 7.9, "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778", "run": "planted-faults-ours-triple"}

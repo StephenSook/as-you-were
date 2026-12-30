@@ -1,0 +1,27 @@
+worker: 9c13e66d560c5b95, udev 255
+2199: wrong address in 0 of 0
+│ Waiting for the disk dsk_ed6e997509259b98f0cd…
+│ Creating machine mch_982513dae84231a3ec6b
+2164: machine mch_982513dae84231a3ec6b on disk dsk_ed6e997509259b98f0cd
+2164 held-1: monitor 12637 virtax-vmm, phase running
+   before: DISK	dsk_ed6e997509259b98f0cd OPEN	worker-0 HELD	worker-0 LAYER	IS	WHOLE	SEGMENTS image-8c37df459620ab644e3142a1-n1	frozen	yes	2 lyr_064b40049bbebc1e9338	live	-	1 
+   after:  DISK	dsk_ed6e997509259b98f0cd OPEN	worker-0 HELD	- LAYER	IS	WHOLE	SEGMENTS image-8c37df459620ab644e3142a1-n1	frozen	yes	2 lyr_064b40049bbebc1e9338	frozen	yes	2 dsk_ed6e997509259b98f0cd.18f59b42c7fc8c4a	live	-	1 
+   2026-12-29T03:18:57.319023Z  WARN virtax_worker::work: the machine has no vmm known here while a vmm here does not say what it holds: nothing is done for it until that
+   2026-12-29T03:18:57.319033Z  INFO virtax_worker::work: no machine here uses this warm volume; it is dropped volume=dsk_ed6e997509259b98f0cd
+2164 held-2: monitor 1128 virtax-vmm, phase running
+   before: DISK	dsk_ed6e997509259b98f0cd OPEN	worker-0 HELD	worker-0 LAYER	IS	WHOLE	SEGMENTS image-8c37df459620ab644e3142a1-n1	frozen	yes	2 lyr_064b40049bbebc1e9338	frozen	yes	2 dsk_ed6e997509259b98f0cd.18f59b42c7fc8c4a	frozen	yes	2 dsk_ed6e997509259b98f0cd.18f59b48eecce1fc	live	-	1 
+   after:  DISK	dsk_ed6e997509259b98f0cd OPEN	worker-0 HELD	- LAYER	IS	WHOLE	SEGMENTS image-8c37df459620ab644e3142a1-n1	frozen	yes	2 lyr_064b40049bbebc1e9338	frozen	yes	2 dsk_ed6e997509259b98f0cd.18f59b42c7fc8c4a	frozen	yes	2 dsk_ed6e997509259b98f0cd.18f59b48eecce1fc	frozen	yes	2 dsk_ed6e997509259b98f0cd.18f59
+   2026-12-29T03:19:32.440229Z  WARN virtax_worker::work: the machine has no vmm known here while a vmm here does not say what it holds: nothing is done for it until that
+   2026-12-29T03:19:32.440242Z  INFO virtax_worker::work: no machine here uses this warm volume; it is dropped volume=dsk_ed6e997509259b98f0cd
+2164 held-3: monitor 13423 virtax-vmm, phase running
+   before: DISK	dsk_ed6e997509259b98f0cd OPEN	worker-0 HELD	worker-0 LAYER	IS	WHOLE	SEGMENTS image-8c37df459620ab644e3142a1-n1	frozen	yes	2 lyr_064b40049bbebc1e9338	frozen	yes	2 dsk_ed6e997509259b98f0cd.18f59b42c7fc8c4a	frozen	yes	2 dsk_ed6e997509259b98f0cd.18f59b48eecce1fc	frozen	yes	2 dsk_ed6e997509259b98f0c
+   after:  DISK	dsk_ed6e997509259b98f0cd OPEN	worker-0 HELD	- LAYER	IS	WHOLE	SEGMENTS image-8c37df459620ab644e3142a1-n1	frozen	yes	2 lyr_064b40049bbebc1e9338	frozen	yes	2 dsk_ed6e997509259b98f0cd.18f59b42c7fc8c4a	frozen	yes	2 dsk_ed6e997509259b98f0cd.18f59b48eecce1fc	frozen	yes	2 dsk_ed6e997509259b98f0cd.18f59
+   2026-12-29T03:20:07.339411Z  WARN virtax_worker::work: the machine has no vmm known here while a vmm here does not say what it holds: nothing is done for it until that
+   2026-12-29T03:20:07.339429Z  INFO virtax_worker::work: no machine here uses this warm volume; it is dropped volume=dsk_ed6e997509259b98f0cd
+2164 control-1: monitor 13647 virtax-vmm, phase running
+   before: DISK	dsk_ed6e997509259b98f0cd OPEN	worker-0 HELD	worker-0 LAYER	IS	WHOLE	SEGMENTS image-8c37df459620ab644e3142a1-n1	frozen	yes	2 lyr_064b40049bbebc1e9338	frozen	yes	2 dsk_ed6e997509259b98f0cd.18f59b42c7fc8c4a	frozen	yes	2 dsk_ed6e997509259b98f0cd.18f59b48eecce1fc	frozen	yes	2 dsk_ed6e997509259b98f0c
+   after:  DISK	dsk_ed6e997509259b98f0cd OPEN	worker-0 HELD	worker-0 LAYER	IS	WHOLE	SEGMENTS image-8c37df459620ab644e3142a1-n1	frozen	yes	2 lyr_064b40049bbebc1e9338	frozen	yes	2 dsk_ed6e997509259b98f0cd.18f59b42c7fc8c4a	frozen	yes	2 dsk_ed6e997509259b98f0cd.18f59b48eecce1fc	frozen	yes	2 dsk_ed6e997509259b98f0c
+2164 control-2: monitor 13863 virtax-vmm, phase running
+   before: DISK	dsk_ed6e997509259b98f0cd OPEN	worker-0 HELD	worker-0 LAYER	IS	WHOLE	SEGMENTS image-8c37df459620ab644e3142a1-n1	frozen	yes	2 lyr_064b40049bbebc1e9338	frozen	yes	2 dsk_ed6e997509259b98f0cd.18f59b42c7fc8c4a	frozen	yes	2 dsk_ed6e997509259b98f0cd.18f59b48eecce1fc	frozen	yes	2 dsk_ed6e997509259b98f0c
+   after:  DISK	dsk_ed6e997509259b98f0cd OPEN	worker-0 HELD	worker-0 LAYER	IS	WHOLE	SEGMENTS image-8c37df459620ab644e3142a1-n1	frozen	yes	2 lyr_064b40049bbebc1e9338	frozen	yes	2 dsk_ed6e997509259b98f0cd.18f59b42c7fc8c4a	frozen	yes	2 dsk_ed6e997509259b98f0cd.18f59b48eecce1fc	frozen	yes	2 dsk_ed6e997509259b98f0c
+ended 0 03:21:47

@@ -1,0 +1,30 @@
+# The release as tests/qemu/release.sh made it from the commit 16489dd1d84fb7ed09f0051b56c1d65605829d38. SHA-256 of release.txt, and of the program raise that is installed from it
+sha256 c7f6070554bd8cdb889ce01cb47e181d21005122afca3c7043fd218cc74d132b release.txt
+sha256 dabbebe7996839c18e3fd0597824e36204a4e11da4ed6934cf0a95982f071bee raise
+# The programs in this folder. servermem.py is the one of results/rented-8
+sha256 b30d592b7d5605ef8b26477f8450b8c574cc3dbf2852dd84e5f78d80277c4ef4 programs/real.py
+sha256 6bfe46566d65b7dbf39cbc84ed11ae5a95a3a5f0c498db8b0b82f3be625ae01b programs/real.sh
+sha256 222190a5460537cb9dafbda21d0b87ec8f35706979ed4487f337e79b454c14c2 programs/servermem.py
+sha256 f8a5a40d6bb96586f900ba2878093a8cd7240826ce4a115e9be1c36a410fe15e programs/loads.py
+sha256 6db879b4ffaf829f0459f46e5885656e0432ec2f4439bd2313cf0a832cb5469d programs/draws.py
+sha256 f12ec2062610bb5a3099cc960263917bbc3bf1395b6469b32f7d29126ea54cd0 programs/test_real.py
+sha256 6da82cf8155fbe403cc58a3cd831b65ac8e3bf064c7abfaa73db95cb48a33bd2 programs/practice.py
+sha256 135e318540262e6de67c63c581afc29d9f0546e127be4de3f5ee2f950741e169 programs/gate.py
+# The list of the orders that gate.py lets through
+sha256 ccfe4db035a57660991031e62e6345eec028687aa280ed7e293be354912713da gate.json
+# What they stand on, unchanged from the commit 16489dd1d84fb7ed09f0051b56c1d65605829d38
+sha256 174286e2c141f8e72d554ea99522ee7f265a6f68a7a22eea1746d8531d04f40c tests/chain/beacon.py
+sha256 06323bf3d0ea8d7f3ac2475ad782109778caac2aa99cbe1a724294e32ca2b40a tests/chain/chain.py
+sha256 4f9f909b4bbf46c299f1f3fb911013dd9f2f30b8d0098a2b278786e96d99f158 tests/hundred/loop.py
+sha256 d717dd706566a1f2293821a371df01ba18c67a2f88666c520fbdeb2d0e63fc3c tests/hundred/machine.py
+sha256 4e00ac78d53ccd25d54061179f8ca669109c4de47650076d83e7bac8217f3c19 tests/hundred/panics.py
+sha256 8d51e74209e9d5173b3c6758d42aff6a307ccd7e8cac584207dcec005f4fafc9 tests/hundred/count.py
+sha256 2796eb076de3ec72bf297607e0b608d1453d096e205608f1e084190c1de9bd32 tests/rounds/elsewhere.py
+sha256 1e71ca41063dfbe86b85b93a9b092923c0bc58b7c717c37047a61fc73d9a09d3 tests/rounds/packets.py
+sha256 6da93971fb56fcc7783c50a62c6f6a8b9aad6c13c920b5066f7b90175e1bc7c6 tests/rounds/next/whole.py
+sha256 4ec52a01608a5a0d12f2c13a3c8e5ebf67b7dea960dec373a4b23e9b1906cdd0 tests/metal/server.sh
+sha256 6c8adf7e05438de7c2d18431393754be909e2b3dec81030f2223be7c644cfec8 tests/metal/watchdog.py
+# The third counter: tests/hundred-count/count.py on the branch wip/hundred-third-count
+sha256 d75b104be66be58419581383e87a80e4a01f5f0f6537e083c756aba420b23854 count.py of that branch
+# virtax v0.1.19 as its makers publish it, for the control: SHA-256 of its virtax-vmm
+sha256 c2b3b7d7ca62ceb830d5ee5ccd83f8f0458429ebccbaefa1365d06f3ac0ef5c8 virtax-vmm

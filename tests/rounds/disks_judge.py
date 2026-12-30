@@ -56,9 +56,10 @@ class Writer:
     def __init__(self, folder, disk, writer):
         self.disk, self.writer, self.size = disk, writer, DISKS[disk]["size"]
         first, *lines = (folder / f"heard-{disk}-{writer}.txt").read_text().splitlines()
-        self.hello, self.heard, self.end = json.loads(first), [], "nothing"
+        self.hello, self.heard, self.end, self.times = json.loads(first), [], "nothing", []
         for line in lines:
             at, *word = line.split()
+            self.times.append(int(at))
             if word[0].isdecimal():
                 self.heard.append((int(at), int(word[0]), int(word[1])))
             else:
@@ -153,9 +154,11 @@ def three_disks(run):
 
 
 def confirmed(run):
-    """Each connection has every number once and in order, also through the crash, and brought new ones after it."""
+    """Each connection has every number once and in order, also through the crash, and brought new ones after it. The time at which
+    each came never goes back: else a line of the dying Linux could stand among those of after the crash."""
     writers = run.writers()
     fail(*[(w.numbers() != list(range(1, len(w.heard) + 1)), f"numbers_of_{w.disk}") for w in writers],
+         *[(w.times != sorted(w.times), f"times_of_{w.disk}_go_back") for w in writers],
          *[(w.end != f"end {len(w.heard)}", f"writer_of_{w.disk}_ended") for w in writers],
          *[(len(w.between(run.back, float("inf"))) < LEAST, f"writer_of_{w.disk}_did_not_go_on") for w in writers if run.back])
     if any(len(w.between(0, run.asked or float("inf"))) < LEAST for w in writers):

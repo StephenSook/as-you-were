@@ -241,12 +241,13 @@ impl<'a> Btf<'a> {
     }
 
     fn handed(&self, id: u32, own: usize) -> Option<Vec<String>> {
-        let (_, mut found) = self.find(self.plain(id)?)?;
+        // A module's function can be described in the kernel's file, when a function there is handed the same.
+        let (mut file, mut found) = self.find(self.plain(id)?)?;
         while matches!(found.kind, FUNC | POINTER) {
-            found = self.find(found.value)?.1;
+            (file, found) = self.find(found.value)?;
         }
         (found.kind == FUNC_PROTO)
-            .then(|| (own..found.count as usize).map(|at| self.called(self.word(found.more + 8 * at + 4))).collect())
+            .then(|| (own..found.count as usize).map(|at| self.called(file.word(found.more + 8 * at + 4))).collect())
     }
 
     fn called(&self, id: u32) -> String {
@@ -375,6 +376,21 @@ pub mod tests {
         assert_eq!(module.arguments("take"), Some(vec!["around *".into(), "int".into()]));
         assert_eq!(module.traced("take"), Some(vec!["around *".into()]));
         assert_eq!((module.arguments("other"), module.traced("other")), (None, None));
+    }
+
+    #[test]
+    fn what_a_module_is_handed_can_be_described_by_the_kernel() {
+        let mut under = kernel();
+        under.put("", POINTER, false, 6, &[]);
+        under.put("", FUNC_PROTO, false, 0, &[("outer", &[8]), ("n", &[2])]);
+        let kernel = Btf::read(under.bytes(), None).expect("the kernel's");
+        let mut file = Writer::new(under.strings.len());
+        file.put("take", FUNC, false, 9, &[]);
+        file.put("", POINTER, false, 9, &[]);
+        file.put("btf_trace_take", TYPEDEF, false, 11, &[]);
+        let module = Btf::read(file.bytes(), Some(&kernel)).expect("the module's");
+        assert_eq!(module.arguments("take"), Some(vec!["outer *".into(), "long".into()]));
+        assert_eq!(module.traced("take"), Some(vec!["long".into()]));
     }
 
     #[test]

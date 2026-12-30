@@ -5,7 +5,8 @@ use serde_json::{Value, json};
 use virtax_client::shape::{self, Class, Said};
 use virtax_cluster_proto::{Control, Learner, Member, Placed, Worker, learner, placed::Ended};
 use virtax_control_api::cluster::{
-    Event, MachinePhase, NoSuchNode, NodeAnswer, event, node_answer,
+    Event, MachinePhase, NoSuchNode, NodeAnswer, Protection, Unprotected, event, node_answer,
+    protection,
 };
 use virtax_control_api::machine::{
     Chunk, ConsoleRequest, GetRequest, UpdateRequest, console_request,
@@ -130,6 +131,7 @@ fn an_answer_that_is_one_of_several_is_that_one() {
             at: "10.0.0.1".to_owned(),
             ..Default::default()
         })),
+        protection: None,
     };
     let member = NodeAnswer {
         node: Some(node_answer::Node::Member(Member {
@@ -141,6 +143,7 @@ fn an_answer_that_is_one_of_several_is_that_one() {
             }),
             ..Member::default()
         })),
+        protection: None,
     };
     let control_json = json!({ "kind": "control", "name": "ctl-0", "at": "10.0.0.1" });
     let member_json = json!({
@@ -166,6 +169,55 @@ fn an_answer_that_is_one_of_several_is_that_one() {
     assert_eq!(
         back::<NodeAnswer>(member_json, "virtax.control.cluster.NodeAnswer"),
         member
+    );
+}
+
+#[test]
+fn what_is_told_of_a_node_stands_beside_what_the_node_is() {
+    let answer = NodeAnswer {
+        node: Some(node_answer::Node::Member(Member {
+            node: Some(Learner {
+                kind: Some(learner::Kind::Worker(Worker {
+                    name: "w-1".to_owned(),
+                    at: "10.0.0.2".to_owned(),
+                })),
+            }),
+            ..Member::default()
+        })),
+        protection: Some(Protection {
+            answer: protection::Answer::No.into(),
+            because: Vec::new(),
+            machines: 2,
+            unprotected: vec![Unprotected {
+                machine: "mch_1".to_owned(),
+                name: "web".to_owned(),
+                because: vec!["no room".to_owned()],
+            }],
+            asked_ms_ago: Some(6_400),
+        }),
+    };
+    let shaped = json!({
+        "kind": "worker",
+        "name": "w-1",
+        "at": "10.0.0.2",
+        "membership": "serving",
+        "health": "alive",
+        "protection": {
+            "answer": "no",
+            "because": [],
+            "machines": 2,
+            "unprotected": [{ "machine": "mch_1", "name": "web", "because": ["no room"] }],
+            "askedMsAgo": 6_400,
+        },
+    });
+
+    assert_eq!(
+        shape::answer_to_json(&dynamic(&answer, "virtax.control.cluster.NodeAnswer")),
+        shaped
+    );
+    assert_eq!(
+        back::<NodeAnswer>(shaped, "virtax.control.cluster.NodeAnswer"),
+        answer
     );
 }
 

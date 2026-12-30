@@ -1,0 +1,9 @@
+The three programs of this round, as they still lay in the folder in which they were compiled at 16:48 UTC on 26 December 2026. SHA-256:
+953f92a284e3256b3c63122178c09fd2c4e55c3a8b246d63c400cbdd1d818fcf  raise
+fe8be7466571e7f54371ced5e324e9eb005b76cfa4038d2b46bf8e51e0c04042  raise-first
+2b212278646d4c9ca89a59a7ebd9777b3588a27bccbc64da6d506156643ff554  raise-state
+
+Made anew on 27 December 2026 from tree ea34179ce08de24def50ff21a3cb6b14ac281cb5 in a folder of its own:
+953f92a284e3256b3c63122178c09fd2c4e55c3a8b246d63c400cbdd1d818fcf  raise
+fe8be7466571e7f54371ced5e324e9eb005b76cfa4038d2b46bf8e51e0c04042  raise-first
+2b212278646d4c9ca89a59a7ebd9777b3588a27bccbc64da6d506156643ff554  raise-state

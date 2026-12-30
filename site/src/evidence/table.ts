@@ -41,7 +41,7 @@ ${cells.map((cell, i) => `<td role="cell" class="${/>\d/.test(cell) ? 'num' : 'n
   }
   // The rounds are not all of one build, and nobody may take one for another. So the name of the build stands over its rows.
   const groups = [...buildsIn(series)].map(([build, own]) => `<tbody role="rowgroup">
-<tr role="row"><th class="build" role="rowheader" scope="rowgroup" colspan="${heads.length + 1}">My ${build}${build.startsWith(`build ${release}`) ? ', the release' : ''}</th></tr>
+<tr role="row"><th class="build" role="rowheader" scope="rowgroup" colspan="${heads.length + 1}">My ${build}${build.startsWith(`build ${release}`) ? ', of the 100 rounds' : ''}</th></tr>
 ${own.flatMap(rows).join('\n')}
 </tbody>`)
   return `<table class="counts" role="table">

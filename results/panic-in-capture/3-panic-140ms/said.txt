@@ -1,0 +1,23 @@
+05:24:21 server 6 is ready and keeps machines
+05:24:36.088 without a crash: the command took 4.4 ms on the server, the point was ready after 470 ms, the callers waited 181 and 189 ms, point pnt_3923cf704a29d9526586
+05:24:38.057 without a crash: the command took 4.6 ms on the server, the point was ready after 269 ms, the callers waited 177 and 220 ms, point pnt_0d647317da80cb5d2fa4
+05:24:39.977 without a crash: the command took 6.1 ms on the server, the point was ready after 229 ms, the callers waited 238 and 272 ms, point pnt_eca2f35b97d14abca621
+05:24:40.349 point pnt_eca2f35b97d14abca621: ready after 0.4 s, the wait ends with 0 ; {"disks": [{"disk": "dsk_bf5e880ae874e61a46bf", "name": "boot"}], "made": "2026-12-29T05:24:36.903357633Z", "name": "calm-2", "needs": {"architecture": "x86-64"}, "of": "mch_bc0a7b7789fa3b1e9bcb", "ready": true, "shape": {"cpus": 2, "devices": [{"disk": "dsk_2f91b289f0d1543dba9c", "kind": "block", "name": "boot"}, {"address": "10.64.0.2", "egress": true, "kind": "net", "name": "eth0", "names": [], "network": "net_4d6c16c700667a89c23a"}], "kind": "oci", "memory": 536870912, "most": {"cpus": 2, "memory": 536870912}}}
+05:24:40.533 3 points are there
+05:24:40.533 the panic is ordered 140 ms after the command
+  1  panic 05:24:41.777 on processor 1 of 4, silent 3,147 and 3,124 ms, protected again after 9.8 s, 3 processors, 3,716 MiB, 352 MiB stays away, lines to 457 and 237, up 29 s
+05:24:55.776 the machine and both connections went on
+05:25:16.436 new points: 1; the command said:
+05:25:16.628 the machine: phase running
+05:25:17.014 point pnt_1269e6e22df4e52ce362: ready after 0.4 s, the wait ends with 0 ; {"disks": [{"disk": "dsk_dd85d7085e141535b95e", "name": "boot"}], "made": "2026-12-29T05:24:40.299778189Z", "name": "crash", "needs": {"architecture": "x86-64"}, "of": "mch_bc0a7b7789fa3b1e9bcb", "ready": true, "shape": {"cpus": 2, "devices": [{"disk": "dsk_2f91b289f0d1543dba9c", "kind": "block", "name": "boot"}, {"address": "10.64.0.2", "egress": true, "kind": "net", "name": "eth0", "names": [], "network": "net_4d6c16c700667a89c23a"}], "kind": "oci", "memory": 536870912, "most": {"cpus": 2, "memory": 536870912}}}
+05:25:17.212 a new point after all that: 0
+05:25:17.633 point pnt_51c3c9a2ae06dfe99e4c: ready after 0.4 s, the wait ends with 0 ; {"disks": [{"disk": "dsk_474bda8fe272bbc86dce", "name": "boot"}], "made": "2026-12-29T05:25:16.059671369Z", "name": "after", "needs": {"architecture": "x86-64"}, "of": "mch_bc0a7b7789fa3b1e9bcb", "ready": true, "shape": {"cpus": 2, "devices": [{"disk": "dsk_2f91b289f0d1543dba9c", "kind": "block", "name": "boot"}, {"address": "10.64.0.2", "egress": true, "kind": "net", "name": "eth0", "names": [], "network": "net_4d6c16c700667a89c23a"}], "kind": "oci", "memory": 536870912, "most": {"cpus": 2, "memory": 536870912}}}
+asks: HELD: 874 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+listens: HELD: 452 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+1 of 1 rounds, ended as planned
+05:25:31.978 the point from before pnt_eca2f35b97d14abca621: a machine from it is running, and its program answers: '196 7 6c087a80-a06e-4412-81d4-2433538d5865 53924c6ffa94aaa9 16.129 3 0'; the judged machine is start ('6c087a80-a06e-4412-81d4-2433538d5865', '53924c6ffa94aaa9'), its caller had 231 lines when the point was asked for
+05:25:41.192 the point of that moment pnt_1269e6e22df4e52ce362: a machine from it is running, and its program answers: '257 7 6c087a80-a06e-4412-81d4-2433538d5865 53924c6ffa94aaa9 19.652 4 0'; the judged machine is start ('6c087a80-a06e-4412-81d4-2433538d5865', '53924c6ffa94aaa9'), its caller had 234 lines when the point was asked for
+05:25:49.039 the point after pnt_51c3c9a2ae06dfe99e4c: a machine from it is running, and its program answers: '868 7 6c087a80-a06e-4412-81d4-2433538d5865 53924c6ffa94aaa9 54.246 11 0'; the judged machine is start ('6c087a80-a06e-4412-81d4-2433538d5865', '53924c6ffa94aaa9'), its caller had 873 lines when the point was asked for
+S177 panic 140 ms: the machine HELD
+05:25:53 ended with 0, faults 0
+05:25:53 down

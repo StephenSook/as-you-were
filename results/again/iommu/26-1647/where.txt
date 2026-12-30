@@ -1,0 +1,4 @@
+7.0.0-56-generic
+AMD EPYC 4345P 8-Core Processor
+firmware: BIOS
+tree ea34179ce08de24def50ff21a3cb6b14ac281cb5, for machines, 4 processors, a kept region of 1 GiB, IOMMU: amd-iommu

@@ -1,0 +1,34 @@
+# number of the line in front-page-before.txt, the page that has its place, words that stand there now, why it was changed
+3	README.md	The server's own Ubuntu kernel, loaded a second time with `kexec`, took over and let the machine go on.	the first lines name the kernel now
+5	README.md	| Build | What was crashed | Held | Lost, or did not pass | Longest silence of a caller |	one table with the same columns in every row took its place
+7	README.md	| [8 of 8](x) | None | 3,392 ms	the build is the earlier one now, and the table has other columns
+8	README.md	| 1,082 of 1,083 | [**Lost** after 12 h 41 min](x)	the build is the earlier one now, and the table has other columns
+9	README.md	the machine went on after [100 of 100](x), and all 75,860 writes	that build is an older one now, and its row is no headline
+10	README.md	| virtax v0.1.19 alone, beside the earlier build | That rented server, one crash in each of three runs | - | [**Lost** in 3 of 3](x)	the control beside the last two builds took its place
+18	README.md	[one crash of an older build, replayed](x)	the page is named once, in the line for whoever has one minute
+43	README.md	| What was hard? | [The hard parts](x) |	the ways are a table of questions now
+45	README.md	- **A second crash with no restart in between can be lost, on a real server.**	the line is two now, one for each way in which it failed
+49	docs/README.md	| a minute | The lines at the top of [the front page](x), and [its limits](x) |	the table stands on another page now
+50	docs/README.md	| five minutes | [How it works](x), with its drawing, and [the hard parts](x) |	the table stands on another page now
+61	docs/EARLIER-BUILDS.md	[Older ones survived](x) in a longer test	what limits this number stands in its cell now
+63	docs/EARLIER-BUILDS.md	ran beside `16489dd1d84f`, and both machines were lost each time.	the build handed in is another one now
+83	docs/EARLIER-BUILDS.md	a virtax flush can return before the write reaches the drive | 920 of 920. With `/keep`, As You Were waits for the drive	what limits this number stands in its cell now
+157	README.md	virtax's engineers confirmed all ten. I've seen them only in tests.	a tenth report was confirmed on 29 December
+168	docs/FAULTS.md	My build ends the old copy in two of three cases, [not in the third](x).	virtax repaired it in v0.1.26
+169	docs/FAULTS.md	[My tree still has it](x).	virtax repaired it in v0.1.26
+171	docs/FAULTS.md	I did not see [eight again](x), six on v0.1.25 and two on v0.1.26.	the others of the nine were played too
+175	docs/EARLIER-BUILDS.md	The build that I hand in is this one with three changes:	the build handed in is another one now
+177	docs/EARLIER-BUILDS.md	| Series | What came of it | Page |	every row begins with HELD, LOST or DID NOT PASS now
+179	docs/EARLIER-BUILDS.md	**LOST** after 12 h 41 min, at crash 1,083.	every row begins with HELD, LOST or DID NOT PASS now
+180	docs/EARLIER-BUILDS.md	**DID NOT PASS.** One server lost its machines:	every row begins with HELD, LOST or DID NOT PASS now
+181	docs/EARLIER-BUILDS.md	**HELD,** 8 of 8. It was ready for the next crash 8.6 s after a panic at the latest.	every row begins with HELD, LOST or DID NOT PASS now
+182	docs/EARLIER-BUILDS.md	**LOST** at the second crash: the next second Linux stopped in its own start	every row begins with HELD, LOST or DID NOT PASS now
+183	docs/EARLIER-BUILDS.md	the first pair **DID NOT PASS,** by its plan: one test	it was played twice now, and the row says which pair is which
+184	docs/EARLIER-BUILDS.md	**HELD** in round 2, by a new plan, silent for 6.849 s	every row begins with HELD, LOST or DID NOT PASS now
+196	docs/MORE-TESTS.md	with both servers on one computer, the machine was silent for 3.057 s at the longest.	the place that it pointed to is on another page now
+225	docs/EARLIER-BUILDS.md	[Which rounds the picture includes](x)	the film shows other scenes, and its line comes with its link
+260	docs/MORE-TESTS.md	I published the [plan](x) before the first panic of [the comparison on the real server](x), and show all eight runs:	the place that it pointed to is on another page now
+277	README.md	[All costs](x)	the page of the numbers would have led to itself
+286	README.md	On virtual servers with one small machine each, [4 of 5 rounds](x) were held	the first round counts too, in which my own program stopped
+297	docs/LIMITS.md	Seven releases came after v0.1.19, and the newest is [v0.1.26](x) of 29 December.	virtax had one more release since
+310	docs/NUMBERS.md	Then the build right before it and its eight crashes in a row, out of the raw files alone.	the build that I hand in is counted first now

@@ -1,0 +1,99 @@
+[   78.915669] as-you-were heard ada3121fdcb03165257cad46c220f9a4
+[   84.030122] die: irq: on processor 9, in insmod (5123)
+[   84.050140] die: irq: in the hard interrupt of a timer: yes, over swapper/9 (0)
+[   84.050159] ------------[ cut here ]------------
+[   84.050160] kernel BUG at die.c:43!
+[   84.050169] Oops: invalid opcode: 0000 [#1] SMP NOPTI
+[   84.073255] CPU: 9 UID: 0 PID: 0 Comm: swapper/9 Kdump: loaded Tainted: G           OE       7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   84.087733] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[   84.093728] Hardware name: Supermicro AS -3015MR-H10TNR/H13SRE-F, BIOS 2.6.V1 04/02/2026
+[   84.102842] RIP: 0010:in_interrupt_of_a_timer+0x47/0xe00 [die]
+[   84.109425] Code: c7 c7 58 21 1f c1 8b 8a f0 0a 00 00 48 81 c2 10 0d 00 00 65 f7 05 f5 ad c5 d8 00 00 0f 00 48 0f 45 f0 48 89 e5 e8 49 ff c7 d5 <0f> 0b e8 92 e8 eb d6 fa 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+[   84.130535] RSP: 0018:ffffd32280428f00 EFLAGS: 00010046
+[   84.136434] RAX: 0000000000000043 RBX: ffffffffc11f0060 RCX: 0000000000000000
+[   84.144474] RDX: 0000000000000000 RSI: 0000000000000000 RDI: 0000000000000000
+[   84.152512] RBP: ffffd32280428f00 R08: 0000000000000000 R09: 0000000000000000
+[   84.160554] R10: 0000000000000000 R11: 0000000000000000 R12: ffffffffc0de3200
+[   84.168595] R13: ffff8ebebdca1a80 R14: ffff8ebebdca1a80 R15: ffff8ebebdca1ac0
+[   84.176633] FS:  0000000000000000(0000) GS:ffff8ebf2425a000(0000) knlGS:0000000000000000
+[   84.185743] CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+[   84.192219] CR2: 00005d6d8ba6ffa8 CR3: 0000000395031000 CR4: 0000000000f50ef0
+[   84.200248] PKRU: 55555554
+[   84.203314] Call Trace:
+[   84.206091]  <IRQ>
+[   84.208378]  __hrtimer_run_queues+0x107/0x270
+[   84.213301]  hrtimer_interrupt+0x104/0x260
+[   84.217927]  __sysvec_apic_timer_interrupt+0x56/0x160
+[   84.223625]  sysvec_apic_timer_interrupt+0x9b/0xc0
+[   84.229035]  </IRQ>
+[   84.231419]  <TASK>
+[   84.233804]  asm_sysvec_apic_timer_interrupt+0x1b/0x20
+[   84.239602] RIP: 0010:mwait_idle+0x42/0x80
+[   84.244233] Code: 8a ff 15 00 f0 41 80 08 40 49 8b 00 a8 10 75 20 4c 89 c0 0f 1f 00 31 c9 89 ca 0f 01 c8 49 8b 00 a8 10 75 0c 89 c8 fb 0f 01 c9 <fa> 0f 1f 44 00 00 f0 41 80 20 bf 5d 31 c0 31 d2 31 c9 31 f6 31 ff
+[   84.265340] RSP: 0018:ffffd3228023fe60 EFLAGS: 00000246
+[   84.271238] RAX: 0000000000000000 RBX: 0000000000000001 RCX: 0000000000000000
+[   84.279274] RDX: 0000000000000000 RSI: 0000000000000000 RDI: 0000000000000000
+[   84.287305] RBP: ffffd3228023fe60 R08: ffff8eba00d8b100 R09: 0000000000000000
+[   84.295339] R10: 0000000000000000 R11: 0000000000000000 R12: ffff8eba00d8b100
+[   84.303375] R13: 0000000000000000 R14: 0000000000000000 R15: 0000000000000000
+[   84.311407]  arch_cpu_idle+0x9/0x10
+[   84.315353]  default_idle_call+0x33/0x120
+[   84.320045]  cpuidle_idle_call+0x117/0x200
+[   84.324778]  do_idle+0x90/0xf0
+[   84.328334]  cpu_startup_entry+0x29/0x30
+[   84.332861]  start_secondary+0x128/0x170
+[   84.337383]  common_startup_64+0x13e/0x141
+[   84.342103]  </TASK>
+[   84.344678] Modules linked in: die(OE+) vhost_net vhost vhost_iotlb tap dummy geneve ip6_udp_tunnel udp_tunnel nft_masq qrtr nft_chain_nat nf_nat veth cfg80211 8021q garp mrp stp llc ip6t_REJECT nf_reject_ipv6 xt_hl ip6t_rt ipt_REJECT nf_reject_ipv4 xt_LOG nf_log_syslog nft_limit tcp_bbr sch_fq xt_limit xt_addrtype xt_tcpudp virtax_host(OE) binfmt_misc intel_rapl_msr xt_conntrack amdgpu amd_atl intel_rapl_common mlx5_core nf_conntrack amd64_edac edac_mce_amd amdxcp nf_defrag_ipv6 drm_panel_backlight_quirks nf_defrag_ipv4 gpu_sched nft_compat drm_buddy mlxfw drm_ttm_helper psample kvm_amd tls ttm nf_tables pci_hyperv_intf drm_exec kvm drm_suballoc_helper ixgbe drm_display_helper cec xfrm_algo mdio irqbypass i2c_piix4 nls_iso8859_1 dca joydev ast rc_core input_leds rapl i2c_smbus k10temp ccp i2c_algo_bit mac_hid dm_multipath msr nfnetlink dmi_sysfs ip_tables x_tables autofs4 btrfs libblake2b raid10 raid456 async_raid6_recov async_memcpy async_pq async_xor async_tx xor raid6_pq raid0 linear xhci_pci_renesas mpt3sas
+[   84.344723]  raid_class scsi_transport_sas bnxt_en raid1 ice hid_generic nvme libeth_xdp nvme_core usbhid gnss nvme_keyring hid libeth video libie nvme_auth ahci nd_pmem libie_adminq hkdf libie_fwlog libahci wmi nd_btt ghash_clmulni_intel dax_pmem aesni_intel [last unloaded: sp5100_tco]
+
+[    0.000000] Linux version 7.0.0-56-generic (buildd@lcy02-amd64-058) (x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #56~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Thu Dec 10 13:49:54 UTC 2 (Ubuntu 7.0.0-56.56~24.04.1-generic 7.0.14)
+[    0.007532] Kernel command line: elfcorehdr=0x789000000 memmap=8192M$0x100000000 memmap=2048M!0x300000000 console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0 maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3892672 setcpuid=tsc_known_freq raise.still=05cb6f7f4cece5c0@0x101e00000 raise.boot=e444d7e8-7615-48d1-85d4-647946718f38
+raise-first: all 12 processors of the dead Linux stopped, 829 ms ago; processor 9 had crashed
+raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+raise-first: 32 MiB of the kept disk are free for what is written now
+raise-first: virtax's module found 2 regions and 2 layers of the dead Linux again, with 614543360 bytes
+raise-next:    953 ms the worker is told of 2 machines
+raise-next:    953 ms this program's place among those that are ended when memory runs out: -999
+raise-next:   1411 ms the server's own drives are there
+raise-next:   1426 ms the storage server is started
+raise-next:   1529 ms the network is there
+raise-next:   1549 ms machine mch_cbbe2576feb5cbdb9cbc runs, and waits for its disks: boot
+raise-next:   1556 ms machine mch_cf8846b221dfecd58864 goes on
+raise-next:   1556 ms machine mch_cbbe2576feb5cbdb9cbc goes on
+raise-next:   1556 ms of this crash no machine is known to be the cause
+raise-next:   1556 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+raise-next:   1557 ms what the dead Linux died of is kept
+raise-next:   3227 ms card 0000:00:14.0 (1022:790b) has no driver here and never had the bus in the dead Linux: nothing to forget
+raise-next:   3228 ms card 0000:05:00.0 (1a03:2000) has no driver here and never had the bus in the dead Linux: nothing to forget
+raise-next:   3228 ms card 0000:06:00.0 (1b21:0622) has no driver here: off the bus, reset, still off
+raise-next:   3228 ms card 0000:07:00.0 (1002:13c0) cannot be reset: Not a tty (os error 25): it only shows a picture, so it stays off the bus and without a driver until the server is restarted
+raise-next:   3228 ms card 0000:07:00.2 (1022:1649) offers no reset: it has its driver now, ccp
+raise-next:   3228 ms card 0000:08:00.0 (1022:14de) has no driver here and never had the bus in the dead Linux: nothing to forget
+raise-next:   3228 ms loaded: Linux 7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, 9 cards that can write
+raise-next:   3228 ms line: memmap=8192M$0x100000000 memmap=2048M!0x300000000 console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0 maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3892672 setcpuid=tsc_known_freq raise.still=067cf42865500b35@0x101e00000 raise.boot=18ab4c1f-436a-4646-be3f-fd1a10255728
+raise-next:   3228 ms note: card 0000:07:00.0 (1002:13c0, no driver) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+raise-next:   3228 ms note: this server has no picture of its own until it is restarted: card 0000:07:00.0 (1002:13c0) could not be reset after the crash, so it is kept off the bus and gets no driver
+raise-next:   3228 ms this Linux has 17806 MiB and 11 processors, before it had 2958 MiB; the dead one had 18525 more
+raise-next:   3228 ms 23 pieces with 114688 bytes stay away because they are in use
+raise-next:   3228 ms 121 MiB at 0x0 stay away: this Linux woke in a part of it
+raise-next:   3228 ms 112 MiB at 0x8000000 stay away: Reserved is in it
+raise-next:   3228 ms 64 MiB at 0x58000000 stay away: this Linux woke in a part of it
+raise-next:   3228 ms 61 MiB at 0x68000000 stay away: this Linux woke in a part of it
+raise-next:   3229 ms 3 MiB at 0x88000000 stay away: Reserved is in it
+raise-next:   3229 ms 25 MiB at 0x98000000 stay away: Reserved is in it
+raise-next:   3229 ms 16 MiB at 0x788000000 stay away: this Linux woke in a part of it
+raise-next:   3229 ms 14 MiB at 0x838000000 stay away: this Linux woke in a part of it
+raise-next:   3229 ms 387 ms: looked
+raise-next:   3229 ms 388 ms: marked
+raise-next:   3229 ms 475 ms: place
+raise-next:   3229 ms 475 ms: enough
+raise-next:   3229 ms 1141 ms: loaded
+raise-next:   3230 ms 1419 ms: memory
+raise-next:   3230 ms 1665 ms: checked
+raise-next:   3230 ms this start's list of the network is written
+raise-first: it went on in a second Linux with 2 of 2 machines
+raise-first: the server's own system starts beside the machines
+
+Ubuntu 24.04.5 LTS server-a ttyS1
+

@@ -1,0 +1,22 @@
+How the runs of this folder were ordered, in which server 3 dies while no second Linux waits. 26 December 2026, times in UTC, by the
+clock of the computer that ran them. Uncounted: a run whose end is not the expected one stays here as it came out.
+
+The list, written at 19:54:03.546 with the tests of commit d8582526e55a6739a9d99a6e27ece55ccebb4778, before its first run began.
+ours is the release of commit de53afe1b208c09a2c00ff13f55d13dd59431939, whose release.txt has the SHA-256 673a3d2ef063125aeae753ed8a5239d169278d4e594ed5a6e0704eaa5c2ae570.
+All servers have their disks on the second drive of this computer, of the same kind as the first (KIOXIA KCD8XPUG1T92, xfs), from the first run to the last.
+swap: the crash comes while the second Linux is being exchanged. twice: a second crash after a comeback, before the server is started again.
+
+  ours/swap-1    ways NEW swap   release expected: the server starts again, and its four machines start anew from their disks
+  ours/twice-1   ways NEW twice  release expected: the server starts again, and its four machines start anew from their disks
+  ours/swap-2    ways NEW swap   release expected: the server starts again, and its four machines start anew from their disks
+  ours/twice-2   ways NEW twice  release expected: the server starts again, and its four machines start anew from their disks
+
+  19:54:03 ours/swap-1 begins, load 8.63 8.03 7.88, 40 GB of memory free, builds beside it: 2
+  19:57:04 ours/swap-1 ended with 0
+  19:57:04 ours/twice-1 begins, load 6.64 8.48 8.17, 42 GB of memory free, builds beside it: 2
+  20:00:14 ours/twice-1 ended with 0
+  20:00:14 ours/swap-2 begins, load 4.63 7.15 7.74, 45 GB of memory free, builds beside it: 2
+  20:03:15 ours/swap-2 ended with 0
+  20:03:15 ours/twice-2 begins, load 7.43 6.79 7.46, 43 GB of memory free, builds beside it: 2
+  20:06:33 ours/twice-2 ended with 0
+the list is over at 20:06:33

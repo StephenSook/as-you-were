@@ -33,6 +33,7 @@ BARS = json.loads(Path(__file__).with_name("stock.json").read_text())
 N, MET, TIMES = (BARS[bar]["value"] for bar in ("writes", "met_ms", "region"))
 TOO_SMALL, UNREAD = "region_too_small", "region_unread"
 SESSIONS = "psql", "redis-cli", "curl"
+ALL_THE_TIME = {"psql": "who", "redis-cli": "count", "curl": "ping"}  # What each of them goes on asking through the crash.
 CASES = "live", "panic"
 # What Postgres writes when it finds a database that was not shut down, or a page or a file that is not whole.
 # A client that came too early gets a line too, and that one says nothing about the disk.
@@ -208,9 +209,23 @@ def waits(t):
     return {client: max(all_took, default=0) // 1_000_000 for client, all_took in took.items()}
 
 
+def comeback(t):
+    """When each of the three had an answer again for which it had waited through the crash. The Linux that was told to crash still
+    answers for some ms, and never that late. So whatever was asked after this moment had its answer from the second one."""
+    since = t.ordered()
+    return max([line["t_ns"] for line in t.lines if (line["client"], line["what"]) == asked and "said" in line
+                and line["t_ns"] > since and line["t_ns"] - line["sent_ns"] > MET * 1_000_000][0] for asked in ALL_THE_TIME.items())
+
+
 def met(t):
-    if t.panic and min(waits(t).values()) <= MET:
+    if not t.panic:
+        return
+    if min(waits(t).values()) <= MET:
         raise Missing("no_question_met_the_crash")
+    since = t.ordered()
+    asked = [line.get("sent_ns", line["t_ns"]) for line in t.lines if ALL_THE_TIME.get(line["client"]) != line["what"]]
+    if min(at for at in asked if at > since) <= comeback(t):
+        raise Missing("asked_before_the_comeback")
 
 
 CHECKS = witness, sessions, connections, transaction, commit, writes, curl, started_again, met

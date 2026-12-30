@@ -1,0 +1,2 @@
+12:06:36 begins: practice-2, tests ac50e5d06 (55 sums OK), words: --moved --point --new worker-2 --stays 1, usual restarts so far: server 2 8, server 3 7
+12:14:04 three.sh ended with 0, usual restarts so far: server 2 9, server 3 8

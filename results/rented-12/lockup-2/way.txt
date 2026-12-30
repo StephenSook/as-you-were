@@ -1,0 +1,375 @@
+07:33:54.593 UTC, the order: taskset -c 0 insmod /root/ayw-die/die.ko way=lockup
+[  100.419214] die: lockup: on processor 0, in insmod (5165)
+[  126.093397] watchdog: BUG: soft lockup - CPU#1 stuck for 22s! [raise-net:1666]
+[  126.093399] Modules linked in: die(OE+) vhost_net vhost vhost_iotlb tap dummy geneve ip6_udp_tunnel udp_tunnel nft_masq qrtr nft_chain_nat nf_nat veth cfg80211 8021q garp mrp stp llc ip6t_REJECT nf_reject_ipv6 xt_hl ip6t_rt ipt_REJECT nf_reject_ipv4 xt_LOG nf_log_syslog nft_limit xt_limit xt_addrtype xt_tcpudp xt_conntrack nf_conntrack nf_defrag_ipv6 nf_defrag_ipv4 nft_compat tcp_bbr sch_fq nf_tables binfmt_misc nls_iso8859_1 intel_rapl_msr amd_atl virtax_host(OE) intel_rapl_common amdgpu amd64_edac edac_mce_amd mlx5_core amdxcp drm_panel_backlight_quirks mlxfw gpu_sched psample kvm_amd drm_buddy tls drm_ttm_helper ttm pci_hyperv_intf drm_exec kvm drm_suballoc_helper ixgbe drm_display_helper cec xfrm_algo irqbypass mdio ast i2c_piix4 rc_core input_leds joydev rapl ccp dca i2c_smbus i2c_algo_bit k10temp mac_hid dm_multipath msr nfnetlink dmi_sysfs ip_tables x_tables autofs4 btrfs libblake2b raid10 raid456 async_raid6_recov async_memcpy async_pq async_xor async_tx xor raid6_pq raid0 linear xhci_pci_renesas mpt3sas
+[  126.093430]  raid_class scsi_transport_sas bnxt_en raid1 ice nvme hid_generic libeth_xdp gnss nvme_core usbhid libeth nvme_keyring nd_pmem video libie hid nvme_auth ahci libie_adminq nd_btt dax_pmem ghash_clmulni_intel wmi hkdf libahci libie_fwlog aesni_intel [last unloaded: sp5100_tco]
+[  126.093440] CPU: 1 UID: 0 PID: 1666 Comm: raise-net Kdump: loaded Tainted: G           OE       7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[  126.093443] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[  126.093443] Hardware name: Supermicro AS -3015MR-H10TNR/H13SRE-F, BIOS 2.6.V1 04/02/2026
+[  126.093444] RIP: 0010:smp_call_function_many_cond+0x12b/0x5f0
+[  126.093448] Code: 73 35 4c 63 e0 49 8b 1f 49 81 fc 00 20 00 00 0f 83 7f 04 00 00 4a 03 1c e5 e0 40 24 83 8b 53 08 48 89 de 83 e2 01 74 0a f3 90 <8b> 4e 08 83 e1 01 75 f6 83 c0 01 eb b1 48 83 c4 58 5b 41 5c 41 5d
+[  126.093449] RSP: 0018:ffffcaed4ae4f7c0 EFLAGS: 00000202
+[  126.093450] RAX: 0000000000000000 RBX: ffff8979fd83c620 RCX: 0000000000000001
+[  126.093451] RDX: 0000000000000001 RSI: ffff8979fd83c620 RDI: 0000000000000000
+[  126.093452] RBP: ffffcaed4ae4f840 R08: 0000000000000000 R09: 0000000000000000
+[  126.093452] R10: 0000000000000000 R11: 0000000000000000 R12: 0000000000000000
+[  126.093452] R13: 0000000000000001 R14: 0000000000000001 R15: ffff8979fd8b4b80
+[  126.093453] FS:  00005555756bb440(0000) GS:ffff897a7925a000(0000) knlGS:0000000000000000
+[  126.093454] CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+[  126.093454] CR2: 000076f264751000 CR3: 00000003b0c52000 CR4: 0000000000f50ef0
+[  126.093455] PKRU: 55555554
+[  126.093455] Call Trace:
+[  126.093456]  <TASK>
+[  126.093460]  ? __pfx_flush_tlb_func+0x10/0x10
+[  126.093463]  on_each_cpu_cond_mask+0x24/0x60
+[  126.093464]  native_flush_tlb_multi+0x116/0x190
+[  126.093465]  ? free_pgtables+0x1f2/0x320
+[  126.093468]  flush_tlb_mm_range+0x181/0x390
+[  126.093470]  tlb_finish_mmu+0x135/0x1b0
+[  126.093472]  unmap_region+0xcd/0x100
+[  126.093474]  vms_complete_munmap_vmas+0x213/0x2a0
+[  126.093476]  do_vmi_align_munmap+0x17f/0x1b0
+[  126.093480]  do_vmi_munmap+0xd3/0x190
+[  126.093481]  __vm_munmap+0xc4/0x190
+[  126.093482]  __x64_sys_munmap+0x1b/0x30
+[  126.093483]  x64_sys_call+0x23a1/0x26e0
+[  126.093485]  do_syscall_64+0xd9/0x5a0
+[  126.093488]  ? do_syscall_64+0x116/0x5a0
+[  126.093489]  ? ksys_mmap_pgoff+0x54/0x290
+[  126.093490]  ? __do_pipe_flags.part.0+0x2e/0xc0
+[  126.093493]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  126.093493]  ? do_syscall_64+0x116/0x5a0
+[  126.093494]  ? __do_sys_prlimit64+0x1d6/0x330
+[  126.093496]  ? do_prlimit+0x1f9/0x230
+[  126.093497]  ? do_prlimit+0x1f9/0x230
+[  126.093498]  ? __do_sys_prlimit64+0x1d6/0x330
+[  126.093499]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  126.093500]  ? do_syscall_64+0x116/0x5a0
+[  126.093501]  ? do_syscall_64+0x116/0x5a0
+[  126.093502]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  126.093502]  ? do_syscall_64+0x116/0x5a0
+[  126.093503]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  126.093504]  ? do_syscall_64+0x116/0x5a0
+[  126.093505]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  126.093507] RIP: 0033:0x792757c32d0b
+[  126.093513] Code: 73 01 c3 48 c7 c1 b8 ff ff ff f7 d8 64 89 01 48 83 c8 ff c3 cc cc cc cc cc cc cc cc cc cc cc f3 0f 1e fa b8 0b 00 00 00 0f 05 <48> 3d 01 f0 ff ff 73 01 c3 48 c7 c1 b8 ff ff ff f7 d8 64 89 01 48
+[  126.093513] RSP: 002b:00007ffdae8a39f8 EFLAGS: 00000202 ORIG_RAX: 000000000000000b
+[  126.093514] RAX: ffffffffffffffda RBX: 0000792757d9c000 RCX: 0000792757c32d0b
+[  126.093515] RDX: 0000792757c2f670 RSI: 0000000000009000 RDI: 0000792757d9c000
+[  126.093515] RBP: 00007ffdae8a3c80 R08: 00007ffdae8a3aa0 R09: 0000000000000000
+[  126.093516] R10: 0000000000000008 R11: 0000000000000202 R12: 0000000000000000
+[  126.093516] R13: 00007ffdae8a3aa0 R14: 0000000000001001 R15: 0000792757c2f670
+[  126.093517]  </TASK>
+[  126.094398] watchdog: BUG: soft lockup - CPU#5 stuck for 26s! [tokio-rt-worker:4418]
+[  126.094400] Modules linked in: die(OE+) vhost_net vhost vhost_iotlb tap dummy geneve ip6_udp_tunnel udp_tunnel nft_masq qrtr nft_chain_nat nf_nat veth cfg80211 8021q garp mrp stp llc ip6t_REJECT nf_reject_ipv6 xt_hl ip6t_rt ipt_REJECT nf_reject_ipv4 xt_LOG nf_log_syslog nft_limit xt_limit xt_addrtype xt_tcpudp xt_conntrack nf_conntrack nf_defrag_ipv6 nf_defrag_ipv4 nft_compat tcp_bbr sch_fq nf_tables binfmt_misc nls_iso8859_1 intel_rapl_msr amd_atl virtax_host(OE) intel_rapl_common amdgpu amd64_edac edac_mce_amd mlx5_core amdxcp drm_panel_backlight_quirks mlxfw gpu_sched psample kvm_amd drm_buddy tls drm_ttm_helper ttm pci_hyperv_intf drm_exec kvm drm_suballoc_helper ixgbe drm_display_helper cec xfrm_algo irqbypass mdio ast i2c_piix4 rc_core input_leds joydev rapl ccp dca i2c_smbus i2c_algo_bit k10temp mac_hid dm_multipath msr nfnetlink dmi_sysfs ip_tables x_tables autofs4 btrfs libblake2b raid10 raid456 async_raid6_recov async_memcpy async_pq async_xor async_tx xor raid6_pq raid0 linear xhci_pci_renesas mpt3sas
+[  126.094419]  raid_class scsi_transport_sas bnxt_en raid1 ice nvme hid_generic libeth_xdp gnss nvme_core usbhid libeth nvme_keyring nd_pmem video libie hid nvme_auth ahci libie_adminq nd_btt dax_pmem ghash_clmulni_intel wmi hkdf libahci libie_fwlog aesni_intel [last unloaded: sp5100_tco]
+[  126.094425] CPU: 5 UID: 0 PID: 4418 Comm: tokio-rt-worker Kdump: loaded Tainted: G           OEL      7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[  126.094427] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE, [L]=SOFTLOCKUP
+[  126.094428] Hardware name: Supermicro AS -3015MR-H10TNR/H13SRE-F, BIOS 2.6.V1 04/02/2026
+[  126.094428] RIP: 0010:smp_call_function_many_cond+0x12b/0x5f0
+[  126.094431] Code: 73 35 4c 63 e0 49 8b 1f 49 81 fc 00 20 00 00 0f 83 7f 04 00 00 4a 03 1c e5 e0 40 24 83 8b 53 08 48 89 de 83 e2 01 74 0a f3 90 <8b> 4e 08 83 e1 01 75 f6 83 c0 01 eb b1 48 83 c4 58 5b 41 5c 41 5d
+[  126.094431] RSP: 0018:ffffcaed7c343810 EFLAGS: 00000202
+[  126.094432] RAX: 0000000000000000 RBX: ffff8979fd83c6a0 RCX: 0000000000000001
+[  126.094433] RDX: 0000000000000001 RSI: ffff8979fd83c6a0 RDI: 0000000000000000
+[  126.094434] RBP: ffffcaed7c343890 R08: 0000000000000000 R09: 0000000000000000
+[  126.094434] R10: 0000000000000000 R11: 0000000000000000 R12: 0000000000000000
+[  126.094434] R13: 0000000000000001 R14: 0000000000000005 R15: ffff8979fdab4b80
+[  126.094435] FS:  000079fbaa8f26c0(0000) GS:ffff897a7945a000(0000) knlGS:0000000000000000
+[  126.094436] CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+[  126.094436] CR2: 000079fbb123b000 CR3: 0000000392ce6000 CR4: 0000000000f50ef0
+[  126.094437] PKRU: 55555554
+[  126.094437] Call Trace:
+[  126.094438]  <TASK>
+[  126.094439]  ? __pfx_flush_tlb_func+0x10/0x10
+[  126.094441]  on_each_cpu_cond_mask+0x24/0x60
+[  126.094442]  native_flush_tlb_multi+0x116/0x190
+[  126.094444]  ? free_pgtables+0x1f2/0x320
+[  126.094445]  flush_tlb_mm_range+0x181/0x390
+[  126.094447]  tlb_finish_mmu+0x135/0x1b0
+[  126.094448]  unmap_region+0xcd/0x100
+[  126.094450]  vms_complete_munmap_vmas+0x213/0x2a0
+[  126.094452]  do_vmi_align_munmap+0x17f/0x1b0
+[  126.094455]  do_vmi_munmap+0xd3/0x190
+[  126.094456]  __vm_munmap+0xc4/0x190
+[  126.094458]  __x64_sys_munmap+0x1b/0x30
+[  126.094458]  x64_sys_call+0x23a1/0x26e0
+[  126.094459]  do_syscall_64+0xd9/0x5a0
+[  126.094461]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  126.094462]  ? do_syscall_64+0x116/0x5a0
+[  126.094462]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  126.094463]  ? do_syscall_64+0x116/0x5a0
+[  126.094464]  ? refill_obj_stock+0x13c/0x260
+[  126.094467]  ? __memcg_slab_free_hook+0x116/0x170
+[  126.094468]  ? __fput+0x1a2/0x2e0
+[  126.094469]  ? kmem_cache_free+0x2ec/0x390
+[  126.094472]  ? __fput+0x1a2/0x2e0
+[  126.094472]  ? fput_close_sync+0x3d/0xa0
+[  126.094473]  ? __x64_sys_close+0x3e/0x90
+[  126.094475]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  126.094476]  ? do_syscall_64+0x116/0x5a0
+[  126.094477]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  126.094478]  ? do_syscall_64+0x116/0x5a0
+[  126.094478]  ? exc_page_fault+0x92/0x1c0
+[  126.094480]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  126.094481] RIP: 0033:0x79fbb1125c5b
+[  126.094483] Code: 73 01 c3 48 8b 0d bd d1 0d 00 f7 d8 64 89 01 48 83 c8 ff c3 66 2e 0f 1f 84 00 00 00 00 00 90 f3 0f 1e fa b8 0b 00 00 00 0f 05 <48> 3d 01 f0 ff ff 73 01 c3 48 8b 0d 8d d1 0d 00 f7 d8 64 89 01 48
+[  126.094484] RSP: 002b:000079fbaa8f0018 EFLAGS: 00000202 ORIG_RAX: 000000000000000b
+[  126.094485] RAX: ffffffffffffffda RBX: 000079fb40003f30 RCX: 000079fbb1125c5b
+[  126.094485] RDX: 00006065ca495d03 RSI: 0000000000004fc0 RDI: 000079fbb123b000
+[  126.094486] RBP: 0000000000000001 R08: 000079fb400008e0 R09: 0000000000000007
+[  126.094486] R10: 000079fb40003f30 R11: 0000000000000202 R12: 000079fbb10adb50
+[  126.094486] R13: 000079fbb10adb50 R14: 0000000000000000 R15: 000079fb40003fb8
+[  126.094488]  </TASK>
+[  126.097397] watchdog: BUG: soft lockup - CPU#10 stuck for 22s! [kworker/u48:9:272]
+[  126.097400] Modules linked in: die(OE+) vhost_net vhost vhost_iotlb tap dummy geneve ip6_udp_tunnel udp_tunnel nft_masq qrtr nft_chain_nat nf_nat veth cfg80211 8021q garp mrp stp llc ip6t_REJECT nf_reject_ipv6 xt_hl ip6t_rt ipt_REJECT nf_reject_ipv4 xt_LOG nf_log_syslog nft_limit xt_limit xt_addrtype xt_tcpudp xt_conntrack nf_conntrack nf_defrag_ipv6 nf_defrag_ipv4 nft_compat tcp_bbr sch_fq nf_tables binfmt_misc nls_iso8859_1 intel_rapl_msr amd_atl virtax_host(OE) intel_rapl_common amdgpu amd64_edac edac_mce_amd mlx5_core amdxcp drm_panel_backlight_quirks mlxfw gpu_sched psample kvm_amd drm_buddy tls drm_ttm_helper ttm pci_hyperv_intf drm_exec kvm drm_suballoc_helper ixgbe drm_display_helper cec xfrm_algo irqbypass mdio ast i2c_piix4 rc_core input_leds joydev rapl ccp dca i2c_smbus i2c_algo_bit k10temp mac_hid dm_multipath msr nfnetlink dmi_sysfs ip_tables x_tables autofs4 btrfs libblake2b raid10 raid456 async_raid6_recov async_memcpy async_pq async_xor async_tx xor raid6_pq raid0 linear xhci_pci_renesas mpt3sas
+[  126.097414]  raid_class scsi_transport_sas bnxt_en raid1 ice nvme hid_generic libeth_xdp gnss nvme_core usbhid libeth nvme_keyring nd_pmem video libie hid nvme_auth ahci libie_adminq nd_btt dax_pmem ghash_clmulni_intel wmi hkdf libahci libie_fwlog aesni_intel [last unloaded: sp5100_tco]
+[  126.097418] CPU: 10 UID: 0 PID: 272 Comm: kworker/u48:9 Kdump: loaded Tainted: G           OEL      7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[  126.097420] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE, [L]=SOFTLOCKUP
+[  126.097421] Hardware name: Supermicro AS -3015MR-H10TNR/H13SRE-F, BIOS 2.6.V1 04/02/2026
+[  126.097421] Workqueue: writeback wb_workfn (flush-9:0)
+[  126.097424] RIP: 0010:smp_call_function_many_cond+0x12b/0x5f0
+[  126.097426] Code: 73 35 4c 63 e0 49 8b 1f 49 81 fc 00 20 00 00 0f 83 7f 04 00 00 4a 03 1c e5 e0 40 24 83 8b 53 08 48 89 de 83 e2 01 74 0a f3 90 <8b> 4e 08 83 e1 01 75 f6 83 c0 01 eb b1 48 83 c4 58 5b 41 5c 41 5d
+[  126.097426] RSP: 0018:ffffcaed418a3380 EFLAGS: 00000202
+[  126.097427] RAX: 0000000000000000 RBX: ffff8979fd83c740 RCX: 0000000000000001
+[  126.097428] RDX: 0000000000000001 RSI: ffff8979fd83c740 RDI: 0000000000000000
+[  126.097428] RBP: ffffcaed418a3400 R08: 0000000000000000 R09: 0000000000000000
+[  126.097428] R10: 0000000000000000 R11: 0000000000000000 R12: 0000000000000000
+[  126.097429] R13: 0000000000000001 R14: 000000000000000a R15: ffff8979fdd34b80
+[  126.097429] FS:  0000000000000000(0000) GS:ffff897a796da000(0000) knlGS:0000000000000000
+[  126.097430] CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+[  126.097430] CR2: 000076f264707000 CR3: 00000003885ea000 CR4: 0000000000f50ef0
+[  126.097431] PKRU: 55555554
+[  126.097431] Call Trace:
+[  126.097432]  <TASK>
+[  126.097433]  ? __pfx_flush_tlb_func+0x10/0x10
+[  126.097435]  on_each_cpu_cond_mask+0x24/0x60
+[  126.097436]  native_flush_tlb_multi+0x116/0x190
+[  126.097437]  flush_tlb_mm_range+0x181/0x390
+[  126.097438]  ptep_clear_flush+0x69/0x90
+[  126.097440]  page_vma_mkclean_one.constprop.0+0x13e/0x2b0
+[  126.097441]  page_mkclean_one+0x88/0xc0
+[  126.097442]  __rmap_walk_file+0xc9/0x1e0
+[  126.097443]  rmap_walk+0x43/0xa0
+[  126.097444]  folio_mkclean+0xb1/0xc0
+[  126.097445]  ? __pfx_page_mkclean_one+0x10/0x10
+[  126.097446]  ? __pfx_invalid_mkclean_vma+0x10/0x10
+[  126.097447]  folio_clear_dirty_for_io+0x64/0x1e0
+[  126.097449]  mpage_submit_folio+0x30/0xc0
+[  126.097451]  mpage_process_page_bufs+0xcb/0x190
+[  126.097452]  mpage_prepare_extent_to_map+0x2ea/0x5a0
+[  126.097455]  ext4_do_writepages+0x3da/0x910
+[  126.097456]  ext4_writepages+0xc8/0x1b0
+[  126.097456]  ? ext4_writepages+0xc8/0x1b0
+[  126.097457]  do_writepages+0xc4/0x180
+[  126.097458]  __writeback_single_inode+0x45/0x260
+[  126.097460]  writeback_sb_inodes+0x26b/0x5e0
+[  126.097463]  __writeback_inodes_wb+0x54/0x100
+[  126.097464]  ? queue_io+0x13e/0x150
+[  126.097465]  wb_writeback+0x1a1/0x360
+[  126.097467]  wb_workfn+0x3a7/0x470
+[  126.097467]  process_one_work+0x1af/0x430
+[  126.097469]  worker_thread+0x1bf/0x350
+[  126.097470]  ? __pfx_worker_thread+0x10/0x10
+[  126.097472]  kthread+0xfb/0x140
+[  126.097473]  ? __pfx_kthread+0x10/0x10
+[  126.097473]  ret_from_fork+0x1f8/0x2b0
+[  126.097475]  ? __pfx_kthread+0x10/0x10
+[  126.097476]  ret_from_fork_asm+0x1a/0x30
+[  126.097477]  </TASK>
+[  126.097478] watchdog: BUG: soft lockup - CPU#8 stuck for 26s! [virtax-cpu-0:4413]
+[  126.097480] Modules linked in: die(OE+) vhost_net vhost vhost_iotlb tap dummy geneve ip6_udp_tunnel udp_tunnel nft_masq qrtr nft_chain_nat nf_nat veth cfg80211 8021q g
+arp mrp stp llcject_ipv6 xt_hl ip6t_rt ipt_REJECT nf_reject_ipv4 xt_LOG nf_log_syslog nft_limit xt_limit xt_addrtype xt_tcpudp xt_conntrack nf_conntrack nf_defrag_ipv6 nf_defrag_ipv4 nft_compat tcp_bbr sch_fq nf_tables binfmt_misc nls_iso8859_1 intel_rapl_msr amd_atl virtax_host(OE) intel_rapl_common amdgpu amd64_edac edac_mce_amd mlx5_core amdxcp drm_panel_backlight_quirks mlxfw gpu_sched psample kvm_amd drm_buddy tls drm_ttm_helper ttm pci_hyperv_intf drm_exec kvm drm_suballoc_helper ixgbe drm_display_helper cec xfrm_algo irqbypass mdio ast i2c_piix4 rc_core input_leds joydev rapl ccp dca i2c_smbus i2c_algo_bit k10temp mac_hid dm_multipath msr nfnetlink dmi_sysfs ip_tables x_tables autofs4 btrfs libblake2b raid10 raid456 async_raid6_recov async_memcpy async_pq async_xor async_tx xor raid6_pq raid0 linear xhci_pci_renesas mpt3sas
+[  126.097494]  raid_class scsi_transport_sas bnxt_en raid1 ice nvme hid_generic libeth_xdp gnss nvme_core usbhid libeth nvme_keyring nd_pmem video libie hid nvme_auth ahci libie_adminq nd_btt dax_pmem ghash_clmulni_intel wmi hkdf libahci libie_fwlog aesni_intel [last unloaded: sp5100_tco]
+[  126.097498] CPU: 8 UID: 0 PID: 4413 Comm: virtax-cpu-0 Kdump: loaded Tainted: G           OEL      7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[  126.097500] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE, [L]=SOFTLOCKUP
+[  126.097500] Hardware name: Supermicro AS -3015MR-H10TNR/H13SRE-F, BIOS 2.6.V1 04/02/2026
+[  126.097501] RIP: 0010:smp_call_function_many_cond+0x12b/0x5f0
+[  126.097503] Code: 73 35 4c 63 e0 49 8b 1f 49 81 fc 00 20 00 00 0f 83 7f 04 00 00 4a 03 1c e5 e0 40 24 83 8b 53 08 48 89 de 83 e2 01 74 0a f3 90 <8b> 4e 08 83 e1 01 75 f6 83 c0 01 eb b1 48 83 c4 58 5b 41 5c 41 5d
+[  126.097504] RSP: 0018:ffffcaed7c323268 EFLAGS: 00000202
+[  126.097504] RAX: 0000000000000000 RBX: ffff8979fd83c700 RCX: 0000000000000001
+[  126.097505] RDX: 0000000000000001 RSI: ffff8979fd83c700 RDI: 0000000000000000
+[  126.097505] RBP: ffffcaed7c3232e8 R08: 0000000000000000 R09: 0000000000000000
+[  126.097506] R10: 0000000000000000 R11: 0000000000000000 R12: 0000000000000000
+[  126.097506] R13: 0000000000000001 R14: 0000000000000008 R15: ffff8979fdc34b80
+[  126.097506] FS:  000079fbaaff76c0(0000) GS:ffff897a795da000(0000) knlGS:0000000000000000
+[  126.097507] CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+[  126.097507] CR2: 00007f8eb0fee000 CR3: 0000000392ce6000 CR4: 0000000000f50ef0
+[  126.097508] PKRU: 55555554
+[  126.097508] Call Trace:
+[  126.097509]  <TASK>
+[  126.097510]  ? __pfx_flush_tlb_func+0x10/0x10
+[  126.097512]  on_each_cpu_cond_mask+0x24/0x60
+[  126.097513]  native_flush_tlb_multi+0x73/0x190
+[  126.097514]  flush_tlb_mm_range+0x181/0x390
+[  126.097516]  tlb_finish_mmu+0x135/0x1b0
+[  126.097517]  zap_page_range_single+0x6e/0xb0
+[  126.097518]  unmap_mapping_range+0x119/0x140
+[  126.097520]  virtax_zap+0x1f/0x30 [virtax_host]
+[  126.097525]  virtax_fault+0x355/0x5a0 [virtax_host]
+[  126.097528]  virtax_memory_fault+0x3d/0xa0 [virtax_host]
+[  126.097531]  __do_fault+0x3d/0x190
+[  126.097532]  do_shared_fault+0x31/0x1a0
+[  126.097532]  do_fault+0x43/0x2a0
+[  126.097533]  handle_pte_fault+0x15e/0x200
+[  126.097534]  __handle_mm_fault+0x56a/0x760
+[  126.097535]  handle_mm_fault+0x13d/0x3a0
+[  126.097536]  __get_user_pages+0x17a/0x510
+[  126.097539]  get_user_pages_unlocked+0xec/0x340
+[  126.097540]  hva_to_pfn_slow+0x139/0x1e0 [kvm]
+[  126.097564]  hva_to_pfn+0x8a/0x260 [kvm]
+[  126.097582]  kvm_follow_pfn+0x97/0x100 [kvm]
+[  126.097597]  __kvm_faultin_pfn+0x5b/0x90 [kvm]
+[  126.097611]  __kvm_mmu_faultin_pfn+0x115/0x450 [kvm]
+[  126.097633]  ? xa_load+0x6d/0xa0
+[  126.097636]  kvm_mmu_faultin_pfn+0x142/0x340 [kvm]
+[  126.097650]  kvm_tdp_page_fault+0x8e/0xe0 [kvm]
+[  126.097666]  kvm_mmu_do_page_fault+0x23f/0x290 [kvm]
+[  126.097681]  kvm_mmu_page_fault+0x90/0x220 [kvm]
+[  126.097695]  npf_interception+0xab/0x280 [kvm_amd]
+[  126.097698]  svm_invoke_exit_handler+0x173/0x1b0 [kvm_amd]
+[  126.097701]  ? apic_sync_pv_eoi_from_guest+0xbd/0x130 [kvm]
+[  126.097721]  svm_handle_exit+0xbd/0x1f0 [kvm_amd]
+[  126.097724]  vcpu_enter_guest+0x64c/0x1100 [kvm]
+[  126.097744]  ? kvm_apic_has_interrupt+0x52/0x130 [kvm]
+[  126.097761]  ? kvm_cpu_has_interrupt+0x57/0x90 [kvm]
+[  126.097777]  vcpu_run+0x46/0x2b0 [kvm]
+[  126.097792]  kvm_arch_vcpu_ioctl_run+0x31e/0x570 [kvm]
+[  126.097807]  ? kvm_arch_vcpu_ioctl_run+0x5/0x570 [kvm]
+[  126.097820]  ? do_syscall_64+0x116/0x5a0
+[  126.097821]  kvm_vcpu_ioctl+0x303/0x9b0 [kvm]
+[  126.097839]  ? kvm_on_user_return+0x5e/0xc0 [kvm]
+[  126.097859]  ? fire_user_return_notifiers+0x37/0x70
+[  126.097861]  __x64_sys_ioctl+0xa5/0x100
+[  126.097862]  ? kvm_on_user_return+0x5e/0xc0 [kvm]
+[  126.097877]  x64_sys_call+0x1250/0x26e0
+[  126.097878]  do_syscall_64+0xd9/0x5a0
+[  126.097879]  ? arch_exit_to_user_mode_prepare.isra.0+0xcd/0xe0
+[  126.097880]  ? do_syscall_64+0x116/0x5a0
+[  126.097881]  ? kvm_on_user_return+0x5e/0xc0 [kvm]
+[  126.097895]  ? fire_user_return_notifiers+0x37/0x70
+[  126.097896]  ? arch_exit_to_user_mode_prepare.isra.0+0xcd/0xe0
+[  126.097896]  ? do_syscall_64+0x116/0x5a0
+[  126.097897]  ? arch_exit_to_user_mode_prepare.isra.0+0xc3/0xe0
+[  126.097898]  ? do_syscall_64+0x116/0x5a0
+[  126.097898]  ? exc_page_fault+0x92/0x1c0
+[  126.097899]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  126.097900] RIP: 0033:0x79fbb1124cfd
+[  126.097902] Code: 04 25 28 00 00 00 48 89 45 c8 31 c0 48 8d 45 10 c7 45 b0 10 00 00 00 48 89 45 b8 48 8d 45 d0 48 89 45 c0 b8 10 00 00 00 0f 05 <89> c2 3d 00 f0 ff ff 77 1a 48 8b 45 c8 64 48 2b 04 25 28 00 00 00
+[  126.097903] RSP: 002b:000079fbaaff6800 EFLAGS: 00000246 ORIG_RAX: 0000000000000010
+[  126.097903] RAX: ffffffffffffffda RBX: 000079fbaaff69d8 RCX: 000079fbb1124cfd
+[  126.097904] RDX: 0000000000000000 RSI: 000000000000ae80 RDI: 000000000000003e
+[  126.097904] RBP: 000079fbaaff6850 R08: 000079fb480008e0 R09: 0000000000000007
+[  126.097904] R10: 000079fb480011d0 R11: 0000000000000246 R12: 000079fbaaff6958
+[  126.097905] R13: 000079fbb102a6e0 R14: 000079fbb125a000 R15: 0000000000000000
+[  126.097906]  </TASK>
+[  133.784794] watchdog: CPU0: Watchdog detected hard LOCKUP on cpu 0
+[  133.784796] Modules linked in: die(OE+) vhost_net vhost vhost_iotlb tap dummy geneve ip6_udp_tunnel udp_tunnel nft_masq qrtr nft_chain_nat nf_nat veth cfg80211 8021q garp mrp stp llc ip6t_REJECT nf_reject_ipv6 xt_hl ip6t_rt ipt_REJECT nf_reject_ipv4 xt_LOG nf_log_syslog nft_limit xt_limit xt_addrtype xt_tcpudp xt_conntrack nf_conntrack nf_defrag_ipv6 nf_defrag_ipv4 nft_compat tcp_bbr sch_fq nf_tables binfmt_misc nls_iso8859_1 intel_rapl_msr amd_atl virtax_host(OE) intel_rapl_common amdgpu amd64_edac edac_mce_amd mlx5_core amdxcp drm_panel_backlight_quirks mlxfw gpu_sched psample kvm_amd drm_buddy tls drm_ttm_helper ttm pci_hyperv_intf drm_exec kvm drm_suballoc_helper ixgbe drm_display_helper cec xfrm_algo irqbypass mdio ast i2c_piix4 rc_core input_leds joydev rapl ccp dca i2c_smbus i2c_algo_bit k10temp mac_hid dm_multipath msr nfnetlink dmi_sysfs ip_tables x_tables autofs4 btrfs libblake2b raid10 raid456 async_raid6_recov async_memcpy async_pq async_xor async_tx xor raid6_pq raid0 linear xhci_pci_renesas mpt3sas
+[  133.784810]  raid_class scsi_transport_sas bnxt_en raid1 ice nvme hid_generic libeth_xdp gnss nvme_core usbhid libeth nvme_keyring nd_pmem video libie hid nvme_auth ahci libie_adminq nd_btt dax_pmem ghash_clmulni_intel wmi hkdf libahci libie_fwlog aesni_intel [last unloaded: sp5100_tco]
+[  133.784814] CPU: 0 UID: 0 PID: 5165 Comm: insmod Kdump: loaded Tainted: G           OEL      7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[  133.784816] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE, [L]=SOFTLOCKUP
+[  133.784817] Hardware name: Supermicro AS -3015MR-H10TNR/H13SRE-F, BIOS 2.6.V1 04/02/2026
+[  133.784817] RIP: 0010:die_init+0xea/0xff0 [die]
+[  133.784821] Code: 85 c0 0f 84 78 01 00 00 48 83 c4 08 5b 41 5c 41 5d 5d 31 d2 31 c9 31 f6 31 ff 45 31 c0 c3 cc cc cc cc fa 0f 1f 44 00 00 f3 90 <eb> fc 8b 3d 9e 6f 5d 00 e8 19 b4 5d c0 31 f6 48 89 c7 e8 8f b9 5d
+[  133.784822] RSP: 0018:ffffcaed7c993a88 EFLAGS: 00000046
+[  133.784823] RAX: 0000000000000000 RBX: ffff897542c76e30 RCX: 0000000000000000
+[  133.784823] RDX: 0000000000000000 RSI: 0000000000000000 RDI: 0000000000000000
+[  133.784823] RBP: ffffcaed7c993aa8 R08: 0000000000000000 R09: 0000000000000000
+[  133.784824] R10: 0000000000000000 R11: 0000000000000000 R12: 0000000000000000
+[  133.784824] R13: 0000000000000000 R14: ffffcaed7c993ab8 R15: 0000000000000000
+[  133.784824] FS:  00007ee27477c080(0000) GS:ffff897a791da000(0000) knlGS:0000000000000000
+[  133.784825] CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+[  133.784826] CR2: 00005770c0a6efa8 CR3: 00000003aeae4000 CR4: 0000000000f50ef0
+[  133.784826] PKRU: 55555554
+[  133.784826] Call Trace:
+[  133.784827]  <TASK>
+[  133.784828]  ? __pfx_die_init+0x10/0x10 [die]
+[  133.784829]  do_one_initcall+0x5f/0x360
+[  133.784832]  do_init_module+0x97/0x2c0
+[  133.784834]  load_module+0x9f4/0xb20
+[  133.784835]  init_module_from_file+0x153/0x160
+[  133.784836]  idempotent_init_module+0x10f/0x300
+[  133.784837]  __x64_sys_finit_module+0x73/0xf0
+[  133.784838]  x64_sys_call+0x106d/0x26e0
+[  133.784839]  do_syscall_64+0xd9/0x5a0
+[  133.784840]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  133.784841]  ? do_syscall_64+0x116/0x5a0
+[  133.784842]  ? putname+0x41/0x90
+[  133.784843]  ? do_sys_openat2+0x9c/0xf0
+[  133.784844]  ? __x64_sys_openat+0x54/0xa0
+[  133.784845]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  133.784845]  ? do_syscall_64+0x116/0x5a0
+[  133.784846]  ? exc_page_fault+0x92/0x1c0
+[  133.784847]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  133.784848] RIP: 0033:0x7ee273f2716d
+[  133.784850] Code: ff c3 66 2e 0f 1f 84 00 00 00 00 00 90 f3 0f 1e fa 48 89 f8 48 89 f7 48 89 d6 48 89 ca 4d 89 c2 4d 89 c8 4c 8b 4c 24 08 0f 05 <48> 3d 01 f0 ff ff 73 01 c3 48 8b 0d 7b bc 0d 00 f7 d8 64 89 01 48
+[  133.784851] RSP: 002b:00007ffdc16da008 EFLAGS: 00000246 ORIG_RAX: 0000000000000139
+[  133.784851] RAX: ffffffffffffffda RBX: 00005770c0a6b740 RCX: 00007ee273f2716d
+[  133.784852] RDX: 0000000000000000 RSI: 00005770c0a6b2a0 RDI: 0000000000000003
+[  133.784852] RBP: 00007ffdc16da0c0 R08: 0000000000000040 R09: 0000000000000000
+[  133.784852] R10: 00007ee274003b20 R11: 0000000000000246 R12: 00005770c0a6b2a0
+[  133.784853] R13: 0000000000000000 R14: 00005770c0a6b720 R15: 00005770c0a6b2a0
+[  133.784854]  </TASK>
+[  133.784854] Kernel panic - not syncing: Hard LOCKUP
+[  136.323623] CPU: 0 UID: 0 PID: 5165 Comm: insmod Kdump: loaded Tainted: G           OEL      7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[  136.338092] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE, [L]=SOFTLOCKUP
+[  136.345642] Hardware name: Supermicro AS -3015MR-H10TNR/H13SRE-F, BIOS 2.6.V1 04/02/2026
+[  136.354751] Call Trace:
+[  136.357520]  <NMI>
+[  136.359803]  dump_stack_lvl+0x27/0xa0
+[  136.363941]  dump_stack+0x10/0x20
+[  136.367677]  vpanic+0x38c/0x450
+[  136.371224]  nmi_panic+0x8b/0x100
+[  136.374966]  watchdog_hardlockup_check+0x2ac/0x3e0
+[  136.380367]  watchdog_overflow_callback+0x83/0xa0
+[  136.385673]  __perf_event_overflow+0x126/0x3d0
+[  136.390684]  perf_event_overflow+0x19/0x30
+[  136.395303]  amd_pmu_v2_handle_irq+0x219/0x400
+[  136.400320]  perf_event_nmi_handler+0x57/0x80
+[  136.405236]  nmi_handle.part.0+0x9b/0x1c0
+[  136.409764]  default_do_nmi+0x131/0x170
+[  136.414096]  exc_nmi+0x1c4/0x290
+[  136.417747]  end_repeat_nmi+0xf/0x53
+[  136.421782] RIP: 0010:die_init+0xea/0xff0 [die]
+[  136.426893] Code: 85 c0 0f 84 78 01 00 00 48 83 c4 08 5b 41 5c 41 5d 5d 31 d2 31 c9 31 f6 31 ff 45 31 c0 c3 cc cc cc cc fa 0f 1f 44 00 00 f3 90 <eb> fc 8b 3d 9e 6f 5d 00 e8 19 b4 5d c0 31 f6 48 89 c7 e8 8f b9 5d
+[  136.447992] RSP: 0018:ffffcaed7c993a88 EFLAGS: 00000046
+[  136.453875] RAX: 0000000000000000 RBX: ffff897542c76e30 RCX: 0000000000000000
+[  136.461914] RDX: 0000000000000000 RSI: 0000000000000000 RDI: 0000000000000000
+[  136.469951] RBP: ffffcaed7c993aa8 R08: 0000000000000000 R09: 0000000000000000
+[  136.477985] R10: 0000000000000000 R11: 0000000000000000 R12: 0000000000000000
+[  136.486020] R13: 0000000000000000 R14: ffffcaed7c993ab8 R15: 0000000000000000
+[  136.494056]  ? die_init+0xea/0xff0 [die]
+[  136.498488]  ? die_init+0xea/0xff0 [die]
+[  136.502919]  </NMI>
+[  136.505298]  <TASK>
+[  136.507679]  ? __pfx_die_init+0x10/0x10 [die]
+[  136.512597]  do_one_initcall+0x5f/0x360
+[  136.516926]  do_init_module+0x97/0x2c0
+[  136.521161]  load_module+0x9f4/0xb20
+[  136.525198]  init_module_from_file+0x153/0x160
+[  136.530215]  idempotent_init_module+0x10f/0x300
+[  136.535323]  __x64_sys_finit_module+0x73/0xf0
+[  136.540243]  x64_sys_call+0x106d/0x26e0
+[  136.544576]  do_syscall_64+0xd9/0x5a0
+[  136.548714]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  136.555192]  ? do_syscall_64+0x116/0x5a0
+[  136.559624]  ? putname+0x41/0x90
+[  136.563270]  ? do_sys_openat2+0x9c/0xf0
+[  136.567601]  ? __x64_sys_openat+0x54/0xa0
+[  136.572128]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  136.578601]  ? do_syscall_64+0x116/0x5a0
+[  136.583030]  ? exc_page_fault+0x92/0x1c0
+[  136.587459]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  136.593152] RIP: 0033:0x7ee273f2716d
+[  136.597194] Code: ff c3 66 2e 0f 1f 84 00 00 00 00 00 90 f3 0f 1e fa 48 89 f8 48 89 f7 48 89 d6 48 89 ca 4d 89 c2 4d 89 c8 4c 8b 4c 24 08 0f 05 <48> 3d 01 f0 ff ff 73 01 c3 48 8b 0d 7b bc 0d 00 f7 d8 64 89 01 48
+[  136.618300] RSP: 002b:00007ffdc16da008 EFLAGS: 00000246 ORIG_RAX: 0000000000000139
+[  136.626822] RAX: ffffffffffffffda RBX: 00005770c0a6b740 RCX: 00007ee273f2716d
+[  136.634856] RDX: 0000000000000000 RSI: 00005770c0a6b2a0 RDI: 0000000000000003
+[  136.642889] RBP: 00007ffdc16da0c0 R08: 0000000000000040 R09: 0000000000000000
+[  136.650926] R10: 00007ee274003b20 R11: 0000000000000246 R12: 00005770c0a6b2a0
+[  136.658963] R13: 0000000000000000 R14: 00005770c0a6b720 R15: 00005770c0a6b2a0
+[  136.667000]  </TASK>
+[    0.029596] No irq handler for 0.37
+[    0.029597] No irq handler for 0.36
+
+raise-first: the local APIC of processor 0 (xAPIC, version 0x81050010): no interrupt of the dead Linux was left in it
+[    0.000000] 

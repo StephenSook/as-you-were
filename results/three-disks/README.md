@@ -14,6 +14,10 @@ This is build de53afe1b208c09a2c00ff13f55d13dd59431939, and the result stands fo
 public at 06:02 UTC on 26 December 2026. The three panics came at 07:01:31, 07:03:20 and 07:05:13. Each round was played once, all
 that was planned was played, and the programs were not changed in between.
 
+The files name the commit `b6d82fbcc8fc` for the three rounds and `bf7f6e2a8740` for the control. Both are public, on the branch
+[`wip/disks`](https://github.com/StephenSook/as-you-were/commits/wip/disks) of this repository, and not in the history that
+this page belongs to.
+
 The server is a virtual one. It was made new for these rounds, and all three ran in one QEMU process, started once at 07:00:51. Before
 the second and the third round only the Linux in it was restarted, in the usual way, and each round had a new machine.
 

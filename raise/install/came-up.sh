@@ -94,14 +94,17 @@ case ${1:-} in
     echo 'the start with kept memory came up: from now on every start is like this'
     ;;
   check)
-    ! has "$words" || exit 0
-    if [ -e "$lib/came-up" ]; then
-      if [ "$(state)" = ok ]; then echo 'NOT PROTECTED: this start is without kept memory: restart the server'
-      else echo 'NOT PROTECTED: this start is without kept memory, and the next one can be too: call install.sh once more, then restart the server'; fi
-    elif [ "$(state)" = try ]; then echo 'NOT PROTECTED: the server was not restarted since the installation'
-    elif [ "$(state)" = start ]; then echo "NOT PROTECTED: the first start with kept memory was not made: $lib/start.sh"
-    else echo 'NOT PROTECTED: the start with kept memory did not come up, and this one is without it: install.sh tries once more'; fi
-    exit 1
+    if ! has "$words"; then
+      if [ -e "$lib/came-up" ]; then
+        if [ "$(state)" = ok ]; then echo 'NOT PROTECTED: this start is without kept memory: restart the server'
+        else echo 'NOT PROTECTED: this start is without kept memory, and the next one can be too: call install.sh once more, then restart the server'; fi
+      elif [ "$(state)" = try ]; then echo 'NOT PROTECTED: the server was not restarted since the installation: restart it'
+      elif [ "$(state)" = start ]; then echo "NOT PROTECTED: the first start with kept memory was not made: $lib/start.sh"
+      else echo 'NOT PROTECTED: the start with kept memory did not come up, and this one is without it: install.sh tries once more'; fi
+      exit 1
+    fi
     ;;
   *) echo 'usage: came-up.sh look | done | check'; exit 2 ;;
 esac
+# raise reads this last line: a file that is cut off would end with 0 too, and then it is not there.
+[ "$1" != check ] || [ -z "${RAISE_LOOKED:-}" ] || echo "$RAISE_LOOKED"

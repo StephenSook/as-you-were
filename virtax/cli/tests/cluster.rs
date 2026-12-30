@@ -234,6 +234,39 @@ async fn a_worker_shows_its_processors_and_memory_once_it_has_said_them() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_worker_shows_whether_its_machines_are_protected_when_that_is_said() {
+    let fake = serve("127.42.0.42").await;
+    for (worker, word, shown) in [
+        ("w-7", "yes", "Protected: yes (2 machines, asked 7 s ago)\n"),
+        (
+            "w-8",
+            "no",
+            "Protected: no, because no second Linux is loaded\n",
+        ),
+        (
+            "w-9",
+            "not-known",
+            "Protected: not known, because this server did not answer within 1 s\n",
+        ),
+    ] {
+        let output = fake.vx(&["node", "get", worker]).await;
+        assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+        let item = text(&output.stdout);
+        assert!(item.contains(shown), "{item}");
+        let output = fake.vx(&["node", "get", worker, "--json"]).await;
+        let answer: serde_json::Value = serde_json::from_slice(&output.stdout).expect("JSON");
+        assert_eq!(answer["name"], worker, "it is the node itself: {answer}");
+        assert_eq!(answer["protection"]["answer"], word, "{answer}");
+        assert_eq!(answer["protection"]["machines"], 2, "{answer}");
+    }
+    let output = fake.vx(&["node", "get", "w-1"]).await;
+    assert!(!text(&output.stdout).contains("Protected"));
+    let output = fake.vx(&["node", "get", "w-1", "--json"]).await;
+    let answer: serde_json::Value = serde_json::from_slice(&output.stdout).expect("JSON");
+    assert_eq!(answer.get("protection"), None, "{answer}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_worker_without_a_limit_says_its_overcommit_is_disabled() {
     let fake = serve("127.42.0.32").await;
     let output = fake.vx(&["node", "get", "w-3"]).await;

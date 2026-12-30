@@ -45,6 +45,12 @@ def test_a_round_in_which_each_one_is_as_it_should_be(tmp_path):
     assert code == 0 and "each one is as it should be" in said, said
 
 
+def test_a_machine_with_a_slow_disk_goes_on_too(tmp_path):
+    round_of(tmp_path, {"stays": "still waits for its disks after 1000 ms, and nothing here waits with it: data"})
+    code, said = judged(tmp_path)
+    assert code == 0 and "stays: the machine goes on" in said, said
+
+
 @pytest.mark.parametrize("who, change", [
     ("broken", {"ended": None}),                      # whoever has the connection waits for ever
     ("wide", {"ended": "ConnectionResetError", "at": 101.6}),

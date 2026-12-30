@@ -1,0 +1,6 @@
+possible 0-2, online 0-2, first program: 0-2
+monitor 1361: 0-2
+monitor 1366: 0-2
+raise-first: the local APIC of processor 0 (xAPIC, version 0x50014): interrupts of the dead Linux were left in it and are ended now: 0x31 on processor 0
+[{"processor":0,"way":"xAPIC","version":327700,"ended":[49],"stuck":null,"wrong":null}]
+ALL SO

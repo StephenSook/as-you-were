@@ -1,0 +1,124 @@
+BOOT_IMAGE=/vmlinuz-7.0.0-56-generic root=UUID=49f4dbbd-3903-43fd-a853-f3182dc12f52 ro memmap=2048M$0x100000000 memmap=1024M!0x180000000 crashkernel=1696M,high crashkernel=256M,low panic=10 kho=off console=tty1 console=ttyS0 nousershstk
+2e9783f3946d894fb5e710d8b5ee715a8d9f7423eee1f485b669f50efad2bda6  /usr/lib/raise/raise
+f2f93b395221577ccbd7d6d7ee631dabc6c6bb4abb7d746a409219c00e43d3e9  /usr/lib/raise/raise-first
+e88bbda36df34c5f1562408075cd752bff8608fc64487d25a26b944059d1e898  /usr/lib/raise/raise-net
+2effa47e10679eea5b606e9a298578329343c2e435dbd8c2436b5e66928e7969  /usr/lib/raise/raise-next
+90bf376ad7a5293400b2785be0cdc1bf358a5e84f0eb6b64954924e5ea5c6ff8  /usr/lib/raise/raise-state
+{
+  "keeps": "machines",
+  "kernel": {
+    "path": "/boot/vmlinuz-7.0.0-56-generic",
+    "sha256": "6519d9d01a2995ae4ebd99cd553ae567d9e1eda9ed7a41869d6bca32cd4389ca",
+    "bytes": 17095048
+  },
+  "initramfs": {
+    "path": "/usr/lib/raise/second-7.0.0-56-generic.img",
+    "sha256": "f4e5414d43adc8d031ecaedb64559a252a33d23d8f02dd32dc32d5f3a7b458f3",
+    "bytes": 64245120
+  },
+  "image_sha256": "7aa7a3ee4d6f789ac6fd802828a6ac89cae1101c273e14d22cbdaa3af87ee317",
+  "line": "memmap=2048M$0x100000000 memmap=1024M!0x180000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=2505427cf627a569@0x101200000 raise.boot=127bbcdb-9739-4e28-804e-c72f13d2719b",
+  "ranges": [
+    {
+      "at": 9126805504,
+      "bytes": 4096,
+      "sha256": null
+    },
+    {
+      "at": 10905169920,
+      "bytes": 16384,
+      "sha256": "804e4ce4ff73df3bc7fd4c6dc804b65d4f07cd1e6aece6caf01f3ba7e7c7362e"
+    },
+    {
+      "at": 10905161728,
+      "bytes": 4784,
+      "sha256": "97d82e3325aea9e65244ddd4a2f133d7fae6c4e1530427968902a1a85adedf2c"
+    },
+    {
+      "at": 10831790080,
+      "bytes": 17074568,
+      "sha256": "84a79100fe03fb13d01acb3e200c49ade36a0b0068abf5c30f0fc6f926c85ee1"
+    },
+    {
+      "at": 10767544320,
+      "bytes": 64245120,
+      "sha256": "f4e5414d43adc8d031ecaedb64559a252a33d23d8f02dd32dc32d5f3a7b458f3"
+    }
+  ],
+  "kvm": [
+    "kvm.allow_unsafe_mappings=N",
+    "kvm.eager_page_split=Y",
+    "kvm.enable_pmu=Y",
+    "kvm.enable_virt_at_load=Y",
+    "kvm.enable_vmware_backdoor=N",
+    "kvm.flush_on_reuse=N",
+    "kvm.force_emulation_prefix=0",
+    "kvm.halt_poll_ns=200000",
+    "kvm.halt_poll_ns_grow=2",
+    "kvm.halt_poll_ns_grow_start=10000",
+    "kvm.halt_poll_ns_shrink=2",
+    "kvm.ignore_msrs=N",
+    "kvm.lapic_timer_advance=Y",
+    "kvm.min_timer_period_us=200",
+    "kvm.mitigate_smt_rsb=N",
+    "kvm.mmio_caching=Y",
+    "kvm.nx_huge_pages=N",
+    "kvm.nx_huge_pages_recovery_period_ms=0",
+    "kvm.nx_huge_pages_recovery_ratio=60",
+    "kvm.pi_inject_timer=0",
+    "kvm.report_ignored_msrs=Y",
+    "kvm.tdp_mmu=Y",
+    "kvm.tsc_tolerance_ppm=250",
+    "kvm.vector_hashing=Y",
+    "kvm_amd.avic=N",
+    "kvm_amd.ciphertext_hiding_asids=0",
+    "kvm_amd.dump_invalid_vmcb=N",
+    "kvm_amd.enable_device_posted_irqs=N",
+    "kvm_amd.enable_ipiv=N",
+    "kvm_amd.enable_mediated_pmu=N",
+    "kvm_amd.force_avic=N",
+    "kvm_amd.intercept_smi=Y",
+    "kvm_amd.lbrv=1",
+    "kvm_amd.nested=1",
+    "kvm_amd.npt=Y",
+    "kvm_amd.nrips=1",
+    "kvm_amd.pause_filter_count=3000",
+    "kvm_amd.pause_filter_count_grow=2",
+    "kvm_amd.pause_filter_count_max=65535",
+    "kvm_amd.pause_filter_count_shrink=0",
+    "kvm_amd.pause_filter_thresh=128",
+    "kvm_amd.sev=N",
+    "kvm_amd.sev_es=N",
+    "kvm_amd.sev_snp=N",
+    "kvm_amd.tsc_scaling=1",
+    "kvm_amd.vgif=1",
+    "kvm_amd.vls=1",
+    "kvm_amd.vnmi=Y"
+  ],
+  "abilities": "296505aa20a2c008192099bb7fe532e9c803f81efafe15b8cd6829a9c8485626",
+  "module": [
+    "virtax_host.keep_at=4294967296",
+    "virtax_host.keep_size=2147483648",
+    "virtax_host.keep_room=16777216"
+  ],
+  "switches": [
+    "nousershstk"
+  ],
+  "cards": [
+    "0000:00:01.0 1af4:1000 virtio-pci free",
+    "0000:00:02.0 1af4:1000 virtio-pci free",
+    "0000:00:03.0 1af4:1001 virtio-pci free",
+    "0000:00:04.0 1af4:1001 virtio-pci free",
+    "0000:00:1f.2 8086:2922 ahci free"
+  ],
+  "gone": [],
+  "reach": [
+    "no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it"
+  ],
+  "watchdogs": [],
+  "network": true,
+  "boot": "127bbcdb-9739-4e28-804e-c72f13d2719b"
+}
+  6f000000-7effffff : Crash kernel
+  220000000-289ffffff : Crash kernel
+firmware: no UEFI, SeaBIOS

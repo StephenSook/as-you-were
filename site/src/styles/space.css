@@ -207,7 +207,8 @@
 }
 
 .space .close p {
-  font-size: calc(var(--road) * 0.062);
+  /* It stays between the marks of the road. */
+  font-size: calc(var(--road) * 0.053);
   font-stretch: 72%;
   line-height: 1;
   white-space: nowrap;

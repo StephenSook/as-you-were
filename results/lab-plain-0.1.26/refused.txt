@@ -1,0 +1,2 @@
+INCOMPLETE damaged: caller.jsonl: line 118 of 237 is not what has to come there: {"ns": 538390561336157, "asked": {"q": 60}}
+1 rounds have no result, and the line of each says why: 1 incomplete, 0 invalid

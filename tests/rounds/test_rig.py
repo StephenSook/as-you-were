@@ -236,8 +236,8 @@ def test_no_round_holds_a_key(metal, played):
         assert {row["key_scan"] for row in record.rows(root / "rounds.jsonl")} == {"checked"}
 
 
-@pytest.mark.parametrize("leak,kind", [("login", "qemu"), ("host", "qemu"), ("api", "qemu"), ("login", "metal"),
-                                       (None, "qemu")])
+@pytest.mark.parametrize("leak,kind", [*((name, kind) for kind in ("qemu", "metal") for name in (
+    "login", "host", "api", "kek", "node", "ca", "inner")), (None, "qemu")])
 def test_a_round_that_holds_a_key(stand, tmp_path, monkeypatch, leak, kind):
     """The console says it, in a place that the excerpt keeps. That round does not count, and none follows."""
     rig = stand(takeover=True, away=1, boots=1, kind=kind)
@@ -254,6 +254,20 @@ def test_a_round_that_holds_a_key(stand, tmp_path, monkeypatch, leak, kind):
     row, = record.rows(tmp_path / "rounds/rounds.jsonl")
     assert (row["key_scan"], row["hits"]) == ("FOUND" if leak else "unchecked", 0)
     assert not [p for p in rig.folder.iterdir() if p.name.startswith("tmp")]
+
+
+@pytest.mark.parametrize("name", ["api", "kek", "node", "ca", "inner", "host"])
+def test_no_round_begins_when_the_server_does_not_say_one_of_its_keys(stand, tmp_path, monkeypatch, name):
+    """The search would find nothing of that one, and say so in the same words as of one that is in no file."""
+    rig = stand(takeover=True)
+    rig.played[name] = "short"
+    if name == "host":
+        monkeypatch.setattr(type(rig), "key_files", lambda self, folder: [folder / "key"])
+        (rig.folder / "ssh_host_ed25519_key").write_text("")
+    monkeypatch.setattr(run, "run_trial", lambda *_: pytest.fail("a round began"))
+    with pytest.raises(ValueError, match="says no key"):
+        run.rounds(rig, (rig.folder, None), [dict(round=1, case="panic")], tmp_path)
+    assert not list(tmp_path.glob("rounds*")) and not [p for p in rig.folder.iterdir() if p.name.startswith("tmp")]
 
 
 @pytest.mark.parametrize("ends", [OSError("no space left"), KeyboardInterrupt()], ids=["a full disk", "Ctrl+C"])

@@ -14,6 +14,7 @@ second Linux put back has it. The caller that asks is nearly always of the first
 | `machine.py` | the machine's program: it numbers its lines, and a line is on the machine's disk before it is sent |
 | `loop.py` | plays the rounds, holds the connections, counts each line as it comes, and stops at the first fault |
 | `count.py` | the second counter: it uses no line of the loop and reads only what was written down |
+| `against_packets.py` | holds the time of each line against the packet that brought it, also in rounds of `tests/rounds`. It was written after the series of 26 December 2026 and changes no count of it |
 | `panics.py` | looks at the servers' consoles for it, and writes down when each panic was |
 | `hundred.sh` | starts the four virtual servers, plays the two controls, a trial and the series, and lets both count |
 | `test_hundred.py` | both counters with planted faults, without a server |

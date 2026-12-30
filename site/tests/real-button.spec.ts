@@ -70,10 +70,10 @@ test('the page opens with a round of the hundred, the second button leads to thr
   const [first, three] = [run('real-hundred'), run('three')]
   await expect(page.locator('.label')).toContainText('1 real server on AMD')
   await page.locator('.stage[data-run="real-hundred"] .crash').click()
-  // The corner has the same count, and none of an earlier series stands beside it.
-  const count = `${shown(first.went_on.value)} of ${shown(first.of.value)} crashes`
-  await expect(page.locator('.after')).toContainText(`The work went on in ${count}. virtax v0.1.19 alone: 0 of ${first.plain.of.value}.`, { timeout: 20_000 })
-  await expect(page.locator('.also')).toContainText(count)
+  // It is the count of an earlier build, and says so. The corner has the counts of the one that is handed in.
+  const count = `${shown(first.went_on.value)} of ${shown(first.of.value)}`
+  await expect(page.locator('.after')).toContainText(`An earlier build: ${count} went on. virtax v0.1.19 alone: 0 of ${first.plain.of.value}.`, { timeout: 20_000 })
+  await expect(page.locator('.also')).toContainText('The build I hand in: 10 of 10 rounds held, and 23 of 25 crashes')
   await page.locator('.other a:visible').click()
   await expect(page).toHaveURL(/\/\?run=three$/)
   await expect(page.locator('.label')).toContainText('3 virtual servers on AMD')

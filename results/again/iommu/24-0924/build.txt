@@ -1,0 +1,97 @@
+make: Entering directory '/root/still/plant'
+make -C /lib/modules/7.0.0-56-generic/build M=/root/still/plant modules
+make[1]: Entering directory '/usr/src/linux-headers-7.0.0-56-generic'
+make[2]: Entering directory '/root/still/plant'
+warning: the compiler differs from the one used to build the kernel
+  The kernel was built by: x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+  You are using:           gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+warning: pahole version differs from the one used to build the kernel
+  The kernel was built with: 125
+  You are using:             0
+  CC [M]  plant.o
+  CC [M]  give.o
+  CC [M]  memory.o
+  CC [M]  halt.o
+  CC [M]  stuck.o
+  CC [M]  channel.o
+  CC [M]  hang.o
+  MODPOST Module.symvers
+  CC [M]  plant.mod.o
+  CC [M]  .module-common.o
+  LD [M]  plant.ko
+  BTF [M] plant.ko
+Skipping BTF generation for plant.ko due to unavailability of vmlinux
+  CC [M]  give.mod.o
+  LD [M]  give.ko
+  BTF [M] give.ko
+Skipping BTF generation for give.ko due to unavailability of vmlinux
+  CC [M]  memory.mod.o
+  LD [M]  memory.ko
+  BTF [M] memory.ko
+Skipping BTF generation for memory.ko due to unavailability of vmlinux
+  CC [M]  halt.mod.o
+  LD [M]  halt.ko
+  BTF [M] halt.ko
+  CC [M]  stuck.mod.o
+Skipping BTF generation for halt.ko due to unavailability of vmlinux
+  LD [M]  stuck.ko
+  BTF [M] stuck.ko
+Skipping BTF generation for stuck.ko due to unavailability of vmlinux
+  CC [M]  channel.mod.o
+  LD [M]  channel.ko
+  BTF [M] channel.ko
+Skipping BTF generation for channel.ko due to unavailability of vmlinux
+  CC [M]  hang.mod.o
+  LD [M]  hang.ko
+  BTF [M] hang.ko
+Skipping BTF generation for hang.ko due to unavailability of vmlinux
+make[2]: Leaving directory '/root/still/plant'
+make[1]: Leaving directory '/usr/src/linux-headers-7.0.0-56-generic'
+make: Leaving directory '/root/still/plant'
+make: Entering directory '/root/still/kernel'
+words=$(sh ./compiler '/lib/modules/7.0.0-56-generic/build') && \
+make -C '/lib/modules/7.0.0-56-generic/build' M='/root/still/kernel' $words VIRTAX_TEST_HOOKS='' \
+	KCFLAGS='-ffile-prefix-map=/root/still/kernel=.' "CFLAGS_c/main.o=-include /root/still/kernel/version.h" modules
+make[1]: Entering directory '/usr/src/linux-headers-7.0.0-56-generic'
+make[2]: Entering directory '/root/still/kernel'
+warning: the compiler differs from the one used to build the kernel
+  The kernel was built by: x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+  You are using:           x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+warning: pahole version differs from the one used to build the kernel
+  The kernel was built with: 125
+  You are using:             0
+  CC [M]  c/main.o
+  CC [M]  c/parallel.o
+  CC [M]  c/heap.o
+  CC [M]  c/lock.o
+  CC [M]  c/store.o
+  CC [M]  c/page.o
+  CC [M]  c/file.o
+  CC [M]  c/inode.o
+  CC [M]  c/fault.o
+  CC [M]  c/control.o
+  CC [M]  c/memory.o
+  CC [M]  c/storage.o
+  CC [M]  c/away.o
+  CC [M]  c/keep.o
+  CC [M]  c/tables.o
+  CC [M]  c/step.o
+  CC [M]  c/next.o
+  CC [M]  zig.o
+  CC [M]  c/still.o
+  CC [M]  c/crash.o
+  LD [M]  virtax_host.o
+  MODPOST Module.symvers
+  CC [M]  virtax_host.mod.o
+  CC [M]  .module-common.o
+  LD [M]  virtax_host.ko
+  BTF [M] virtax_host.ko
+Skipping BTF generation for virtax_host.ko due to unavailability of vmlinux
+make[2]: Leaving directory '/root/still/kernel'
+make[1]: Leaving directory '/usr/src/linux-headers-7.0.0-56-generic'
+make: Leaving directory '/root/still/kernel'
+raise-first.img: 13796864 bytes for Linux 7.0.0-56-generic and a server that keeps machines, sha256 0f9a33c6ef9f40d6d6e056a06af1613efeccab808488ad7975fe7eac7e04baad
+first-go-on-anyway.img: 13796864 bytes for Linux 7.0.0-56-generic and a server that keeps machines, sha256 b9a35ef46c95e5769ea1ef1b912a1ca8fd2fad02db65f2847b32cce3fc02d0df
+first-leave-cards.img: 13752320 bytes for Linux 7.0.0-56-generic and a server that keeps machines, sha256 6fe64c517dcde8fc97833816425fa879fbbb57d8f79afc930016bdbfc79a05d5
+first-move-root.img: 13796864 bytes for Linux 7.0.0-56-generic and a server that keeps machines, sha256 7bea7bf478b1a60e721e1651bb23ceb85ba52d7df066612ed23514330bcfce1c
+7.0.0-56-generic SMP preempt mod_unload modversions 

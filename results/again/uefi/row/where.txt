@@ -1,0 +1,4 @@
+7.0.0-56-generic
+AMD EPYC 4345P 8-Core Processor
+firmware: UEFI
+tree 1c9904d567e3083c610e240ea95ecb7510c46757, for machines, 4 processors, a kept region of 1 GiB, IOMMU: none

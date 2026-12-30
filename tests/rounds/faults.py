@@ -33,13 +33,19 @@ def verify_barriers(cases, claimed=()):
     seen = set()
     for row in cases["barriers"]:
         name, state, owner = row["name"], row["state"], row["owner"]
-        if state not in ("planned", "built") or name in seen or not owner:
+        # built: a program here crashes at it. shown: another test did, and `by` has the lines that say so.
+        # open: nobody has, and `left` says what is missing.
+        if state not in ("built", "shown", "open") or name in seen or not owner:
             raise ValueError("barrier")
         seen.add(name)
         if state == "built" and not callable(BARRIERS.get(name)):
             raise ValueError("missing barrier " + name)
-        if state == "planned" and owner in claimed:
-            raise ValueError("planned barrier " + name)
+        if state == "shown" and not (row.get("by") and row.get("how")):
+            raise ValueError("no proof for barrier " + name)
+        if state == "open" and not row.get("left"):
+            raise ValueError("nothing said of open barrier " + name)
+        if state == "open" and owner in claimed:
+            raise ValueError("open barrier " + name)
     if not seen or not BARRIERS.keys() <= seen:
         raise ValueError("missing catalog entry")
 

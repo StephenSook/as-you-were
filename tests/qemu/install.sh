@@ -98,10 +98,22 @@ restart
 check 'the dump tool has its own second Linux loaded' '1 1' \
   "$(on 'cat /sys/kernel/kexec_crash_loaded; grep -c crashkernel= /proc/cmdline' | xargs)"
 usual=$(whole)
+# What the kernel does on its own errors before us: a removal gives that back at once, not only at the next start.
+owners() { on 'cd /proc/sys/kernel; grep . panic panic_on_oops hardlockup_panic | sort' | xargs; }
+owned=$(owners)
 echo '== needs'
 out=$(on "sudo bash tree/raise/install/preflight.sh $sizes")
 echo "$out"
 check 'the server has what is needed' 'failures: 0' "$(tail -1 <<< "$out")"
+check 'what is left for its own Linux is enough for these machines' 0 "$(grep -c '^note  own memory' <<< "$out")"
+check 'with a region of 4 GiB it is not, and that is said' 1 \
+  "$(on 'sudo bash tree/raise/install/preflight.sh --region 4 --keep 1' | grep -c '^note  own memory .* are left for this server')"
+check 'nothing is said of an overcommit that nobody has written' 0 "$(grep -c '^note  overcommit' <<< "$out")"
+for times in 2.2 1.0 '\"disabled\"'; do
+  check "with overcommit = $times it is said, unless it is 1.0" "$([ "$times" = 1.0 ] && echo 0 || echo 1)" \
+    "$(on "sudo unshare -m sh -c 'mkdir -p /etc/virtax && mount -t tmpfs none /etc/virtax && printf \"[own]\\novercommit = %s\\n[common]\\n\" $times > /etc/virtax/worker.toml &&
+      bash tree/raise/install/preflight.sh $sizes'" | grep -c '^note  overcommit')"
+done
 check 'and the dump tool is named' 1 "$(grep -c '^note .*kdump-tools.service .*udev rule' <<< "$out")"
 out=$(on "sed 's/\\bsvm\\b/vmx/' /proc/cpuinfo > intel; sudo unshare -m sh -c 'mount --bind intel /proc/cpuinfo && bash tree/raise/install/preflight.sh $sizes'")
 check 'one by Intel is refused, with the reason' '1 failures: 1' \
@@ -114,6 +126,11 @@ check 'one by Intel is refused, with the reason' '1 failures: 1' \
 check 'without the programs it does not say whether the own drive comes back' 1 "$(grep -c '^note  own system' <<< "$out")"
 out=$(on "sudo bash tree/raise/install/preflight.sh $sizes --programs tree/programs")
 check 'with them it does' '1 failures: 0' "$(grep -c '^ok    own system' <<< "$out") $(tail -1 <<< "$out")"
+check 'and they say that this kernel is one on which machines are kept' 1 \
+  "$(grep -c '^ok    kernel  *7.0.0-56-generic (machines are kept on: .*)$' <<< "$out")"
+out=$(on "echo 7.0.0-43-generic > older; sudo unshare -m sh -c 'mount --bind older /proc/sys/kernel/osrelease && bash tree/raise/install/preflight.sh $sizes --programs tree/programs'")
+check 'on another build of that Linux nothing is installed, with the reason' '1 failures: 1' \
+  "$(grep -c '^FAIL  kernel  *the state of a machine was never read on Linux 7.0.0-43-generic (machines are kept on: .*)$' <<< "$out") $(tail -1 <<< "$out")"
 other=$(on "cp -r tree/programs tree/other; sed -i 's/^[0-9a-f]*  virtax-worker$/$(printf '0%.0s' {1..64})  virtax-worker/' tree/other/release
   sudo bash tree/raise/install/preflight.sh $sizes --programs tree/other; rm -r tree/other")
 check 'a virtax of another build is named before the restart, and it can come later' '1 1 failures: 0' \
@@ -219,7 +236,9 @@ out=$(install "$sizes --programs tree/programs"); rc=$?
 check 'a call with the programs' '0 0' "$rc $(grep -c 'are not here' <<< "$out")"
 check 'brings the list of what was made together' 1 "$(on 'cmp tree/programs/release /usr/lib/raise/release && grep -c "  raise-net$" /usr/lib/raise/release')"
 check 'and raise is found by its name, and names the one of the dump tool' 1 \
-  "$(on 'raise status | grep -c "^NOT PROTECTED: the kernel holds a second Linux that raise has not loaded"')"
+  "$(on 'raise loaded | grep -c "^NOT PROTECTED: the kernel holds a second Linux that raise has not loaded"')"
+check 'raise status names only the way out that works now' '1 1 1' \
+  "$(on 'raise status > said; grep -c "^NOT PROTECTED: " said; grep -cx "NOT PROTECTED: the server was not restarted since the installation: restart it" said; grep -c "^note: raise loaded names .* more, which may go with that start$" said' | xargs)"
 check 'nothing of it runs before there is a place for its list' 'inactive inactive' "$(on 'systemctl is-active raise-net raise-arm' | xargs)"
 check 'it asks for a restart' 1 "$(grep -c 'Restart this server' <<< "$out")"
 check 'the old boot menu is saved' "$grub" "$(on 'sudo cat /var/lib/raise/before/grub.cfg' | sha256sum)"
@@ -363,11 +382,27 @@ check 'only the second Linux waits for any card, and not for long, has a watchdo
   for made in gen-second gen-now; do grep -hc -- "--any .*--timeout=15" $made/systemd-networkd-wait-online.service.d/raise.conf 2> /dev/null || echo 0; done
   ls gen-now/systemd-networkd-wait-online.service.d 2> /dev/null | wc -l; for made in gen-second gen-now; do find $made -name raise-came-up.service -path "*wants*" | wc -l; done
   for made in gen-second gen-now; do find $made -path "*wants*" \( -name raise-watchdog.service -o -name raise-remember.service \) | wc -l; done; rm -r gen-second gen-now second.line' | xargs)"
+# In a second Linux raise grow makes the place for the next one. Until then nothing can be loaded, and after that it is a
+# server like any other. A program stands here for raise and finds a reason each time, and one for the part that loads.
 # shellcheck disable=SC2016 # it runs over there
-check 'in a second Linux the minute timer says that none waits behind it, and its service does not fail' '0 1' \
-  "$(on 'sed "s/$/ raise.boot=x/" /proc/cmdline > second.line
-  unshare -m sh -c "mount --bind second.line /proc/cmdline; mount -t tmpfs none /run/raise; bash /usr/lib/raise/arm.sh watch" > said; echo $?
-  grep -c "^NOT PROTECTED: " said; rm second.line said' | xargs)"
+minute() { # minute <command>: the look of each minute in a second Linux after that command: how it ends, its reasons, its loads
+  on 'mkdir look; sed "s#^lib=[^ ]*#lib=$PWD/look#" /usr/lib/raise/arm.sh > look/timer; sed "s/$/ raise.boot=x/" /proc/cmdline > look/line; echo 0 > look/none
+    printf "#!/bin/sh\\necho NOT PROTECTED: planted\\nexit 1\\n" > look/raise; chmod 755 look/raise; echo "echo now >> $PWD/look/loads" > look/arm.sh; : > look/loads
+    unshare -m sh -c "cd look; mount --bind line /proc/cmdline; mount -t tmpfs none /run/raise; '"$1"'; bash timer watch" > said; echo $?
+    grep -cx "NOT PROTECTED: planted" said; wc -l < look/loads; rm -r look said' | xargs
+}
+none='mount --bind none /sys/kernel/kexec_crash_size' growing=': > /run/raise/growing'
+check 'in a second Linux without a place for the next one the minute timer says why, loads nothing, and its service does not fail' '0 1 0' "$(minute "$none")"
+check 'nor does it load one while raise grow is at work, although the place is there already' '0 1 0' "$(minute "$growing")"
+check 'when that is done and nothing is loaded it loads one, and fails like that of a usual start' '1 1 1' "$(minute :)"
+# shellcheck disable=SC2016 # it runs over there
+says() { # says <command> <reason>: how often raise itself says that there
+  on 'mkdir look; sed "s/$/ raise.boot=x/" /proc/cmdline > look/line; echo 0 > look/none
+    unshare -m sh -c "cd look; mount --bind line /proc/cmdline; mount -t tmpfs none /run/raise; '"$1"'; /usr/lib/raise/raise loaded" > said; echo $?; rm -r look
+    grep -c "^NOT PROTECTED: '"$2"'" said; rm said' | xargs
+}
+check 'raise says there that none waits behind it, or that the work is not done' '1 1 1 1' \
+  "$(says "$none" 'this Linux is the second one, awake since a crash, and none waits behind it') $(says "$growing" 'this Linux has not got all of ')"
 # shellcheck disable=SC2016 # it runs over there
 out=$(on 'sed "s/$/ raise.boot=x/" /proc/cmdline > second.line; second() { unshare -m sh -c "mount --bind second.line /proc/cmdline; exec \"\$@\"" - "$@"; echo "$?"; }
   second bash tree/raise/install/install.sh '"$sizes"'; second bash /usr/lib/raise/start.sh; rm second.line')
@@ -502,6 +537,11 @@ watched() { # watched <what>: how the service of the timer ends then, and what i
   on 'from=$(date +%s.%6N); systemctl start raise-watch.service > /dev/null 2>&1; echo "$? $(raise loaded > /dev/null; echo $?)" \
     "$(journalctl -b -o cat -u raise-watch.service --since "@$from" | grep -c "^NOT PROTECTED")"'
 }
+reasons() { # the same, with the lines themselves in place of their number
+  # shellcheck disable=SC2016 # it runs over there
+  on 'from=$(date +%s.%6N); systemctl start raise-watch.service > /dev/null 2>&1; echo "$? $(raise loaded > /dev/null; echo $?)"
+    journalctl -b -o cat -u raise-watch.service --since "@$from" | grep "^NOT PROTECTED"'
+}
 check 'the service of the timer ends well, and says nothing' '0 0 0' "$(watched)"
 lacks() { on 'python3 -I -c "import json; print(len(json.load(open(\"/run/raise/server.json\"))[\"lacks\"]))"'; }
 check 'KVM that is loaded anew has forgotten what the module was told' '1 1' \
@@ -567,15 +607,29 @@ check 'a worker that is restarted changes nothing' 'yes 0 1' "$(alive) $(armed)"
 on 'raise disarm > /dev/null
   for _ in $(seq 150); do [ "$(cat /sys/kernel/kexec_crash_loaded) $(systemctl is-active raise-watch.service)" != "1 inactive" ] || break; sleep 1; done'
 check 'the timer does it by itself' '0 1' "$(armed)"
+# The timer's first look is due ten seconds after a start, and raise-arm.service can still be at work then.
+# shellcheck disable=SC2016 # it runs over there
+check 'a look that is due while one is loaded begins after that, and loads none itself' '0 yes 1 0' "$(on '
+  at() { systemctl show --property "$2" --value "$1"; }
+  loads() { journalctl -b -o cat -u "$1" --since "@$from" | grep -c "^loaded: Linux"; }
+  systemctl stop raise-watch.timer raise-arm.service; raise disarm > /dev/null; from=$(date +%s.%6N)
+  systemctl start --no-block raise-arm.service; systemctl start raise-watch.service; code=$?; journalctl --sync
+  first=no; [ "$(at raise-arm.service ExecMainExitTimestampMonotonic)" -gt "$(at raise-watch.service ExecMainStartTimestampMonotonic)" ] || first=yes
+  systemctl start raise-watch.timer; echo "$code $first $(loads raise-arm.service) $(loads raise-watch.service)"')"
 on 'printf "[Service]\nExecStart=/bin/true\n" > /etc/systemd/system/raise-arm.service; systemctl daemon-reload; raise disarm > /dev/null'
 check 'beside a unit of a person that takes its place it only looks' '1 1 1' "$(watched)"
 on 'rm /etc/systemd/system/raise-arm.service; systemctl daemon-reload'
 check 'and without that one it loads again' '0 0 0' "$(watched)"
 on 'systemctl stop raise-watch.timer; mv /usr/lib/raise/raise-first first; sysctl -q kernel.panic_on_oops=0'
-check 'what does not go away stays the reason, and so does what is missing' '1 1 2' "$(watched)"
+# The program that is gone is named, and that no image can be made without it. A number here would hide a wrong reason.
+these="1 1
+NOT PROTECTED: kernel.panic_on_oops is off: after an error in the kernel only one program ends, and this Linux runs on
+NOT PROTECTED: /usr/lib/raise/raise-first: No such file or directory (os error 2)
+NOT PROTECTED: the second Linux' image cannot be made: install: cannot stat '/usr/lib/raise/raise-first': No such file or directory"
+check 'what does not go away stays the reason, and so does what is missing' "$these" "$(reasons)"
 check 'it is said once' '1 1 0' "$(watched)"
 on 'touch -d "61 minutes ago" /run/raise/told'
-check 'and after an hour once more' '1 1 2' "$(watched)"
+check 'and after an hour once more' "$these" "$(reasons)"
 on 'mv first /usr/lib/raise/raise-first; sysctl -q kernel.panic_on_oops=1; rm /run/raise/tried; systemctl start raise-watch.timer'
 check 'until it is right again' '0 0 0' "$(watched)"
 on 'systemctl stop raise-watch.timer; : > /run/raise/unready/state'
@@ -600,6 +654,11 @@ on 'umount /usr/lib/raise/raise-next; rm other next listed'
 # Its clock is 1000 seconds ahead there, and nothing else is.
 check 'when nobody has looked for long, that is one too' '1 1' \
   "$(on 'unshare --time --boottime 1000 --fork raise loaded > said; echo $?; grep -c "^NOT PROTECTED: nobody looks any more whether a second Linux waits, not for 1[0-9] minutes: " said' | xargs)"
+# As if systemd had ended every look since the first second.
+# shellcheck disable=SC2016 # it runs over there
+check 'when no look comes to its end, that is one, and the next that does takes it back' '1 1 0 no' \
+  "$(on 'echo 1000 > /run/raise/looking; unshare --time --boottime 1000 --fork raise loaded > said; echo $?; grep -c "^NOT PROTECTED: no look of raise-watch has come to its end for [0-9]* minutes" said
+    raise watch > /dev/null; raise loaded > /dev/null; echo $?; [ -e /run/raise/looking ] && echo yes || echo no' | xargs)"
 on 'printf "sleep 100\\n" > slow; mount --bind slow /usr/lib/raise/kept.sh'
 # shellcheck disable=SC2016 # it runs over there
 check 'a check that hangs is named, and holds up nobody for long' '1 1 yes' \
@@ -1067,6 +1126,19 @@ restart
 check 'the start after these has the kept disk again' "/keep ext4 $disk 0" "$(on 'findmnt -no TARGET,FSTYPE,UUID /keep; find /run/virtax/storage/unprotected /run/raise/refused 2> /dev/null | wc -l' | xargs)"
 check 'and a second Linux waits' '0 1' "$(armed)"
 
+echo '== a crash in the second after a step'
+# A crash takes what is not on the drive yet. Planted as one would have left it after the step of an earlier installer that
+# wrote the kernel's own answers to its errors beside our file: the copy for the way back is empty, our file is whole.
+on 'sudo sh -c ": > /var/lib/raise/panics"'
+# And the dump tool switched off and not named, as an earlier installer that masked it before it noted that left it.
+on 'sudo sed -i "\#/kdump-tools.service\$#d" /var/lib/raise/links'
+check 'planted: the dump tool is off, and nothing of ours names it' 'masked 0' \
+  "$(on 'systemctl is-enabled kdump-tools.service; grep -c kdump-tools.service /var/lib/raise/links' | xargs)"
+out=$(install "$sizes"); rc=$?
+check 'a further installation writes the copy again, from what it noted before it changed anything' "0 $owned" \
+  "$rc $(on 'sed "s/ = /:/; s/^kernel\.//" /var/lib/raise/panics | sort' | xargs)"
+check '  and names the dump tool again, which was on before us' 1 "$(on 'grep -cx /etc/systemd/system/kdump-tools.service /var/lib/raise/links')"
+
 echo '== the way back'
 on 'mkdir /var/lib/raise/theirs; mount -t tmpfs none /var/lib/raise/theirs; echo theirs > /var/lib/raise/theirs/file; raise status | head -n 1 > was'
 before=$(units) files=$(state)
@@ -1090,6 +1162,7 @@ on 'rm /keep/worker/m-1.json && systemctl start virtax-worker; echo {} > /var/li
 out=$(remove); rc=$?
 echo "$out"
 check 'removal, which gives /boot its drive first and names what it cannot take away yet' '0 1 1 1' "$rc $(grep -c '^/boot had no drive .* has it again$' <<< "$out") $(grep -c 'Restart this server now' <<< "$out") $(grep -c 'rmdir /keep$' <<< "$out")"
+check '  and the kernel answers its own errors as before us, before the next start too' "$owned" "$(owners)"
 restart
 check 'only the empty folder is left' 'yes gone' "$(on 'rmdir /keep && echo yes; [ -e /var/lib/virtax/raised/last.json ] || echo gone' | xargs)"
 check 'the server is alive' yes "$(alive)"

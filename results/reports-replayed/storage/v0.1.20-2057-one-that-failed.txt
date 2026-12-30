@@ -1,0 +1,22 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.09s
+     Running tests/engine.rs (engine-6b2d27fa5fba3088)
+
+running 2 tests
+test a_write_after_a_freeze_the_cluster_heard_of_is_there_after_a_restart ... ok
+test a_write_after_a_freeze_the_cluster_did_not_hear_of_is_there_after_a_restart ... FAILED
+
+failures:
+
+---- a_write_after_a_freeze_the_cluster_did_not_hear_of_is_there_after_a_restart stdout ----
+
+thread 'a_write_after_a_freeze_the_cluster_did_not_hear_of_is_there_after_a_restart' (1339558) panicked at worker/storage/tests/engine.rs:10387:5:
+the confirmed write after the freeze is gone; its place is all zeros: true
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_write_after_a_freeze_the_cluster_did_not_hear_of_is_there_after_a_restart
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 294 filtered out; finished in 2.01s
+
+error: test failed, to rerun pass `-p virtax-storage --test engine`

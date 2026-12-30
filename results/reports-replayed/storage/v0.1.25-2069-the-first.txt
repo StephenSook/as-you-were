@@ -1,0 +1,10 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.09s
+     Running tests/engine.rs (engine-721e66fbc654df7d)
+
+running 3 tests
+test a_disk_is_as_flushed_when_two_reads_fail_and_8_mib_are_written ... ok
+test a_disk_is_as_flushed_when_two_reads_fail_and_one_block_is_written ... ok
+test a_disk_is_as_flushed_when_the_pool_answers_every_read ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 426 filtered out; finished in 8.04s
+

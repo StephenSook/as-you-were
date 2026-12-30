@@ -304,6 +304,7 @@ impl c::cluster_server::Cluster for Fake {
         };
         Ok(Response::new(c::NodeAnswer {
             node: Some(c::node_answer::Node::Member(member)),
+            protection: None,
         }))
     }
 

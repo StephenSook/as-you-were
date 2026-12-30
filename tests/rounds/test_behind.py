@@ -2,6 +2,8 @@
 from contextlib import nullcontext
 import json
 
+import pytest
+
 import behind
 
 
@@ -47,7 +49,7 @@ def test_no_round_has_the_time_limit_of_an_earlier_one(monkeypatch, tmp_path):
         machine.deadline = 1  # As the clean-up of its session leaves it.
 
     monkeypatch.setattr(behind, "once", once)
-    for name in ("locked_server", "session"):
+    for name in ("locked_server", "session", "searched_after"):  # test_searched_runs.py is about the last one.
         monkeypatch.setattr(behind, name, lambda _: nullcontext())
     monkeypatch.setattr(behind.Machine, "vx", lambda self, *words: "vx played")
     monkeypatch.setattr("sys.argv", ["behind.py", str(tmp_path / "new"), "--crash", "2", "--held", "1"])
@@ -61,6 +63,9 @@ def test_the_numbers_of_a_run(tmp_path):
     folder.mkdir()
     rows = [("crash", 2.5), ("held", None), ("crash", 3.5), ("held", 4.25), ("held", None)]
     (folder / "behind.jsonl").write_text("".join(json.dumps(dict(kind=k, follows_s=t)) + "\n" for k, t in rows))
+    with pytest.raises(ValueError, match="the search for keys of its servers says nothing"):
+        behind.facts(folder, "c" * 40)
+    (folder / "key-scan.json").write_text('{"key_scan": "checked"}')
     behind.facts(folder, "c" * 40)
     found = [json.loads(line.removeprefix("FACT ")) for line in (folder / "facts.txt").read_text().splitlines()]
     assert {f["id"]: (f["value"], f["n"], f["worst"]) for f in found} == {
