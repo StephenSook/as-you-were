@@ -31,9 +31,9 @@ test('what the pages say of the build that is handed in is what its facts and th
   for (const [html, rows] of [[alsoHtml({} as Long, handed), 4], [hundredHtml({} as Long, handed), 2]] as const) {
     expect(html).toContain('<a href="evidence/#handed-in">')
     expect(html.match(/<span>/g)).toHaveLength(rows)
-    expect(html.replace(/<[^>]*>/g, '')).toBe('The build I hand in: 10 of 10 rounds held, and 23 of 25 crashes in five other ways')
+    expect(html.replace(/<[^>]*>/g, '')).toBe('The build I hand in held 10 of 10 and 50 of 50 rounds, and 23 of 25 crashes')
   }
-  expect(handedHtml(handed)).toBe('<p class="handed"><a href="evidence/#handed-in">The build I hand in: 10 of 10 rounds, 23 of 25 crashes</a></p>')
+  expect(handedHtml(handed)).toBe('<p class="handed"><a href="evidence/#handed-in">My entry: 10 of 10 and 50 of 50 rounds, 23 of 25 crashes</a></p>')
   expect(handedHtml(null)).toBe('')
 })
 

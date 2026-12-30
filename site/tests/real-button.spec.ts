@@ -73,7 +73,7 @@ test('the page opens with a round of the hundred, the second button leads to thr
   // It is the count of an earlier build, and says so. The corner has the counts of the one that is handed in.
   const count = `${shown(first.went_on.value)} of ${shown(first.of.value)}`
   await expect(page.locator('.after')).toContainText(`An earlier build: ${count} went on. virtax v0.1.19 alone: 0 of ${first.plain.of.value}.`, { timeout: 20_000 })
-  await expect(page.locator('.also')).toContainText('The build I hand in: 10 of 10 rounds held, and 23 of 25 crashes')
+  await expect(page.locator('.also')).toContainText('The build I hand in held 10 of 10 and 50 of 50 rounds, and 23 of 25 crashes')
   await page.locator('.other a:visible').click()
   await expect(page).toHaveURL(/\/\?run=three$/)
   await expect(page.locator('.label')).toContainText('3 virtual servers on AMD')

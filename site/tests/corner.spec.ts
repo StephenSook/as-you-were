@@ -6,7 +6,7 @@ import { down, expect, recorded, shown, still, test } from './serve.ts'
 test.use({ built: recorded })
 test.skip(!!process.env.BASE, 'BASE names one built page, and it is the other one')
 
-const words = 'The build I hand in: 10 of 10 rounds held, and 23 of 25 crashes in five other ways'
+const words = 'The build I hand in held 10 of 10 and 50 of 50 rounds, and 23 of 25 crashes'
 
 // The letters of each line, and not the room that it has.
 const boxes = (page: Page, names: string[]) => page.evaluate((all) => all.map((name) => {
@@ -111,7 +111,7 @@ test('a phone names the build that I hand in on its first screen, under the head
       await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
       const said = page.locator('.handed a')
       const at = `${path} at ${width} x ${height}`
-      await expect(said, at).toHaveText('The build I hand in: 10 of 10 rounds, 23 of 25 crashes')
+      await expect(said, at).toHaveText('My entry: 10 of 10 and 50 of 50 rounds, 23 of 25 crashes')
       await expect(said, at).toHaveAttribute('href', 'evidence/#handed-in')
       await expect(said, at).toBeInViewport({ ratio: 1 })
       for (const when of ['before', 'after']) {
