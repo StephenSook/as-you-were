@@ -33,7 +33,7 @@ The first line loads the file of the release and virtax v0.1.19 from its makers,
 2. Set `url = "http://<address>:8000"` and `version` to what `ls` printed.
 3. `./virtax-install up cluster.toml` brings virtax to the server, or changes the one that is there to this one. Stop the machines of a server that has virtax already before that, as [below](#a-newer-release-over-this-one).
 
-The same steps are in [`tests/metal/virtax.sh`](../tests/metal/virtax.sh), for one server that does all of it itself. The build of [`results/rented-8`](../results/rented-8/README.md) came onto its rented server with that script. With the file that is published now I called the commands above on my PC, and `./virtax-install up cluster.toml --dry-run`, which reaches no server.
+For one server that does all of it itself, as root and in a clone there, [`bash tests/metal/virtax.sh <folder of the release>`](../tests/metal/virtax.sh) calls the same steps, and `bash tests/metal/virtax.sh keep` lets virtax start with the server from then on. Meanwhile it lets the server's own watchdog run, in case the network is cut off, so it needs a server with AMD's. The build of [`results/rented-8`](../results/rented-8/README.md) came onto its rented server with that script. With the file that is published now I called the commands above on my PC, and `./virtax-install up cluster.toml --dry-run`, which reaches no server.
 
 ### Then my programs
 
@@ -77,7 +77,7 @@ virtax and my programs of a release belong together. While only one of the two i
 Does `cluster.toml` have an `overcommit` for this server that was the region divided by the rest of the memory? An earlier release needed that line, and with this one it would promise the region so many times. Take it out before step 2. The installer names it when it is still there.
 
 1. Stop the machines of this server: `vx machine stop <machine> --wait`. In a cluster with several control nodes let `VIRTAX_API` point at the one that leads, or this command [can wait for ever](LIMITS.md#the-whole-list). As long as one runs, step 2 changes nothing and says `stop or hibernate its machines`.
-2. Offer the new release [as above](#first-the-virtax-of-this-release), from a clone that names it in `tests/qemu/release.txt`. Set `url` and `version` in `cluster.toml` to it, and call `./virtax-install up cluster.toml` with the `virtax-install` from there.
+2. Offer the new release [as above](#first-the-virtax-of-this-release), from a clone that names it in `tests/qemu/release.txt`. Set `url` and `version` in `cluster.toml` to it, and call `./virtax-install up cluster.toml` with the `virtax-install` from there. On one server `tests/metal/virtax.sh` does this step too.
 3. Take the new release apart and call the installer in its folder, as above and with the same sizes. It loads the new second Linux. Restart the server only if the installer says so.
 4. When `raise status` says yes, start the machines: `vx machine start <machine>`. They start from their disks. When virtax had promised more than the region has, the last of them wait until there is room.
 
