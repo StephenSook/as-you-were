@@ -268,3 +268,12 @@ def test_try_plain_silence_after_a_slow_crash_order(tmp_path, panic, reply, wait
     code, word, said, _ = plain.judge(changed(tmp_path, control), {})
     assert expected in said, said
     assert (code, word) == ((0, "lost everything") if expected == "connection silent" else (2, "incomplete")), said
+
+
+@pytest.mark.parametrize("folder,code,word,words", [
+    ("later", 1, "silent later", "connection silent, boot id different, value gone"),
+    ("before", 2, "incomplete", "no crash was ordered"),
+    ("a-while", 1, "silent for a while later", "answered nothing from 222 s to 251 s after it\n  plain virtax v0.1.19: connection silent, boot id different, value gone")])
+def test_the_red_runs_of_each_day_are_what_their_pages_say(folder, code, word, words):
+    got = plain.judge(Path(__file__).resolve().parents[2] / f"results/github-daily-silent-{folder}/round", {})
+    assert got[:2] == (code, word) and words in got[2], got[2]
