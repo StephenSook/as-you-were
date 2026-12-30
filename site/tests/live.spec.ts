@@ -14,18 +14,38 @@ const its = (more: object = {}): Its => ({ ...structuredClone(example), ...more 
 const planned = (n: number, word = 'planned'): string[] => Array(n).fill(word)
 const words = (page: Page) => page.locator('tbody td > :first-child')
 
-// Opens the page a minute after the news were made. `news` gives the body of the answer, or null when the host does not answer.
+// Opens the page a minute after the news were made. `news` gives the body of the answer, or null when the host does not answer. The answer comes a
+// little late, as from a real host. So a test that moves the clock before the page has handled it fails each time and not once in a while.
 async function open(page: Page, news: () => unknown = its, time = Date.parse(example.at_utc) + 60_000): Promise<string[]> {
   const asked: string[] = []
   page.on('request', (request) => asked.push(request.url()))
   await page.clock.install({ time: time - 1000 })
   await page.clock.pauseAt(time)
-  await page.route((url) => url.hostname !== '127.0.0.1', (route) => {
+  await page.route((url) => url.hostname !== '127.0.0.1', async (route) => {
     const body = news()
+    await new Promise((done) => setTimeout(done, 30))
     return route.request().url() !== newsURL || body === null ? route.abort() : route.fulfill({ contentType: 'text/plain', body: typeof body === 'string' ? body : JSON.stringify(body) })
   })
   await page.goto('./live/')
   return asked
+}
+
+// The page sets the time of its next try when it has handled the answer, and that is later than its request. A clock that is moved in between passes
+// that minute for nothing, and the next try never comes. So this goes a minute on and waits until the page has set the time once more.
+async function minutes(page: Page): Promise<() => Promise<void>> {
+  await page.evaluate(() => {
+    const [real, its] = [window.setTimeout, Object.assign(window, { nextTries: 0 })]
+    window.setTimeout = ((does: () => void, ms?: number) => {
+      if (ms === 60_000) its.nextTries++
+      return real(does, ms)
+    }) as typeof window.setTimeout
+  })
+  let gone = 0
+  return async () => {
+    await page.clock.runFor(60_000)
+    gone++
+    await expect.poll(() => page.evaluate(() => (window as unknown as { nextTries: number }).nextTries), { intervals: [20] }).toBe(gone)
+  }
 }
 
 test('it shows the news, the round that is played now, and each crash of the plan', async ({ page }) => {
@@ -110,9 +130,10 @@ test('after the end of the plan it asks on until the last news are there, and th
   const asked = await open(page, () => news, end - 30_000)
   const times = () => asked.filter((url) => url === newsURL).length
   await expect(words(page).nth(1)).toHaveText('LOST')
+  const minute = await minutes(page)
   for (const n of [2, 3, 4]) {
-    await page.clock.runFor(60_000)
-    await expect.poll(times).toBe(n)
+    await minute()
+    expect(times()).toBe(n)
   }
   await expect(page.getByRole('status')).toHaveText('Ended')
   news = its({ ...done, rounds: [...example.rounds, { ...example.rounds[0], slot_utc: '2027-01-04T04:00:00Z', files: 'results/live-1/round-33' }] })
@@ -126,10 +147,13 @@ test('when they never come it gives up after an hour, and does not say then that
   const asked = await open(page, () => null, Date.parse('2027-01-04T06:00:00Z'))
   const times = () => asked.filter((url) => url === newsURL).length
   await expect(page.locator('#fault')).toHaveText('The data could not be loaded. This page tries again every minute.')
-  for (let n = 2; n <= 61; n++) {
-    await page.clock.runFor(60_000)
-    await expect.poll(times).toBe(n)
+  const minute = await minutes(page)
+  for (let n = 2; n <= 60; n++) {
+    await minute()
+    expect(times()).toBe(n)
   }
+  // The last try sets no time any more. The page says that instead.
+  await page.clock.runFor(60_000)
   await expect(page.locator('#fault')).toHaveText('The data could not be loaded.')
   await page.clock.runFor(180_000)
   expect(times()).toBe(61)
