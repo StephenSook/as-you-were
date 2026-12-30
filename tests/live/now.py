@@ -8,6 +8,7 @@
 $LIVE is a folder on the server that asks. slot.py keeps in it:
   rounds/round-<n>.begun         this slot has been begun. It is never begun a second time
   rounds/round-<n>/entry.json    what news.py made of the round, when it is judged
+  rounds/round-<n>.told.json     what was told of a round that has no entry which can be read. It stays, whatever comes later
   safety.txt                     the safety check that failed. Nothing takes it away again
   signer                         my own computer signs the logins on the console of the server that crashes. Its program touches this file
                                  every 30 s from there, as long as it can sign. When the file is older than SIGNS seconds nothing is crashed
@@ -21,6 +22,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import tempfile
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -31,7 +33,7 @@ import private  # noqa: E402
 KEYS = ("schema", "at_utc", "state", "stopped", "lost", "playing", "judging", "rounds")
 STATES = ("live", "paused", "ended")
 SIGNS, AHEAD = 120, 60  # s. The clocks of the two computers may differ by so much.
-OVER = 6000  # s after a slot. A round that has no entry by then gets none any more: its program has ended long before.
+OVER = 3000  # s after a slot. A round that has no entry by then gets none any more: with all that slot.py allows its program has ended before that.
 ROW, ALL = "two rounds in a row were lost", "three rounds were lost"
 SAFETY = dict(programs="a program is not the one that the plan names", protected="the server does not say that it is protected",
               hardware="the server's hardware reported a fault", port="a port of a machine was open to others, or may have been",
@@ -51,8 +53,11 @@ def unsafe(live, name):
 
 def stopped(rounds, live):
     """Why no crash comes any more, in one of the sentences of WHYS, or None."""
-    if (live / "safety.txt").exists():
-        name = (live / "safety.txt").read_text(encoding="utf-8").strip()
+    if os.path.lexists(live / "safety.txt"):  # Also a link that leads nowhere, and also when it cannot be read.
+        try:
+            name = (live / "safety.txt").read_text(encoding="utf-8").strip()
+        except (OSError, ValueError):
+            name = None
         return f"{FAILED}: {SAFETY[name]}" if name in SAFETY else FAILED
     lost = row = 0
     for one in rounds:
@@ -72,8 +77,14 @@ def signs(live, at):
 
 
 def judged(folder, number, slot):
-    """The entry of a round. When it cannot be taken as it is, the word alone stands there, and never HELD: so no round is hidden."""
+    """The entry of a round. When it cannot be taken as it is, the word alone stands there, and never HELD: so no round is hidden. It is LOST when the
+    files show that. What was told once is kept, because files that are still written could say something else the next time."""
+    told = folder.with_name(folder.name + ".told.json")
     try:
+        if told.exists():
+            one = json.loads(told.read_text(encoding="utf-8"))
+            news.check(one)
+            return one
         one = json.loads((folder / "entry.json").read_text(encoding="utf-8"))
         news.check(one)
         if (one["slot_utc"], one["files"]) == (slot, f"results/live-1/round-{number}"):
@@ -86,7 +97,10 @@ def judged(folder, number, slot):
         word = news.word(folder)
     except news.Refused:
         word = "NOT HELD"
-    return news.bare("NOT HELD" if word == "HELD" else word, number, slot)
+    word = news.outcome(folder, word).split(":")[0]
+    one = news.bare("NOT HELD" if word == "HELD" else word, number, slot)
+    told.write_text(json.dumps(one) + "\n", encoding="utf-8")
+    return one
 
 
 def rounds(live, its_plan, at):
@@ -95,7 +109,7 @@ def rounds(live, its_plan, at):
     every = []
     for number, slot in enumerate(its_plan["slots"], 1):
         folder = live / f"rounds/round-{number}"
-        if folder.with_name(folder.name + ".begun").exists() and ((folder / "entry.json").exists() or at >= plan.seconds(slot) + OVER):
+        if folder.with_name(folder.name + ".begun").exists() and ((folder / "entry.json").exists() or folder.with_name(folder.name + ".told.json").exists() or at >= plan.seconds(slot) + OVER):
             every.append(judged(folder, number, slot))
     return every
 
@@ -182,9 +196,10 @@ def program(words, live):
     if words == ["build"]:
         its = build(live, plan.read(), time.time())
         check(its)
-        new = live / "now.json.new"
-        new.write_text(json.dumps(its, indent=1) + "\n", encoding="utf-8", newline="\n")
-        os.replace(new, live / "now.json")  # In one step, so that nothing reads half of it.
+        # A file of its own for each run, and then in one step to its place: so nothing reads half of it, also when two run at once.
+        with tempfile.NamedTemporaryFile("w", dir=live, prefix="now.json.", delete=False, encoding="utf-8", newline="\n") as new:
+            new.write(json.dumps(its, indent=1) + "\n")
+        os.replace(new.name, live / "now.json")
     elif words[:1] == ["check"] and len(words) in (2, 3):
         try:
             texts = [Path(path).read_text(encoding="utf-8") for path in words[1:]]

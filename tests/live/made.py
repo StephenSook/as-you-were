@@ -67,8 +67,13 @@ now = time.monotonic_ns
 ORDERS, MOST = HERE / "orders-13.txt", dict(row=0)
 class Loss(Exception):
     pass
+class Incomplete(Exception):
+    pass
 class Real:
     folder = None
+    def falls(self, n, processor):
+        with (HERE / "fallen.txt").open("a") as file:
+            file.write(f"{n} {processor}\\n")
     def port(self, machine):
         if json.loads((HERE / "says.json").read_text())["breaks"] == "port":
             raise RuntimeError("vx on a server: no answer")
@@ -99,6 +104,7 @@ def main():
     one.folder = Path(sys.argv[2])
     try:
         one.port("mch_1")
+        one.falls("2", processor)
         if says["breaks"] == "deaf":
             signal.signal(signal.SIGTERM, signal.SIG_IGN)
         if says["breaks"] in ("hangs", "deaf"):
@@ -107,6 +113,12 @@ def main():
             time.sleep(60)
         if says["breaks"] == "after":
             raise SystemExit("it broke off")
+    except real.Incomplete as error:  # As loop.py does when no crash was ordered. The console shows none then.
+        for path in (one.folder / "console-A.txt", one.folder / "asks.txt", one.folder / "listens.txt"):
+            path.unlink()
+        (one.folder / "stopped.txt").write_text(f"NOT BEGUN in round 1: {error}\\n")
+        print(f"NOT BEGUN in round 1: {error}\\n0 of 1 rounds, stopped", flush=True)
+        return 2
     except (real.Loss, RuntimeError) as error:
         (one.folder / "put-away.txt").write_text("what it made is put away\\n")
         print(f"LOST in round 1: {error}\\n0 of 1 rounds, stopped", flush=True)
@@ -117,14 +129,14 @@ def main():
 SMALL = {"real.py": REAL, "trial.py": TRIAL, "round.py": ROUND,
          "order.py": 'import json, sys\nfrom pathlib import Path\nsays = json.loads(Path("says.json").read_text())\nopen("asked.txt", "a").write(sys.argv[1] + "\\n")\n'
                      'if says["beacon"]:\n    print(f"# round {sys.argv[1]}, signature ab, seed 1, 16 processors\\n 1 5 0\\n 2 9 0")\nelse:\n    sys.exit("no answer")\n',
-         "tests/hundred/panics.py": 'import json, sys, time\nfrom pathlib import Path\nPath(sys.argv[1]).write_text(json.loads(Path("says.json").read_text())["panics"])\ntime.sleep(60)\n',
+         "tests/hundred/panics.py": 'import json, sys, time\nfrom pathlib import Path\nsays = json.loads(Path("says.json").read_text())\nPath(sys.argv[1]).write_text(says["panics"])\ntime.sleep(says["looks_for"])\n',
          "tests/hundred/count.py": 'import json, sys\nfrom pathlib import Path\ncode, text = json.loads(Path("says.json").read_text())["count"]\nprint(text)\nsys.exit(code)\n',
          "tests/rounds/next/whole.py": 'import json, sys\nfrom pathlib import Path\nassert sys.argv[1] == "judge" and sys.argv[2].endswith("looks")\nprint(f"after {sys.argv[3]} crashes")\nsys.exit(json.loads(Path("says.json").read_text())["its"])\n',
-         "third.py": 'import json\nfrom pathlib import Path\nprint("a line\\n" + json.loads(Path("says.json").read_text())["third"])\n',
+         "third.py": 'import json, sys\nfrom pathlib import Path\nsays = json.loads(Path("says.json").read_text())\nprint("a line\\n" + says["third"])\nsys.exit(says["third_rc"])\n',
          "third-repaired.py": 'print("HELD through 1")\n',
-         "tests/metal/server.sh": '#!/usr/bin/env bash\ncase $1 in show) echo "listener_address=192.0.2.1" ;; ssh) echo "$2 $3" >> given.txt; cat status.txt ;; *) exit 9 ;; esac\n'}
+         "tests/metal/server.sh": '#!/usr/bin/env bash\ncase $1 in show) echo "listener_address=192.0.2.1" ;; ssh) echo "$2 $3" >> given.txt; cat status.txt ;; *) exit 9 ;; esac\n[ ! -e code.txt ] || exit "$(cat code.txt)"\n'}
 YES = "protected against a crash of this server's Linux: yes\nprotected against the loss of the whole server: no\nstatus 0\n"
-SAYS = dict(may=0, breaks=None, rc=0, said="1 of 1 rounds, ended as planned", beacon=True, panics=f"{PANIC} {PANIC + 20_000_000} A\n", count=[0, "HELD: the machine\nHELD"], its=0, third="HELD through 1")
+SAYS = dict(may=0, breaks=None, rc=0, said="1 of 1 rounds, ended as planned", beacon=True, panics=f"{PANIC} {PANIC + 20_000_000} A\n", count=[0, "HELD: the machine\nHELD"], its=0, third="HELD through 1", third_rc=0, looks_for=60)
 
 
 def programs(folder, **more):

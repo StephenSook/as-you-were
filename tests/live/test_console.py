@@ -25,7 +25,21 @@ class Shown(unittest.TestCase):
                      "::ffff:192.0.2.7", "2001:db8:0:0:0:0:0:7", "2001:db8::")
         for address in addresses:
             self.assertEqual(console.shown(f"[ 1.0] Kernel panic - not syncing: no root at {address}"), [], address)
-        self.assertEqual(len(console.shown("[ 1.0] Kernel panic - not syncing: no root at 12:34:56, 1.2.3 and a:b")), 1)
+
+    def test_a_line_with_another_end_than_the_known_ones_is_not_shown(self):
+        for line in ("[ 1.0] Kernel panic - not syncing: no root at server-a", "[ 1.0] Kernel panic - not syncing: VFS: Unable to mount root fs on addr:192.0.2.7", "[ 1.0] Kernel panic - not syncing: 192-0-2-7",
+                     "[ 1.0] Kernel panic - not syncing: db_1.example.org", "[ 1.0] Kernel panic - not syncing: sysrq triggered crash on server-a", "[ 1.0] Kernel panic - not syncing: ",
+                     "raise-first: all 12 processors of the dead Linux stopped, on server-a", "raise-first: all 12 processors of the dead Linux stopped", made.SHOWN[2] + " x",
+                     "raise-first: it went on in a second Linux with server-a", made.SHOWN[5] + "; server-a did not go on: it is torn"):
+            self.assertEqual(console.shown(line), [], line)
+
+    def test_the_ends_that_were_seen_on_a_real_server_are_shown(self):
+        for end in ("sysrq triggered crash", "Fatal exception", "Hard LOCKUP", "NMI: Not continuing"):
+            self.assertEqual(len(console.shown(f"[ 1.0] Kernel panic - not syncing: {end}")), 1, end)
+
+    def test_a_line_that_was_nearly_shown_is_named_for_the_look_at_the_private_words(self):
+        line = "[ 1.0] Kernel panic - not syncing: no root at server-a"
+        self.assertEqual(console.near("\r\n".join([*made.CONSOLE, line])), [*made.SHOWN, line])
 
 
 if __name__ == "__main__":

@@ -34,11 +34,12 @@ class Entry(Room):
         one = self.entry(word="LOST: the loop 1", asks=made.rows(0, RESET), listens=made.rows(0, NO_LINE), its_load=dict(confirmed=356, end="TimeoutError('timed out')", gap=dict(start=1.0, end=1.1, before=1), processes=1))
         self.assertEqual((one["result"], one["connections_open"], one["longest_silence_ms"], one["confirmed_missing"]), ("LOST", 0, 126_000, None))
 
-    def test_a_connection_that_says_nothing_after_the_panic_is_not_open(self):
-        self.assertEqual(self.entry(word="LOST: x", asks=made.rows(0, before=40, after=0))["connections_open"], 2)
-
-    def test_a_listener_without_the_last_word_is_not_open(self):
-        self.assertEqual(self.entry(word="LOST: x", listens=made.rows(2028))["connections_open"], 2)
+    def test_of_a_recording_that_breaks_off_nobody_knows_whether_the_connection_was_open(self):
+        # When the machine gives no answer until the end, the caller writes that down (NO_LINE). Without such a row it was the caller that ended.
+        for number, more in enumerate((dict(asks=made.rows(0, before=40, after=0)), dict(listens=made.rows(2028)))):
+            one = news.entry(made.crashed(self.room / str(number), word="NOT HELD: x", **more), 1, SLOT)
+            self.assertEqual((one["connections_open"], one["longest_silence_ms"]), (None, None))
+            self.assertIsNone(news.loss(self.room / str(number)))
 
     def test_numbers_that_are_not_on_the_disk_and_wrong_ones_are_missing(self):
         self.assertEqual(self.entry(word="LOST: x", its_load=made.load(rows=2927, wrong=2))["confirmed_missing"], 5)
@@ -89,6 +90,39 @@ class Entry(Room):
         for number, word in enumerate(("", "HELD, THIS WAY", "held", "WON")):
             with self.subTest(word), self.assertRaises(news.Refused):
                 news.entry(made.crashed(self.room / str(number), word=word), 1, SLOT)
+
+    def test_a_loss_that_the_files_show_is_lost_whatever_the_counters_say(self):
+        other = made.rows(2024).replace(made.RUN, "0" * 16)
+        rows = made.rows(2024).splitlines(keepends=True)
+        for number, (more, files) in enumerate((
+                (dict(asks=made.rows(0, RESET)), {}), (dict(listens=made.rows(0, NO_LINE)), {}), (dict(its_load=made.load(rows=2929)), {}), (dict(its_load=made.load(wrong=1)), {}),
+                (dict(its_load=dict(confirmed=356, end="TimeoutError('timed out')", processes=1)), {}), (dict(its_load=made.load(processes=2)), {}),
+                (dict(asks=other), {}), (dict(asks="".join(rows[:50]) + "".join(other.splitlines(keepends=True)[50:])), {}), (dict(asks="".join(rows[:50] + rows[51:])), {}),
+                (dict(asks=made.rows(2024).replace(" 3 0\n", " 3 1\n", 1)), {}),
+                ({}, {"load/word.txt": "LOST 1 number\n"}), ({}, {"second-count.txt": "LOST: the machine\nLOST\n"}), ({}, {"third-count.txt": "a line\nLOST panic 1, asks TCP reset\n"}))):
+            folder = made.crashed(self.room / str(number), **more)
+            for name, text in files.items():
+                (folder / name).write_text(text, encoding="utf-8")
+            with self.subTest(number):
+                for word in ("HELD", "NOT HELD: slot.py broke off"):
+                    told = news.outcome(folder, word)
+                    self.assertTrue(told.startswith("LOST: ") and told.endswith(word), told)
+                self.assertEqual(news.outcome(folder, "NOT BEGUN: x"), "NOT BEGUN: x")
+
+    def test_without_a_loss_in_the_files_the_word_stays(self):
+        folder = made.crashed(self.room / "round", its_load=made.load(direct=0))
+        self.assertIsNone(news.loss(made.crashed(self.room / "whole")))
+        self.assertEqual(news.outcome(folder, "NOT HELD: x"), "NOT HELD: x")
+        (self.room / "empty").mkdir()
+        self.assertEqual(news.outcome(self.room / "empty", "NOT HELD: x"), "NOT HELD: x")
+
+    def test_an_entry_with_a_loss_in_its_numbers_has_to_say_lost(self):
+        good = news.entry(made.crashed(self.room / "round"), 1, SLOT)
+        for more in (dict(connections_open=2), dict(confirmed_missing=1)):
+            news.check(good | more | dict(result="LOST"))
+            with self.assertRaises(news.Refused):
+                news.check(good | more | dict(result="NOT HELD"))
+        news.check(good | dict(result="NOT HELD", connections_open=None, confirmed_missing=None))
 
     def test_the_program_prints_the_entry(self):
         made.crashed(self.room / "round")
@@ -149,6 +183,13 @@ class Check(Room):
         for more in (dict(console=[*made.SHOWN, "[ 1.0] Kernel panic - not syncing: north Pier  nine"]), dict(files="results/live-1/secret-host"), {"blue harbor": 1}):
             with self.assertRaises(news.Private):
                 news.check(self.good | more)
+
+    def test_what_looks_like_an_address_a_name_or_a_key_is_found_in_a_line_that_the_first_wall_would_let_through(self):
+        for text in ("192.0.2.7", "addr:192.0.2.7", "192-0-2-7", "ip-192-0-2-7", "2001:db8::7", "addr:2001:db8::7", "host=2001:db8:0:0:0:0:0:7", "::1", "02:ff:00:00:01:02", "02ff.0000.0102", "db.example.org",
+                     "db_1.example.org", "host:db-1.example.org", "_x.example.org", "c0000207", "3221225991", "ssh-ed25519 AAAA"):
+            self.assertIsNotNone(news.forbidden(f"[ 1.0] Kernel panic - not syncing: no root at {text}"), text)
+        for line in made.SHOWN:
+            self.assertIsNone(news.forbidden(line), line)
 
     def test_the_reason_never_has_the_word_itself(self):
         try:
