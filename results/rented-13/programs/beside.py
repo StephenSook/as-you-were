@@ -3,6 +3,8 @@
 """One crash seen by two machines with Postgres on the same server: one is kept, and one is not. On the server that asks, with psql on the PATH.
 
   beside.py play <folder> <the order that crashes the server> ...   nothing after <folder>: a round in which nothing is crashed
+                                                                    It ends with 4 when it is too late, and with 5
+                                                                    when a machine has not confirmed enough numbers
   beside.py judge <folder>                                          the word of each machine and of the round, out of the files alone
 
 <folder> has the files kept.where and plain.where, each with an address and a port. They are never shown. Each machine has two connections.
@@ -22,6 +24,7 @@ import threading
 import time
 
 BOTH, PAUSE, MOST, BEFORE, AFTER = ("kept", "plain"), 0.1, float(os.environ.get("MOST", 240)), float(os.environ.get("BEFORE", 10)), 20
+FIRST_NUMBERS = 20
 SILENT, CHECKED = 1.0, "THE DATABASE'S OWN CHECKS FIND NOTHING"
 SETUP = "CREATE TABLE note (line text); CREATE TABLE number (n int PRIMARY KEY)"
 QUESTION = "SELECT line, xmin, pg_backend_pid(), inet_client_port(), pg_postmaster_start_time() FROM note"
@@ -156,6 +159,9 @@ def play(folder, order):
     for thread in threads:
         thread.start()
     time.sleep(BEFORE)
+    if order and any(machine.n < FIRST_NUMBERS for machine in both):  # Or the silence before the commit would show nothing.
+        print(f"no crash is ordered: the numbers confirmed so far are {[machine.n for machine in both]}, and each machine needs {FIRST_NUMBERS}", flush=True)
+        os._exit(5)  # Both machines are taken away and made anew before the next start, so nothing is put in order here.
     if order and time.time() > moments()[1]:  # Asked once more, right before it. Without the order nothing is crashed.
         order = []
         for machine in both:
