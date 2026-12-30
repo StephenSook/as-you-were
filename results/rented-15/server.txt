@@ -1,0 +1,7 @@
+The system of this server is not installed anew yet, so there is nothing to say of it here. The server itself is the one of
+results/rented-13/server.txt.
+
+This file gets its first dated block when its new system is there and before anything on it is changed. before.md says what
+stands in it. The block comes below these lines, and they stay.
+
+Written on 30 December 2026, 20:30 UTC.
