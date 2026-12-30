@@ -233,3 +233,14 @@ def test_the_hooks_that_the_front_page_counts_are_those_of_the_module():
     assert (len(still + crash), len(still + crash) - len(in_kvm), len(in_kvm), points) == (10, 3, 7, ["kvm_entry", "kvm_exit"])
     said = "It sets ten `ftrace` hooks, three in the crash path and seven in KVM"
     assert said in (ROOT / "README.md").read_text(encoding="utf-8")
+
+
+def test_the_faults_in_the_table_of_questions_are_those_of_their_page():
+    front, page = ((ROOT / name).read_text(encoding="utf-8") for name in ("README.md", "docs/FAULTS.md"))
+    faults = re.findall(r"^\| \[\d+\]\(https://github\.com/boxd-sh/virtax/issues/\d+\) \| .* \| (.*) \|$", page, re.M)
+    parts = [repair for repair in faults if repair.startswith("First step in ")]
+    assert (len(faults), len(parts)) == (10, 1) and all(re.match(r"\[?v0\.1\.2\d", repair) for repair in faults if repair not in parts)
+    row, = re.findall(r"^\| Did I find faults in virtax\? \| (.*) \|$", front.split("\n## Limits")[0], re.M)
+    assert row == "[Ten](#faults-i-found-in-virtax). virtax's engineers confirmed all ten. Nine are repaired in virtax's releases, and 2172 in part"
+    said = front.split("\n## Faults I found in virtax\n")[1].split("\n## ")[0]
+    assert "virtax's engineers confirmed all ten." in said and "Nine are repaired in virtax's releases, and 2172 in part." in said
