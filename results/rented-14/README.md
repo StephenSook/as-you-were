@@ -55,5 +55,6 @@ Each number is the time of mine divided by that of the makers'. Above 1 mine is 
 |---|---|
 | [`before.md`](before.md), [`what.txt`](what.txt), [`changes.txt`](changes.txt) | the plan, the sums, and what was done around it |
 | `c-ours-1/`, `c-makers/`, `c-ours-2/` | for each measurement: its rows (packed with `xz`), what the programs and `alike.sh` said, and the logins of the server while it ran |
+| [`facts.py`](facts.py), [`facts.txt`](facts.txt) | the numbers of this page that other pages name, made from the rows again. Written after the measurements |
 | [`pgbench/`](pgbench/) | every run of `pgbench`, and [the table](pgbench/table.txt) |
 | `programs/` | the one program that is new, and its test |
