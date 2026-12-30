@@ -11,7 +11,7 @@ This is what came of [the plan](before.md) that was public before anything on th
 | 4. The same crash, with and without the keeping | **Three of three as said:** the kept Postgres went on with its open transaction, and the other one started anew |
 
 - **Programs were changed after the plan was public,** before part 3 and part 4 began. [What and why](#what-differs-between-the-plan-and-what-was-done).
-- **This server is silent for longer after a first crash than the second one was:** 8 seconds, and mostly 14 for a client that asks. There it was 2 to 4. The second Linux waits 5 seconds for a USB controller, and that controller is away until Linux starts again. [Why](#why-the-first-silence-is-longer-here).
+- **This server is silent for longer after a first crash than the second one was:** 8 seconds, and mostly 14 for a client that asks. There it was 2 to 4. The second Linux waits 5 seconds for a USB controller, and that controller is away until the next crash. After that one it worked again in 50 of 50 rounds, with no usual start between. [Why](#why-the-first-silence-is-longer-here).
 - **It is a third server and a second kind,** and a close one: an AMD EPYC 4345P with 16 processors. The two before had an EPYC 4245P with 12. It has one system drive and no mirror ([`server.txt`](server.txt)). The kernel is 7.0.0-44. Nearly all my crashes before were on 7.0.0-56.
 
 ## Part 1: installed, with gaps
