@@ -1,6 +1,24 @@
 # Faults I planted
 
-A green result says little when the check behind it cannot turn red. So I spoilt things on purpose and looked whether my own checks notice it. One row is one kind of fault.
+A green result says little when the check behind it cannot turn red. So I spoilt things on purpose and looked whether my own checks notice it. One row of the long table is one kind of fault.
+
+**Nine of them in short.** A step of mine was left out, or its effect was undone. Then the server crashed, or its power was cut, or the monitor was stopped, and the test said what stands in the second column, word for word. With the step it has to say something else. Three of the nine do not show every time: the lists of the disk and of the accesses, and the interrupt. How often each one showed is in the long table.
+
+| Without this step | The test says | Which test, and where it says so |
+|---|---|---|
+| The second Linux asks whether each processor has stopped. | `2 of 1302234 pages changed, first 0x279db6000; own marked pages whole 1000; a deaf processor counted 225303964`: one of them still wrote into the kept memory <!-- not a result: the words of one control --> | [`tests/rounds/still.sh`](../tests/rounds/still.sh), its kind `CONTROL-deaf`, in [`console.txt`](../results/stop-check/1/CONTROL-deaf-1/console.txt) |
+| It also asks when each one stopped: before the machine was written down, or only then. | `WENT ON it is the same start of the machine as before the crash, and nothing says that a processor stopped too late` | [`tests/rounds/late-release.sh`](../tests/rounds/late-release.sh), in [`l-0b.txt`](../results/late-stop/installed/l-0b.txt) |
+| The crash path writes down what the processors were doing. | `guest_restarted wrong_word connection_reset machine_started_again` | Both judges, [`tests/rounds/judge.py`](../tests/rounds/judge.py) and [`tests/rounds/recheck.go`](../tests/rounds/recheck.go), of a real server: `d-no-capture` in [`again.txt`](../results/rented-controls-2/again.txt) |
+| The new monitor moves the machine's clock on by the time since the crash. | `the machine's date is -1648.1 ms off after the crash` <!-- not a result: the words of one control --> | [`tests/rounds/cpu.sh`](../tests/rounds/cpu.sh), its kind `CONTROL-clock`, in [`count.txt`](../results/processors/count.txt) |
+| The list of the disk's open requests lives through the crash. | `blocks=0 lost=0 unanswered=2 twice=2: LOST` | [`tests/rounds/disk.sh`](../tests/rounds/disk.sh), its kind `storm-used-index`, in [`verdicts`](../results/disk-list-thrown-away/verdicts) |
+| The storage server tells the drive to keep what it wrote. | `10 cuts ordered, 10 cut and read, 10 lost confirmed blocks, 13951 of 47786` <!-- not a result: the words of ten controls together --> | [`tests/rounds/disk.sh`](../tests/rounds/disk.sh) with [`unflushed.patch`](../tests/rounds/disk-broken/unflushed.patch), in [`count.txt`](../results/disk-forgets/count.txt) |
+| The new monitor learns which access the old one had made. | `stopped Sent CarriedOut Marks 0 made 2`: a byte for the serial port went out twice | [`tests/rounds/stops.sh`](../tests/rounds/stops.sh), in [`stops.txt`](../results/stops/stops.txt) |
+| The new monitor raises the interrupt of each queue once. | `NEVER SEEN`: the machine did not notice a packet in its own ring | [`tests/rounds/signal.sh`](../tests/rounds/signal.sh), in [`verdicts.txt`](../results/signal/verdicts.txt) |
+| A file on the kept disk holds room free for the comeback. | `No space left on device (os error 28)` | [`tests/qemu/full.sh`](../tests/qemu/full.sh), in [`crash-1.txt`](../results/full-kept-disk/crash-1.txt) |
+
+What became of the machine without a part is in [Without this part, this happens](MORE-TESTS.md#without-this-part-this-happens).
+
+## All that I planted
 
 **The rows that begin with a bold word come first: there a check missed the fault, at least once.** "Open" is still so. "Known" means that this check cannot see it. "Not always" means that the fault does harm in some cases only, or that a round ended before it could show it. "Repaired" says itself.
 
