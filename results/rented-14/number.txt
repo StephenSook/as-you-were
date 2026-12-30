@@ -1,0 +1,7 @@
+machines 6 6 6 turns [40] [40] [40]
+start        ours / makers' 1.004 (0.995 to 1.013)   control 1.002 (0.991 to 1.012)   not seen
+answer       ours / makers' 1.017 (1.000 to 1.030)   control 1.005 (0.985 to 1.024)   not seen
+write        ours / makers' 1.521 (1.492 to 1.553)   control 0.998 (0.976 to 1.022)   slower
+loop         ours / makers' 0.997 (0.982 to 1.010)   control 0.995 (0.980 to 1.004)   not seen
+start-again  ours / makers' 1.009 (1.004 to 1.013)   control 1.001 (0.996 to 1.007)   not seen
+exit         ours / makers' 1.060 (1.057 to 1.064)   control 1.000 (0.994 to 1.005)   slower

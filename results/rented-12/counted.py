@@ -5,7 +5,8 @@
 A round is held when all three counters say so: its word.txt, which has the loop's word and that of tests/hundred/count.py (asked once more
 here, of the raw files), and third-count.txt, whose last line has to be "HELD through 1". way-word.txt says whether the server died in the way
 of its series. The times are those that the loop wrote into rounds.jsonl. For `lockup` the time of the hang comes
-from the kernel's own clock on the console: from the module's line to the panic."""
+from the kernel's own clock on the console: from the module's line to the panic. How many rounds there have to be is read from before.md, the plan, 
+nd when one is not here, nothing is counted and the exit code is 2."""
 import json
 import lzma
 from pathlib import Path
@@ -14,6 +15,9 @@ import subprocess
 import sys
 
 HERE = Path(__file__).resolve().parent
+sys.path.append(str(HERE.parent.parent / "tests/hundred"))
+sys.dont_write_bytecode = True
+from rounds import whole  # noqa: E402
 WAYS = ("oops", "irq", "vcpu", "lockup", "write")
 
 
@@ -60,7 +64,8 @@ def main(folder):
         print("FACT " + json.dumps({"id": f"rented-12-{name}", "value": value, "unit": unit, "n": n, "worst": worst, "commit": commit, "run": "python3 results/rented-12/counted.py"}))
 
     order = [line.split()[1] for line in (folder / "order.txt").read_text(encoding="utf-8").splitlines() if re.match(r" *\d+ ", line)]
-    all_ = [of(folder / name, name) for name in order if (folder / name / "word.txt").exists()]
+    paths, plan = whole(folder, order, "word.txt")
+    all_ = [of(path, path.name) for path in paths]
     for number, one in enumerate(all_, 1):
         row = one.get("one")
         print(f"round {number:2} {one['name']:9} {one['came']}" + ("" if one["held"] is None else f" (its word: {one['word']}; the third counter: {one['third']})") + ("" if one["held"] is None or one["this_way"] else ", another way") +
@@ -78,6 +83,7 @@ def main(folder):
             fact(f"{way}-silent-every", max(every), "ms that one of the two callers heard nothing at a crash of this way, held or not, the longest, worst: the shortest", len(every), min(every))
             again = [round(row["after_panic_ms"]["protected"] / 1000, 1) for row in rows]
             fact(f"{way}-protected", max(again), "s from the crash until raise status said yes again, the longest, worst: the shortest", len(rows), min(again))
+    print(plan)
 
 
 if __name__ == "__main__":

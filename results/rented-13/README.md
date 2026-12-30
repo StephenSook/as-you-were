@@ -11,7 +11,7 @@ This is what came of [the plan](before.md) that was public before anything on th
 | 4. The same crash, with and without the keeping | **Three of three as said:** the kept Postgres went on with its open transaction, and the other one started anew |
 
 - **Programs were changed after the plan was public,** before part 3 and part 4 began. [What and why](#what-differs-between-the-plan-and-what-was-done).
-- **This server is silent for longer after a first crash than the second one was:** 8 seconds, and mostly 14 for a client that asks. There it was 2 to 4. The second Linux waits 5 seconds for a USB controller, and that controller is away until Linux starts again. [Why](#why-the-first-silence-is-longer-here).
+- **This server is silent for longer after a first crash than the second one was:** 8 seconds, and mostly 14 for a client that asks. There it was 2 to 4. The second Linux waits 5 seconds for a USB controller, and that controller is away until the next crash. After that one it worked again in 50 of 50 rounds, with no usual start between. [Why](#why-the-first-silence-is-longer-here).
 - **It is a third server and a second kind,** and a close one: an AMD EPYC 4345P with 16 processors. The two before had an EPYC 4245P with 12. It has one system drive and no mirror ([`server.txt`](server.txt)). The kernel is 7.0.0-44. Nearly all my crashes before were on 7.0.0-56.
 
 ## Part 1: installed, with gaps
@@ -207,6 +207,7 @@ My build can run a machine that it does not keep beside one that it keeps. So tw
 - **Part 2 has no price,** because one of its three measurements broke off (above). [`rented-14`](../rented-14/before.md) measures it once more, under its own plan.
 - **`bench.py` measures "farther from 1" by the ratio.** The plan can also be read as the difference. Both readings give the same words here.
 - **Ubuntu's own updates are off** since 30 December, 04:40:26 UTC (above, part 1).
+- **[`counted.py`](counted.py) had made the repaired counter decide too,** against [the plan](before.md#the-third-counter-and-a-repaired-one-beside-it), which says that it is printed beside the third one and decides nothing. I wrote that program after the series, for the numbers of other pages. **Changed on 30 December 2026, 20:14 UTC:** it prints what the repaired one says for every round, and only the three counters decide. No number changed by it, because both said "HELD through 2" in all 50 rounds.
 - **A round takes longer here than the plan reckoned,** because a usual restart takes about four and a half minutes. From one round to the next it was 8.9 minutes in the middle, and the plan had reckoned with 6.3 to 7.6. The 50 rounds still ended long before the last moment that the plan names.
 
 ## Files

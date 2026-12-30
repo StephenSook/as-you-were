@@ -38,3 +38,4 @@ FACT {"id": "rented-10-lockup-protected", "value": 9.0, "unit": "s from the cras
 FACT {"id": "rented-10-write-held", "value": 4, "unit": "crashes of a real server by the way write after which both machines and their three connections went on", "n": 5, "worst": null, "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38", "run": "python3 results/rented-10/counted.py"}
 FACT {"id": "rented-10-write-silent", "value": 2183, "unit": "ms that one of the two callers heard nothing at a held crash, the longest, worst: the shortest", "n": 4, "worst": 2045, "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38", "run": "python3 results/rented-10/counted.py"}
 FACT {"id": "rented-10-write-protected", "value": 9.5, "unit": "s from the crash until raise status said yes again, the longest, worst: the shortest", "n": 4, "worst": 8.9, "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38", "run": "python3 results/rented-10/counted.py"}
+The plan has 25 rounds, and all 25 are here.

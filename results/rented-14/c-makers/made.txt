@@ -1,0 +1,39 @@
+│ Waiting for the disk dsk_8c7ce2f186630b015af8…
+│ Waiting for the machine mch_b117457fbf8d500ce7cf to be running…
+17:49:59 P1 made, a folder in /keep/machines: no
+│ Waiting for the disk dsk_d1ac3ca5fa4a81055492…
+│ Waiting for the machine mch_f620858080497d7fd4d6 to be running…
+17:50:00 P2 made, a folder in /keep/machines: no
+│ Waiting for the disk dsk_1c4614a8bb5dce070e44…
+│ Waiting for the machine mch_2377b870f6566654174e to be running…
+17:50:00 P3 made, a folder in /keep/machines: no
+│ Waiting for the disk dsk_d3fc43c3d908234b1408…
+│ Waiting for the machine mch_62552159f0949be800c2 to be running…
+17:50:01 P4 made, a folder in /keep/machines: no
+│ Waiting for the disk dsk_2b984c7f845e9cbec13f…
+│ Waiting for the machine mch_42ae7b904c29203ea92c to be running…
+17:50:02 P5 made, a folder in /keep/machines: no
+│ Waiting for the disk dsk_550beab828b57e114a0c…
+│ Waiting for the machine mch_fe72e3c5f2fc443a3ffe to be running…
+17:50:02 P6 made, a folder in /keep/machines: no
+ID                        NAME     KIND  PHASE    CPUS  MEMORY   WORKER
+mch_b117457fbf8d500ce7cf  cost-p1  oci   running  2     512 MiB  worker-0
+mch_f620858080497d7fd4d6  cost-p2  oci   running  2     512 MiB  worker-0
+mch_2377b870f6566654174e  cost-p3  oci   running  2     512 MiB  worker-0
+mch_62552159f0949be800c2  cost-p4  oci   running  2     512 MiB  worker-0
+mch_42ae7b904c29203ea92c  cost-p5  oci   running  2     512 MiB  worker-0
+mch_fe72e3c5f2fc443a3ffe  cost-p6  oci   running  2     512 MiB  worker-0
+== P1 folder no
+nothing is said of protection
+== P2 folder no
+nothing is said of protection
+== P3 folder no
+nothing is said of protection
+== P4 folder no
+nothing is said of protection
+== P5 folder no
+nothing is said of protection
+== P6 folder no
+nothing is said of protection
+made
+

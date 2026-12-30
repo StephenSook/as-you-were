@@ -1,0 +1,6 @@
+{"clients": 1, "run": 1, "transactions": 142584, "tps": 2376.414575, "average_ms": 0.421, "p99_ms": 0.757, "longest_ms": 88.966}
+{"clients": 8, "run": 1, "transactions": 252765, "tps": 4213.277994, "average_ms": 1.899, "p99_ms": 4.117, "longest_ms": 72.923}
+{"clients": 1, "run": 2, "transactions": 150451, "tps": 2507.576263, "average_ms": 0.399, "p99_ms": 0.8, "longest_ms": 36.315}
+{"clients": 8, "run": 2, "transactions": 236731, "tps": 3945.42921, "average_ms": 2.028, "p99_ms": 4.463, "longest_ms": 54.963}
+{"clients": 1, "run": 3, "transactions": 133680, "tps": 2227.989863, "average_ms": 0.449, "p99_ms": 1.072, "longest_ms": 35.713}
+{"clients": 8, "run": 3, "transactions": 236045, "tps": 3934.018291, "average_ms": 2.034, "p99_ms": 4.433, "longest_ms": 58.66}
