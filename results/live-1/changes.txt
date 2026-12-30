@@ -1,0 +1,12 @@
+What I added to the plan of the live page after it was public.
+The plan, before.md, stays as it is, byte for byte. Its SHA-256 is 63df9d00466f208b642341c9bf6927ce6fda005a73cd2bd2eb149438f6b9c116
+
+2026-12-30 05:38 UTC, before any crash of the plan was played:
+
+  Under "no news" the plan says: its time has come, and the last news are from before it, or too old to say what happens now.
+  Added: a round that has no word 30 minutes after its time says "no news" too, also when the news are fresh.
+
+  Why: without this the page could say "being played" for up to 50 minutes of a round whose program had died. The plan lets the order for a
+  crash come 20 minutes late, and a round is over some minutes after it. After 30 minutes I cannot say that it is still played.
+
+  What a round is called does not change: the words HELD, LOST, NOT HELD and NOT BEGUN are those of the plan.

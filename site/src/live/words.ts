@@ -18,6 +18,7 @@ export const page = {
   console: "The server's console",
   schedule: 'Crash schedule',
   planLink: 'My plan, with the meaning of each word',
+  changesLink: 'What I added to it',
   after: 'Crashes from 3 January, 00:00 UTC, come after the hand-in: their results are only on this page and in its data file.',
   time: 'Time (UTC)',
   result: 'Result',

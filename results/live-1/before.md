@@ -35,7 +35,7 @@ A row without one of these words says:
 
 - **planned:** its time is still to come.
 - **being played:** its time has come, and the round has no word yet. `now.json` names that round itself, so the page does not guess it.
-- **no news:** its time has come, and the last news are from before it, or too old to say what happens now. A round that has no word 30 minutes after its time says this too.
+- **no news:** its time has come, and the last news are from before it, or too old to say what happens now.
 - **being judged:** the crashes were stopped, and the round that was played then has no word yet. `now.json` names this one too.
 - **no result:** its time has come and no round was begun.
 - **will not be played,** and after its time **not played:** the crashes were stopped before it.

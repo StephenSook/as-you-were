@@ -65,9 +65,9 @@ BASH = "bash"
 LEAD, LATEST, BEGIN, LATE = 1200, 600, 150, 1200
 # So long the usual start, the server's yes and each counter may take. LONGEST: so long after the last moment for its order a round may still run.
 # GRACE: a round that took too long is told to end and has this time to put away what it made. Then it is ended with all that it started. All of
-# them together end before now.OVER. For comparison: in results/rented-11 ten rounds of two crashes, each with its usual start, took 64 minutes in
-# all, and in results/rented-12 the last answer came 109 s after the panic at most.
-START, YES_IN, LONGEST, GRACE, COUNTS = 600, 240, 720, 300, 120
+# them together end before now.OVER. For comparison: on the server of results/rented-13 a restart alone took 276 and 271 s (install/steps.tsv), and
+# in results/rented-12 the last answer came 109 s after the panic at most.
+START, YES_IN, LONGEST, GRACE, COUNTS = 900, 240, 720, 300, 120
 LOCK = None  # The file with the lock, as long as this program plays.
 PORT = "port-not-known.txt"  # one.py has it in the folder of the round as long as it is not known for whom a port is open.
 PANIC = re.compile(r"(?<!end )Kernel panic - not syncing")

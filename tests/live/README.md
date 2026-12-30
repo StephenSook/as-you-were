@@ -39,4 +39,4 @@ Two programs run beside each other, each with the variables that its top names. 
 Two things come from outside and are not in this folder:
 
 - **The signer.** The program on my own computer that signs the logins on the console touches `$LIVE/signer` every 30 seconds while it can sign. After two minutes without that nothing is crashed, and the page says "Paused".
-- **`$READY`,** a script. It gives the server a usual start, takes the machines of the round before away, and ends with 0 when both are done. It has 10 minutes.
+- **`$READY`,** a script. It gives the server a usual start, takes the machines of the round before away, and ends with 0 when both are done. It has 15 minutes.

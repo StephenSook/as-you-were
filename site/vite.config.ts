@@ -217,6 +217,7 @@ function livePage(): Plugin {
       const said = new Map(Object.entries(live.page).map(([name, words]) => [name, escape(words)]))
         .set('rows', rows.join('\n'))
         .set('plan', escape(inRepository(join(root, plan.plan), 'live/index.html') + '#the-words'))
+        .set('changes', escape(inRepository(join(root, plan.plan, '..', 'changes.txt'), 'live/index.html')))
       return html.replace(/<!--live:(\w+)-->/g, (_, name: string) => {
         if (!said.has(name)) throw new Error(`live/index.html asks for "${name}", and src/live/words.ts does not have it`)
         return said.get(name)!

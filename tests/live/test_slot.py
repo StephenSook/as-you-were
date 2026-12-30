@@ -663,6 +663,9 @@ class Bounds(unittest.TestCase):
         self.assertLess(latest + 60, now.OVER)
         # A round that has not begun by then never begins, so what comes before it does not count.
         self.assertLess(-slot.LATEST + (slot.START + 10) + (slot.YES_IN + 75) + 80 + 140 + 10, slot.LATE)
+        # The restart alone took 276 and 271 s on the server of results/rented-13 (install/steps.tsv). The usual start waits up to 480 s for it, then up to 180 s
+        # for the yes of raise, then for the login on the console, and it takes the machines of the round before away first.
+        self.assertGreaterEqual(slot.START, 480 + 180 + 240)
         # In results/rented-12 the last answer of a round came 109 s after its panic at most.
         self.assertGreater(slot.LONGEST, 5 * 109)
         self.assertLessEqual(now.OVER, 3000)
