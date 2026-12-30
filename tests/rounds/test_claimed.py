@@ -159,7 +159,14 @@ def test_the_build_that_i_hand_in_held_fifty_rounds_on_a_third_server(tmp_path):
     assert len(rounds) == 50 and all(re.match(r"round-\d+ +held: crash \S+ on processor \d+ of 16, .*, waited for a USB controller, .* on processor 0 of 15, ", line) for line in rounds)
     facts = {fact["id"].removeprefix("rented-13-"): fact for fact in (json.loads(line[5:]) for line in lines(folder / "counted.txt") if line.startswith("FACT "))}
     assert (facts["first-away"]["value"], facts["second-back"]["value"], facts["stale"]["value"], facts["asleep"]["value"]) == (50, 50, 0, 31)
+    assert (facts["picture-off"]["value"], facts["picture-off"]["n"]) == (50, 50)
     front, limits = ((ROOT / name).read_text(encoding="utf-8") for name in ("README.md", "docs/LIMITS.md"))
+    # The graphics unit of the second server, in the trial: raise status and the list of the devices say it after both crashes of each round.
+    trial = sorted((RESULTS / "rented-11").glob("round-*"))
+    off = "(1002:13c0) could not be reset after the crash, so it is kept off the bus and gets no driver"
+    assert len(trial) == 10 and all((one / "after-raise-status.txt").read_text(encoding="utf-8").count(off) == 2 and
+                                    [line.split()[-3:] for line in lines(one / "after-devices.txt") if " 0x13c0 " in line] == [["bus", "0", "none"]] * 2 for one in trial)
+    assert "after both crashes in 50 of 50 rounds." in limits and "it was so in all ten rounds of [the trial]" in limits
     # Who reads that all were held reads right there how long the callers waited, and that nothing is shown about the repair.
     held, = (line for line in front.splitlines() if "[50 of 50](results/rented-13/README.md) rounds" in line)
     beside, = (line for line in front.splitlines() if line.startswith("**On the third server the 50 rounds, 100 crashes, are all held, and the callers waited longer.**"))
@@ -184,6 +191,10 @@ def test_the_build_that_i_hand_in_held_fifty_rounds_on_a_third_server(tmp_path):
     (lost / "round-1/third-count-repaired.txt").write_text("NOT KNOWN\n", encoding="utf-8")
     other = said(folder / "counted.py", lost).splitlines()
     assert other[0] == again[0].removesuffix("HELD through 2") + "NOT KNOWN" and other[1:] == again[1:]
+    # A card that has the bus after one crash is seen.
+    devices = lost / "round-2/after-devices.txt"
+    devices.write_text(devices.read_text(encoding="utf-8").replace("0x13c0 bus 0 none", "0x13c0 bus 1 none", 1), encoding="utf-8")
+    assert [json.loads(line[5:])["value"] for line in said(folder / "counted.py", lost).splitlines() if '"rented-13-picture-off"' in line] == [1]
 
 
 def test_the_planted_interrupts_are_counted_from_their_files(tmp_path):

@@ -22,6 +22,8 @@ import table  # noqa: E402
 COMMIT = "969a6ec051156c0d8bfe14d3482b19eb4f185a34"
 ASLEEP = "does not wake: Device or resource busy"
 USB = "0000:07:00.3 "  # the controller for which the second Linux waits; the last word of its line in after-devices.txt is its driver, or none
+PICTURE = "0000:07:00.0 "  # the graphics unit, which offers no reset
+OFF = "card 0000:07:00.0 (1002:13c0) could not be reset after the crash, so it is kept off the bus and gets no driver"
 
 
 def of(folder):
@@ -32,8 +34,11 @@ def of(folder):
     if len(one["rows"]) != 2 or not all(one["log"]):
         sys.exit(f"{folder.name}: {len(one['rows'])} crashes, and a kernel's log after {sum(one['log'])} of them")
     held = (one["word"], second, one["third"]) == ("HELD", "HELD", "HELD through 2") and not any(row["reasons"] for row in one["rows"])
-    usb = [line.split() for line in (folder / "after-devices.txt").read_text(encoding="utf-8").splitlines() if line.startswith(USB)]
-    return dict(one, held=held, asleep=[ASLEEP in table.log_after(folder, crash) for crash in (1, 2)], usb=[words[-1] for words in usb])
+    cards = (folder / "after-devices.txt").read_text(encoding="utf-8").splitlines()
+    usb, picture = ([line.split() for line in cards if line.startswith(name)] for name in (USB, PICTURE))
+    said = re.split(r"^== after crash \d\n", (folder / "after-raise-status.txt").read_text(encoding="utf-8"), flags=re.M)[1:]
+    off = [OFF in answer and words[-3:] == ["bus", "0", "none"] for answer, words in zip(said, picture, strict=True)]
+    return dict(one, held=held, asleep=[ASLEEP in table.log_after(folder, crash) for crash in (1, 2)], usb=[words[-1] for words in usb], off=off)
 
 
 def main(folder):
@@ -61,6 +66,7 @@ def main(folder):
         fact(f"{name}-waited", sum(bool(one["waited"][which]) for one in rounds), f"{name} crashes of a round after which the second Linux waited 5 s for a USB controller that did not answer", len(rounds))
     fact("first-away", sum(one["usb"][:1] == ["none"] for one in rounds), "first crashes of a round after which that USB controller had no driver", len(rounds))
     fact("second-back", sum(one["usb"][1:] == ["xhci_hcd"] for one in rounds), "second crashes of a round after which it had its driver again, with no usual start in between", len(rounds))
+    fact("picture-off", sum(one["off"] == [True, True] for one in rounds), "rounds in which the graphics unit, which offers no reset, was off the bus and without a driver after the first crash and after the second", len(rounds))
     fact("soon", sum(one["rows"][0]["silent_ms"] < 10000 for one in rounds), "first crashes of a round at which the connection that asks was silent for less than 10 s", len(rounds))
     fact("asleep", sum(sum(one["asleep"]) for one in rounds), f"crashes {server} after which one processor did not wake at the first call", len(crashes))
     fact("stale", sum(sum(one["stale"]) for one in rounds), f"crashes {server} after which an interrupt was left that the dead Linux had never ended", len(crashes))
