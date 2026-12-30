@@ -5,6 +5,7 @@ import copy
 import gzip
 import io
 import json
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -77,12 +78,15 @@ class Entry(Room):
                 folder = made.crashed(self.room / str(number) / "round", console=[*made.CONSOLE, line + more])
                 self.assertEqual(news.entry(folder, 1, SLOT)["console"], made.SHOWN)
 
-    def test_a_private_word_anywhere_on_the_console_is_told_but_not_where_a_server_always_says_its_own_name(self):
+    def test_a_private_word_anywhere_on_the_console_is_told_but_not_the_servers_own_name_in_its_prompt(self):
         usual = "[    0.000000] Command line: BOOT_IMAGE=/boot/vmlinuz root=/dev/md0"
         for number, (lines, its) in enumerate(((["[ 1.0] Kernel panic - not syncing: at Secret-Host"], True), (["raise-next:   3672 ms a card of secret-host"], True), (["[ 1.0] x: sec\x1b[1mret-host"], True),
                                                (["secret-host login: "], False), (["Ubuntu 24.04.5 LTS secret-host ttyS1"], False), (["[ 1.0] Kernel panic - not syncing: x"], False),
-                                               ([usual, "[ 4.6] systemd[1]: Hostname set to <secret-host>."], False), (["a secret-host", usual], True), (["secret-host login: root at secret-host"], True))):
+                                               ([usual, "[ 4.6] systemd[1]: Hostname set to <secret-host>."], True), ([usual, "secret-host login: "], False), (["secret-host login: root at secret-host"], True),
+                                               (["Ubuntu 198.18.7.9 LTS secret-host ttyS1"], True), (["Ubuntu secret-host LTS x ttyS1"], True), (["198.18.7.9 login: "], True))):
             self.assertEqual(news.leaked(made.crashed(self.room / str(number), console=[*made.CONSOLE, *lines])), its, lines)
+        del os.environ["OWN_NAME"]
+        self.assertTrue(news.leaked(made.crashed(self.room / "x", console=["secret-host login: "])))
 
     def test_held_beside_files_that_say_something_else_is_refused(self):
         for number, more in enumerate((dict(asks=made.rows(0, RESET)), dict(its_load=made.load(rows=2929)), dict(its_load=made.load(direct=0)), dict(console=made.HIDDEN), dict(panics=2), dict(panics=0))):
@@ -113,12 +117,23 @@ class Entry(Room):
                 self.assertEqual(news.outcome(folder, "NOT BEGUN: x"), "NOT BEGUN: x")
 
     def test_without_a_crash_nothing_is_lost_by_one(self):
-        for number, (more, crash) in enumerate((({}, False), ({"ordered.txt": "12:00\n"}, True), ({"panics.txt": "1 2 A\n"}, True), ({"console-A.txt": "[ 1.0] Kernel panic - not syncing: x\n"}, True),
+        for number, (more, crash) in enumerate((({}, False), ({"ordered.txt": "12:00\n"}, False), ({"panicked.txt": "12:00\n"}, True), ({"panics.txt": "1 2 A\n"}, True), ({"console-A.txt": "[ 1.0] Kernel panic - not syncing: x\n"}, True),
                                                 ({"console-A.txt": "[ 1.0] ---[ end Kernel panic - not syncing: x ]---\n"}, False), ({"../7.panics": "1 2 A\n"}, True))):
             folder = made.crashed(self.room / ("7" if "../7.panics" in more else str(number)), asks=made.rows(0, RESET), panics=0, console=[])
             for name, text in more.items():
                 (folder / name).write_text(text, encoding="utf-8")
             self.assertEqual(news.outcome(folder, "NOT HELD: x").startswith("LOST: "), crash, more)
+
+    def test_only_an_error_of_the_connection_is_the_end_of_one(self):
+        errors = ("ConnectionResetError: [Errno 104] Connection reset by peer", "ConnectionError: closed by the other side", "ConnectionError: no line came until the end", "BrokenPipeError: [Errno 32] Broken pipe",
+                  "TimeoutError: timed out", "OSError: [Errno 113] No route to host")
+        others = ("x", "stopped", "UnicodeDecodeError: 'utf-8' codec can't decode byte", "ValueError: x", "NotConnectionError: x", "ConnectionResetError", "12 13 no line")
+        for number, text in enumerate((*errors, *others)):
+            folder = made.crashed(self.room / str(number), asks=made.rows(0, (text, 10)))
+            self.assertEqual(news.loss(folder) is not None, text in errors, text)
+        for number, end in enumerate(("TimeoutError('timed out')", "EOFError('closed by the other side')", "ConnectionResetError(104, 'x')", "ValueError('another answer')", "x")):
+            folder = made.crashed(self.room / f"load-{number}", its_load=dict(confirmed=356, end=end, processes=1))
+            self.assertEqual(news.loss(folder) is not None, number < 3, end)
 
     def test_a_recording_with_a_row_that_was_cut_or_is_none_breaks_nothing(self):
         good = made.rows(2024)

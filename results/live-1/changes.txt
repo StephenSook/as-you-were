@@ -20,3 +20,12 @@ The plan, before.md, stays as it is, byte for byte. Its SHA-256 is 63df9d00466f2
 
   Why: with the server's name on my list the first crash would end all the others, also when it is held. No line with such a name
   is ever shown, and the file for the page is looked through whole, as the plan says.
+
+2026-12-30 06:50 UTC, before any crash of the plan was played. This is stricter than what I added at 06:11 UTC and takes its place:
+
+  On the console only one thing does not count: the server's own name in the prompt for a login. All the rest is looked through,
+  also what a usual start of the server says.
+
+  What follows from it: when a crash is lost and the server starts again by itself, its usual start is on the console, and that can
+  say names that may not go out. Then this rule ends all later crashes after that one loss, although the plan lets the next crash
+  come after a single loss. In doubt I stop.

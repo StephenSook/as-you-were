@@ -11,6 +11,7 @@ What it needs:
   PROGRAMS     the folder of round.py, with server.json filled in, and with RAISE and TREE
   AYW_STATE    the folder of tests/metal/server.sh, whose server 2 is the one that crashes
   READY        a script that gives the server a usual start, takes the machines of the round before away, and ends with 0 when both are done
+  OWN_NAME     the hash of the server's own name, as `private.py own` prints it
   PRIVATE_HASHES  the hashes of the words that may stand nowhere, as private.py makes them. The words themselves never lie on this server
 
 Before a crash is ordered all of this has to be so. If not, nothing is crashed:
@@ -25,7 +26,7 @@ Before a crash is ordered all of this has to be so. If not, nothing is crashed:
     that failed, and no slot after it is played either.
 From the first look to the order it can take 40 minutes. So the stop rules, my computer and the hashes are asked again (`still`) when the round is
 ready and right before its program starts, and one.py asks them once more right before the order. It orders nothing either when this program or its
-look at the console has ended by then.
+look at the console has ended by then. A system without locks or pidfds cannot say all that, so nothing is played on one.
 
 As soon as the round's program has ended, and before anything else, `another` asks whether there may ever be another crash. Every doubt says no:
 errors of the hardware, a port that was open to others or of which that is not known, a program that a signal ended or that took too long, and
@@ -49,7 +50,7 @@ import time
 
 try:
     import fcntl
-except ImportError:  # Windows has none. The tests run there too, and the server that asks is a Linux.
+except ImportError:  # Windows has none. Most of the tests run there too, with a stand-in.
     fcntl = None
 
 HERE = Path(__file__).resolve().parent
@@ -59,7 +60,7 @@ import now  # noqa: E402
 import plan  # noqa: E402
 import private  # noqa: E402
 
-FROZEN = HERE / "frozen.txt"
+FROZEN, ONE = HERE / "frozen.txt", HERE / "one.py"
 clock, sleep = time.time, time.sleep
 BASH = "bash"
 # In seconds. Before the slot: when its round is made ready at the earliest and at the latest, and when round.py begins, which needs about 30 s
@@ -73,10 +74,6 @@ START, YES_IN, LONGEST, GRACE, COUNTS = 900, 240, 720, 300, 120
 LOCK = None  # The file with the lock, as long as this program plays.
 PORT = "port-not-known.txt"  # one.py has it in the folder of the round as long as it is not known for whom a port is open.
 UNSAFE = (("the server is not protected before crash", "protected"), ("another build runs there", "programs"))  # real.py says so and orders nothing.
-# How each counter ends: its last line for each of its codes. With another one it broke off.
-THIRD = {0: r"HELD through \d+|LOST .*|NOT KNOWN .*"}
-ENDS = {"second-count.txt": {0: "HELD", 1: "LOST", 2: "NOT COUNTED: .*"}, "whole.txt": {0: "whole again after .*", 1: "whole again after .*|NOTHING SHOWN: .*"},
-        "third-count.txt": THIRD, "third-count-repaired.txt": THIRD}
 LAST_LINE = re.compile(r"^\d+ of 1 rounds, ", re.M)  # The loop says it at its end, whatever the end was.
 STATUS, YES = 'raise status 2>&1; echo "status $?"', "protected against a crash of this server's Linux: yes"
 
@@ -92,8 +89,7 @@ def alone(live):
     still runs, no other one begins."""
     global LOCK
     if fcntl is None:
-        yield
-        return
+        raise No("this system has no locks for programs, so nothing is played on it")
     with (live / "slot.lock").open("w") as file:
         try:
             fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -115,9 +111,8 @@ def kept(*more):
 @contextlib.contextmanager
 def ends_of(looks):
     """Two files that become readable when this program or its look at the console ends, however that comes. one.py asks them right before the order."""
-    if not hasattr(os, "pidfd_open"):  # Windows has none, as with the lock.
-        yield ()
-        return
+    if not hasattr(os, "pidfd_open"):
+        raise NotBegun("this system does not tell when a program ends")
     files = []
     try:
         for number in (os.getpid(), looks.pid):
@@ -275,7 +270,7 @@ def left(slot):
 def loop(out, slot, caller, env, programs, ends=()):
     """The program that crashes the server. Its code, and what it said is in said.txt."""
     env = env | dict(ALIVE=",".join(map(str, ends)))
-    return run([sys.executable, "-B", HERE / "one.py", "row", out, "--server", "2", "--caller", caller, "--last", plan.seconds(slot) + LATE, "--beacon", f"{out}.beacon", "--crashes", "1"],
+    return run([sys.executable, "-B", ONE, "row", out, "--server", "2", "--caller", caller, "--last", plan.seconds(slot) + LATE, "--beacon", f"{out}.beacon", "--crashes", "1"],
                programs, left(slot), Path(f"{out}.said"), GRACE, env=env, **kept(*ends))[0]
 
 
@@ -303,7 +298,7 @@ def crash(out, slot, first, live, programs, its_plan):
         raise NotBegun("no console is recorded")
     settings(slot, live, programs, its_plan)
     env = os.environ | dict(PROGRAMS=str(programs), SERVER_JSON=str(live / "server.json"), ORDERS=str(live / "orders.txt"), ORDER=str(first), CRASH_AT=str(plan.seconds(slot)))
-    if run([sys.executable, "-B", HERE / "one.py", "may-begin"], programs, 60, env=env)[0]:
+    if run([sys.executable, "-B", ONE, "may-begin"], programs, 60, env=env)[0]:
         raise NotBegun("the programs say that no round begins now")
     shown, said = run([BASH, "tests/metal/server.sh", "show", "2"], programs, 60)
     caller = re.search(r"^listener_address=(\S+)$", said, re.M)
@@ -323,13 +318,13 @@ def crash(out, slot, first, live, programs, its_plan):
         if looks.poll() is not None:  # It makes its file first, and can end after that.
             raise NotBegun("the look at the console ended before the round")
         code = None
-        try:
-            with ends_of(looks) as ends:
+        with ends_of(looks) as ends:
+            try:
                 code = loop(out, slot, caller[1], env, programs, ends)
-        finally:
-            another(live, out, code)
-            if looks.poll() is not None:  # Then a panic may be missing in what it wrote.
-                now.unsafe(live, "broke")
+            finally:
+                another(live, out, code)
+                if looks.poll() is not None:  # Then a panic may be missing in what it wrote.
+                    now.unsafe(live, "broke")
     finally:
         looks.kill()
         looks.wait()
@@ -346,12 +341,23 @@ def crash(out, slot, first, live, programs, its_plan):
     return counted(out, code, programs)
 
 
+def ends(name, panics):
+    """How this counter ends: its whole last line for each of its codes, after so many panics. With another one it broke off."""
+    if name == "second-count.txt":
+        return {0: "HELD", 1: "LOST", 2: "NOT COUNTED: .+"}
+    if name == "whole.txt":
+        fewer = "|".join(map(str, range(panics))) or "(?!)"
+        return {0: f"whole again after {panics} of {panics} crashes in a row", 1: f"whole again after (?:{fewer}) of {panics} crashes in a row|NOTHING SHOWN: .+"}
+    return {0: r"HELD through \d+|LOST .+|NOT KNOWN .+"}
+
+
 def counted(out, code, programs):
     """Each counter counts, and its words are kept with the round."""
     def count(name, *words):
         code = run([sys.executable, "-I", *words], programs, COUNTS, out / name)[0]
-        last = (out / name).read_text(encoding="utf-8", errors="replace").splitlines()[-1:]
-        if code not in ENDS[name] or not last or not re.fullmatch(ENDS[name][code], last[0]):
+        said = (out / name).read_bytes().decode(errors="replace")
+        last = said.splitlines()[-1:]
+        if not said.endswith("\n") or not re.fullmatch(ends(name, panics).get(code, "(?!)"), "".join(last)):
             now.unsafe(out.parents[1], "broke")
             return code or -1  # A 0 without the last line that belongs to it is none.
         return code
@@ -482,7 +488,7 @@ def every(live, programs, its_plan):
 
 
 def main(words):
-    for name in ("LIVE", "PROGRAMS", "AYW_STATE", "READY", "PRIVATE_HASHES"):
+    for name in ("LIVE", "PROGRAMS", "AYW_STATE", "READY", "PRIVATE_HASHES", "OWN_NAME"):
         if not os.environ.get(name):
             sys.exit(f"{name} is not set, see the top of slot.py")
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))  # So that a round that runs is ended in order, and that it is written down.

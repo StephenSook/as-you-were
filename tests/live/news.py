@@ -117,16 +117,20 @@ def recording(folder, name):
     return rows, rest == [""]
 
 
+# How a caller writes down that its connection ended: loop.py as <kind>: <what>, loads.py as <kind>(<what>).
+ENDED = re.compile(r"(?:Connection(?:Reset|Aborted|Refused)?Error|BrokenPipeError|TimeoutError|EOFError|OSError)(?:: .+|\(.*\))")
+
+
 def connection(folder, name, panic):
     """Whether this one was open to the end, and its longest silence in ms. When it ended, or no answer came until the end of the round, its caller
-    wrote that down as the last row. Without such a row, and without the end that it should have, it was the caller that ended: then it is None."""
+    wrote that down as the last row. With any other end than that and the one that it should have nothing is known of it: then it is None."""
     rows, to_the_end = recording(folder, name)
     came, answers = [int(row[1]) for row in rows], [int(row[1]) for row in rows if count.LINE.fullmatch(row[3])]
     last = rows[-1][3]
     silence = max((b - a for a, b in zip(came, came[1:])), default=0) / 1e6
-    if last != "stopped" and not count.LINE.fullmatch(last):
+    if ENDED.fullmatch(last):
         return False, silence
-    in_order = last == "stopped" if name == "listens" else last != "stopped"
+    in_order = last == "stopped" if name == "listens" else count.LINE.fullmatch(last)
     return (True, silence) if to_the_end and in_order and answers and answers[-1] > panic else (None, None)
 
 
@@ -134,6 +138,8 @@ def load(folder):
     """The same of the connection to the loaded machine, whose silence is known only when it did not end, and how many confirmed numbers are missing."""
     said = json.loads((folder / "load/ask.json").read_text(encoding="utf-8"))
     its_open = said["end"] == "whole" and said["processes"] == 1
+    if not its_open and said["end"] != "whole" and not ENDED.fullmatch(said["end"]):
+        its_open = None
     missing = max(said["confirmed"] - said["rows"], 0) + said["wrong"] if said["end"] == "whole" and said["direct"] == 1 else None
     return its_open, (said["gap"]["end"] - said["gap"]["start"]) * 1000 if its_open else None, missing
 
@@ -156,9 +162,9 @@ def console_of(folder):
 
 
 def leaked(folder):
-    """Whether the console says a private word where a server does not always say its own name. No such line is shown. But it is a doubt, so slot.py ends
-    all later crashes."""
-    return private.found(console.unasked(console_of(Path(folder))))
+    """Whether the console says a private word. The server's own name in its prompt for a login is none. No line with one is shown, but it is a doubt, so
+    slot.py ends all later crashes."""
+    return private.found(console.unasked(console_of(Path(folder)), private.own))
 
 
 def connections(folder):
@@ -209,11 +215,11 @@ def loss(folder):
 
 
 def crashed(folder):
-    """Whether a crash was ordered in this round, or came by itself. one.py writes ordered.txt right before the order, panics.py writes each panic down, at
-    first beside the folder, and the console says it."""
+    """Whether the server crashed in this round. one.py writes panicked.txt when it has seen the panic, panics.py writes each one down, at first beside the
+    folder, and the console says it. ordered.txt alone is no proof: it is written before the order."""
     folder = Path(folder)
     seen = [of(lambda: path.read_text(encoding="utf-8")) for path in (folder / "panics.txt", folder.with_name(folder.name + ".panics"))]
-    return (folder / "ordered.txt").exists() or any(text and text.strip() for text in seen) or bool(PANIC.search(console_of(folder)))
+    return (folder / "panicked.txt").exists() or any(text and text.strip() for text in seen) or bool(PANIC.search(console_of(folder)))
 
 
 def outcome(folder, its_word):

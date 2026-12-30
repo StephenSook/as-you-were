@@ -4,6 +4,8 @@
 
   private.py make <list> <hashes>    on my own computer: writes the hashes of a list as tests/metal/clean.py reads it, one <word> or
                                      <word><tab><what to write> on each line. Neither file may lie in this repository
+  private.py own <file>              prints the line for $OWN_NAME: the hash of the one name in this file, that of the server that crashes. It says its
+                                     own name in the prompt for a login, and only there it is no reason to stop (console.py)
 
 A hash is no lock: short words and addresses can be found back from theirs. So the file with them always has the name NAME, which .gitignore leaves
 out and a test looks for, and on the server only its owner can read it (mode 600). With other rights it is not taken.
@@ -76,6 +78,12 @@ def found(text):
     return any(digest(one) in known for form in forms(text) for length, known in its.items() for one in {form[at:at + length] for at in range(len(form) - length + 1)})
 
 
+def own(name):
+    """Whether this is the server's own name, as $OWN_NAME has its hash. Without one no name is it."""
+    name = plain(name)
+    return os.environ.get("OWN_NAME", "") == f"{len(name)} {digest(name)}"
+
+
 def text_of(value):
     """All that a value of JSON says, names and numbers too, in its order."""
     if isinstance(value, dict):
@@ -119,6 +127,12 @@ def make(source, target):
 
 
 def main(words):
+    if len(words) == 2 and words[0] == "own":
+        rows = Path(words[1]).read_text(encoding="utf-8").split()
+        if len(rows) != 1:
+            sys.exit("the file has to have one name and nothing else")
+        print(f"{len(plain(rows[0]))} {digest(plain(rows[0]))}")
+        return 0
     if len(words) != 3 or words[0] != "make":
         sys.exit(__doc__)
     return make(Path(words[1]), Path(words[2]))

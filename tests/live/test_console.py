@@ -37,10 +37,11 @@ class Shown(unittest.TestCase):
         for end in ("sysrq triggered crash", "Fatal exception", "Hard LOCKUP", "NMI: Not continuing"):
             self.assertEqual(len(console.shown(f"[ 1.0] Kernel panic - not syncing: {end}")), 1, end)
 
-    def test_the_look_at_the_private_words_gets_all_but_the_login_and_a_usual_start(self):
-        said = ["[ 1.0] Kernel panic - not syncing: no root at server-a", "raise-next: a card", "server-a login: root"]
-        text = "\r\n".join([*said, "Ubuntu 24.04.5 LTS server-a ttyS1", "server-a login: ", "[    0.000000] Command line: BOOT_IMAGE=/boot/x", "Hostname set to <server-a>."])
-        self.assertEqual(console.unasked(text).split("\n"), said)
+    def test_the_look_at_the_private_words_gets_all_but_the_servers_own_name_in_its_prompt(self):
+        said = ["[ 1.0] Kernel panic - not syncing: no root at server-a", "server-a login: root", "Ubuntu server-a LTS server-a ttyS1", "Ubuntu 24.04.5 LTS server-a ttyS1 x", "Ubuntu 24.04.5 LTS server-b ttyS1",
+                "server-b login:", "[    0.000000] Command line: BOOT_IMAGE=/boot/x", "Hostname set to <server-a>."]
+        text = "\r\n".join([*said, "Ubuntu 24.04.5 LTS server-a ttyS1", "server-a login: "])
+        self.assertEqual(console.unasked(text, "server-a".__eq__).split("\n"), [*said, "Ubuntu 24.04.5 LTS  ttyS1", " login:"])
 
 
 if __name__ == "__main__":

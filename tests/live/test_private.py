@@ -31,7 +31,7 @@ class Room(unittest.TestCase):
         self.room = Path(room.name)
         self.hashes = self.room / private.NAME
         self.list(hashed("secret-host", "blue harbor", "north pier nine", "198.18.7.9"))
-        env = mock.patch.dict(os.environ, PRIVATE_HASHES=str(self.hashes))
+        env = mock.patch.dict(os.environ, PRIVATE_HASHES=str(self.hashes), OWN_NAME=hashed("secret-host").strip())
         env.start()
         self.addCleanup(env.stop)
 
@@ -76,6 +76,16 @@ class Found(Room):
         EXAMPLE_2 = json.loads(json.dumps(EXAMPLE))
         EXAMPLE_2["rounds"][0]["console"][0:2] = [PANIC + "north", "pier nine"]
         self.assertTrue(private.found(private.text_of(EXAMPLE_2)))
+
+    def test_the_servers_own_name_is_known_by_its_hash_and_no_other_word_is_it(self):
+        self.assertTrue(private.own("Secret-Host"))
+        for other in ("secret-hos", "secret-host2", "", "blue harbor"):
+            self.assertFalse(private.own(other), other)
+        for value in ("", "secret-host", "11 abc", None):
+            with mock.patch.dict(os.environ, {} if value is None else dict(OWN_NAME=value)):
+                if value is None:
+                    del os.environ["OWN_NAME"]
+                self.assertFalse(private.own("secret-host"), value)
 
     def test_a_word_as_the_name_of_a_field_or_as_a_number_is_found(self):
         self.list(hashed("4711"))
@@ -148,6 +158,16 @@ class Make(Room):
             self.assertEqual(to.stat().st_mode & 0o777, 0o600)
         with mock.patch.dict(os.environ, PRIVATE_HASHES=str(to)):
             self.assertTrue(private.found(PANIC + "at Blue harbor"))
+
+    def test_it_gives_the_line_of_the_one_name(self):
+        path, said = self.room / "name", io.StringIO()
+        path.write_text(" Secret-Host \n", encoding="utf-8")
+        with contextlib.redirect_stdout(said):
+            self.assertEqual(private.main(["own", str(path)]), 0)
+        self.assertEqual(said.getvalue(), hashed("secret-host"))
+        path.write_text("one\ntwo\n", encoding="utf-8")
+        with self.assertRaises(SystemExit):
+            private.main(["own", str(path)])
 
     def test_what_it_cannot_look_for_it_refuses_and_names_the_line_alone(self):
         # A short one, or one that a longer number to the base 16 can hold by chance, and what stands in every clean file.

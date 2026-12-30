@@ -14,7 +14,8 @@
     safety check has failed since, whether my computer still signs, and whether the hashes of the private words are there. It also asks whether
     slot.py and the look at the console are still there ($ALIVE). Without them nobody would write down what came of the crash. When one of these is
     not so, no crash is ordered, and the round did not begin.
- 6. Right before the order it writes ordered.txt into the round's folder. Without that file no crash was ordered.
+ 6. Then it writes ordered.txt into the round's folder, asks all of that once more, because the disk can take its time, and orders the crash. When it
+    has seen the panic, it writes panicked.txt. So ordered.txt says what was wanted, and panicked.txt what came.
 
 That there is one crash and not two is said to round.py with --crashes 1, and the settings of the server come from $SERVER_JSON, as it wants
 them. $PROGRAMS is the folder of round.py."""
@@ -58,12 +59,10 @@ def told_to_end(*_):
 
 
 def alive():
-    """Whether slot.py and the look at the console are both there. $ALIVE has a file for each, which the system makes readable when that program has ended,
-    also when it was killed. Without them the answer is no, but on a system that has no such files. The tests alone run there."""
+    """Whether slot.py and the look at the console are both there. $ALIVE has a pidfd for each, which the system makes readable when that program has ended,
+    also when it was killed. Without them, or on a system that has none, the answer is no."""
     files = [int(one) for one in os.environ.get("ALIVE", "").split(",") if one]
-    if not hasattr(os, "pidfd_open"):
-        return True
-    return len(files) == 2 and not select.select(files, [], [], 0)[0]
+    return hasattr(os, "pidfd_open") and len(files) == 2 and not select.select(files, [], [], 0)[0]
 
 
 def why_not():
@@ -85,12 +84,21 @@ def falls(self, n, processor):
     return real_falls(self, n, processor)
 
 
-def ordered(self, n, processor):
-    with (Path(self.folder) / "ordered.txt").open("a", encoding="utf-8") as file:
+def note(self, name):
+    with (Path(self.folder) / name).open("a", encoding="utf-8") as file:
         file.write(time.strftime("%FT%TZ\n", time.gmtime()))
         file.flush()
         os.fsync(file.fileno())
-    return real_crash(self, n, processor)
+
+
+def ordered(self, n, processor):
+    note(self, "ordered.txt")
+    if why := why_not():
+        self.crashed = False  # The loop says so before it orders. Nothing has crashed, so the round did not begin.
+        raise real.Incomplete(f"no crash is ordered: {why}")
+    seen = real_crash(self, n, processor)  # It comes back when the panic is on the console.
+    note(self, "panicked.txt")
+    return seen
 
 
 real.Real.moment, real.Real.port, real.Real.falls, trial.real_crash, real.ORDERS = moment, port, falls, ordered, Path(os.environ["ORDERS"])

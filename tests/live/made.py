@@ -83,8 +83,10 @@ TRIAL = '''import os
 import real
 ORDER = [int(one) for one in os.environ["ORDER"].split(",")]
 def real_crash(self, n, processor):
+    marked = (self.folder / "ordered.txt").exists()
     with (real.HERE / "fallen.txt").open("a") as file:
-        file.write(f"{n} {processor}\\n")
+        file.write(f"{n} {processor} {'marked' if marked else 'NOT MARKED'}\\n")
+    return 1, 2
 def crash(self, n, processor):
     return real_crash(self, n, processor)
 '''
@@ -136,12 +138,31 @@ SMALL = {"real.py": REAL, "trial.py": TRIAL, "round.py": ROUND,
                      'if says["beacon"]:\n    print(f"# round {sys.argv[1]}, signature ab, seed 1, 16 processors\\n 1 5 0\\n 2 9 0")\nelse:\n    sys.exit("no answer")\n',
          "tests/hundred/panics.py": 'import json, sys, time\nfrom pathlib import Path\nsays = json.loads(Path("says.json").read_text())\nPath(sys.argv[1]).write_text(says["panics"])\ntime.sleep(says["looks_for"])\n',
          "tests/hundred/count.py": 'import json, sys\nfrom pathlib import Path\ncode, text = json.loads(Path("says.json").read_text())["count"]\nprint(text)\nsys.exit(code)\n',
-         "tests/rounds/next/whole.py": 'import json, sys\nfrom pathlib import Path\nassert sys.argv[1] == "judge" and sys.argv[2].endswith("looks")\ncode = json.loads(Path("says.json").read_text())["its"]\nprint(f"whole again after {1 - code} of {sys.argv[3]} crashes in a row" if code in (0, 1) else "it broke")\nsys.exit(code)\n',
+         "tests/rounds/next/whole.py": 'import json, sys\nfrom pathlib import Path\nassert sys.argv[1] == "judge" and sys.argv[2].endswith("looks")\ncode = json.loads(Path("says.json").read_text())["its"]\nsaid = json.loads(Path("says.json").read_text())["whole"]\nprint(said or (f"whole again after {1 - code} of {sys.argv[3]} crashes in a row" if code in (0, 1) else "it broke"))\nsys.exit(code)\n',
          "third.py": 'import json, sys\nfrom pathlib import Path\nsays = json.loads(Path("says.json").read_text())\nprint("a line\\n" + says["third"])\nsys.exit(says["third_rc"])\n',
          "third-repaired.py": 'print("HELD through 1")\n',
          "tests/metal/server.sh": '#!/usr/bin/env bash\ncase $1 in show) echo "listener_address=192.0.2.1" ;; ssh) echo "$2 $3" >> given.txt; cat status.txt ;; *) exit 9 ;; esac\n[ ! -e code.txt ] || exit "$(cat code.txt)"\n'}
 YES = "protected against a crash of this server's Linux: yes\nprotected against the loss of the whole server: no\nstatus 0\n"
-SAYS = dict(may=0, breaks=None, rc=0, said="1 of 1 rounds, ended as planned", beacon=True, panics=f"{PANIC} {PANIC + 20_000_000} A\n", count=[0, "HELD: the machine\nHELD"], its=0, third="HELD through 1", third_rc=0, looks_for=60)
+SAYS = dict(may=0, breaks=None, rc=0, said="1 of 1 rounds, ended as planned", beacon=True, panics=f"{PANIC} {PANIC + 20_000_000} A\n", count=[0, "HELD: the machine\nHELD"], its=0, third="HELD through 1", third_rc=0, looks_for=60, whole=None)
+
+
+# one.py with something that happens while it writes ordered.txt to the disk, and, on a system without pidfds, with a stand-in for them. slot.py and
+# one.py play nothing there, and most of these tests can run all the same.
+SHIM = '''import os, runpy, select, signal, sys, time
+real, does = os.fsync, os.environ.get("WHILE_IT_WRITES", "")
+def fsync(file):
+    if does == "stop":
+        open(os.environ["LIVE"] + "/safety.txt", "w").write("private\\n")
+    elif does:
+        os.kill(int(does), signal.SIGKILL)
+        time.sleep(0.5)
+    real(file)
+os.fsync = fsync
+if not hasattr(os, "pidfd_open"):
+    os.pidfd_open, select.select, os.environ["ALIVE"] = None, lambda *_: ([], [], []), "1,2"
+sys.argv[0] = os.environ["ONE"]
+runpy.run_path(os.environ["ONE"], run_name="__main__")
+'''
 
 
 def programs(folder, **more):
