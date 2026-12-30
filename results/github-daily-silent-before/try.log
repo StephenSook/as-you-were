@@ -1,0 +1,13 @@
+image: downloading ubuntu-24.04-server-cloudimg-amd64.img, 608 MB
+image: downloading 47 packages of Ubuntu, 259 MB
+image: making the disk, a minute or two (log: /home/runner/.cache/as-you-were/making.4AIBvv/console.txt)
+image: downloading virtax 0.1.19, 93 MB
+server 1: installing, a minute or two
+│ Waiting for the disk dsk_fd6c6aa27c0970ddde39…
+server 1: installed, after 58 s
+server 1: starting
+server 1: it is up at 198.18.88.11, virtax: virtax-0.1.19
+│ Creating machine mch_ca5207eae37748aaf7c3
+round: the caller is connected, and hands over a value that the machine keeps in memory only
+INCOMPLETE try-20261229T124621Z: the round broke off: the machine answered its caller, and at its other port it answered nothing before the crash. 46 answers came, the last question had none for 34 s, and the connection ended with TimeoutError: no answer; no crash was ordered
+1 rounds have no result, and the line of each says why: 1 incomplete, 0 invalid

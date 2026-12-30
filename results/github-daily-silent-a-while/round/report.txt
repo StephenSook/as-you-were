@@ -1,0 +1,32 @@
+One round of ./try
+
+What ran
+  at             2026-12-30T12:09:35Z
+  as-you-were    commit 240f75424e9376737202230a373ef10906966d73, tree 2572780e805f6c26828b2e3ff92114fe6c8d0c00
+  virtax         vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+  server         Linux 7.0.0-56-generic, processor AMD EPYC 7763 64-Core Processor
+
+What it was made from (SHA-256)
+  628d2847059e430f2dcfb2414f7ffadddf44be40e0ad6151ab7ac5db1520e134  base-eb10fe4b529f.qcow2: Ubuntu 24.04 with Linux 7.0
+  177936fe58057e4002139ad91097735218948c67977692e5927db4bfcc59ac05  manifest.json
+  1c9a5688a5922f893b51cc4a084860c445983044d46c9b2f5db161d41c0546b2  virtax-guest-x86_64.tar.gz
+  1ecc0c0da7949e7498915348aed669ba062bc42ed4e79c47600b7f9282791874  virtax-host-dkms_0.1.19_all.deb
+  9fa414a5d63e4fe48225230ea908914ca34619ef5aaca1e48a1bffd9499771c4  virtax-install-linux-x86_64
+  1f06a7d1880ffc5af10077960dbc47aaac3f66aec374107ee8f39139f5d12738  virtax-server-linux-x86_64.tar.gz
+  35f9487cbcbf395872c7928c2d453637c234dcfc4b2b291fada2a5ab9cf49dd6  vx-linux-x86_64.tar.gz
+
+What came out
+  INCOMPLETE try-20261230T115909Z: the connection ended with TimeoutError: no answer, which is no reset, and it had still answered after the crash
+  1 rounds have no result, and the line of each says why: 1 incomplete, 0 invalid
+
+What was counted (SHA-256)
+  a2d0e931cde82d3a9fb272347d774a0dea824c6af3cbf69abec91c8024334842  after.jsonl
+  b1b37a63353fefcd07a47339307f9e403533ac932e73fee4f663e4f30b99aebb  caller.jsonl
+  7196b9ef03cf578b59458297a277cc9cd819da232a69316582220e87e298fa1b  deaf.jsonl
+  d9956bdbb45f0d56bc1a984912f9a5a06b572531e2b79ccfc95e1c29303a3953  start.jsonl
+  4bc4a55cad3e13a77133dbe06b2291b7156710c3b62e510a02911e946c873390  console-1.txt
+  e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  faults.txt
+  3c824d18b696e1764301b4a07d38e0a240a0ee842b146b517ab2d2b2eb5605f0  meta.json
+
+How to count it again, on any computer with Python
+  ./try check /home/runner/work/_temp/new/state/try-20261230T115909Z
