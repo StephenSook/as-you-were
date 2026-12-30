@@ -96,16 +96,20 @@ class Page(unittest.TestCase):
         self.assertIn(f'commit `{first[:9]}`', section)
         old, now = theirs.every(theirs.ROOT, first), theirs.every(theirs.ROOT, 'HEAD')
         rows = theirs.re.findall(r"^\| `(\w+)`, \[([\w/.]+):(\d+)\]\(\.\./([^)#]+)#L(\d+)\) \| (virtax's own|Mine)\b.* \|$", section, theirs.re.M)
-        self.assertEqual(len(rows), 8)
+        self.assertEqual(len(rows), 9)
         for name, shown, line, path, link, whose in rows:
             self.assertTrue(path.endswith(shown) and line == link, path)
             lines = (theirs.ROOT / path).read_text(encoding='utf-8').splitlines()
-            self.assertRegex(lines[int(line) - 1], r'assert|unwrap\(\)', path)
+            self.assertRegex(lines[int(line) - 1], r'assert|unwrap\(\)|pytest\.raises\(', path)
             if path.startswith('virtax/'):
                 where = theirs.crate(path), name
                 self.assertEqual({text for _, text in old.get(where, [])} == {text for _, text in now[where]}, whose == "virtax's own", name)
             else:
-                self.assertTrue(whose == 'Mine' and any(f'fn {name}(' in one for one in lines), name)
+                self.assertTrue(whose == 'Mine' and any(f'{word} {name}(' in one for one in lines for word in ('fn', 'def')), name)
+        # The two that the page says run alone are in the list that CI runs one at a time.
+        alone = [line.split('\t')[-1].split('::')[-1] for line in (theirs.ROOT / 'tests/ci/alone.txt').read_text(encoding='utf-8').splitlines() if not line.startswith('#')]
+        self.assertIn('The first and the fifth run alone since commit', section)
+        self.assertEqual([number for number, row in enumerate(rows, 1) if row[0] in alone], [1, 5])
 
 
 if __name__ == '__main__':
