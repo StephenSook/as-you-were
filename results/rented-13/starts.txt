@@ -8,3 +8,4 @@ start   part                 written                begins at the earliest   end
 5       part 3, the trial    2026-12-30T07:45:05Z   2026-12-30T07:46:00Z     2026-12-30T07:53:05Z   THE TRIAL WENT THROUGH, on its first try
         Written 2026-12-30T07:54:53Z: round 35271429 of the beacon draws the processors of the 50 rounds. It is due at 2026-12-30T08:00:51Z
 6       part 3, 50 rounds    2026-12-30T07:55:10Z   2026-12-30T08:02:00Z
+7       part 4, no crash     2026-12-30T15:31:16Z   2026-12-30T15:32:00Z
