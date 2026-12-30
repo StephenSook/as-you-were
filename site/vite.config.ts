@@ -13,8 +13,10 @@ import { kubernetes } from './src/evidence/kubernetes.ts'
 import { drawn, still, stillOf } from './src/evidence/moving.ts'
 import { evidenceHtml } from './src/evidence/page.ts'
 import { type Code, drawing, howHtml } from './src/how/page.ts'
+import plan from './live-plan.json' with { type: 'json' }
+import * as live from './src/live/words.ts'
 import { notesHtml, roadHtml } from './src/road/road.ts'
-import { alsoHtml, headline, hundredHtml, kernelHtml, kernelNote, otherHtml, stageHtml } from './src/stage/render.ts'
+import { alsoHtml, handedHtml, headline, hundredHtml, kernelHtml, kernelNote, otherHtml, stageHtml } from './src/stage/render.ts'
 
 const site = import.meta.dirname
 const { repository, homepage } = JSON.parse(readFileSync(join(site, 'package.json'), 'utf8')) as { repository: string; homepage: string }
@@ -112,7 +114,7 @@ function runPages(): Plugin {
       const long = proof ? series.find(isLong) : undefined
       const kernel = proof ? kernelHtml(kernels()) : ''
       return page
-        .replace('<!--stage-->', () => stageHtml(first, repository, { proof, kernel, other: proof ? otherHtml(series.filter(isRun)) : '', also: long ? alsoHtml(long, handed(series)) : '' }))
+        .replace('<!--stage-->', () => stageHtml(first, repository, { proof, kernel, other: proof ? otherHtml(series.filter(isRun)) : '', also: long ? alsoHtml(long, handed(series)) : '', handed: handedHtml(proof ? handed(series) : null) }))
         .replace('<!--road-->', () => roadHtml(first, repository, { proof, notes: proof ? notesHtml(kernelNote, long ? hundredHtml(long, handed(series)) : '') : '' }))
     },
   }
@@ -204,11 +206,31 @@ function countPage(): Plugin {
   }
 }
 
+// The words of the live page stand in one file, and its rows are the crashes of the plan. Both are written into the page here, so that it
+// shows the whole plan before any script runs.
+function livePage(): Plugin {
+  return {
+    name: 'live-page',
+    transformIndexHtml(html) {
+      if (!html.includes('<!--live:rows-->')) return html
+      const rows = plan.slots.map((slot) => `            <tr><th scope="row"><time datetime="${slot}">${live.date(Date.parse(slot))}</time></th><td><span>${live.planned}</span><span></span></td></tr>`)
+      const said = new Map(Object.entries(live.page).map(([name, words]) => [name, escape(words)]))
+        .set('rows', rows.join('\n'))
+        .set('plan', escape(inRepository(join(root, plan.plan), 'live/index.html') + '#the-words'))
+        .set('changes', escape(inRepository(join(root, plan.plan, '..', 'changes.txt'), 'live/index.html')))
+      return html.replace(/<!--live:(\w+)-->/g, (_, name: string) => {
+        if (!said.has(name)) throw new Error(`live/index.html asks for "${name}", and src/live/words.ts does not have it`)
+        return said.get(name)!
+      })
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [runPages(), repositoryPictures(), repositoryFront(), countPage(), shared()],
+  plugins: [runPages(), repositoryPictures(), repositoryFront(), countPage(), livePage(), shared()],
   build: {
     target: 'es2023',
     assetsInlineLimit: 0,
-    rollupOptions: { input: [join(site, 'index.html'), join(site, '404.html'), join(site, 'evidence', 'index.html'), join(site, 'how', 'index.html'), join(site, 'count', 'index.html')] },
+    rollupOptions: { input: [join(site, 'index.html'), join(site, '404.html'), join(site, 'evidence', 'index.html'), join(site, 'how', 'index.html'), join(site, 'count', 'index.html'), join(site, 'live', 'index.html')] },
   },
 })

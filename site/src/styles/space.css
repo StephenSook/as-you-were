@@ -43,7 +43,7 @@
 }
 
 /* What the servers say stands beside the road now, large enough to be read. */
-.tipped :is(.stage > :is(.name, .about, .also, h1, .intro, .tape, .act, .label, .down), .word) {
+.tipped :is(.stage > :is(.name, .about, .also, .handed, h1, .intro, .tape, .act, .label, .down), .word) {
   opacity: var(--flat);
 }
 

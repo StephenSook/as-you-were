@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title><!--live:title--></title>
+    <meta name="description" content="<!--live:description-->" />
+    <meta name="theme-color" content="#EDF6F3" />
+    <script>
+      // When the script of the page does not come, only this one is left to say so.
+      addEventListener('error', ({ target }) => target.tagName === 'SCRIPT' && document.documentElement.classList.add('no-script'), true)
+    </script>
+    <script type="module" src="/src/live/main.ts"></script>
+  </head>
+  <body class="paper">
+    <main class="evidence live">
+      <div class="top">
+        <p class="name"><a href="../"><svg viewBox="0 0 39 26" aria-hidden="true"><path fill="currentColor" d="M0 26 9 0h7L7 26zM11.5 26l9-26h7l-9 26zM23 26 32 0h7l-9 26z"/></svg><!--live:name--></a></p>
+        <nav aria-label="<!--live:pages-->">
+          <a href="../how/"><!--live:how--></a>
+          <a href="../evidence/"><!--live:proof--></a>
+          <a href="{repository}"><!--live:code--></a>
+        </nav>
+      </div>
+      <h1 id="headline"><!--live:headline--></h1>
+      <p id="status" class="lead" role="status"></p>
+      <noscript><p><!--live:scriptsOff--></p></noscript>
+      <p class="notice missing" role="alert"><!--live:scriptMissing--></p>
+      <p id="fault" class="notice" role="alert"></p>
+      <p id="stopped" class="notice" hidden></p>
+      <p id="paused" hidden></p>
+      <p id="next" hidden><!--live:next--> <strong id="when"></strong>, <!--live:left--> <span id="countdown" role="timer"></span></p>
+      <p><!--live:delay--></p>
+      <section id="latest" hidden>
+        <h2><!--live:latest--></h2>
+        <p id="which"></p>
+        <p id="numbers"></p>
+        <pre id="console" role="group" tabindex="0" aria-label="<!--live:console-->"></pre>
+        <p id="files"></p>
+      </section>
+      <section>
+        <h2><!--live:schedule--></h2>
+        <p id="tally" hidden></p>
+        <p><a href="<!--live:plan-->"><!--live:planLink--></a> &nbsp; <a href="<!--live:changes-->"><!--live:changesLink--></a></p>
+        <p id="after"><!--live:after--></p>
+        <table>
+          <thead><tr><th scope="col"><!--live:time--></th><th scope="col"><!--live:result--></th></tr></thead>
+          <tbody>
+<!--live:rows-->
+          </tbody>
+        </table>
+      </section>
+    </main>
+  </body>
+</html>

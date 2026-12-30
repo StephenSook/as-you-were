@@ -163,7 +163,7 @@ def test_the_steps_of_one_crash_on_the_front_page_are_those_of_its_files():
     crash = lines(round_ / "rounds.jsonl")[0]
     assert crash["crash"] == 1 and crash["goes_on_ms"] == goes
     said, = (line for line in (ROOT / "README.md").read_text(encoding="utf-8").splitlines() if line.startswith("**The first crash of that trial,**"))
-    assert f"{told:,} the second kernel is up and virtax's worker knows of the machine, {drives:,} the drives are there, {card:,} the network card, {goes:,} the machine runs in its new monitor." in said
+    assert f"{told:,} the second kernel is up and the machine is written down for virtax's worker, {drives:,} the drives are there, {card:,} the network card, {goes:,} the machine runs in its new monitor." in said
     assert f"The caller had its next answer {crash['silent_ms']:,} ms after the last one." in said
 
 
@@ -211,14 +211,16 @@ def test_the_planted_mistake_of_the_front_page_is_found_and_the_round_itself_is_
 
 
 def test_the_45_crashes_of_the_build_that_is_handed_in_are_counted():
-    all_three, two = 0, 0
+    all_three, two, loaded = 0, 0, 0
     for folder in [ROOT / f"results/rented-11/round-{number}" for number in range(1, 11)] + sorted(path.parent for path in (ROOT / "results/rented-12").glob("*/word.txt")):
         crashes = 2 if folder.parent.name == "rented-11" else 1
         assert (folder / "word.txt").read_text(encoding="utf-8").strip() in ("HELD", "HELD, THIS WAY"), folder  # the loop's word and that of tests/hundred/count.py
         third = (folder / "third-count.txt").read_text(encoding="utf-8").splitlines()[-1]
         assert third == f"HELD through {crashes}" or third.startswith("NOT KNOWN"), folder
         all_three, two = all_three + crashes * third.startswith("HELD"), two + crashes * third.startswith("NOT KNOWN")
-    assert f"met {all_three + two} crashes, and both machines went on in each:** in {all_three} by all three of my counting programs, in {two} by two of them." in (ROOT / "README.md").read_text(encoding="utf-8")
+        loaded += crashes * (folder / "load/word.txt").read_text(encoding="utf-8").startswith("HELD ")
+    assert f"met {all_three + two} crashes, and both machines went on in each.** For the machine that is asked, all three of my counting programs say so in {all_three}, and two of them in the other {two}." in (ROOT / "README.md").read_text(encoding="utf-8")
+    assert loaded == all_three + two and f"For the loaded machine [one check](results/rented-9/programs/loads.py) says so in all {loaded}, and the three do not look at it." in (ROOT / "README.md").read_text(encoding="utf-8")
 
 
 def test_the_hooks_that_the_front_page_counts_are_those_of_the_module():
@@ -231,3 +233,14 @@ def test_the_hooks_that_the_front_page_counts_are_those_of_the_module():
     assert (len(still + crash), len(still + crash) - len(in_kvm), len(in_kvm), points) == (10, 3, 7, ["kvm_entry", "kvm_exit"])
     said = "It sets ten `ftrace` hooks, three in the crash path and seven in KVM"
     assert said in (ROOT / "README.md").read_text(encoding="utf-8")
+
+
+def test_the_faults_in_the_table_of_questions_are_those_of_their_page():
+    front, page = ((ROOT / name).read_text(encoding="utf-8") for name in ("README.md", "docs/FAULTS.md"))
+    faults = re.findall(r"^\| \[\d+\]\(https://github\.com/boxd-sh/virtax/issues/\d+\) \| .* \| (.*) \|$", page, re.M)
+    parts = [repair for repair in faults if repair.startswith("First step in ")]
+    assert (len(faults), len(parts)) == (10, 1) and all(re.match(r"\[?v0\.1\.2\d", repair) for repair in faults if repair not in parts)
+    row, = re.findall(r"^\| Did I find faults in virtax\? \| (.*) \|$", front.split("\n## Limits")[0], re.M)
+    assert row == "[Ten](#faults-i-found-in-virtax). virtax's engineers confirmed all ten. Nine are repaired in virtax's releases, and 2172 in part"
+    said = front.split("\n## Faults I found in virtax\n")[1].split("\n## ")[0]
+    assert "virtax's engineers confirmed all ten." in said and "Nine are repaired in virtax's releases, and 2172 in part." in said

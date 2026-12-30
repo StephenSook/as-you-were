@@ -43,12 +43,35 @@ The 1,044 writes with virtax alone and the 920 with my build say nothing about s
 I published the [plan](../results/rented-cost-1/before.md) first. On the rented server, I measured my build, virtax alone, then mine again. The build was `59704e324c85`, an older one. Each comparison here is with virtax v0.1.19 alone. The writes came one at a time: each began when the one before had ended, so one long wait counts once.
 
 - **Synced writes** of 4096 bytes took **1.8 times as long** as with virtax alone. Median times were 258 and 228 microseconds against 130 microseconds. The 1.8 is not made from these three rounded middles. It is 1.809, made from each machine's own times ([`number.py`](../results/rented-cost-1/number.py)). <!-- fact: rented-cost-1-write-bytes, rented-cost-1-write-ratio, rented-cost-1-write-before-us, rented-cost-1-write-after-us, rented-cost-1-write-makers-us -->
-- **Slow writes.** With my build, 67 of 36,000 took over a millisecond. With virtax alone, none of 18,000 did. My longest took 43 milliseconds. <!-- fact: rented-cost-1-write-over-1-ms, rented-cost-1-write-longest-ms, rented-cost-1-write-makers-over-1-ms -->
+- **Slow writes.** With my build, 67 of 36,000 took over a millisecond. With virtax alone, none of 18,000 did. My longest took 43 milliseconds. <!-- fact: rented-cost-1-write-over-1-ms, rented-cost-1-write-longest-ms, rented-cost-1-write-makers-over-1-ms --> In [a later measurement](../results/rented-cost-2/README.md) 3 of 36,000 did with virtax alone. <!-- fact: rented-cost-2-write-stock-over-1-ms --> The longest of them took 3.3 milliseconds. <!-- not a result: rounded from the table there -->
 - **A CPUID exit and return** took **1.06 times as long**. I timed only that kind of exit. <!-- fact: rented-cost-1-exit-ratio -->
 - **Replies** took about 1 percent longer than with virtax alone in my test. I can't rule out a slowdown of about 7 percent. <!-- not a result: rounded from results/rented-cost-1/number.txt -->
 - **Memory.** I reserved 13,120 MiB of 32 GiB at boot, including 10 GiB of kept memory and 2,880 MiB for the second Linux. <!-- not a result: server settings in server.txt -->
 
 Waiting for the drive may explain the slower writes. I [didn't measure that wait separately](../results/rented-cost-1/README.md). With [a later build](../results/rented-cost-2/README.md) a synced write took 1.716 times as long for a machine that is not kept, and 1.748 times for one that is. <!-- fact: rented-cost-2-write-sync-stock, rented-cost-2-write-keep-stock -->
+
+**Where my build loses.** Each thing that the rule of [the plan](../results/rented-cost-1/before.md) calls slower than with virtax v0.1.19 alone, in both measurements. The slow writes are here too, although that rule does not look at them. It calls nothing faster.
+
+| What was timed | virtax alone | My build | Mine takes | Build, and where |
+| --- | ---: | ---: | ---: | --- |
+| A synced write, the middle one | 130 microseconds | 258 microseconds, and 228 microseconds in the second start | 1.8 times as long | 59704e324c85, `results/rented-cost-1` <!-- fact: rented-cost-1-write-makers-us, rented-cost-1-write-before-us, rented-cost-1-write-after-us, rented-cost-1-write-ratio --> |
+| The same, for a machine that is kept | 128 microseconds | 227 microseconds | 1.748 times as long | 592c7376d606, a lab commit, `results/rented-cost-2` <!-- fact: rented-cost-2-write-stock-us, rented-cost-2-write-keep-us, rented-cost-2-write-keep-stock --> |
+| The same, for one that is not kept | 128 microseconds | 222 microseconds | 1.716 times as long | the same <!-- fact: rented-cost-2-write-stock-us, rented-cost-2-write-sync-us, rented-cost-2-write-sync-stock --> |
+| Synced writes that took over a millisecond | 0 of 18,000 | 67 of 36,000 | - | 59704e324c85 <!-- fact: rented-cost-1-write-makers-over-1-ms, rented-cost-1-write-over-1-ms --> |
+| The same, for a machine that is kept | 3 of 36,000 | 23 of 18,000 | - | 592c7376d606 <!-- fact: rented-cost-2-write-stock-over-1-ms, rented-cost-2-write-keep-over-1-ms --> |
+| The same, for one that is not kept | 3 of 36,000 | 30 of 18,000 | - | the same <!-- fact: rented-cost-2-write-stock-over-1-ms, rented-cost-2-write-sync-over-1-ms --> |
+| One CPUID exit and return, the middle one | 1.45 microseconds | 1.54 microseconds, and 1.53 microseconds in the second start | 1.06 times as long | 59704e324c85 <!-- fact: rented-cost-1-exit-makers-us, rented-cost-1-exit-before-us, rented-cost-1-exit-after-us, rented-cost-1-exit-ratio --> |
+| The same, for a machine that is kept | 1.46 microseconds | 1.55 microseconds | 1.058 times as long | 592c7376d606 <!-- fact: rented-cost-2-exit-stock-us, rented-cost-2-exit-keep-us, rented-cost-2-exit-keep-stock --> |
+
+Three more are not in the table, because they were measured in other ways:
+
+- **The storage server by itself,** asked by a program of the test on a busy server. A write took 23.3 microseconds with the kept folder, and 8.0 microseconds without it, as virtax runs it ([its file](../results/disk-write-time/latency.txt)). <!-- fact: disk-write-kept-median, disk-write-plain-median -->
+- **A new page of memory.** One from the kept region took 1.108 times as long at the first touch as one of the kernel's, and 1.311 times at a copy on write, on a busy server ([what else is known of it](LIMITS.md#the-module-that-keeps-the-memory)). <!-- fact: first-touch-kept-before-the-crash-ratio, copy-up-kept-before-the-crash-ratio -->
+- **On virtual computers of others** a machine of mine needs much longer until its first answer ([the table](LIMITS.md#what-try-does-and-does-not-show)).
+
+**Where the two are even.** For a synced write I measured no size and no load at which they are. Each of these writes had 4096 bytes and began when the one before had ended, and only one machine worked at a time. I did not measure larger writes, or many at once. <!-- fact: rented-cost-1-write-bytes -->
+
+For four other things the rule saw no difference in either measurement: a question and its answer, the start of a small program, the same start later in the turn, and counting on one processor. That does not mean that they cost nothing. How large a difference could still be is in the tables of [the first](../results/rented-cost-1/README.md) and [the second](../results/rented-cost-2/README.md). A CPUID exit of a machine that is not kept took 1.014 times as long, and the rule does not call that slower. <!-- fact: rented-cost-2-exit-sync-stock -->
 
 ## What is in the two seconds of silence
 
@@ -191,7 +214,7 @@ On an AMD EPYC 7763 no machine answered within a quarter of an hour in 3 of 10 r
 
 ## On a boxd machine
 
-On 27 December 2026 I ran `./try` from a fresh clone on a new boxd machine with 8 processors and 32 GiB of memory. Its kernel was 6.18.0-boxd6. No build of mine was published then, so only the half with virtax v0.1.19 alone ran. It took 4 minutes and 34 seconds, after 17 seconds for the line that installs what is missing, and ended with exit code 0. This was one run. It is counted nowhere, and its files are not in this repository. <!-- not a result: one uncounted run, with the times that ./try printed -->
+On 27 December 2026 I ran `./try` from a fresh clone on a new boxd machine with 8 processors and 32 GiB of memory. Its kernel was 6.18.0-boxd6. No build of mine was published on that day, so only the half with virtax v0.1.19 alone ran. It took 4 minutes and 34 seconds, after 17 seconds for the line that installs what is missing, and ended with exit code 0. This was one run. It is counted nowhere, and its files are not in this repository. <!-- not a result: one uncounted run, with the times that ./try printed -->
 
 On 24 December 2026, with virtax v0.1.18 alone, all steps took 393 seconds there from nothing. <!-- fact: try-from-nothing-3 --> Most of that goes into making the server, which is done once.
 
@@ -203,19 +226,19 @@ Use x86-64 Linux with KVM. On Intel, only the test with virtax alone runs.
 git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./try
 ```
 
-`./try` talks to a machine from outside its virtual server, then makes the server's Linux panic. It runs virtax v0.1.19 first. When a build of mine is published, it repeats the test with that one and prints both results.
+`./try` talks to a machine from outside its virtual server, then makes the server's Linux panic. It runs virtax v0.1.19 first. Then it loads [the build that I hand in](https://github.com/StephenSook/as-you-were/releases/tag/build-969a6ec05115), 47 MB, repeats the test with that one and prints both results. <!-- not a result: the length of a file, in tests/qemu/release.txt -->
 
-On x86-64 Linux with KVM, 9.4 GB of free memory and 11 GB of free disk. The half with my build needs an AMD processor: on Intel only the half with virtax alone runs. <!-- not a result: what ./try asks for, as docs/NUMBERS.md says --> If something is missing, `./try` shows one line that installs QEMU and adds you to the group `kvm`, and asks before it runs that line: `Shall I run it now? [Y/n]`. Until my build is published, `./try` says so and runs only the half with virtax alone. The three counts below work now. [What it does and what it needs](#try-it) | [On a boxd machine](#on-a-boxd-machine) | [Install on your server](INSTALL.md) | [Server console](pictures/README.md#console)
+On x86-64 Linux with KVM, 9.4 GB of free memory and 11 GB of free disk. The half with my build needs an AMD processor: on Intel only the half with virtax alone runs. <!-- not a result: what ./try asks for, as docs/NUMBERS.md says --> If something is missing, `./try` shows one line that installs QEMU and adds you to the group `kvm`, and asks before it runs that line: `Shall I run it now? [Y/n]`. The counts below need no server. [What it does and what it needs](#try-it) | [On a boxd machine](#on-a-boxd-machine) | [Install on your server](INSTALL.md) | [Server console](pictures/README.md#console)
 
 For virtax alone, run `./try plain` instead. It asks for 5 GB of memory and 8 GB of disk. <!-- not a result: estimates rounded up -->
 
 `./try forget` removes the servers and lists [what stays](NUMBERS.md#what-try-forget-leaves).
 
-In a fork, enable **Actions**, choose **try**, then **Run workflow**. It uses no secrets. I ran it this way on this repository ([run 52361907869](https://github.com/StephenSook/as-you-were/actions/runs/52361907869)), not from a fork.
+In a fork, enable **Actions**, choose **try**, then **Run workflow**. It uses no secrets. I ran it this way on this repository ([run 52361907869](https://github.com/StephenSook/as-you-were/actions/runs/52361907869)), not from a fork. That run played virtax alone: GitHub gave it an Intel processor, and my build was not published yet. My build runs there only on an AMD processor that it was tried on. On an AMD EPYC 7763 the workflow leaves it out, because a machine of it is often not there in time ([why](LIMITS.md#what-try-does-and-does-not-show)). The rounds of an earlier build of mine on such computers, the lost one too, are in [`results/github-ours`](../results/github-ours/README.md). <!-- not a result: what a log of GitHub says -->
 
 ## Count the crashes again
 
-Without a server, count crashes again from their saved files, on any computer with Python 3.12. On my PC each of these counts takes 5 seconds or less. First the build that I hand in, out of the raw files: the ten rounds of its trial, two crashes in each. It ends with `HELD`: <!-- not a result: times of one PC, and what the command counts -->
+Without a server, count crashes again from their saved files, on any computer with Python 3.12. On my PC each of these counts takes 5 seconds or less. First the build that I hand in, out of the raw files: the ten rounds of its trial, two crashes in each. This is one of the three counting programs. [`counted.py`](../results/rented-11/counted.py) beside the rounds asks it as well, and reads what the other two wrote down. The one here ends with `HELD`: <!-- not a result: times of one PC, and what the command counts -->
 
 ```sh
 python3 tests/hundred/rounds.py results/rented-11

@@ -88,10 +88,21 @@ def test_a_round_that_shows_nothing_makes_no_table(tmp_path):
 
 def test_before_our_build_is_published_the_table_has_one_half_and_one_line_says_why(tmp_path):
     root = copy(tmp_path)
-    assert not (root / "tests/qemu/release.txt").exists()
+    (root / "tests/qemu/release.txt").unlink(missing_ok=True)
     said = arms(root, "show", root / "results/plain-1").stdout.splitlines()
     assert len(said) == 10 and all(line.count("|") == 3 for line in said[:8]) and "with virtax v0.1.18 alone |" in said[0], said
     assert said[8:] == ["", "As You Were is not in this table: our build is not published yet."], said
+
+
+def test_the_build_that_is_published_is_the_one_that_the_front_page_hands_in():
+    listed = dict(line.split(" ", 1) for line in (ROOT / "tests/qemu/release.txt").read_text(encoding="utf-8").splitlines() if not line.startswith(("#", "file ")))
+    front, install = ((ROOT / name).read_text(encoding="utf-8") for name in ("README.md", "docs/INSTALL.md"))
+    lab, twin = re.search(r"The result pages use lab ids: `([0-9a-f]{12})` = `([0-9a-f]{12})` and ", front).groups()
+    assert listed["commit"].startswith(lab) and listed["from"] == f"https://github.com/StephenSook/as-you-were/releases/download/build-{lab}"
+    there = subprocess.run(["git", "-C", ROOT, "rev-parse", f"{twin}:virtax"], capture_output=True, text=True, check=True).stdout.strip()
+    assert listed["virtax"] == there
+    page = f"https://github.com/StephenSook/as-you-were/releases/tag/build-{lab}"
+    assert f"[the build that I hand in]({page})" in front and f"[The release]({page})" in install and f"`as-you-were-{lab}-x86_64.tar.xz`" in install
 
 
 OURS = ROOT / "tests/rounds/recorded/ours-365fe78ab"

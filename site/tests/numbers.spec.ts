@@ -12,8 +12,8 @@ function pages(dir: string, under = ''): string[] {
 }
 
 test('every number on every page comes from a run file, with and without scripts', async ({ page, browser, baseURL }) => {
-  // The page that counts has numbers of another source. tests/count.spec.ts looks at them.
-  const paths = pages(dist).filter((path) => path !== '/count/')
+  // The page that counts and the live page have numbers of other sources. tests/count.spec.ts and tests/live.spec.ts look at them.
+  const paths = pages(dist).filter((path) => path !== '/count/' && path !== '/live/')
   expect(paths.length).toBeGreaterThan(0)
   const plain = await browser.newContext({ javaScriptEnabled: false, baseURL })
   let checked = 0
@@ -21,7 +21,7 @@ test('every number on every page comes from a run file, with and without scripts
     const texts: string[] = []
     const still = await plain.newPage()
     await still.goto(path)
-    const from = sources(dist, await named(still))
+    const from = sources(dist, await named(still), path)
     texts.push(await said(still))
     await page.goto(path)
     texts.push(await said(page))
@@ -65,7 +65,7 @@ test('one changed digit in the built page is found', async ({ browser, baseURL, 
   const [found, others]: [number[], string[]] = [[], []]
   for (to = 0; to <= 9; to++) {
     await page.goto('/')
-    const strange = unknown(await said(page), sources(dist, await named(page)))
+    const strange = unknown(await said(page), sources(dist, await named(page), '/'))
     if (String(to) === was) expect(strange).toEqual([])
     else if (beside.has(planted.replace(',', ''))) others.push(planted)
     else if (strange.length === 1) found.push(to)

@@ -210,7 +210,7 @@ run() {
   python3 -I "$here/deaf.py" ask "$address" "$every" "$out/deaf.jsonl" 0 5 || mute=yes
   before_the_crash "$n" "$out" "$machine" "$address" "$port" "$value" 40
   if [ -n "$mute" ]; then
-    why='the machine answered its caller, and at its other port it answered nothing before the crash'
+    why='the second port did not pass both checks before the crash'
     exit 2
   fi
   why='' known='{}'

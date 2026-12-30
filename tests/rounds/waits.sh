@@ -5,6 +5,9 @@
 #   waits.sh <n> <folder> <rounds> [<machines>]   in each round one crash of either kind, the second round the other way
 #                                                 round. Without a word there are 3 machines, new ones for each crash
 #
+# After each crash it removes every machine on that server with its disks, also one that it did not make. So take a server
+# with nothing else on it.
+#
 # Each machine writes down when it stood still (next/stood.py), and a caller of each asks it every 5 ms on one old
 # connection (next/often.py). What both saw is in the folder, which is made here, and next/waits.py makes the sums. The
 # limits stand there too. They were set before the first run, and fewer than five rounds decide nothing: it ends with 1.

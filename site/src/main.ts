@@ -63,8 +63,8 @@ async function open(): Promise<void> {
   const repo = document.querySelector<HTMLElement>('.road')!.dataset.repo!
   if (run.id !== built) {
     const proof = stage.querySelector('.after a') !== null
-    const [kernel, other, also] = ['.kernel', '.other', '.also'].map((part) => stage.querySelector(part)?.outerHTML ?? '') as [string, string, string]
-    stage.outerHTML = stageHtml(run, repo, { proof, kernel, other, also })
+    const [kernel, other, also, handed] = ['.kernel', '.other', '.also', '.handed'].map((part) => stage.querySelector(part)?.outerHTML ?? '') as [string, string, string, string]
+    stage.outerHTML = stageHtml(run, repo, { proof, kernel, other, also, handed })
     stage = document.querySelector<HTMLElement>('.stage')!
     const road = document.querySelector<HTMLElement>('.road')
     if (road) road.outerHTML = roadHtml(run, repo, { proof, notes: road.querySelector('.notes')?.outerHTML ?? '' })

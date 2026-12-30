@@ -43,6 +43,7 @@ RULES = {
     CHECK: Type(900),
     'python3 results/rented-4/count.py': Type(120),
     'python3 tests/hundred/rounds.py results/rented-11': Type(120),
+    'python3 results/rented-11/counted.py': Type(120),
     'python3 results/rented-12/counted.py': Type(120),
     'cp -r results/rented-11/round-9 /tmp/planted': Type(20),
     'xzcat /tmp/planted/asks.txt.xz | sed 1000d > /tmp/planted/asks.txt': Type(20),

@@ -1,0 +1,8 @@
+# The files of virtax/ and raise/ that are other ones here than in the build that release.txt names. <SHA-256 that it has here> <file>
+# None of them goes into a program. docs/COMMITS.md says of each why it differs, and tests/ci/test_one_crash.py holds both lists to git.
+# image.sh asks this list for virtax/: any other difference there, and one of these files with another sum, it tells whoever tries the build.
+7a41f1a76c8eec98fa6cc5bf12d42403b92348bdbc5f5185f9b0c97057ce1009 raise/state/examples/against_virtax/main.rs
+fdfa7d02d48b60dcd575135e1368502335674421610ac28a610fd289258e8676 raise/state/examples/against_virtax/random.rs
+d5e2a0187aeae16d4c7703d04e8828eb03af3cb554259b13ae103610569f37ba raise/state/tests/against_virtax.rs
+928c8f87b536bfd3d1fc958fd1980460cbec041d85fda5af4074ef7cb8b96693 raise/state/tests/random.txt
+67392d8a8dadc404c23d59ebb7ba90c71fb8c94fd8bec7f22f13f36c4e58a0d8 virtax/control/bin/tests/protection_asked.rs

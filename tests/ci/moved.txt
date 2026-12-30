@@ -5,7 +5,6 @@
 8	README.md	| 1,082 of 1,083 | [**Lost** after 12 h 41 min](x)	the build is the earlier one now, and the table has other columns
 9	README.md	the machine went on after [100 of 100](x), and all 75,860 writes	that build is an older one now, and its row is no headline
 10	README.md	| virtax v0.1.19 alone, beside the earlier build | That rented server, one crash in each of three runs | - | [**Lost** in 3 of 3](x)	the control beside the last two builds took its place
-18	README.md	[one crash of an older build, replayed](x)	the page is named once, in the line for whoever has one minute
 43	README.md	| What was hard? | [The hard parts](x) |	the ways are a table of questions now
 45	README.md	- **A second crash with no restart in between can be lost, on a real server.**	the line is two now, one for each way in which it failed
 49	docs/README.md	| a minute | The lines at the top of [the front page](x), and [its limits](x) |	the table stands on another page now
@@ -30,5 +29,6 @@
 260	docs/MORE-TESTS.md	I published the [plan](x) before the first panic of [the comparison on the real server](x), and show all eight runs:	the place that it pointed to is on another page now
 277	README.md	[All costs](x)	the page of the numbers would have led to itself
 286	README.md	On virtual servers with one small machine each, [4 of 5 rounds](x) were held	the first round counts too, in which my own program stopped
-297	docs/LIMITS.md	Seven releases came after v0.1.19, and the newest is [v0.1.26](x) of 29 December.	virtax had one more release since
+297	docs/LIMITS.md	Eight releases came after v0.1.19, and the newest is [v0.1.27](x) of 30 December.	virtax had two more releases since
+308	docs/NUMBERS.md	If something is missing, `./try` shows one line that installs QEMU and adds you to the group `kvm`, and asks before it runs that line	the build is published now, so what stood here of the time before is gone
 310	docs/NUMBERS.md	Then the build right before it and its eight crashes in a row, out of the raw files alone.	the build that I hand in is counted first now

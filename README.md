@@ -4,7 +4,7 @@ I made a rented virtax server's own Linux panic, the one under all its machines.
 
 **Without my build,** in virtax's own words on [a worker that fails](https://docs.virtax.dev/setup/worker-failure): "Its machines can't be started on another worker, so you bring the worker back, and it starts its machines again."
 
-**The price without a crash:** a synced write of 4096 bytes, one at a time, takes 1.8 times as long as with virtax alone, <!-- fact: rented-cost-1-write-bytes, rented-cost-1-write-ratio --> and 13,120 MiB of 32 GiB are set aside at boot: 8 GiB that the kept machines run in, 2 GiB for their records in `/keep`, and 2,880 MiB for the second Linux. That was measured with an older build, `59704e324c85`, not with the one that I hand in. With [a later one](results/rented-cost-2/README.md) it was 1.7 times. <!-- not a result: server settings in server.txt, and a rounded ratio that docs/NUMBERS.md has in full -->
+**The price without a crash:** a synced write of 4096 bytes, one at a time, takes 1.8 times as long as with virtax alone, <!-- fact: rented-cost-1-write-bytes, rented-cost-1-write-ratio --> and 13,120 MiB of 32 GiB are set aside at boot: 8 GiB that the kept machines run in, 2 GiB for their records in `/keep`, and 2,880 MiB for the second Linux. That was measured with an older build, `59704e324c85`, not with the one that I hand in. With [a later one](results/rented-cost-2/README.md) it was 1.7 times. <!-- not a result: server settings in server.txt, and a rounded ratio that docs/NUMBERS.md has in full --> One time out of the machine and in again (`cpuid`) is slower too: 1.06 times as long with each of the two. <!-- fact: rented-cost-1-exit-ratio, rented-cost-2-exit-keep-stock -->
 
 **Judging this? One minute:** the table below, and [one crash of an older build, replayed](https://stephensook.github.io/as-you-were/). **Three more:** [the limits](#limits), [the code, step by step](docs/DESIGN.md#how-a-comeback-goes), and [one command](#count-its-crashes-again) that counts the crashes of this build again.
 
@@ -20,7 +20,9 @@ I made a rented virtax server's own Linux panic, the one under all its machines.
 | The same, its counted series | That server, dying in five other ways, five times each | [23 of 25](results/rented-12/README.md) | 2 [**did not pass**](results/rented-12/README.md#what-was-not-held), both hangs: one of my three counting programs could not tell | 3,982 ms, and 61,962 ms with a hang <!-- not a result: counted on its own page --> |
 | virtax v0.1.19 alone, beside the earlier build | That rented server, one crash in each of three runs | - | [**Lost** in 3 of 3](results/rented-9/README.md#the-control-that-has-to-fail) | For good <!-- not a result: counted on its own page --> |
 
-**In the first two rows the build that I hand in met 45 crashes, and both machines went on in each:** in 43 by all three of my counting programs, in 2 by two of them. The third could not tell, so those two rounds are not held. In round 5 of the trial I logged in once by hand, against its plan, and only read. <!-- not a result: counted by tests/rounds/test_readme.py -->
+**In the first two rows the build that I hand in met 45 crashes, and both machines went on in each.** For the machine that is asked, all three of my counting programs say so in 43, and two of them in the other 2. The third could not tell, so those two rounds are not held. For the loaded machine [one check](results/rented-9/programs/loads.py) says so in all 45, and the three do not look at it. In round 5 of the trial I logged in once by hand, against its plan, and only read. <!-- not a result: counted by tests/rounds/test_readme.py -->
+
+[One square for each of these 45 crashes](docs/pictures/squares.svg) of the build that I hand in, coloured by the longer silence of the two callers. The two with an outline are the hangs that are not held. <!-- not a result: drawn from the files of each round by tests/pictures/squares.py -->
 
 **Raw lines of its trial,** round 9: [the second panic](results/rented-11/round-9/console-A.txt#L98), [the interrupt that was left, and ended](results/rented-11/round-9/console-A.txt#L142), [both machines went on](results/rented-11/round-9/console-A.txt#L190), and [the count of the caller that asks](results/rented-11/round-9/own-count.txt#L1).
 
@@ -30,7 +32,7 @@ Each machine on a rented server in this table, and in that of the earlier tests,
 
 **Held:** the machine went on with its memory and its open connections, and my counting programs say so: three for the build that I hand in, two or three for the earlier ones. **Counted series:** its plan says before the first crash how many there are and what counts. **Trial:** it has a plan too, and goes into no count.
 
-**This tree is the build that I hand in:** `virtax/` and `raise/` are the files of commit `fb0fea232ff3`, but for [5 files of tests and examples](docs/COMMITS.md#where-this-tree-is-not-the-build-that-i-hand-in). The result pages use lab ids: `969a6ec05115` = `fb0fea232ff3` and `16489dd1d84f` = `4f9ad36f5f32`, [the same trees](docs/COMMITS.md). `git rev-parse fb0fea232^{tree}` says `92ec98fa6e149957a961c156c00c8f9c03e33a6b`. The release's `compared.txt` holds the programs built from both ids against each other. <!-- link: compared.txt of the release, once it is out --> <!-- not a result: git diff --name-only of the two, held by tests/ci/test_one_crash.py -->
+**This tree is the build that I hand in:** `virtax/` and `raise/` are the files of commit `fb0fea232ff3`, but for [5 files of tests and examples](docs/COMMITS.md#where-this-tree-is-not-the-build-that-i-hand-in). The result pages use lab ids: `969a6ec05115` = `fb0fea232ff3` and `16489dd1d84f` = `4f9ad36f5f32`, [the same trees](docs/COMMITS.md). `git rev-parse fb0fea232^{tree}` says `92ec98fa6e149957a961c156c00c8f9c03e33a6b`. The release's [`compared.txt`](https://github.com/StephenSook/as-you-were/releases/download/build-969a6ec05115/compared.txt) holds the programs built from both ids against each other. <!-- not a result: git diff --name-only of the two, held by tests/ci/test_one_crash.py -->
 
 **New in this build:** it ends interrupts that waited when Linux died and that the next Linux never ended, goes on when an old timer gives no tick, and starts the ports of a network card in turn.
 
@@ -41,7 +43,7 @@ virtax can ["Move a running VM to another server; its IP addresses and open conn
 | After the crash | |
 | --- | --- |
 | The machine's memory and its `boot_id` | The same |
-| Its open TCP connections | Go on |
+| Its open TCP connections | Go on, except when the server's table of them was [changing its size or damaged](docs/LIMITS.md#network-after-a-crash) |
 | Its open disk writes | Survive, by a list in `/keep` |
 | Its clock | Steps forward by the pause |
 | The server until its restart | Lacks up to [612.5 MiB](results/rented-11/README.md#the-rounds), and [one processor](docs/LIMITS.md#the-server-after-a-comeback) if it crashed on another than its first. A drive takes 64 requests at a time in each queue, not 1,023 <!-- not a result: from the page of the trial, and from the limits --> |
@@ -56,7 +58,9 @@ virtax can ["Move a running VM to another server; its IP addresses and open conn
 
 The picture shows [an older build](docs/EARLIER-BUILDS.md), `59704e324c85`: its caller waited 1,931 ms. With the build that I hand in the one who asks waited 1,988 to 3,972 ms in [the trial](results/rented-11/README.md#the-rounds). <!-- not a result: read from the files of both, held by tests/pictures/moving.py and tests/rounds/test_readme.py -->
 
-**The first crash of that trial,** in ms from the NMI that stops the other processors ([its steps](results/rented-11/round-1/second-linux.txt)): 904 the second kernel is up and virtax's worker knows of the machine, 1,218 the drives are there, 1,759 the network card, 1,789 the machine runs in its new monitor. The caller had its next answer 2,094 ms after the last one. <!-- not a result: one crash, held to its files by tests/rounds/test_readme.py -->
+[The website](https://stephensook.github.io/as-you-were/) replays one such crash at real speed, from its recording.
+
+**The first crash of that trial,** in ms from the NMI that stops the other processors ([its steps](results/rented-11/round-1/second-linux.txt)): 904 the second kernel is up and the machine is written down for virtax's worker, 1,218 the drives are there, 1,759 the network card, 1,789 the machine runs in its new monitor. The worker itself starts some seconds later. The caller had its next answer 2,094 ms after the last one. <!-- not a result: one crash, held to its files by tests/rounds/test_readme.py -->
 
 **Three more words on this page**
 
@@ -70,6 +74,7 @@ The picture shows [an older build](docs/EARLIER-BUILDS.md), `59704e324c85`: its 
 | How do I run it? | [Try it](#try-it), or [install it](docs/INSTALL.md) |
 | Where is the code? | [Step by step](docs/DESIGN.md#how-a-comeback-goes), and [what I changed in virtax](docs/HOOKS.md#what-i-changed-in-it) |
 | What was hard? | [The hard parts](docs/DESIGN.md#the-hard-parts) |
+| Did I find faults in virtax? | [Ten](#faults-i-found-in-virtax). virtax's engineers confirmed all ten. Nine are repaired in virtax's releases, and 2172 in part |
 | What else is there? | [What to read next](docs/README.md) |
 
 ## Limits
@@ -84,7 +89,7 @@ The picture shows [an older build](docs/EARLIER-BUILDS.md), `59704e324c85`: its 
 - **A machine can run twice** just after `vx machine back --silent`, until its server hears from the cluster.
 - **Only AMD, and three kernel builds** of Ubuntu 24.04. Secure Boot, encrypted machines, crash dump tools and AVIC have to be off. virtax's installer switches AVIC on. What that costs I have not measured. <!-- not a result: what raise status asks for -->
 - **The memory for kept machines has a fixed size,** set at the installation, which takes a restart. When it is full, a machine that needs one more page stands still, and [is shown as running](docs/LIMITS.md#what-to-know-first).
-- **It is virtax v0.1.19,** with [known faults of it](docs/LIMITS.md#faults-of-virtax-v0119-in-this-tree). Seven releases came after it, and most of their repairs are not here.
+- **It is virtax v0.1.19,** with [known faults of it](docs/LIMITS.md#faults-of-virtax-v0119-in-this-tree). Eight releases came after it, and most of their repairs are not here.
 
 **After a comeback, and on a larger server**
 
@@ -117,7 +122,7 @@ virtax's guest kernel and first program are unchanged. [My changes](docs/HOOKS.m
 - **Its kernel module** takes [a machine's pages](virtax/worker/kernel/c/page.c) from kept memory and writes down [each processor's state](virtax/worker/kernel/c/crash.c) at the panic.
 - **Its monitor** keeps [a record](virtax/worker/vmm/src/keep/record.rs) of each device, and a [new one](virtax/worker/vmm/src/vm/mod.rs) goes on from it.
 - **Its storage server** has [each write of the log](virtax/worker/storage/src/engine/store.rs) on the drive before its answer, where disks are kept, and its [open requests](virtax/worker/storage/src/vhost/inflight.rs) survive.
-- **Its worker** [takes back](virtax/worker/bin/src/work/raised.rs) the machines that went on. It [checks whose memory a region holds](virtax/worker/bin/src/work.rs#L641) before it uses it. After ordinary restarts and then a crash, 3 of 3 rounds were right with it and [1 of 3 without](docs/MORE-TESTS.md#without-this-part-this-happens), on a virtual server with an older build. A capture after a restart was not tested. In virtax's own code the same reuse of names is [2966](#faults-i-found-in-virtax). <!-- not a result: counted on its own page --> [`raise-net`](raise/net/src/taps.rs) calls virtax's own `tap` and `carry` for the network.
+- **Its worker** [takes back](virtax/worker/bin/src/work/raised.rs) the machines that went on. It [checks whose memory a region holds](virtax/worker/bin/src/work.rs#L641) before it uses it. After ordinary restarts and then a crash, 3 of 3 rounds were right with it and [1 of 3 without](docs/MORE-TESTS.md#without-this-part-this-happens), on a virtual server with an older build. A capture after a restart was not tested. In virtax's own code the same reuse of names was [2966](#faults-i-found-in-virtax), up to v0.1.26. <!-- not a result: counted on its own page --> [`raise-net`](raise/net/src/taps.rs) calls virtax's own `tap` and `carry` for the network.
 
 [What virtax gives in each, and what I built on it](docs/VIRTAX-CALLS.md#what-virtax-gives-and-what-i-add). Of [six proposed hooks](docs/HOOKS.md) I built [two](docs/hooks). The monitor's record [cannot become a hook](docs/HOOKS.md#what-cannot-become-a-hook) and would have to go into virtax.
 
@@ -129,7 +134,7 @@ virtax's engineers confirmed all ten. I've seen them only in tests. On this one 
 | --- | --- | --- |
 | [2024](https://github.com/boxd-sh/virtax/issues/2024) | When small writes to one disk wait for pool space, an older write can overwrite a newer confirmed one. | v0.1.21, [#2035](https://github.com/boxd-sh/virtax/pull/2035). I have [my own fix](virtax/worker/storage/src/engine/layer.rs#L1705). |
 
-[All ten, with their repairs](docs/FAULTS.md). Eight are repaired in virtax's releases, the last two in [v0.1.26](https://github.com/boxd-sh/virtax/releases/tag/v0.1.26) of 29 December, and 2172 in part. The tenth is open, ["After a server restart, a capture of one machine freezes and saves another machine's memory: region names start over and the worker keeps the old ones"](https://github.com/boxd-sh/virtax/issues/2966). virtax's makers wrote: ["Every release has it. A fix is being built for the next release"](https://github.com/boxd-sh/virtax/issues/2966#issuecomment-8182311462). I played the other nine again and [did not see eight again](results/reports-replayed/README.md), six on v0.1.25 and two on v0.1.26. With 2172 the connection is no longer reset, but a download still stops. The first seven were not played on v0.1.26. <!-- not a result: uncounted runs, their files are in that folder -->
+[All ten, with their repairs](docs/FAULTS.md). Nine are repaired in virtax's releases, and 2172 in part. The last one was repaired in [v0.1.27](https://github.com/boxd-sh/virtax/releases/tag/v0.1.27) of 30 December, the day after its makers confirmed it: ["After a server restart, a capture of one machine freezes and saves another machine's memory: region names start over and the worker keeps the old ones"](https://github.com/boxd-sh/virtax/issues/2966). This tree does not have that repair, and I did not test a capture after a restart with my build. I played the other nine again and [did not see eight again](results/reports-replayed/README.md), six on v0.1.25 and two on v0.1.26. With 2172 the connection is no longer reset, but a download still stops. The first seven were not played on v0.1.26, and none on v0.1.27. <!-- not a result: uncounted runs, their files are in that folder -->
 
 ## The final test: the build that I hand in
 
@@ -170,7 +175,7 @@ The machines with virtax's own tests had 7 GiB of memory. <!-- not a result: set
 
 ## On a day without a crash
 
-With `59704e324c85` a synced write of 4096 bytes took 258 and 228 microseconds, against 130 with virtax alone. <!-- fact: rented-cost-1-write-bytes, rented-cost-1-write-before-us, rented-cost-1-write-after-us, rented-cost-1-write-makers-us --> Of 36,000 such writes 67 took over a millisecond, the longest 43 milliseconds. With virtax alone none of 18,000 did. <!-- fact: rented-cost-1-write-over-1-ms, rented-cost-1-write-longest-ms, rented-cost-1-write-makers-over-1-ms --> [All costs](docs/NUMBERS.md#on-a-day-without-a-crash)
+With `59704e324c85` a synced write of 4096 bytes took 258 and 228 microseconds, against 130 with virtax alone. <!-- fact: rented-cost-1-write-bytes, rented-cost-1-write-before-us, rented-cost-1-write-after-us, rented-cost-1-write-makers-us --> Of 36,000 such writes 67 took over a millisecond, the longest 43 milliseconds. With virtax alone none of 18,000 did. <!-- fact: rented-cost-1-write-over-1-ms, rented-cost-1-write-longest-ms, rented-cost-1-write-makers-over-1-ms --> In [a later measurement](results/rented-cost-2/README.md) 3 of 36,000 did with virtax alone. <!-- fact: rented-cost-2-write-stock-over-1-ms --> The longest of them took 3.3 milliseconds. <!-- not a result: rounded from the table there --> [All costs](docs/NUMBERS.md#on-a-day-without-a-crash)
 
 ## Try it
 
@@ -178,11 +183,13 @@ With `59704e324c85` a synced write of 4096 bytes took 258 and 228 microseconds, 
 git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./try
 ```
 
-It needs x86-64 Linux with KVM, 9.4 GB of free memory and 11 GB of free disk. <!-- not a result: what ./try asks for, as docs/NUMBERS.md says --> Until my build is published, `./try` says so and runs only the half with virtax alone. [What it does](docs/NUMBERS.md#try-it) | [Install it on your server](docs/INSTALL.md)
+It needs x86-64 Linux with KVM, 9.4 GB of free memory and 11 GB of free disk. <!-- not a result: what ./try asks for, as docs/NUMBERS.md says --> It runs virtax alone first, then [the build that I hand in](https://github.com/StephenSook/as-you-were/releases/tag/build-969a6ec05115). That half needs an AMD processor. On Intel only the first one runs. [What it does](docs/NUMBERS.md#try-it) | [Install it on your server](docs/INSTALL.md)
+
+**Without such a computer:** fork this repository, enable **Actions**, choose [**try**](https://github.com/StephenSook/as-you-were/actions/workflows/try.yml) there, then **Run workflow**. GitHub's computers do the same test. With virtax alone it took [4.2 to 13.3 minutes](docs/NUMBERS.md#the-ten-jobs-on-computers-of-github) in ten jobs. <!-- fact: try-public-shortest, try-public-longest --> The half with my build comes on top, and I did not time it there. Now and then a run there ends without a result, which says nothing about virtax. Or it is red with virtax alone too, because a machine fell silent. [Why is not known](docs/LIMITS.md#what-try-does-and-does-not-show). GitHub picks the processor, and without a fitting AMD one only virtax alone runs. [What it played so far](docs/NUMBERS.md#try-it)
 
 ### Count its crashes again
 
-Without a server, count the crashes of the build that I hand in again, from their raw files, with Python 3.12. First the ten rounds of its trial. It takes about two seconds and ends with `HELD`: <!-- not a result: the time of one PC -->
+Without a server, count the crashes of the build that I hand in again, from their raw files, with Python 3.12. First the ten rounds of its trial, with one of my three counting programs. `python3 results/rented-11/counted.py` does that too and adds the words of the two others. This one takes about two seconds and ends with `HELD`: <!-- not a result: the time of one PC -->
 
 ```sh
 python3 tests/hundred/rounds.py results/rented-11

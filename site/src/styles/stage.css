@@ -105,8 +105,9 @@
     --u: min(1vw, (var(--stage-h) - var(--band) - var(--flat) - var(--second) - var(--tape)) / (var(--round) + 33));
     --pitch-u: 27.3;
     --w: calc(var(--u) * 19.6);
-    /* On a phone only the height gives way when the screen is low. */
-    --flat: 370px;
+    /* On a phone only the height gives way when the screen is low. It gives way too for the line under the headline, where that is there. */
+    --line: 0px;
+    --flat: calc(370px + var(--line));
     --round: 34;
     --h: clamp(22 * var(--u), (var(--stage-h) - var(--band) - var(--flat) - var(--second) - var(--tape) - var(--round) * var(--u)) / 1.5, 56 * var(--u));
     --d: calc(var(--u) * 8.6);
@@ -120,6 +121,10 @@
     --foot: calc(162px + var(--second) + var(--tape));
     --type-number-size: 25;
     --spare: 0px;
+  }
+
+  :root:has(.handed) {
+    --line: 30px;
   }
 
   :root:has(.stage[data-servers='1']) {
@@ -150,18 +155,33 @@
 @media (max-width: 640px) and (max-height: 740px) {
   :root {
     --stage-h: max(100svh, 640px);
-    --flat: 338px;
+    --flat: calc(338px + var(--line));
     --round: 30;
     --beam-h: 56px;
-    /* The words over the bars keep clear of the servers. */
-    --front: calc(var(--h) * 0.56 + var(--u) * 11.4);
+    /* The words over the bars keep clear of the servers. The line under the headline makes the servers lower by 1/1.5 of its room, and
+       the ground is not to sink with them. */
+    --front: calc(var(--h) * 0.56 + var(--u) * 11.4 + var(--line) * 0.374);
     --type-number-size: 21;
+  }
+
+  /* The lowest stage is as much higher as the servers need for the words of the panic. */
+  :root:has(.handed) {
+    --line: 36px;
+    --stage-h: max(100svh, 665px);
   }
 
   :root:has(.stage[data-servers='1']) {
     --round: 32;
-    --front: calc(var(--h) * 0.56 + var(--u) * 12.4);
+    --front: calc(var(--h) * 0.56 + var(--u) * 12.4 + var(--line) * 0.374);
     --type-number-size: 22;
+  }
+}
+
+/* The letters are smaller here, so the line under the headline needs less, and the button is to stay on the lowest screen. */
+@media (max-width: 340px) and (max-height: 740px) {
+  :root:has(.handed) {
+    --line: 20px;
+    --stage-h: max(100svh, 650px);
   }
 }
 
@@ -290,6 +310,11 @@
 
 .also span {
   display: block;
+}
+
+/* The same for a phone, under the headline. */
+.handed {
+  display: none;
 }
 
 /* The headline is so many times as long as its letters are high. Above the width of a phone it is one line. */
@@ -819,6 +844,13 @@ html:not(.js) .act .kernel,
     display: inline;
   }
 
+  .handed {
+    display: block;
+    margin: 0 0 -4px;
+    font: 600 min(14px, 3.6vw) / 24px var(--type-text);
+    white-space: nowrap;
+  }
+
   .act {
     bottom: 84px;
   }
@@ -979,7 +1011,7 @@ html:not(.js) .act .kernel,
 @media (min-width: 641px) and (max-width: 900px) and (orientation: portrait) {
   /* The headline has one line here, and the servers get the room of the second one. */
   :root {
-    --flat: 300px;
+    --flat: calc(300px + var(--line));
   }
 
   :root {

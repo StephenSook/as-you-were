@@ -268,6 +268,12 @@ export function alsoHtml(long: Long, handed: HandedIn | null = null): string {
   const [often, where, what] = wentOn(long)
   return `<p class="also"><a href="evidence/#${long.id}" data-tally="${long.id}"><span>${often}</span> <span>${where}</span> <span>${what},</span> <span>under ${loadsOf(long.loads)}</span></a></p>`
 }
+// A phone has no corner. There the same stands right under the headline, in one line.
+export const handedHtml = (handed: HandedIn | null): string => {
+  if (!handed) return ''
+  const { rounds, ways } = handed
+  return `<p class="handed"><a href="evidence/#handed-in">The build I hand in: ${shown(rounds.value)} of ${shown(rounds.n)} rounds, ${shown(ways.value)} of ${shown(ways.n)} crashes</a></p>`
+}
 export function hundredHtml(long: Long, handed: HandedIn | null = null): string {
   if (handed) {
     const [rounds, ways, how] = held(handed)
@@ -332,7 +338,7 @@ function afterHtml(run: Run, proof: string): string {
   return `<div class="after"><p>${result} <span class="alone">${plain}${proof}</span></p> <button class="again" type="button">${again}</button></div>`
 }
 
-export function stageHtml(run: Run, repo: string, has: { proof: boolean; kernel: string; other: string; also: string }): string {
+export function stageHtml(run: Run, repo: string, has: { proof: boolean; kernel: string; other: string; also: string; handed: string }): string {
   // A phone has no room for the second way here. The end of the road has it too.
   const proof = has.proof ? ' <a href="evidence/">See the proof</a><span class="spare">, or <a href="count/">count a test on virtual servers</a></span>' : ''
   const { first, last, before, after } = span(run)
@@ -343,6 +349,7 @@ ${run.sample ? '<p class="sample-flag">Sample data. Not a run.</p>' : ''}
 <p class="name">${mark}<span>As</span> <span>You</span> <span>Were</span></p>
 ${about(repo)}
 <h1>${headline(run).replace(/([.,]) /, '$1 <br>')}</h1>
+${has.handed}
 <p class="heard">Last count before the silence: ${shown(before)}. First count after: ${shown(after)}.</p>
 <div class="view"><div class="room" data-servers="${run.servers}" style="--n:${run.servers}">
 <div class="load" style="--digits:${digits};--commas:${Math.floor((digits - 1) / 3)}">
