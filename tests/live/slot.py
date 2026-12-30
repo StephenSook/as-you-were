@@ -63,9 +63,10 @@ BASH = "bash"
 # In seconds. Before the slot: when its round is made ready at the earliest and at the latest, and when round.py begins, which needs about 30 s
 # for its machines. After it: the last moment for the order.
 LEAD, LATEST, BEGIN, LATE = 1200, 600, 150, 1200
-# So long the usual start (it took 272 s on the server of results/rented-11), the server's yes and each counter may take. LONGEST: so long after the
-# last moment for its order a round may still run. In results/rented-12 it was 109 s at most. GRACE: a round that took too long is told to end and
-# has this time to put away what it made. Then it is ended with all that it started. All of them together end before now.OVER.
+# So long the usual start, the server's yes and each counter may take. LONGEST: so long after the last moment for its order a round may still run.
+# GRACE: a round that took too long is told to end and has this time to put away what it made. Then it is ended with all that it started. All of
+# them together end before now.OVER. For comparison: in results/rented-11 ten rounds of two crashes, each with its usual start, took 64 minutes in
+# all, and in results/rented-12 the last answer came 109 s after the panic at most.
 START, YES_IN, LONGEST, GRACE, COUNTS = 600, 240, 720, 300, 120
 LOCK = None  # The file with the lock, as long as this program plays.
 PORT = "port-not-known.txt"  # one.py has it in the folder of the round as long as it is not known for whom a port is open.

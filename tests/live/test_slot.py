@@ -663,7 +663,7 @@ class Bounds(unittest.TestCase):
         self.assertLess(latest + 60, now.OVER)
         # A round that has not begun by then never begins, so what comes before it does not count.
         self.assertLess(-slot.LATEST + (slot.START + 10) + (slot.YES_IN + 75) + 80 + 140 + 10, slot.LATE)
-        # The longest round in results/rented-12 had its last answer 109 s after the panic.
+        # In results/rented-12 the last answer of a round came 109 s after its panic at most.
         self.assertGreater(slot.LONGEST, 5 * 109)
         self.assertLessEqual(now.OVER, 3000)
         self.assertLessEqual(now.OVER, AT[1] - AT[0] - slot.LEAD)
