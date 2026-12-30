@@ -172,6 +172,59 @@ class Loading(unittest.TestCase):
         self.assertEqual((code, self.server.asked), (1, []), said)
         self.assertIn("three_1.0_all.deb has another hash", said)
 
+    def test_only_the_files_that_are_listed_with_their_sums_may_differ_from_the_build_without_a_word(self):
+        root = self.folder / "tree"
+        at = root / "tests/qemu"
+        at.mkdir(parents=True)
+        for name in ("image.sh", "common.sh", "virtax.txt"):
+            shutil.copy(HERE / name, at)
+        listed, other, program = "control/bin/tests/asked.rs", "control/bin/tests/other.rs", "worker/src/lib.rs"
+        (at / "differs.txt").write_text(f"# a remark\n{hashlib.sha256(b'b').hexdigest()} virtax/{listed}\n")
+        git = ["git", "-C", root, "-c", "user.name=t", "-c", "user.email=t@localhost", "-c", "core.hooksPath=/dev/null"]
+
+        def commit(files):
+            shutil.rmtree(root / "virtax", ignore_errors=True)
+            for name, text in files.items():
+                path = root / "virtax" / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text)
+            for words in (["add", "-A", "virtax"], ["commit", "-q", "--allow-empty", "-m", "x"]):
+                subprocess.run([*git, *words], check=True)
+            return subprocess.run([*git, "rev-parse", "HEAD:virtax"], check=True, capture_output=True, text=True).stdout.strip()
+
+        made = self.folder / "made"
+        made.mkdir()
+        (made / "vx").write_text("no program")
+        (made / "manifest.json").write_text('{"files": {"vx": {"sha256": "%s"}}}' % hashlib.sha256(b"no program").hexdigest())
+        archive = self.folder / "as-you-were-0123456789ab-x86_64.tar.xz"
+        subprocess.run(["tar", "-C", made, "-cJf", archive, "."], check=True)
+
+        def told(tree):
+            (at / "release.txt").write_text(f"virtax {tree}\nfrom file://{self.folder}\nfile {hashlib.sha256(archive.read_bytes()).hexdigest()} {archive.stat().st_size} {archive.name}\n")
+            run = subprocess.run(["bash", at / "image.sh", "ours"], capture_output=True, text=True, env={**os.environ, "AYW_CACHE": str(self.folder / "cache")})
+            self.assertEqual(run.returncode, 0, run.stderr)
+            return "is not what our build was made from" in run.stderr
+        subprocess.run([*git, "init", "-q"], check=True)
+        build = {listed: "a", other: "a", program: "a"}
+        released = commit(build)
+        self.assertFalse(told(released))
+        for what, files, says in (
+                ("the listed file, with its sum", {**build, listed: "b"}, False),
+                ("the listed file with another sum", {**build, listed: "c"}, True),
+                ("the listed file is gone", {other: "a", program: "a"}, True),
+                ("a test that is not listed", {**build, other: "b"}, True),
+                ("the listed file, and a test that is not", {**build, listed: "b", other: "b"}, True),
+                ("a new test beside the listed file", {**build, listed: "b", "control/bin/tests/new.rs": "b"}, True),
+                ("a program", {**build, listed: "b", program: "b"}, True)):
+            with self.subTest(what):
+                commit(files)
+                self.assertEqual(told(released), says)
+        commit({**build, listed: "b"})
+        # A tree that is not here, as in a clone without its history: then nobody knows what differs.
+        self.assertTrue(told("0" * 40))
+        (at / "differs.txt").unlink()
+        self.assertTrue(told(released), "without the list nothing is excused")
+
     def test_the_address_that_knows_only_names(self):
         """Launchpad has all files in one place. The addresses in image.sh are used as they are, up to the first word."""
         text = (HERE / "image.sh").read_text(encoding="utf-8")
