@@ -75,10 +75,10 @@ The picture shows [an older build](docs/EARLIER-BUILDS.md), `59704e324c85`: its 
 
 | Question | Where the answer is |
 | --- | --- |
-| What was crashed, and what was lost? | [Every plan and its outcome](docs/EARLIER-BUILDS.md) |
+| What does it do with virtax? | [Step by step](docs/DESIGN.md#how-a-comeback-goes), and [what I changed in virtax](docs/HOOKS.md#what-i-changed-in-it) |
+| How hard is the problem? | [The hard parts](docs/DESIGN.md#the-hard-parts) |
+| How well is it built? | [The tests](docs/TESTS.md), and the plans with their outcomes, for [this build](#the-final-test-the-build-that-i-hand-in) and for [those before it](docs/EARLIER-BUILDS.md) |
 | How do I run it? | [Try it](#try-it), or [install it](docs/INSTALL.md) |
-| Where is the code? | [Step by step](docs/DESIGN.md#how-a-comeback-goes), and [what I changed in virtax](docs/HOOKS.md#what-i-changed-in-it) |
-| What was hard? | [The hard parts](docs/DESIGN.md#the-hard-parts) |
 | Did I find faults in virtax? | [Ten](#faults-i-found-in-virtax). virtax's engineers confirmed all ten. Nine are repaired in virtax's releases, and 2172 in part |
 | What else is there? | [What to read next](docs/README.md) |
 
