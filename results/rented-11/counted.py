@@ -15,13 +15,14 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.append(str(HERE.parent.parent / "tests/hundred"))
 sys.dont_write_bytecode = True
-from rounds import whole  # noqa: E402
+from rounds import last_word, whole  # noqa: E402
 COMMIT = "969a6ec051156c0d8bfe14d3482b19eb4f185a34"
 
 
 def of(folder):
     word = (folder / "word.txt").read_text(encoding="utf-8").strip()
-    second = subprocess.run([sys.executable, "-B", HERE.parent.parent / "tests/hundred/count.py", folder], capture_output=True, text=True, encoding="utf-8").stdout.split()[-1]
+    second = subprocess.run([sys.executable, "-B", HERE.parent.parent / "tests/hundred/count.py", folder], capture_output=True, text=True, encoding="utf-8")
+    second = last_word(second)
     third = (folder / "third-count.txt").read_text(encoding="utf-8").strip().splitlines()[-1]
     crashes = [json.loads(line) for line in (folder / "rounds.jsonl").read_text(encoding="utf-8").splitlines()]
     looks = [json.loads(line) for line in (folder / "checks.txt").read_text(encoding="utf-8").splitlines() if line.startswith("[{")]

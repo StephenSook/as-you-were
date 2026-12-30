@@ -17,7 +17,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.append(str(HERE.parent.parent / "tests/hundred"))
 sys.dont_write_bytecode = True
-from rounds import whole  # noqa: E402
+from rounds import last_word, whole  # noqa: E402
 WAYS = ("oops", "irq", "vcpu", "lockup", "write")
 
 
@@ -28,8 +28,8 @@ def read(path):
 
 def second(folder, way):
     """What tests/hundred/count.py says, with the first line of this way's death in the place of the usual panic (programs/as_way.py)."""
-    done = subprocess.run([sys.executable, "-B", HERE / "programs/as_way.py", way, "count", folder.resolve()], cwd=HERE.parent.parent, capture_output=True, text=True).stdout
-    return done.strip().splitlines()[-1] if done.strip() else "nothing"
+    done = subprocess.run([sys.executable, "-B", HERE / "programs/as_way.py", way, "count", folder.resolve()], cwd=HERE.parent.parent, capture_output=True, text=True)
+    return last_word(done)
 
 
 def hang(folder):

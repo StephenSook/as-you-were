@@ -281,6 +281,24 @@ def test_a_first_yes_later_than_the_plan_allows_is_not_held(tmp_path, ms, held):
     assert [json.loads(line[5:])["value"] for line in again if '"rented-13-rounds-held"' in line] == [50 if held else 49]
 
 
+@pytest.mark.parametrize("ending", ['print("HELD"); sys.exit(3)', "pass"])
+@pytest.mark.parametrize("folder", ["rented-10", "rented-11", "rented-12", "rented-13"])
+def test_a_second_counter_that_failed_or_said_nothing_is_no_word(tmp_path, folder, ending):
+    """HELD on the last line of a program that ended with 3 was taken for its word."""
+    shutil.copytree(ROOT / "tests/hundred", tmp_path / "tests/hundred")
+    here = tmp_path / "results" / folder
+    here.mkdir(parents=True)
+    for path in (RESULTS / folder).iterdir():
+        if path.is_dir() and path.name != "programs":
+            (here / path.name).symlink_to(path)
+        else:
+            (shutil.copytree if path.is_dir() else shutil.copyfile)(path, here / path.name)
+    # as_way.py puts the first line of another death into this one's text, so the text has to have that pattern once.
+    (tmp_path / "tests/hundred/count.py").write_text(f"import sys\nPATTERN = r\"(?<!end )Kernel panic - not syncing\"\n{ending}\n", encoding="utf-8")
+    done = subprocess.run([sys.executable, "-B", tmp_path / f"results/{folder}/counted.py"], capture_output=True, text=True, encoding="utf-8")
+    assert done.returncode == 1 and "Traceback" not in done.stderr and "held: " not in done.stdout and re.search(r"the raw files (do not|say no word, count\.py ended with [03])$", done.stderr.strip()), done.stderr
+
+
 def two_rounds(folder):
     """Two rounds of the trial as if its plan had two: the first, and the ninth as the second."""
     for name, of in (("round-1", "round-1"), ("round-2", "round-9")):

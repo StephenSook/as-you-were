@@ -21,7 +21,7 @@ sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
 import table  # noqa: E402
 sys.path.append(str(HERE.parent.parent / "tests/hundred"))
-from rounds import whole  # noqa: E402
+from rounds import last_word, whole  # noqa: E402
 
 COMMIT = "969a6ec051156c0d8bfe14d3482b19eb4f185a34"
 PROTECTED = 240  # s after a panic in which raise status has to say yes, by before.md. A later yes is not held.
@@ -37,7 +37,8 @@ def clock(text):
 
 def of(folder):
     one = table.one(folder)
-    second = subprocess.run([sys.executable, "-B", HERE.parent.parent / "tests/hundred/count.py", folder], capture_output=True, text=True, encoding="utf-8").stdout.split()[-1]
+    second = subprocess.run([sys.executable, "-B", HERE.parent.parent / "tests/hundred/count.py", folder], capture_output=True, text=True, encoding="utf-8")
+    second = last_word(second)
     if (one["word"] == "HELD") != (second == "HELD"):
         sys.exit(f"{folder.name}: its word is {one['word']}, and the raw files say {second}")
     if len(one["rows"]) != 2 or not all(one["log"]):

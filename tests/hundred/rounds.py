@@ -44,6 +44,12 @@ def whole(folder, names=None, file="."):
     return [folder / name for name in names], f"The plan has {many} rounds, and all {len(names)} are here."
 
 
+def last_word(done):
+    """The last word that count.py said, when it ended with 0. What stands before another end is no word."""
+    words = done.stdout.split()
+    return words[-1] if done.returncode == 0 and words else f"no word, count.py ended with {done.returncode}"
+
+
 def lacks(said):
     """What a round with crashes has to have, and count.py does not ask for."""
     found = []
