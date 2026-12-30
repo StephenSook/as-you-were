@@ -4,26 +4,31 @@
 //! it. As `/mount` it only mounts that system, for a server on which no machine goes on.
 
 mod bare;
+mod cause;
 mod door;
 mod drive;
 mod files;
+mod grow;
 mod machines;
 mod processors;
 mod programs;
 mod raid;
+mod ready;
 mod steps;
 mod whole;
+mod words;
 
+use cause::Cause;
 use drive::{REAL, SETTING, Setting};
 use files::Files;
-use machines::Way;
+use machines::{Back, Way};
 use programs::MACHINES;
 use raise_first::order::Order;
 use raise_first::{consoles, host};
 use raise_state::record::Record;
 use raise_state::room::Room;
 use raise_state::state;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::{PermissionsExt, symlink};
@@ -52,6 +57,8 @@ const USAGE: &str = "usage: raise-next check\n\
                      How many bytes the kept region has left, and how many its machines may still take of it. Nothing \
                      where no region is kept.";
 const PROCESSES: &str = "/proc";
+/// Where virtax's module says whose processors a crash would write down.
+const WRITTEN: &str = "/sys/module/virtax_host/parameters/crash_kept";
 /// Brings the network back (raise/net), and what it goes by. Its two outputs go into the file.
 const NET: &str = "/bin/raise-net";
 const NET_FILE: &str = "/keep/raise/net.json";
@@ -71,6 +78,8 @@ const ALONG: [&str; 5] = ["/dev", "/proc", "/sys", "/run", "/keep"];
 /// The first program's word for what this server is kept for, and the one for a server that has no worker.
 const KEEPS: &str = "RAISE_KEEPS";
 const CONNECTIONS: &str = "connections";
+/// And the boot id of the Linux that died, which is empty when nobody knows it.
+const BOOT: &str = "RAISE_BOOT";
 /// How long one step of a machine may take.
 const PATIENCE: Duration = Duration::from_secs(30);
 /// How long the network's program may take, and how much longer for each tap. It took 0.6 s for two taps, and 2.5 s for
@@ -78,6 +87,13 @@ const PATIENCE: Duration = Duration::from_secs(30);
 /// all its other work beside that. A network that comes late still has its connections, while one that was ended has none.
 const NETWORK_PATIENCE: Duration = Duration::from_secs(20);
 const TAP_PATIENCE: Duration = Duration::from_millis(200);
+/// How long the list of this start may still take once the rest is done: so long the server's own system waits for it at
+/// most. The kernel walks over all rows of virtax's tables for it, which took 8 ms to 1.1 s in the lists of results/, and
+/// it runs beside the rest. One that takes longer is ended, and then mostly the list of the start that crashed stays.
+const TAKE_PATIENCE: Duration = Duration::from_secs(2);
+/// The steps' word for it, and the beginning of the one when it was not written.
+const TAKEN: &str = "this start's list of the network is written";
+const NOT_TAKEN: &str = "this start's list of the network is not written";
 /// How long this program waits for what only a kernel that is stuck does not do at once.
 const AT_ONCE: Duration = Duration::from_secs(1);
 
@@ -143,7 +159,8 @@ fn living() -> Result<(), String> {
 fn unprotected() -> Result<(), String> {
     let mut runtime = tokio::runtime::Builder::new_current_thread();
     let runtime = runtime.enable_all().build().map_err(|error| format!("no runtime: {error}"))?;
-    let told = runtime.block_on(machines::unprotected(Path::new(PROCESSES), Path::new(MACHINES)))?;
+    let told =
+        runtime.block_on(machines::unprotected(Path::new(PROCESSES), Path::new(MACHINES), Path::new(WRITTEN)))?;
     // It goes to a terminal, and a line is one of them.
     let line = |who: &str, why: &str| println!("{who}\t{}", why.replace(char::is_control, " "));
     told.without.iter().for_each(|(machine, why)| line(machine, why));
@@ -210,17 +227,27 @@ fn image(folder: &Path) -> Result<(), String> {
 
 fn next() -> Result<(), String> {
     if std::env::var(KEEPS).is_ok_and(|keeps| keeps == CONNECTIONS) {
-        return without_machines(&Steps::since_start(Path::new(steps::FILE))?);
+        return without_machines(&Steps::since_start(Path::new(steps::FILE))?, None);
     }
     let order = Order::read(&read("/proc/cmdline")?)?;
     let room = Path::new(host::ROOM);
-    let steps = Steps::begin(room, order.number, Path::new(steps::FILE))?;
-    let kept = machines::kept(Path::new(MACHINES))?;
+    let steps = Arc::new(Steps::begin(room, order.number, Path::new(steps::FILE))?);
+    let kept = raise_first::went::kept(Path::new(MACHINES))?;
     if kept.is_empty() {
-        return without_machines(&steps);
+        return without_machines(&steps, Some((&order, room)));
     }
     let boot = read("/proc/sys/kernel/random/boot_id")?;
-    let files = Files { folder: files::FOLDER.into(), from: order.boot.clone(), boot };
+    let handed_out = |machine: &&String| machines::handed_out(&Path::new(MACHINES).join(machine));
+    let handed_out = kept.iter().filter(handed_out).cloned().collect();
+    let files = Files { folder: files::FOLDER.into(), from: order.boot.clone(), boot, handed_out };
+    let (kept, down) = apart(kept, |machine| files.stayed_down(machine));
+    for (machine, why) in &down {
+        steps.done(&format!("machine {machine} was down before this crash and stays down: {why}"));
+        files.write(machine, Some(why), None)?;
+    }
+    if kept.is_empty() {
+        return without_machines(&steps, Some((&order, room)));
+    }
     // Before anything can go wrong with one of them, and without it none may go on.
     kept.iter().try_for_each(|machine| files.write(machine, None, Some(&programs::socket(machine))))?;
     steps.done(&format!("the worker is told of {} machines", kept.len()));
@@ -239,21 +266,54 @@ fn next() -> Result<(), String> {
     done
 }
 
+/// The machines that ran when the server crashed, and those that were down since an earlier crash, with the reason.
+fn apart(kept: Vec<String>, stayed_down: impl Fn(&str) -> Option<String>) -> (Vec<String>, BTreeMap<String, String>) {
+    let down: BTreeMap<_, _> =
+        kept.iter().filter_map(|machine| Some((machine.clone(), stayed_down(machine)?))).collect();
+    (kept.into_iter().filter(|machine| !down.contains_key(machine)).collect(), down)
+}
+
 /// An ingress node, a control server, or a worker on which no machine ran. The callers' connections that go through it
-/// need its network, and its own system does the rest.
-fn without_machines(steps: &Steps) -> Result<(), String> {
+/// need its network, and its own system does the rest. `crash` is what the crash path left, on a server that has one.
+fn without_machines(steps: &Steps, crash: Option<(&Order, &Path)>) -> Result<(), String> {
+    // Its name leads to nothing any more once this program has gone over to the server's own drive.
+    let cause = crash.map(|(order, room)| cause(Room::open(room).as_deref(), order, steps));
     let list = Path::new(NET_FILE).exists();
     steps.done(nothing_kept(list));
     // Its own machines' connections stay away. Those that go through to machines of other servers come back.
     let network = list.then(|| network(&[]));
+    let program = File::open(NET).map_err(|error| format!("{NET}: {error}"));
     let rest = go_over(steps)?;
+    let mut taking = None;
     if let Some(network) = network {
         // Without its network the server's own system makes a new one, as after any start.
         let network = network.and_then(|network| wait(network, patience(0)));
         steps.done(network.as_ref().map_or_else(|why| &**why, |()| NETWORK));
+        // The connections through it to machines elsewhere need this start's list as much as those of its own machines.
+        taking = network.ok().map(|()| program.as_ref().map_err(String::clone).and_then(take));
     }
+    if let Some(cause) = cause {
+        cause.over().1.iter().for_each(|line| steps.done(line));
+    }
+    after_one_more(ready::anew(), steps);
     later(rest, steps);
+    taking.into_iter().for_each(|taking| steps.done(&taken(taking)));
     Ok(())
+}
+
+fn cause(room: Result<&[u8], &String>, order: &Order, steps: &Steps) -> Cause {
+    let (cause, why) = Cause::find(room, order.number, &order.boot);
+    if let Some(why) = why {
+        steps.done(&why);
+    }
+    cause
+}
+
+/// This crash is over. `raise loaded` says too when nothing would write the machines down in the next one.
+fn after_one_more(ready: Result<(), String>, steps: &Steps) {
+    if let Err(why) = ready {
+        steps.done(&format!("after one more crash no machine would go on: {why}"));
+    }
 }
 
 fn nothing_kept(list: bool) -> &'static str {
@@ -300,6 +360,13 @@ fn later(rest: Rest, steps: &Steps) {
         None
     });
     steps.done(&processors::count(run, asleep.len(), left_out));
+    match words::keep(&std::env::var(BOOT).unwrap_or_default()) {
+        // Not the words: whoever counts panics on this console would count each one twice.
+        Ok(Some(_)) => steps.done("what the dead Linux died of is kept"),
+        Ok(None) => steps.done("the dead Linux said nothing of a panic"),
+        Err(why) => steps.done(&format!("the last words of the dead Linux cannot be read: {why}")),
+    }
+    grow::grow(steps);
 }
 
 /// Who waits for whom. A machine goes on only after both, so this ends when both are there or did not come. The storage
@@ -323,7 +390,7 @@ async fn before_machines<N, S>(far: bool, network: impl Future<Output = N>, stor
     tokio::join!(network, storage)
 }
 
-fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Steps) -> Result<(), String> {
+fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Arc<Steps>) -> Result<(), String> {
     let room = Arc::new(Room::open(room)?);
     let record = Record::read(&room, order.number);
     let written = |number| record.as_ref().is_ok_and(|record| state::only(record, number).is_ok());
@@ -335,6 +402,8 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
     let network = network(&all);
     let rest = go_over(steps)?;
     let far = programs::pool_is_far(fs::read_to_string(programs::CONFIG).as_deref().unwrap_or_default());
+    let cause = Arc::new(cause(Ok(&room), order, steps));
+    after_one_more(ready::again(&room), steps);
     // No machine waits for the reading of another one.
     let mut runtime = tokio::runtime::Builder::new_multi_thread();
     let runtime = runtime.worker_threads(4).enable_all().build().map_err(|error| format!("no runtime: {error}"))?;
@@ -364,13 +433,16 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
         let way = Way {
             room: room.clone(),
             number: order.number,
+            cause: cause.clone(),
             patience: PATIENCE,
             network: heard,
             // It has a limit of its own, which is over before this one. What else comes before the machines has none.
             network_patience: patience(taps.values().flatten().count()) + PATIENCE,
+            steps: steps.clone(),
         };
-        let said = |machine: &str, result: &Result<(), String>| {
-            steps.done(&told(machine, result));
+        // One that ran again and was ended keeps its file as it is: its monitor is still there, and tells the worker why.
+        let said = |machine: &str, result: &Result<Back, String>| {
+            steps.done(&told_with(machine, result, &programs::socket(machine).with_extension("log")));
             if let Err(why) = result
                 && let Err(error) = files.write(machine, Some(why), None)
             {
@@ -388,22 +460,91 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
         });
         Ok::<_, String>((back, refused, storage))
     })?;
-    let all_refused = refused.len() == kept.len();
-    // Their connections came back with the network, and nobody would answer in them.
-    let left: Vec<_> = refused.keys().filter_map(|machine| taps.get(machine)).flatten().cloned().collect();
-    if back && !left.is_empty() && !all_refused {
-        let done = program.and_then(|program| end(&program, &left));
-        steps.done(&done.map_or_else(|why| why, |()| format!("the connections over {} are ended", left.join(", "))));
-    }
+    let (down, said) = cause.over();
+    said.iter().for_each(|what| steps.done(what));
+    // A start of the whole server would start the one that stays down from its disks, and it would crash the server again.
+    let restarts = refused.len() == kept.len() && !(kept.len() == 1 && down.is_some());
+    // One that ran again and was ended is not among the refused: to start the server again would bring nothing back.
+    let left = unanswered(&refused, &taps, &files.handed_out);
+    let program = program.as_ref().map_err(String::clone);
+    let (lines, taking) = after_machines(
+        back && !restarts,
+        &left,
+        |left| program.clone().and_then(|program| end(program, left)),
+        || program.clone().and_then(take),
+    );
+    lines.iter().for_each(|line| steps.done(line));
+    // The list is written while the rest goes on. The server's own system waits for it only if it takes longer than that.
     later(rest, steps);
-    if all_refused { Err(none(&refused, storage)) } else { Ok(()) }
+    taking.into_iter().for_each(|taking| steps.done(&taken(taking)));
+    if restarts { Err(none(&refused, storage)) } else { Ok(()) }
+}
+
+/// What comes once the machines are back and the server does not start again (`goes_on`): the connections of those that
+/// did not go on are ended, each answer a line of the steps, and then the list of this start is begun (`take`), which is
+/// waited for later. After the machines, so that none waits for it. And only once those connections are ended: else they
+/// could be in the list, and after the next crash their far ends would wait for ever.
+fn after_machines<T>(
+    goes_on: bool,
+    left: &[String],
+    end: impl FnOnce(&[String]) -> Result<(), String>,
+    take: impl FnOnce() -> Result<T, String>,
+) -> (Vec<String>, Option<Result<T, String>>) {
+    if !goes_on {
+        return (Vec::new(), None);
+    }
+    let mut lines = Vec::new();
+    if !left.is_empty() {
+        if let Err(why) = end(left) {
+            lines.push(why);
+            let still = format!("the connections over {} could not be ended", left.join(", "));
+            return (lines, Some(Err(still)));
+        }
+        lines.push(format!("the connections over {} are ended", left.join(", ")));
+    }
+    (lines, Some(take()))
+}
+
+/// The line of the steps for it. One that is not written leaves the list of the start that crashed as it is, and the next
+/// Linux refuses that one.
+fn taken(taking: Result<Child, String>) -> String {
+    let done = taking.and_then(|program| wait(program, TAKE_PATIENCE));
+    done.map_or_else(|why| format!("{NOT_TAKEN}: {why}"), |()| TAKEN.to_owned())
+}
+
+/// The taps of the machines that do not go on. Their connections came back with the network, and nobody would answer in
+/// them. Those of a machine that may run on another server are not among them: there it may answer in them.
+fn unanswered(
+    refused: &BTreeMap<String, String>,
+    taps: &BTreeMap<String, Vec<String>>,
+    elsewhere: &BTreeSet<String>,
+) -> Vec<String> {
+    let here = refused.keys().filter(|machine| !elsewhere.contains(*machine));
+    here.filter_map(|machine| taps.get(machine)).flatten().cloned().collect()
 }
 
 /// raise-first and `raise status` read these words, with `NETWORK` and the ones of `nothing_kept`.
-fn told(machine: &str, result: &Result<(), String>) -> String {
+fn told(machine: &str, result: &Result<Back, String>) -> String {
     match result {
-        Ok(()) => format!("machine {machine} goes on"),
+        Ok(Back::On) => format!("machine {machine} goes on"),
+        Ok(Back::Still) => format!("machine {machine} is back, and stands still as it did"),
+        Ok(Back::Waits(disks)) => {
+            let (long, disks) = (machines::DISKS.as_millis(), disks.join(", "));
+            format!(
+                "machine {machine} still waits for its disks after {long} ms, and nothing here waits with it: {disks}"
+            )
+        }
+        Ok(Back::Ended(why)) => format!("machine {machine} does NOT go on: it ran again, and was ended: {why}"),
         Err(why) => format!("machine {machine} does NOT go on: {why}"),
+    }
+}
+
+/// `told`, with the last line of its monitor's `log` for a machine that waits: there stands what a disk waits for.
+fn told_with(machine: &str, result: &Result<Back, String>, log: &Path) -> String {
+    let told = told(machine, result);
+    match result {
+        Ok(Back::Waits(_)) => programs::with_last_words(&told, log),
+        _ => told,
     }
 }
 
@@ -438,6 +579,14 @@ fn named(taps: &[String]) -> Vec<&str> {
 /// Takes the connections of machines away that did not go on after all, so that their far ends do not wait for ever.
 fn end(program: &File, taps: &[String]) -> Result<(), String> {
     net(&opened(program), "end", named(taps)).and_then(|program| wait(program, patience(taps.len())))
+}
+
+/// Begins to write this start's list of the network from the tables that the network's program has just made, and only
+/// if the cards and virtax's settings are those of the list that it made them from. Until virtax's network is open
+/// again `raise-net follow` writes none, and the next Linux refuses the list of a start that crashed: so a crash in that
+/// time would lose every connection.
+fn take(program: &File) -> Result<Child, String> {
+    net(&opened(program), "take", vec!["after-put"])
 }
 
 fn net(program: &Path, word: &str, taps: Vec<&str>) -> Result<Child, String> {
@@ -559,11 +708,82 @@ mod tests {
     }
 
     #[test]
+    fn a_machine_that_may_run_elsewhere_keeps_its_connections() {
+        let names = |names: &[&str]| -> BTreeSet<String> { names.iter().map(|name| (*name).to_owned()).collect() };
+        let refused = names(&["gone", "moved"]).into_iter().map(|machine| (machine, "it is broken".into())).collect();
+        let taps = ["back", "gone", "moved"].map(|machine| (machine.to_owned(), vec![format!("tap-{machine}")]));
+        let taps = BTreeMap::from(taps);
+        assert_eq!(unanswered(&refused, &taps, &names(&["moved", "back"])), ["tap-gone"]);
+        assert_eq!(unanswered(&refused, &taps, &names(&[])), ["tap-gone", "tap-moved"]);
+    }
+
+    #[test]
     fn the_words_that_others_read_stay() {
-        assert_eq!(told("mch_1", &Ok(())), "machine mch_1 goes on");
+        assert_eq!(told("mch_1", &Ok(Back::On)), "machine mch_1 goes on");
+        assert_eq!(told("mch_1", &Ok(Back::Still)), "machine mch_1 is back, and stands still as it did");
+        let waits = told("mch_1", &Ok(Back::Waits(vec!["boot".into(), "data".into()])));
+        assert!(waits.starts_with("machine mch_1 still waits for its disks after 1000 ms, "), "{waits}");
+        assert!(waits.ends_with(": boot, data"), "{waits}");
+        let runs = machines::waiting("mch_1", &["boot".into(), "data".into()]);
+        assert_eq!(runs, "machine mch_1 runs, and waits for its disks: boot, data");
+        let ended = told("mch_1", &Ok(Back::Ended("it was on its way to another server".into())));
+        let why = "it ran again, and was ended: it was on its way to another server";
+        assert_eq!(ended, format!("machine mch_1 does NOT go on: {why}"));
         assert_eq!(told("mch_1", &Err("it is gone".into())), "machine mch_1 does NOT go on: it is gone");
         assert_eq!(NETWORK, "the network is there");
         assert!(nothing_kept(false).contains("there is no list of the network"));
+    }
+
+    #[test]
+    fn this_starts_list_is_begun_once_the_machines_are_back() {
+        let asked = std::cell::RefCell::new(Vec::new());
+        let after = |left: &[&str], goes_on: bool, ended: Result<(), String>| {
+            asked.borrow_mut().clear();
+            let left: Vec<String> = left.iter().map(|tap| (*tap).to_owned()).collect();
+            let end = |taps: &[String]| {
+                asked.borrow_mut().push(format!("end {}", taps.join(" ")));
+                ended
+            };
+            let take = || {
+                asked.borrow_mut().push("take".to_owned());
+                Ok::<_, String>("begun")
+            };
+            let (lines, taking) = after_machines(goes_on, &left, end, take);
+            (lines, taking, asked.borrow().clone())
+        };
+        let words = |words: &[&str]| -> Vec<String> { words.iter().map(|word| (*word).to_owned()).collect() };
+        // After the connections of a machine that did not go on are ended: nothing in the list leads to it then.
+        let ended = "the connections over tap-gone are ended";
+        assert_eq!(
+            after(&["tap-gone"], true, Ok(())),
+            (words(&[ended]), Some(Ok("begun")), words(&["end tap-gone", "take"]))
+        );
+        assert_eq!(after(&[], true, Ok(())), (Vec::new(), Some(Ok("begun")), words(&["take"])));
+        // Not while those connections are still in the tables: after the next crash their far ends would wait for ever.
+        let why = "/bin/raise-net failed, exit status: 1: the pins are locked";
+        let still = "the connections over tap-gone could not be ended";
+        assert_eq!(
+            after(&["tap-gone"], true, Err(why.to_owned())),
+            (words(&[why]), Some(Err(still.to_owned())), words(&["end tap-gone"]))
+        );
+        // A server that starts again, or one whose network did not come back, begins none.
+        assert_eq!(after(&["tap-gone"], false, Ok(())), (Vec::new(), None, Vec::new()));
+        // One that is not written is a line, and nothing else: the list of the start that crashed stays as it was.
+        assert_eq!(taken(Err(still.to_owned())), format!("{NOT_TAKEN}: {still}"));
+    }
+
+    #[test]
+    fn a_machine_that_waits_for_its_disks_says_what_for() {
+        let log = std::env::temp_dir().join(format!("raise-next-waits-{}.log", std::process::id()));
+        fs::write(&log, "it runs\nboot: the volume cannot be served yet: a move was bringing it here\n")
+            .expect("written");
+        let said = |result| told_with("mch_1", &result, &log);
+        let waits = said(Ok(Back::Waits(vec!["boot".into()])));
+        assert!(waits.starts_with("machine mch_1 still waits for its disks after 1000 ms, "), "{waits}");
+        assert!(waits.ends_with("cannot be served yet: a move was bringing it here"), "{waits}");
+        assert_eq!(said(Ok(Back::On)), "machine mch_1 goes on");
+        assert_eq!(said(Err("it is gone".into())), "machine mch_1 does NOT go on: it is gone");
+        fs::remove_file(&log).expect("removed");
     }
 
     #[test]
@@ -595,6 +815,14 @@ mod tests {
         let said = none(&many, None);
         assert!(said.len() <= WHY_MOST && said.contains("m005: x") && !said.contains("m006"), "{}", said.len());
         assert!(said.ends_with("x; and more, 200 machines in all (/run/raise/steps.txt has each one)"));
+    }
+
+    #[test]
+    fn a_machine_that_was_down_is_not_brought_back() {
+        let down = |machine: &str| (machine == "two").then(|| "it crashed the server".to_owned());
+        let (kept, down) = apart(["one", "two", "three"].map(String::from).into(), down);
+        assert_eq!(kept, ["one", "three"]);
+        assert_eq!(down.into_iter().collect::<Vec<_>>(), [("two".into(), "it crashed the server".into())]);
     }
 
     #[test]
@@ -734,6 +962,10 @@ mod tests {
                 let setting = Setting::read(&drive::under(&folder, Path::new(SETTING))).expect("a setting");
                 assert_eq!(setting.mounts[0].at, Path::new("/"));
                 assert!(!setting.cards.is_empty());
+                // `raise arm` takes no image without this one, and none with another one beside it.
+                let said =
+                    fs::read_dir(folder.join("raise")).expect("a folder").map(|file| file.expect("a file").path());
+                assert_eq!(said.collect::<Vec<_>>(), [folder.join(raise_first::keeps::DRIVES)]);
                 assert_eq!(fs::read_link(folder.join("mount")).expect("a link"), Path::new("next"));
                 assert_eq!(fs::metadata(folder.join("next")).expect("a program").permissions().mode() & 0o777, 0o755);
                 fs::remove_dir_all(folder).expect("removed");

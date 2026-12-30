@@ -3,15 +3,18 @@
 use raise_state::record::{self, Record};
 use raise_state::{device, state};
 use std::fs::File;
+use std::path::Path;
 use std::process::ExitCode;
 
-const USAGE: &str = "raise-state arm            tell the module where KVM keeps its machines' state in this kernel
+const USAGE: &str = "raise-state kernel         say whether machines can be kept on the kernel that runs
+raise-state arm            tell the module where KVM keeps its machines' state in this kernel
 raise-state places         write that down instead
 raise-state read <file>    say what the record in this file has of each machine";
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let result = match arguments.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        ["kernel"] => device::kernel(Path::new("/")).map(|said| println!("{said}")),
         ["arm"] => arm(),
         ["places"] => device::places().map(|places| print!("{}", places.text())),
         ["read", path] => read(path),

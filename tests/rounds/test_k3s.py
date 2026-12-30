@@ -7,14 +7,17 @@ import importlib.util
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
+from types import SimpleNamespace
 
 import pytest
 
 import k3s
 import k3s_judge
+import stock_judge
 from stock_judge import RUN
 
 THIRD = Path(__file__).parent.parent / "k3s-count"
@@ -257,3 +260,42 @@ def test_the_six_rounds_say_today_what_they_said(capsys, monkeypatch):
     assert {f["id"]: (f["value"], f["n"]) for f in facts if not f["id"].startswith("k3s-wait-")} == {
         "k3s-went-on-ours": (3, 3), "k3s-kubernetes-saw-nothing-ours": (3, 3),
         "k3s-went-on-plain": (0, 3), "k3s-kubernetes-saw-nothing-plain": (0, 3)}
+
+
+@pytest.mark.parametrize("name", ["1-ours", "2-ours", "3-ours"])
+def test_an_answer_of_the_dying_linux_in_a_counted_round_is_refused(tmp_path, name):
+    """In copies of the counted rounds with our build. The round itself passes, and no copy does."""
+    results = THIRD.parent.parent / "results/k3s"
+    kept = SimpleNamespace(iterdir=lambda: [p for p in results.iterdir() if p.name not in k3s_judge.PAPERS])
+    run = stock_judge.unpacked(kept, tmp_path / "out")[name]
+    clients, witness = stock_judge.places(run, "panic")
+    order = stock_judge.Talk(run, "panic").ordered()
+    ms = 1_000_000
+
+    def asked(edit=None, ends=None):
+        """What the judge says of a copy. `edit` gets the looks and gives them back, and `ends` is when both watches end."""
+        folder = Path(shutil.copytree(clients, tmp_path / "copy"))
+        lines = {file: [json.loads(line) for line in (folder / file).read_text().splitlines()]
+                 for file in ("kube.jsonl", *k3s_judge.WATCHES.values())}
+        if edit:
+            lines["kube.jsonl"] = edit(lines["kube.jsonl"])
+        for file in k3s_judge.WATCHES.values() if ends else ():
+            *said, end = lines[file]
+            lines[file] = [*(line for line in said if line["t_ns"] <= ends), dict(end, t_ns=ends)]
+        for file, rows in lines.items():
+            (folder / file).write_text("".join(json.dumps(row) + "\n" for row in rows))
+        try:
+            return k3s_judge.report(folder, order, k3s.different)["verdict"]
+        except ValueError:  # Its summary does not fit what is left of the looks.
+            return "INCOMPLETE"
+        finally:
+            shutil.rmtree(folder)
+
+    def early(*places):
+        return lambda rows: [dict(row, sent_ns=order + (2 * places.index(i) + 1) * ms, t_ns=order + (2 * places.index(i) + 2) * ms)
+                             if i in places else row for i, row in enumerate(rows)]
+
+    assert asked() == "PASS"
+    assert [asked(early(i)) for i in range(4, 12)] == ["INCOMPLETE"] * 8
+    assert [asked(lambda rows, i=i: [row for n, row in enumerate(early(i)(rows)) if n < 4 or n == i]) for i in range(4, 12)] == ["INCOMPLETE"] * 8
+    assert asked(early(4, 5, 6, 7)) == asked(early(*range(4, 12))) == asked(ends=order + 20 * ms) == "INCOMPLETE"

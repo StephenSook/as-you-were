@@ -1,0 +1,5 @@
+[   81.974827] Kernel panic - not syncing: sysrq triggered crash
+[   82.003226] two: 2 interrupts wait on processor 1, irqs off 1
+raise-first: TEST-ONLY BUILD: the first program begins on processor 1
+raise-first: the local APIC (xAPIC, version 0x50014): no interrupt of the dead Linux was left in it
+raise-first: processors 0-2 run already, and the local APIC of only one of them was looked at

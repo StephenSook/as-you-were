@@ -1,0 +1,18 @@
+04:04:35 server 6 is ready and keeps machines
+04:04:55.468 the other machine mch_b7f7987c593212bef7ae, its monitor: ['3287', 'vmm.18f59dbf62c32b7c.log', 'vmm.18f59dbf62c32b7c.sock', 'vmm.18f59dbf6436795f.log', 'vmm.18f59dbf6436795f.sock', 'vmm.18f59dc0f3c9f6ad.log', 'vmm.18f59dc0f3c9f6ad.sock', 'vmm.18f59dc31c93c86a.log', 'vmm.18f59dc31c93c86a.sock']
+04:04:56.224 raise status before: protected against a crash of this server's Linux: yes | this server keeps machines: 2 now | code 0
+04:05:16.416 stopped 3
+04:05:16.989 raise status with it dead: protected against a crash of this server's Linux: yes | this server keeps machines: 1 now | code 0
+04:05:17.540 raise loaded before the crash: yes
+  1  panic 04:05:18.111 on processor 0 of 4, silent 3,602 and 3,604 ms, protected again after 10.1 s, 4 processors, 3,715 MiB, 352 MiB stays away, lines to 917 and 469, up 53 s
+04:05:33.173 the judged machine and both connections went on
+04:05:43.738 raise status after: protected against a crash of this server's Linux: yes | this server keeps machines: 1 now | comebacks written down: 1; the last crash 2026-12-29T04:05:18Z: it went on in a second Linux with 1 of 1 machines. It died of: Kernel panic - not syncing: sysrq triggered crash | code 0
+04:05:44.319 the other machine: phase stopped, monitors on the server: 3, its uptime inside: error: the machine cannot do this in the phase it is in
+  phase: stopped
+LOST in round 2 at 04:05:45.266 UTC: JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+asks: HELD: 1,150 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+listens: HELD: 589 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+1 of 1 rounds, stopped
+S464 monitor-first: NOT HELD (1)
+04:05:49 ended with 1, faults 0
+04:05:49 down

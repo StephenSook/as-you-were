@@ -1,0 +1,94 @@
+What the tests of the programs in programs/ say, on a computer of mine and without a server. third-tests.txt has those of the repaired third counter
+
+== python3 test_round.py: round.py, word.sh, order.py and look.py
+ok  a full server.json is taken
+ok  without processors nothing is played
+ok  without card_driver nothing is played
+ok  without card_ports nothing is played
+ok  without card_names nothing is played
+ok  without last_begin nothing is played
+ok  without last_order nothing is played
+ok  without most_crashes nothing is played
+ok  without filled_in nothing is played
+ok  the file as it is published is not filled in
+ok  no graphics unit at all is fine
+ok  only one of the graphics unit and its controller is not
+ok  an order in time is given
+ok  one after the last moment is not
+ok  nor after an earlier moment that was handed in
+ok  nor when a later one was handed in
+ok  after the first crash that ends the round as a loss
+ok  a yes after 240 s is in time
+ok  a later one is not
+ok  ports in turn are right
+ok  both at once are told
+the card's driver is mlx5_core: the look at its two ports is left out
+ok  with another driver the look is left out
+ok  the card's lines are kept
+ok  the last moment, the most crashes and the places are the server's
+a round may begin
+ok  a round may begin at 17:45
+no round begins any more
+ok  and none a second later
+ok  the boot line has no id, address or name left
+ok  and still says what the kernel was told
+ok  all say so: HELD
+ok  the third counter does not know: NOT HELD
+ok  it counts one crash only: NOT HELD
+ok  it says lost: LOST
+ok  the second counter says lost: LOST
+ok  the load lost a number: LOST
+ok  the server is not whole: NOT HELD
+ok  the loop ended with a fault of its own: NOT HELD
+ok  before any crash: NOT BEGUN
+ok  a panic was heard, so it did begin
+ok  an order without a panic is not called not begun
+ok  the seed is the one of results/rented-12 for this signature
+ok  50 processors, none of them 0 and none that is not there
+ok  the same signature gives the same
+ok  all 15 come in many draws
+ok  without the number of processors nothing is drawn
+44 cases, 0 RED
+
+== python3 test_database.py: bench.py, beside.py and database-checks.sh, with two real Postgres 16.16. The crash is played by stopping and by killing them
+ok  nothing is crashed: both went on
+ok  one goes on and the other one starts anew: as said
+kept: WENT ON {"confirmed": 197, "missing": 0, "silent_before_the_commit_s": 1.05, "longest_silence_s": 3.0, "same_postgres": true, "open_row_is_there": true, "connections_ended": 0}
+plain: STARTED ANEW {"confirmed": 191, "missing": 0, "silent_before_the_commit_s": 1.06, "longest_silence_s": 3.6, "same_postgres": false, "open_row_is_there": false, "connections_ended": 2, "new_connection_after_s": 3.6}
+BOTH AS SAID
+ok  the silence of the kept one is the 3 seconds, and no connection of it ended
+ok  the other one lost both connections and the open row, and no confirmed number
+ok  no address is in the files that are kept
+ok  both commits were sent after a second of silence
+ok  a commit that was sent before the silence is told
+ok  Postgres's own checks say nothing: not as said
+ok  Postgres's own checks find something: not as said
+ok  the checks of one are not there: not as said
+ok  a confirmed number is missing in the kept one
+ok  so too in the other one, and it is not called as said
+ok  another process answers the open transaction
+ok  the commit has no answer
+ok  there is no answer at the end, and nothing is said of its commit
+ok  the kept one starts anew too: not as said
+ok  the one that is not kept goes on: not as said
+ok  too late for the order: nothing is ordered, and it is not begun
+ok  too late for a round: nothing is asked of the machines
+ok  pgbench: three arms are played
+ok  the same machine is not measured twice
+ok  six runs, one client and 8 in turn
+ok  average, 99 of 100 and the longest one are in their order
+ok  the table has six rows and two numbers
+ok  each of theirs is above all of mine
+ok  each of theirs is below all of mine
+ok  one of theirs lies among mine
+ok  each is above, but by less than 3 of 100
+ok  mine before and mine after are farther apart
+ok  without an arm there is no number
+ok  nor with an arm that has no runs
+ok  nor with a run missing
+ok  a run is read
+ok  a failed transaction is refused
+ok  a log with fewer lines is refused
+ok  the database's own checks find nothing in a whole one
+ok  one bit changed in the file of a table is found
+37 cases, 0 RED

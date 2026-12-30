@@ -1,0 +1,17 @@
+#!/bin/bash
+# QEMU for tests/qemu/server.sh (QEMU=...): the server's drives are SATA, whose driver (ahci) is a module of Ubuntu's kernel, as nvme is on lab-3.
+# With if=virtio the driver is a part of the kernel. The controller is the one that this board has anyhow, so no card changes its place.
+# NVMe drives do not do here: with more than 4 GiB of memory the firmware (SeaBIOS) cannot reach their registers, and with a processor of
+# fewer address bits, which gets round that, virtax's machine did not start.
+args=() last=() number=0
+while [ $# -gt 0 ]; do
+  if [ "$1" = -drive ] && [[ $2 == *if=virtio* ]]; then
+    drive=${2/if=virtio/if=none}; args+=(-drive "${drive/readonly=on/snapshot=on},id=own$number"); last+=(-device "ide-hd,bus=ide.$number,drive=own$number,bootindex=$number")
+    number=$((number + 1)); shift 2; continue
+  fi
+  args+=("$1"); shift
+done
+[ -z "${SMT:-}" ] || for i in "${!args[@]}"; do
+  case ${args[i]} in -cpu) args[i+1]+=,+topoext ;; -smp) args[i+1]+=,sockets=1,cores=2,threads=2 ;; esac
+done
+exec /usr/bin/qemu-system-x86_64 "${args[@]}" "${last[@]}"

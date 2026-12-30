@@ -1,0 +1,66 @@
+Run irq-2
+Panics 1 A=1
+asks first Linux 0c088d79-14bb-4bee-a8c0-235ef3ffcc84 program b21b4e8002946295
+asks Linux ids=1 program ids=1 identity transitions=0
+asks rows=1343 highest=1343 missing=0 duplicate=0 reversed=0 non-unit steps=0
+  field 6 max=24 first nonzero #2, changes=24 median step interval=5009.000 ms, field 7 max=0
+  caller number mismatches=0 end=EOF
+listens first Linux 0c088d79-14bb-4bee-a8c0-235ef3ffcc84 program b21b4e8002946295
+listens terminal line 1132 #1132 stopped
+listens Linux ids=1 program ids=1 identity transitions=0
+listens rows=1131 highest=1131 missing=0 duplicate=0 reversed=0 non-unit steps=0
+  field 6 max=24 first nonzero #1, changes=24 median step interval=4998.000 ms, field 7 max=0
+  caller number mismatches=0 end=stopped
+disk start 1 line 1 after 0 asks and 0 says, marker=1
+disk first Linux 0c088d79-14bb-4bee-a8c0-235ef3ffcc84 program b21b4e8002946295
+disk Linux ids=1 program ids=1 identity transitions=0
+disk starts=1
+disk asks rows=1343 highest=1343 missing=0 duplicate=0 reversed=0 non-unit steps=0
+  field 6 max=24 first nonzero #2, changes=24 median step interval=5009.000 ms, field 7 max=0
+  asks exact matches=1343 caller only=0 disk only=0
+disk listens rows=1131 highest=1131 missing=0 duplicate=0 reversed=0 non-unit steps=0
+  field 6 max=24 first nonzero #1, changes=24 median step interval=4998.000 ms, field 7 max=0
+  listens exact matches=1131 caller only=0 disk only=0
+Combined Linux ids=1 program ids=1
+Wrong page reported in field 7=no (max 0). If both fields count errors=yes (field 6 max 24).
+Verdict treats field 6 as progress and field 7 as errors. The fields have no labels.
+Final numbered replies and listener stop span 100.199 ms
+asks clock add 537827723330095 ns by 1343 byte ends, residual p99=0.033 max=0.097 ms
+asks TCP 192.0.2.1/39103 to 192.0.2.2/31858 packets=4042 changed=0 SYN=1 SYN+ACK=1 handshake=yes extra opens=0 RST=0 FIN out/in=0/0
+  out ISN=1806161698 span=5609 payload=5608 overlap=16 repeated data packets=4 holes=0 missing bytes=0
+  in ISN=2007219695 span=99451 payload=99450 overlap=0 repeated data packets=0 holes=0 missing bytes=0
+  incoming data packets=1343 with new bytes=1343 text bytes=99450 capture omitted=105074 bytes
+  request packet ends matched=1343/1343 packet minus send median=0.042 ms
+asks uptime first to last reply #1..1343 guest=116746.000 caller=116747.926 difference=-1.926 ms in step=yes
+  adjacent differences outside allowance=2 worst=-2442.573 ms at #381
+  last reply minus final order end=84447.043 ms
+listens clock add 537827723342569 ns by 1131 byte ends, residual p99=0.030 max=0.057 ms
+listens TCP 192.0.2.1/50605 to 192.0.2.2/31858 packets=2270 changed=0 SYN=1 SYN+ACK=1 handshake=yes extra opens=0 RST=0 FIN out/in=0/0
+  out ISN=3246076297 span=13 payload=12 overlap=0 repeated data packets=0 holes=0 missing bytes=0
+  in ISN=2604359643 span=83412 payload=83411 overlap=0 repeated data packets=0 holes=0 missing bytes=0
+  incoming data packets=1132 with new bytes=1132 text bytes=83411 capture omitted=83423 bytes
+  listener sent data, new spans=2, first sizes in bytes=[7, 5]
+  incoming text length includes 8 bytes for stopped and its newline
+listens uptime first to last reply #1..1131 guest=116710.000 caller=116711.697 difference=-1.697 ms in step=yes
+  adjacent differences outside allowance=2 worst=-2380.876 ms at #320
+  last reply minus final order end=84511.776 ms
+All observed replies, asks #1 to listens #1131 guest=116810.000 caller=116812.659 difference=-2.659 ms in step=yes
+Gap starts are relative to order start. Packet gaps include repeated data.
+Uptime allowance is one normal spacing plus 1 ms plus 100 ppm.
+Panic 1 A 537860107645772..537860127716069 ns (20.070 ms) both open on entry=yes both replied across=yes
+  asks lines 2527.573 ms after observation 380, start -46.114 ms, at order=yes
+  asks packets 2527.553 ms after observation 380, start -46.109 ms, at order=yes
+  uptime #380..381 guest=85.000 caller=2527.573 difference=-2442.573 ms in step=no
+  next interval #381..382 guest=2528.000 caller=87.527 difference=+2440.473 ms in step=no
+  recheck #380..393 guest=3546.000 caller=3545.223 difference=+0.777 ms in step=yes
+  listens lines 2481.876 ms after observation 319, start +0.552 ms, at order=yes
+  listens packets 2481.889 ms after observation 319, start +0.551 ms, at order=yes
+  uptime #319..320 guest=101.000 caller=2481.876 difference=-2380.876 ms in step=no
+  next interval #320..321 guest=2392.000 caller=21.614 difference=+2370.386 ms in step=no
+  recheck #319..331 guest=3512.000 caller=3512.428 difference=-0.428 ms in step=yes
+asks lines ms normal=84.624 complete=1 bounds=0 min/median/max=2527.573/2527.573/2527.573 outside=127.195 after observation 230
+asks packets ms normal=84.625 complete=1 bounds=0 min/median/max=2527.553/2527.553/2527.553 outside=127.195 after observation 230
+listens lines ms normal=100.675 complete=1 bounds=0 min/median/max=2481.876/2481.876/2481.876 outside=140.966 after observation 192
+listens packets ms normal=100.672 complete=1 bounds=0 min/median/max=2481.889/2481.889/2481.889 outside=140.978 after observation 192
+Panics=1 both open on entry=1 both replied across=1
+HELD through 1

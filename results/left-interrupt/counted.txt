@@ -1,0 +1,10 @@
+969a6ec05-two: 5 crashes, two interrupts waited at 5, the first program ended 0x31 after 5, both counters say HELD
+969a6ec05-two-xapic: 5 crashes, two interrupts waited at 5, the first program ended 0x31 after 5, both counters say HELD
+969a6ec05-two-xapic-threads: 5 crashes, two interrupts waited at 5, the first program ended 0x31 after 5, both counters say HELD
+b7be05f6d-two-1: one crash, two interrupts waited, LOST
+b7be05f6d-two-2: one crash, two interrupts waited, LOST
+b7be05f6d-two-3: one crash, two interrupts waited, LOST
+b7be05f6d-two-4: one crash, two interrupts waited, LOST
+b7be05f6d-two-5: one crash, two interrupts waited, LOST
+FACT {"id": "left-interrupt-planted-went-on", "value": 15, "unit": "crashes of a virtual server with two interrupts left waiting after which the machine and both connections went on", "n": 15, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "python3 results/left-interrupt/counted.py"}
+FACT {"id": "left-interrupt-planted-without-went-on", "value": 0, "unit": "the same with the build b7be05f6d0e3, which does not end what is left", "n": 5, "worst": null, "commit": "b7be05f6d0e3720483d610bb1b4a43db07d6a447", "run": "python3 results/left-interrupt/counted.py"}

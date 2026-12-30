@@ -9,8 +9,8 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::bail;
@@ -24,6 +24,7 @@ use super::{
     durable, guard, holding, lock, phase, refused, unless_stopped, vmm,
 };
 use crate::names::MachineId;
+use crate::proto::{MachineProtection, ProtectionSaid};
 use crate::second_linux::SecondLinux;
 use crate::state::{Machine, Phase, State};
 use crate::waiting;
@@ -40,6 +41,23 @@ pub(super) const UNPROTECTED: &str = "not protected: ";
 pub(super) const SAYS_NOT_THAT_IT_RUNS: &str = "its vmm does not say in time that it runs";
 /// The detail of a start refused because the machine cannot be kept.
 const NOT_KEPT: &str = "virtax.vmm.kept.NotKept";
+/// Why it is not known whether a host is ready that says nothing of it.
+const NOT_TOLD: &str = "the worker was not told whether this server is ready";
+
+/// Why it is not known whether a machine is protected whose vmm names nothing
+/// that it lacks and does not say that it is either.
+const NOT_IN_WORDS: &str = "its vmm does not say in so many words that it is protected";
+
+/// What the machines here answered when all of them were asked last.
+#[derive(Debug)]
+struct Round {
+    /// When the first of them was asked, and how far this worker followed the
+    /// cluster then: of what was agreed later, no answer speaks.
+    began: Instant,
+    as_of: u64,
+    /// What each answered, with the socket that it answered at.
+    machines: Vec<(PathBuf, MachineProtection)>,
+}
 
 /// Where the machines are kept, and how long the start of one kept strictly
 /// is looked at.
@@ -57,6 +75,10 @@ pub struct Keeps {
     every: Duration,
     /// Whether this host's Linux is the one that a crash started.
     after_a_crash: bool,
+    /// The last round that ended; none before the first one did.
+    round: Arc<Mutex<Option<Round>>>,
+    /// Which vmm runs each machine now.
+    sockets: super::Sockets,
 }
 
 impl Keeps {
@@ -68,7 +90,27 @@ impl Keeps {
             steady,
             every,
             after_a_crash: false,
+            round: Arc::default(),
+            sockets: super::Sockets::default(),
         }
+    }
+
+    /// As it is after a round that began at `as_of`, in which the vmms at these
+    /// sockets answered this.
+    #[cfg(test)]
+    pub fn after_a_round(self, as_of: u64, machines: Vec<(PathBuf, MachineProtection)>) -> Self {
+        *lock(&self.round) = Some(Round {
+            began: Instant::now(),
+            as_of,
+            machines,
+        });
+        self
+    }
+
+    /// The same for the worker whose machines run at `sockets`.
+    pub fn with_sockets(mut self, sockets: super::Sockets) -> Self {
+        self.sockets = sockets;
+        self
     }
 
     /// The same on a host that says whether it is ready itself.
@@ -112,20 +154,58 @@ impl Keeps {
             .collect()
     }
 
+    /// What this worker tells a control node that asks of its host, as that is
+    /// now, and of its machines, as they were asked last. What is not known is
+    /// said to be so: whoever reads it is not to take it for a yes. Of a machine
+    /// that another vmm runs since, nothing is said until that one was asked.
+    pub fn said(&self) -> ProtectionSaid {
+        let known = match &self.behind {
+            Some(behind) => behind.known(),
+            None => Err(NOT_TOLD.into()),
+        };
+        let (server_lacks, server_unknown) = match known {
+            Ok(lacks) => (lacks, None),
+            Err(why) => (Vec::new(), Some(why)),
+        };
+        let mut said = ProtectionSaid {
+            server_ready: server_lacks.is_empty() && server_unknown.is_none(),
+            server_lacks,
+            server_unknown,
+            ..Default::default()
+        };
+        if let Some(round) = &*lock(&self.round) {
+            let runs = self.sockets.read();
+            let runs = runs.expect("the sockets are not poisoned");
+            let still = |(socket, told): &&(PathBuf, MachineProtection)| {
+                runs.get(&MachineId(told.machine.clone())) == Some(socket)
+            };
+            let ago = round.began.elapsed().as_millis();
+            said.asked_ms_ago = Some(u64::try_from(ago).unwrap_or(u64::MAX));
+            said.as_of = Some(round.as_of);
+            let machines = round.machines.iter().filter(still);
+            said.machines = machines.map(|(_, told)| told.clone()).collect();
+        }
+        said
+    }
+
     fn host_lacks(&self) -> Vec<String> {
         let behind = self.behind.as_ref();
         behind.map(SecondLinux::lacks).unwrap_or_default()
     }
 
     /// What is told of a machine here that lacks `lacks`, on a host that
-    /// itself lacks `host`. That a host whose Linux crashed is not ready for
-    /// another crash until it is restarted is no fault of the machine, and a
-    /// person has to know what each way costs.
+    /// itself lacks `host`. A host whose Linux crashed makes itself ready for
+    /// another crash. That one which cannot is not ready until it is restarted
+    /// is no fault of the machine, and a person has to know what each way
+    /// costs.
     fn unprotected(&self, lacks: &[String], host: &[String]) -> String {
         let why = [lacks, host].concat().join("; ");
         let not_written = |lack: &String| lack.starts_with(virtax_vmm::keep::NOT_WRITTEN);
-        let until_restarted =
-            self.after_a_crash && (!host.is_empty() || lacks.iter().any(not_written));
+        let needs_one = || {
+            let behind = self.behind.as_ref();
+            behind.is_some_and(SecondLinux::needs_a_restart)
+        };
+        let until_restarted = self.after_a_crash && (lacks.iter().any(not_written) || needs_one());
         let costs = match until_restarted {
             false => "",
             true => {
@@ -158,12 +238,103 @@ pub(super) async fn asked(socket: &Path) -> Result<kept::Protection, tonic::Stat
     }
 }
 
+/// The same, with why it does not say.
+async fn answered(socket: &Path) -> Result<kept::Protection, String> {
+    let asked = asked(socket).await;
+    asked.map_err(|status| format!("its vmm does not say: {}", status.message()))
+}
+
+/// The same of the machine `id`: the vmm at `socket` answers for whatever it
+/// holds, so it is asked for that too, once it answered.
+pub(super) async fn answered_for(
+    id: &MachineId,
+    socket: &Path,
+) -> Result<kept::Protection, String> {
+    let protection = answered(socket).await?;
+    let names_nothing = protection.lacks.is_empty() && protection.ended.is_empty();
+    match holding(&mut crate::vmm::orders(socket)).await {
+        Ok(Holding::Machine(held, ..)) if held == *id && names_nothing && !says_so(&protection) => {
+            Err(NOT_IN_WORDS.into())
+        }
+        Ok(Holding::Machine(held, Phase::Running | Phase::Paused, ..)) if held == *id => {
+            Ok(protection)
+        }
+        // It ended the machine, and says why.
+        Ok(Holding::Machine(held, ..)) if held == *id && !protection.ended.is_empty() => {
+            Ok(protection)
+        }
+        Ok(Holding::Machine(held, ..)) if held == *id => Err("its vmm does not run it".into()),
+        Ok(Holding::Machine(held, ..)) => Err(format!(
+            "at its socket the vmm of the machine {held} answers"
+        )),
+        Ok(Holding::Nothing) => Err("the vmm at its socket holds no machine".into()),
+        Err(why) => Err(format!("its vmm does not say what it holds: {why:#}")),
+    }
+}
+
 /// Asks the vmm at `socket` why its machine could not go on.
 async fn lacks(socket: &Path) -> Result<Vec<String>, String> {
-    match asked(socket).await {
-        Ok(protection) => Ok(protection.lacks),
-        Err(status) => Err(format!("its vmm does not say: {}", status.message())),
+    answered(socket).await.map(|protection| protection.lacks)
+}
+
+/// Whether a vmm says that its machine would go on: since when, and that the
+/// host writes down each of its processors. An answer with nothing in it lacks
+/// nothing either and is not that.
+fn says_so(protection: &kept::Protection) -> bool {
+    protection.lacks.is_empty()
+        && protection.ended.is_empty()
+        && protection.since > 0
+        && protection.processors > 0
+        && protection.written >= protection.processors
+}
+
+/// What a control node is told of `id`, whose vmm answered `answer`.
+pub(super) fn told(id: &MachineId, answer: &Result<kept::Protection, String>) -> MachineProtection {
+    let mut told = MachineProtection {
+        machine: id.0.clone(),
+        ..Default::default()
+    };
+    match answer {
+        Ok(protection) => {
+            told.lacks.clone_from(&protection.lacks);
+            if !protection.ended.is_empty() {
+                told.lacks.push(ended_it(&protection.ended));
+            }
+            told.ready = says_so(protection);
+        }
+        Err(why) => told.unknown = Some(why.clone()),
     }
+    told
+}
+
+/// Which disks and networks the vmm at `socket` does not have yet, though
+/// `wanted` has them. They are agreed first and plugged in later, and the vmm
+/// knows nothing of them before that.
+pub(super) async fn missing(wanted: &Machine, socket: &Path) -> Option<String> {
+    let Ok(Holding::Machine(_, _, has, ..)) = holding(&mut crate::vmm::orders(socket)).await else {
+        return Some("its vmm does not say what it has".into());
+    };
+    let disks = wanted.disks.iter().filter(|disk| {
+        // The boot disk is there from the start, as where devices are changed.
+        disk.name != wanted.shape.boot && !has.blocks.contains(disk)
+    });
+    let nets = wanted.shape.nets.iter();
+    let nets = nets.filter(|net| !has.nets.iter().any(|held| held.is(net)));
+    let names: Vec<String> = disks
+        .map(|disk| disk.name.to_string())
+        .chain(nets.map(|net| net.name.to_string()))
+        .collect();
+    (!names.is_empty()).then(|| format!("its vmm does not have {} yet", names.join(", ")))
+}
+
+/// `told`, unless there is something `missing` that it says nothing of. What a
+/// machine lacks already stays said.
+pub(super) fn unless(missing: Option<String>, mut told: MachineProtection) -> MachineProtection {
+    if let Some(why) = missing.filter(|_| told.ready) {
+        told.ready = false;
+        told.unknown = Some(why);
+    }
+    told
 }
 
 /// Waits until the machine at `socket` has lacked nothing for as long as it
@@ -571,20 +742,47 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
             return;
         };
         loop {
+            let (began, as_of) = (Instant::now(), self.parts.cluster.position());
             let known = self.parts.sockets.read();
             let known = known.expect("the sockets are not poisoned").clone();
             let state = self.parts.cluster.state();
             let mut asked = tokio::task::JoinSet::new();
             for (id, socket) in known {
-                if !self.is_here(&state, &id) {
+                let here = self.is_here(&state, &id);
+                if !here {
                     waiting::over(&id, waiting::Source::Unprotected);
-                    continue;
                 }
-                let shared = Arc::clone(&self);
-                asked.spawn(async move { shared.show_protection_of(&id, &socket).await });
+                let (shared, state) = (Arc::clone(&self), Arc::clone(&state));
+                asked.spawn(async move {
+                    // Before the rest: what is plugged in after its vmm said how
+                    // it keeps the machine is not in that word.
+                    let missing = match state.machines.get(&id) {
+                        Some(wanted) => missing(wanted, &socket).await,
+                        None => None,
+                    };
+                    let told = match here {
+                        true => shared.show_protection_of(&id, &socket).await,
+                        // The cluster has not heard yet that it runs, or gave it
+                        // to another worker. The machine shows nothing of that,
+                        // but whoever asks for this server has to know that it
+                        // is held here.
+                        false => Some(told(&id, &answered_for(&id, &socket).await)),
+                    };
+                    told.map(|told| (socket, unless(missing, told)))
+                });
             }
             let round = async {
-                while asked.join_next().await.is_some() {}
+                let mut machines = Vec::new();
+                while let Some(told) = asked.join_next().await {
+                    machines.extend(told.ok().flatten());
+                }
+                if let Some(keeps) = &self.keeps {
+                    *lock(&keeps.round) = Some(Round {
+                        began,
+                        as_of,
+                        machines,
+                    });
+                }
                 tokio::select! {
                     () = self.passed.notified() => {}
                     () = tokio::time::sleep(every) => {}
@@ -606,14 +804,18 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         })
     }
 
-    /// Asks the vmm at `socket` how it keeps `id`, and shows its answer unless
-    /// the machine is no longer there.
-    pub(super) async fn show_protection_of(&self, id: &MachineId, socket: &Path) {
-        let Some(keeps) = &self.keeps else {
-            return;
-        };
+    /// Asks the vmm at `socket` how it keeps `id`, and shows its answer and
+    /// gives it back unless the machine is no longer there.
+    pub(super) async fn show_protection_of(
+        &self,
+        id: &MachineId,
+        socket: &Path,
+    ) -> Option<MachineProtection> {
+        let keeps = self.keeps.as_ref()?;
         let host = keeps.host_lacks();
-        let why = match lacks(socket).await {
+        let answer = answered_for(id, socket).await;
+        let told = told(id, &answer);
+        let why = match answer.map(|protection| protection.lacks) {
             Ok(lacks) if lacks.is_empty() && host.is_empty() => None,
             Ok(lacks) => Some(keeps.unprotected(&lacks, &host)),
             Err(why) if host.is_empty() => Some(format!("not protected as far as is known: {why}")),
@@ -622,16 +824,17 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         let known = self.parts.sockets.read();
         let known = known.expect("the sockets are not poisoned");
         if known.get(id).map(PathBuf::as_path) != Some(socket) {
-            return;
+            return None;
         }
         let Some(why) = why else {
             waiting::over(id, waiting::Source::Unprotected);
-            return;
+            return Some(told);
         };
         if waiting::reason(id, waiting::Source::Unprotected).as_deref() != Some(why.as_str()) {
             tracing::warn!(%id, "{why}");
         }
         waiting::says(id, waiting::Source::Unprotected, why);
+        Some(told)
     }
 }
 

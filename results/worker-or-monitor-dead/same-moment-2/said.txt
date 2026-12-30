@@ -1,0 +1,15 @@
+04:16:00 server 6 is ready and keeps machines
+04:16:19.621 the other machine mch_8a59613d083bbf94e29c, its monitor: ['3305', 'vmm.18f59e5ec6098c13.log', 'vmm.18f59e5ec6098c13.sock', 'vmm.18f59e5ec75af034.log', 'vmm.18f59e5ec75af034.sock', 'vmm.18f59e60538938bc.log', 'vmm.18f59e60538938bc.sock', 'vmm.18f59e6270073d6e.log', 'vmm.18f59e6270073d6e.sock']
+04:16:20.227 raise status before: protected against a crash of this server's Linux: yes | this server keeps machines: 2 now | code 0
+04:16:20.930 raise loaded before the crash: yes
+  1  panic 04:16:21.484 on processor 0 of 4, silent 3,049 and 3,098 ms, protected again after 10.6 s, 4 processors, 3,715 MiB, 352 MiB stays away, lines to 541 and 277, up 33 s
+04:16:37.260 the judged machine and both connections went on
+04:16:48.022 raise status after: protected against a crash of this server's Linux: yes | this server keeps machines: 2 now | comebacks written down: 1; the last crash 2026-12-29T04:16:21Z: it went on in a second Linux with 2 of 2 machines. It died of: Kernel panic - not syncing: sysrq triggered crash | code 0
+04:16:48.613 the other machine: phase running, monitors on the server: 4, its uptime inside: 34.90 34.16
+04:16:51.303 a new machine was made and runs
+asks: HELD: 811 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+listens: HELD: 416 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+1 of 1 rounds, ended as planned
+S464 monitor: the judged machine HELD
+04:16:54 ended with 0, faults 0
+04:16:54 down

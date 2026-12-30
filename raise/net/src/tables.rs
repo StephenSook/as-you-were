@@ -9,11 +9,14 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
+use virtax_network_maps::names;
 
 use crate::hash::Map;
+use crate::known::POSITION;
 
-/// What a map held at one moment.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// What a map held at one moment. Two of them are compared with `still` alone.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(test, derive(PartialEq, Eq))]
 pub struct Table {
     /// The map itself. What it holds at the end of its Linux can be read there.
     #[serde(flatten)]
@@ -247,7 +250,38 @@ impl Pinned {
     }
 }
 
+/// Whether an entry of this map still says what it said before. Whoever compares entries of virtax' tables asks here.
+///
+/// Every change that the cluster agrees on gives each net a later position, also a net that it does not touch, and on a busy
+/// server that is several times a second. Such a position alone is no change: no packet program reads it, and virtax writes
+/// over an entry from the same position on (`replaces` in virtax/worker/network/src/entries.rs), so an earlier one keeps
+/// nothing from being written. A position that went back is a change: virtax writes none over an entry in that way, so
+/// something else has happened to this one.
+pub(crate) fn still_says(map: &str, before: &[u8], now: &[u8]) -> bool {
+    let position = |value: &[u8]| Some(u64::from_ne_bytes(value.get(POSITION)?.try_into().ok()?));
+    if map == names::NETS
+        && let (Some(earlier), Some(later)) = (position(before), position(now))
+        && earlier < later
+    {
+        let mut now = now.to_vec();
+        now[POSITION].copy_from_slice(&earlier.to_ne_bytes());
+        return before == now;
+    }
+    before == now
+}
+
 impl Table {
+    /// Whether the same map has the same entries at this later moment, each as `still_says` means it.
+    pub fn still(&self, now: &Self) -> bool {
+        self.map == now.map
+            && self.entries.len() == now.entries.len()
+            && self
+                .entries
+                .iter()
+                .zip(&now.entries)
+                .all(|((key, before), (other, now))| key == other && still_says(&self.map.name, before, now))
+    }
+
     pub fn read(folder: &Path, name: &str) -> Result<Self, String> {
         let path = folder.join(name);
         let map = Pinned::open(&path)?;
@@ -330,7 +364,91 @@ mod hex {
 
 #[cfg(test)]
 mod tests {
+    use virtax_network_maps::Net;
+
     use super::*;
+    use crate::known::made_up::{a_net, bytes, harmful};
+
+    #[test]
+    fn only_a_later_position_of_a_net_is_no_change() {
+        let says = |map: &str, before: Net, now: Net| still_says(map, &bytes(before), &bytes(now));
+        for (before, now) in [(5, 5), (5, 6), (0, u64::MAX), (255, 256)] {
+            assert!(says(names::NETS, a_net(before), a_net(now)), "{before} and {now}");
+        }
+        for (before, now) in [(6, 5), (u64::MAX, 0), (256, 255)] {
+            assert!(!says(names::NETS, a_net(before), a_net(now)), "{before} and {now}");
+        }
+        for at in [4, 5, 6] {
+            for (what, net) in harmful(at) {
+                assert!(!says(names::NETS, a_net(5), net) && !says(names::NETS, net, a_net(5)), "{what}, {at}");
+            }
+        }
+        for map in [names::EGRESS, names::HOSTS, names::UNDERLAYS, names::PUBLIC, names::TAPS, names::SCOPED_NETS] {
+            assert!(says(map, a_net(5), a_net(5)) && !says(map, a_net(5), a_net(6)), "{map}");
+        }
+        // Each byte that is not of the position counts, and so does the length.
+        let (before, now) = (bytes(a_net(5)), bytes(a_net(6)));
+        for at in (0..now.len()).filter(|at| !POSITION.contains(at)) {
+            let mut other = now.clone();
+            other[at] ^= 1;
+            assert!(!still_says(names::NETS, &before, &other), "byte {at}");
+        }
+        assert!(!still_says(names::NETS, &before, &now[..now.len() - 1]));
+        assert!(still_says(names::NETS, &[1, 2], &[1, 2]) && !still_says(names::NETS, &[1, 2], &[1, 3]));
+    }
+
+    #[test]
+    fn a_table_with_another_entry_is_another_one() {
+        let table = |entries: &[(u8, u64)]| Table {
+            map: Map { name: names::NETS.into(), id: 7, key: 1, value: 24, most: 9 },
+            entries: entries.iter().map(|(key, at)| (vec![*key], bytes(a_net(*at)))).collect(),
+        };
+        let before = table(&[(1, 5), (2, 5)]);
+        assert!(before.still(&table(&[(1, 6), (2, 7)])));
+        for other in [&[(1, 6)][..], &[(1, 6), (2, 6), (3, 6)], &[(1, 6), (3, 6)], &[(1, 6), (2, 4)], &[]] {
+            assert!(!before.still(&table(other)), "{other:?}");
+        }
+        let mut other = table(&[(1, 6), (2, 7)]);
+        other.map.id = 8;
+        assert!(!before.still(&other), "packets go through another map");
+    }
+
+    /// Each place that compares entries of virtax' tables has to mean the same by a change. So all of them ask `still_says`,
+    /// and a list, a part of one or a table has no `==` but in tests: whoever writes one is told by the compiler. This
+    /// counts the places, so that a new one, or one that goes another way, is looked at.
+    #[test]
+    fn every_place_that_compares_entries_asks_the_same_question() {
+        let (mut found, mut parts) = (Vec::new(), 0);
+        for file in fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/src")).expect("the sources") {
+            let file = file.expect("a file").path();
+            let text = fs::read_to_string(&file).expect("text");
+            let (code, _) = text.split_once("#[cfg(test)]\nmod tests {").unwrap_or((text.as_str(), ""));
+            let name = file.file_name().expect("a name").to_string_lossy().into_owned();
+            let count = |words: &str| {
+                code.lines().filter(|line| !line.trim().starts_with("//") && line.contains(words)).count()
+            };
+            let (asks, position) = (count("still_says(") - count("fn still_says("), count("POSITION"));
+            if asks + position > 0 {
+                found.push((name.clone(), asks, position));
+            }
+            let of = [("tables.rs", "Table"), ("last.rs", "End")];
+            let of = of.into_iter().chain(["Known", "Node", "Alone", "Look"].map(|part| ("known.rs", part)));
+            for (_, part) in of.filter(|(whose, _)| *whose == name) {
+                let (before, _) = code.split_once(&format!("\npub struct {part}")).expect(part);
+                parts += 1;
+                let lines = before.lines().rev().take_while(|line| line.starts_with("#["));
+                let bare =
+                    lines.filter(|line| !line.starts_with("#[cfg_attr(test, ")).any(|line| line.contains("PartialEq"));
+                assert!(!bare, "{part} can be compared without this question");
+            }
+        }
+        found.sort();
+        let found: Vec<_> = found.iter().map(|(name, asks, position)| (name.as_str(), *asks, *position)).collect();
+        // The memory after a crash: the list first, and the memory first. The memory of this Linux. A table, and with it the
+        // list that is written, the looks between two lists and the answer of `raise-net status`.
+        let known = [("known.rs", 0, 1), ("last.rs", 2, 0), ("living.rs", 1, 0), ("tables.rs", 1, 3)];
+        assert_eq!((found, parts), (known.to_vec(), 6));
+    }
 
     #[test]
     fn an_empty_table_fits_only_a_map_of_its_sizes() {

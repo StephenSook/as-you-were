@@ -1,0 +1,3 @@
+Each start of this plan's four parts. The line is public before the start, and the end is added afterwards. All times are UTC
+
+start   part                 written                begins at the earliest   ended                  what came of it

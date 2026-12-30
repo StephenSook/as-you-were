@@ -1,0 +1,14 @@
+memory free at the start: 42 GB
+02:13:33 install repair-install-1 begins, tests cacfb9306c714b772f950b788e181e38ff7dd055, cacfb9306c714b772f950b788e181e38ff7dd055, 42 GiB of memory
+ok    the line is the one from before
+ok    the server is alive, and GRUB has no note of ours
+install: 353 ok, 2 failed
+FAIL  what does not go away stays the reason, and so does what is missing
+  wanted: 1 1 2
+  got:    1 1 3
+--
+FAIL  and after an hour once more
+  wanted: 1 1 2
+  got:    1 1 3
+02:35:09 install repair-install-1 ended with 1
+ENDED with 1 02:35:09

@@ -141,24 +141,80 @@ fn file(path: &Path) -> Result<Vec<u8>, String> {
     fs::read(path).map_err(|error| format!("{}: {error}", path.display()))
 }
 
+const RELEASE: &str = "proc/sys/kernel/osrelease";
+/// Where the kernel, kvm and kvm_amd say which build each of them is.
+pub const NOTES: [&str; 3] =
+    ["sys/kernel/notes", "sys/module/kvm/notes/.note.gnu.build-id", "sys/module/kvm_amd/notes/.note.gnu.build-id"];
+
+fn id(path: &Path) -> Result<String, String> {
+    build_id(&file(path)?).ok_or_else(|| format!("{} does not say which build this is", path.display()))
+}
+
+/// Whether machines can be kept on the kernel that runs, before anything is installed. `root` is /, but in a test.
+pub fn kernel(root: &Path) -> Result<String, String> {
+    let release = text(&root.join(RELEASE))?;
+    let mut ids = [const { None }; 3];
+    let mut silent = Vec::new();
+    for (at, note) in NOTES.iter().enumerate() {
+        // Whichever is not loaded has no such file. The kernel has one always.
+        if at == 0 || root.join(note).exists() {
+            ids[at] = Some(id(&root.join(note))?);
+        } else {
+            silent.push(format!(". {} is not loaded, so its build was not compared", kernels::PARTS[at]));
+        }
+    }
+    let tried = kernels::tried();
+    kernels::compare(&release, ids.each_ref().map(Option::as_deref))
+        .map_err(|why| format!("{why} (machines are kept on: {tried})"))?;
+    Ok(format!("{release} (machines are kept on: {tried}){}", silent.concat()))
+}
+
 /// The kernel that runs, as it describes itself.
 pub fn build() -> Result<Build, String> {
-    let id = |path: &str| {
-        let notes = file(Path::new(path))?;
-        build_id(&notes).ok_or_else(|| format!("{path} does not say which build this is"))
-    };
+    let root = Path::new("/");
+    let [vmlinux, kvm, kvm_amd] = NOTES.map(|note| id(&root.join(note)));
     Ok(Build {
-        release: text(Path::new("/proc/sys/kernel/osrelease"))?,
-        vmlinux: id("/sys/kernel/notes")?,
-        kvm: id("/sys/module/kvm/notes/.note.gnu.build-id")?,
-        kvm_amd: id("/sys/module/kvm_amd/notes/.note.gnu.build-id")?,
+        release: text(&root.join(RELEASE))?,
+        vmlinux: vmlinux?,
+        kvm: kvm?,
+        kvm_amd: kvm_amd?,
         kvm_source: text(Path::new("/sys/module/kvm/srcversion"))?,
         kvm_amd_source: text(Path::new("/sys/module/kvm_amd/srcversion"))?,
     })
 }
 
-/// KVM's switches that change where it keeps a processor's state, with what they have to be.
-const SWITCHES: [(&str, &str); 2] = [("npt", "Y"), ("enable_mediated_pmu", "N")];
+/// A switch of KVM that changes where it keeps a processor's state.
+struct Switch {
+    name: &'static str,
+    /// What it has to be.
+    right: &'static str,
+    /// The function that does what the switch is for. A KVM without it has no such switch, and keeps that state in one place.
+    does: Option<&'static str>,
+}
+
+const SWITCHES: [Switch; 2] = [
+    Switch { name: "npt", right: "Y", does: None },
+    // Linux 7.0 can give a machine the server's own performance counters. Linux 6.17 cannot.
+    Switch { name: "enable_mediated_pmu", right: "N", does: Some("kvm_mediated_pmu_load") },
+];
+
+impl Switch {
+    /// Whether it is as it has to be. `is` is what KVM says of it, and `has` whether the kernel has a function. A switch
+    /// that is missing beside its function has another name now, or is not one any more, so it is refused.
+    fn check(&self, is: io::Result<String>, has: impl Fn(&str) -> bool) -> Result<(), String> {
+        let Self { name, right, does } = self;
+        let can = does.is_none_or(has);
+        match is {
+            Ok(_) if !can => {
+                Err(format!("kvm_amd has the switch {name}, and this kernel has no {}", does.unwrap_or("")))
+            }
+            Ok(is) if is.trim() == *right => Ok(()),
+            Ok(is) => Err(format!("kvm_amd runs with {name}={}, and only {name}={right} was tried", is.trim())),
+            Err(error) if !can && error.kind() == io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(format!("kvm_amd's switch {name} cannot be read: {error}")),
+        }
+    }
+}
 
 /// Where everything is in the kernel that runs, or why no machine can be kept on it.
 pub fn places() -> Result<Places, String> {
@@ -167,12 +223,6 @@ pub fn places() -> Result<Places, String> {
     }
     let build = build()?;
     kernels::check(&build)?;
-    for (switch, right) in SWITCHES {
-        let is = text(&Path::new("/sys/module/kvm_amd/parameters").join(switch))?;
-        if is != right {
-            return Err(format!("kvm_amd runs with {switch}={is}, and only {switch}={right} was tried"));
-        }
-    }
     let kvm = File::open("/dev/kvm").map_err(|error| format!("/dev/kvm: {error}"))?;
     let list = msrs(&kvm).map_err(|error| format!("KVM does not list its registers: {error}"))?;
     msrs::check(&list)?;
@@ -180,12 +230,41 @@ pub fn places() -> Result<Places, String> {
     let vmlinux = Btf::read(file(&folder.join("vmlinux"))?, None)?;
     let of_kvm = Btf::read(file(&folder.join("kvm"))?, Some(&vmlinux))?;
     let of_kvm_amd = Btf::read(file(&folder.join("kvm_amd"))?, Some(&vmlinux))?;
+    for switch in SWITCHES {
+        let is = fs::read_to_string(Path::new("/sys/module/kvm_amd/parameters").join(switch.name));
+        switch.check(is, |function| of_kvm.arguments(function).is_some())?;
+    }
     Places::find(build, list, [&vmlinux, &of_kvm, &of_kvm_amd])
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_switch_is_missing_only_where_kvm_cannot_do_what_it_is_for() {
+        let [npt, counters] = SWITCHES;
+        let is = |said: &str| Ok(format!("{said}\n"));
+        let missing = || Err(io::Error::from(io::ErrorKind::NotFound));
+        // As Linux 7.0 has them, and as 6.17 does.
+        let (new, old) = (|function: &str| function == "kvm_mediated_pmu_load", |_: &str| false);
+        for has in [&new as &dyn Fn(&str) -> bool, &old] {
+            assert_eq!(npt.check(is("Y"), has), Ok(()));
+            assert!(npt.check(is("N"), has).expect_err("no nested pages").contains("npt=N, and only npt=Y was tried"));
+            assert!(npt.check(missing(), has).expect_err("no switch").contains("npt cannot be read"));
+        }
+        assert_eq!(counters.check(is("N"), new), Ok(()));
+        assert_eq!(counters.check(missing(), old), Ok(()));
+        for (is, has, why) in [
+            (is("Y"), &new as &dyn Fn(&str) -> bool, "enable_mediated_pmu=Y, and only enable_mediated_pmu=N was tried"),
+            (missing(), &new, "enable_mediated_pmu cannot be read"),
+            (is("N"), &old, "this kernel has no kvm_mediated_pmu_load"),
+            (Err(io::Error::from(io::ErrorKind::PermissionDenied)), &old, "enable_mediated_pmu cannot be read"),
+        ] {
+            let error = counters.check(is, has).expect_err(why);
+            assert!(error.contains(why), "{why}: {error}");
+        }
+    }
 
     #[test]
     fn the_calls_are_the_modules() {

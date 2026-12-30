@@ -1,0 +1,23 @@
+busy: 60 s, drive 5527 MiB, network 312 MiB there and back, 0 pieces wrong
+how: processors 3, clock tsc, ways to the drive 4, card 0000:00:05.0, its addresses DMA, in use 0 of the bounce buffers
+how: [    0.066374] AMD-Vi: Force device table to maximum size
+how: [    0.070411] AMD-Vi: Using global IVHD EFR:0x0, EFR2:0x0
+how: [    0.070426] AMD-Vi: Re-using command buffer from the previous kernel
+how: [    0.070471] AMD-Vi: [Firmware Bug]: : IOAPIC[0] not in IVRS table
+how: [    0.070474] AMD-Vi: [Firmware Bug]: : No southbridge IOAPIC found
+how: [    0.070475] AMD-Vi: Disabling interrupt remapping
+how: [    0.194727] iommu: Default domain type: Translated
+how: [    0.194730] iommu: DMA domain TLB invalidation policy: lazy mode
+how: [    0.199990] clocksource: Switched to clocksource kvm-clock
+how: [    0.216161] AMD-Vi: Translation is already enabled - trying to reuse translation structures
+how: [    0.217239] AMD-Vi: Reused DEV table from previous kernel.
+how: [    0.224158] AMD-Vi: Re-using event buffer from the previous kernel
+how: [    0.224291] AMD-Vi: Using strict mode due to virtualization
+how: [    0.224563] AMD-Vi: Extended features (0x29d3, 0x0): PreF PPR GT IA GA HE
+how: [    0.224903] PCI-DMA: Using software bounce buffering for IO (SWIOTLB)
+how: [    0.224976] clocksource: Switched to clocksource tsc
+how: one processor makes 669 MiB of random bytes a second and asks 6433034 times
+how: 1 readers of 1024 KiB: 334.0 MiB a second; user 13 %, system 81 %, softirq 6 %
+how: 4 readers of 1024 KiB: 469.5 MiB a second; user 13 %, system 82 %, softirq 5 %
+how: 1 readers of 4 KiB: 5.5 MiB a second; user 14 %, system 81 %, softirq 5 %
+how: 4 readers of 4 KiB: 15.0 MiB a second; user 13 %, system 82 %, softirq 5 %

@@ -1,0 +1,604 @@
+[  102.967950] sysrq: Trigger a crash
+[  102.967967] Kernel panic - not syncing: sysrq triggered crash
+[  102.978295] CPU: 0 UID: 0 PID: 4981 Comm: sh Kdump: loaded Tainted: G S   U     OE       7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[  102.992375] Tainted: [S]=CPU_OUT_OF_SPEC, [U]=USER, [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[  103.001385] Hardware name: Supermicro AS -3015MR-H10TNR/H13SRE-F, BIOS 2.6.V1 04/02/2026
+[  103.010498] Call Trace:
+[  103.013266]  <TASK>
+[  103.015649]  dump_stack_lvl+0x27/0xa0
+[  103.019791]  dump_stack+0x10/0x20
+[  103.023534]  vpanic+0x38c/0x450
+[  103.027083]  panic+0x5f/0x60
+[  103.030342]  sysrq_handle_crash+0x1a/0x20
+[  103.034869]  __handle_sysrq+0xe5/0x260
+[  103.039106]  write_sysrq_trigger+0x62/0x90
+[  103.043730]  proc_reg_write+0x69/0xa0
+[  103.047870]  vfs_write+0x10d/0x480
+[  103.051716]  ? count_memcg_events+0x101/0x1d0
+[  103.056632]  ksys_write+0x71/0xf0
+[  103.060376]  __x64_sys_write+0x19/0x30
+[  103.064611]  x64_sys_call+0x259/0x26e0
+[  103.068841]  do_syscall_64+0xd9/0x5a0
+[  103.072981]  ? exc_page_fault+0x92/0x1c0
+[  103.077408]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  103.083108] RIP: 0033:0x7a834d51c484
+[  103.087161] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d c5 eb 0e 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[  103.108265] RSP: 002b:00007fffc874f9a8 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[  103.116794] RAX: ffffffffffffffda RBX: 0000000000000002 RCX: 00007a834d51c484
+[  103.124828] RDX: 0000000000000002 RSI: 000059b209b60730 RDI: 0000000000000001
+[  103.132864] RBP: 00007fffc874faf0 R08: 00007a834d603b20 R09: 0000000000000000
+[  103.140901] R10: 0000000000000001 R11: 0000000000000202 R12: 000059b209b60730
+[  103.148933] R13: 0000000000000001 R14: 0000000000000002 R15: 0000000000000000
+[  103.156968]  </TASK>
+[    0.000000] setcpuid: force-enabling CPU feature flag: tsc_known_freq
+[    0.000000] !!! setcpuid=/clearcpuid= in use, this is for TESTING ONLY, may break things horribly. Tainting kernel.
+[    0.005356] CPU topo: Boot CPU APIC ID not the first enumerated APIC ID: 2 != 0
+[    0.005357] CPU topo: Crash kernel detected. Disabling real BSP to prevent machine INIT
+[    0.029806] Spurious LAPIC timer interrupt on cpu 0
+[    0.072261] AMD-Vi: Translation is already enabled - trying to reuse translation structures
+[    0.081777] APIC: Stale ISR: 00000000,00000000,00000000,00000000,00000000,00000000,00020000,00000000
+
+[    0.428957] [    0.000000] Linux version 7.0.0-56-generic (buildd@lcy02-amd64-058) (x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #56~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Thu Dec 10 13:49:54 UTC 2 (Ubuntu 7.0.0-56.56~24.04.1-generic 7.0.14)
+[    0.428962] [    0.007400] Kernel command line: elfcorehdr=0x6d0000000 memmap=8192M$0x100000000 memmap=2048M!0x300000000 console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0 maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 no_timer_check reset_devices loglevel=5 oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3892709 setcpuid=tsc_known_freq raise.still=8b0bc01776e940f2@0x101e00000 raise.boot=3f6986cf-fb5c-4926-b105-bd15edfc0408
+[    0.460825] raise-first: all 11 processors of the dead Linux stopped, 976 ms ago; processor 0 had crashed
+[    0.513989] raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+[    0.538043] raise-look: the first look: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x30
+[    0.538048] raise-look: ISR 00000000 00020000 00000000 00000000 00000000 00000000 00000000 00000000
+[    0.538580] raise-look: IRR 00000000 00012c00 00000000 00000000 00000000 00000000 00000000 00000000
+[    0.538858] raise-look: TMR 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
+[    0.578374] raise-look: log <4>[    0.029806] Spurious LAPIC timer interrupt on cpu 0
+[    0.578656] raise-look: log <7>[    0.029814] spurious 8259A interrupt: IRQ3.
+[    0.578660] raise-look: log <6>[    0.071892] APIC: Switch to symmetric I/O mode setup
+[    0.578664] raise-look: log <7>[    0.081773] spurious 8259A interrupt: IRQ1.
+[    0.578668] raise-look: log <4>[    0.081777] APIC: Stale ISR: 00000000,00000000,00000000,00000000,00000000,00000000,00020000,00000000
+[    0.578672] raise-look: log <6>[    0.092623] ..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
+[    0.578785] raise-look: irq 0: 1 on 0 | IR-IO-APIC 2-edge timer
+[    0.578790] raise-look: irq 25: never | PCI-MSI-0000:00:00.2 0-edge AMD-Vi
+[    0.578793] raise-look: irq 26: never | amd_gpio 10 ACPI:Event
+[    0.578796] raise-look: irq 27: never | amd_gpio 3 ACPI:Event
+[    0.578800] raise-look: irq 28: never | IR-PCI-MSI-0000:00:01.1 0-edge PCIe PME, PCIe bwctrl
+[    0.578803] raise-look: irq 29: never | IR-PCI-MSI-0000:00:02.1 0-edge PCIe PME, PCIe bwctrl
+[    0.578807] raise-look: irq 3: never | IR-IO-APIC 3-edge ttyS1
+[    0.578811] raise-look: irq 30: never | IR-PCI-MSI-0000:00:02.2 0-edge PCIe PME, PCIe bwctrl
+[    0.578814] raise-look: irq 31: never | IR-PCI-MSI-0000:00:03.1 0-edge PCIe PME, PCIe bwctrl
+[    0.578818] raise-look: irq 32: never | IR-PCI-MSI-0000:00:03.3 0-edge PCIe PME, PCIe bwctrl
+[    0.578822] raise-look: irq 33: never | IR-PCI-MSI-0000:00:08.1 0-edge PCIe PME, PCIe bwctrl
+[    0.578826] raise-look: irq 34: never | IR-PCI-MSI-0000:00:08.3 0-edge PCIe PME, PCIe bwctrl
+[    0.578830] raise-look: irq 37: never | IR-PCI-MSIX-0000:07:00.3 0-edge xhci_hcd
+[    0.578834] raise-look: irq 40: never | IR-PCI-MSIX-0000:07:00.4 0-edge xhci_hcd
+[    0.578837] raise-look: irq 7: never | IR-IO-APIC 7-fasteoi pinctrl_amd
+[    0.578929] raise-look: irq 8: never | IR-IO-APIC 8-edge rtc0
+[    0.655255] raise-look: irq 9: never | IR-IO-APIC 9-fasteoi acpi
+[    0.655347] raise-look: irq CAL: 1 on 0 | Function call interrupts
+[    0.655438] raise-look: irq DFR: never | Deferred Error APIC interrupts
+[    0.655527] raise-look: irq ERR: 2 on 0 | 
+[    0.655614] raise-look: irq IWI: never | IRQ work interrupts
+[    0.655701] raise-look: irq LOC: 481 on 0 | Local timer interrupts
+[    0.655786] raise-look: irq MCE: never | Machine check exceptions
+[    0.655872] raise-look: irq MCP: 1 on 0 | Machine check polls
+[    0.702459] raise-look: irq MIS: never | 
+[    0.702555] raise-look: irq NMI: never | Non-maskable interrupts
+[    0.702650] raise-look: irq NPI: never | Nested posted-interrupt event
+[    0.702743] raise-look: irq PIN: never | Posted-interrupt notification event
+[    0.702835] raise-look: irq PIW: never | Posted-interrupt wakeup event
+[    0.702925] raise-look: irq PMI: never | Performance monitoring interrupts
+[    0.703013] raise-look: irq RES: never | Rescheduling interrupts
+[    0.703098] raise-look: irq RTR: never | APIC ICR read retries
+[    0.703181] raise-look: irq SPU: never | Spurious interrupts
+[    0.703263] raise-look: irq THR: never | Threshold APIC interrupts
+[    0.703341] raise-look: irq TLB: never | TLB shootdowns
+[    0.703417] raise-look: irq TRM: never | Thermal event interrupts
+[    0.703492] raise-look: irq VPMI: never | Perf Guest Mediated PMI
+[    0.703682] raise-look: I/O APIC 0 at 0xfec00000, 24 pins, those in use: pin 2 00000000 00000002 vector 0x02; pin 3 00000000 00000003 vector 0x03; pin 7 00000000 0000a007 vector 0x07 level; pin 8 00000000 00000008 vector 0x08; pin 9 00000000 0000a009 vector 0x09 level
+[    0.703783] raise-look: I/O APIC 1 at 0xfec01000, 32 pins, those in use: 
+[    0.911169] raise-look: the first look: over after 373 ms
+[    0.912241] nd_pmem namespace0.0: unable to guarantee persistence of writes
+[    0.992144] raise-first: 32 MiB of the kept disk are free for what is written now
+[    1.069953] virtax_host: loading out-of-tree module taints kernel.
+[    1.108023] raise-first: virtax's module found 2 regions and 2 layers of the dead Linux again, with 647266304 bytes
+[    1.108965] raise-next:   1624 ms the worker is told of 2 machines
+[    1.123958] raise-next:   1639 ms this program's place among those that are ended when memory runs out: -999
+[    1.517172] ice 0000:01:00.1: PTP failed -95
+[    4.960587] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[    7.227939] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 0: transmit queue 0 timed out 5499 ms
+[    7.739948] xhci_hcd 0000:07:00.4: Error while assigning device slot ID: Command Aborted
+[    7.740237] xhci_hcd 0000:07:00.4: Max number of devices this xHCI host supports is 64.
+[    7.740434] usb usb3-port1: couldn't allocate usb_device
+[    7.740566] xhci_hcd 0000:07:00.3: Error while assigning device slot ID: Command Aborted
+[    7.740670] xhci_hcd 0000:07:00.3: Max number of devices this xHCI host supports is 64.
+[    7.740772] usb usb1-port1: couldn't allocate usb_device
+[    7.817072] xhci_hcd 0000:07:00.3: WARN: xHC save state timeout
+[    7.817213] xhci_hcd 0000:07:00.3: PM: suspend_common(): xhci_pci_suspend returns -110
+[    7.817397] xhci_hcd 0000:07:00.3: can't suspend (hcd_pci_runtime_suspend returned -110)
+[    7.821823] xhci_hcd 0000:07:00.4: WARN: xHC save state timeout
+[    7.821942] xhci_hcd 0000:07:00.4: PM: suspend_common(): xhci_pci_suspend returns -110
+[    7.822048] xhci_hcd 0000:07:00.4: can't suspend (hcd_pci_runtime_suspend returned -110)
+[    8.251933] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 0: transmit queue 0 timed out 5885 ms
+[    8.960670] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[   12.960704] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[   13.883935] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 5: transmit queue 0 timed out 5631 ms
+[   15.999207] ice 0000:01:00.0: 2595 msecs passed between update to cached PHC time
+[   16.960970] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[   20.961035] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[   21.051937] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 5: transmit queue 0 timed out 5120 ms
+[   24.961417] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[   28.961491] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[   29.243931] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 5: transmit queue 0 timed out 6144 ms
+[   29.244553] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 5: transmit queue 0 timed out 6144 ms
+[   31.275610] ice 0000:01:00.0: 2311 msecs passed between update to cached PHC time
+[   31.807963] nvme nvme1: I/O tag 0 (1000) QID 10 timeout, completion polled
+[   32.962035] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[   36.962104] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[   40.962473] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[   42.043930] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 5312 ms
+[   42.044748] ice 0000:01:00.0 enp1s0f0np0: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[   43.067930] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 7: transmit queue 0 timed out 5239 ms
+[   43.068156] ice 0000:01:00.1 enp1s0f1np1: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[   44.962852] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[   48.187929] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 11456 ms
+[   48.188496] ice 0000:01:00.0 enp1s0f0np0: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[   48.962918] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[   49.211930] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 5: transmit queue 0 timed out 11383 ms
+[   49.212588] ice 0000:01:00.1 enp1s0f1np1: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[   52.962983] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[   53.819929] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 17088 ms
+[   53.820849] ice 0000:01:00.0 enp1s0f0np0: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[   54.843929] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 9: transmit queue 0 timed out 17015 ms
+[   54.844250] ice 0000:01:00.1 enp1s0f1np1: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[   56.963037] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[   58.939929] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 5: transmit queue 0 timed out 22208 ms
+[   58.940612] ice 0000:01:00.0 enp1s0f0np0: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[   59.963928] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 7: transmit queue 0 timed out 22135 ms
+[   59.964165] ice 0000:01:00.1 enp1s0f1np1: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[   60.963074] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[   62.015950] nvme nvme1: I/O tag 1 (1001) QID 10 timeout, completion polled
+[   64.059931] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 3: transmit queue 0 timed out 27328 ms
+[   64.060248] ice 0000:01:00.0 enp1s0f0np0: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[   64.963149] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[   65.083928] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 3: transmit queue 0 timed out 27255 ms
+[   65.084588] ice 0000:01:00.1 enp1s0f1np1: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[   68.963215] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[   70.203927] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 4: transmit queue 0 timed out 33472 ms
+[   70.204596] ice 0000:01:00.0 enp1s0f0np0: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[   71.227928] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 33399 ms
+[   71.228442] ice 0000:01:00.1 enp1s0f1np1: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[   72.963275] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[   75.835927] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 39104 ms
+[   75.836750] ice 0000:01:00.0 enp1s0f0np0: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[   76.859926] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 39031 ms
+[   76.860324] ice 0000:01:00.1 enp1s0f1np1: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[   76.963317] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[   80.955927] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 2: transmit queue 0 timed out 44224 ms
+[   80.956454] ice 0000:01:00.0 enp1s0f0np0: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[   80.963383] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[   81.979926] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 2: transmit queue 0 timed out 44151 ms
+[   81.980541] ice 0000:01:00.1 enp1s0f1np1: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[   84.963448] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[   86.075928] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 3: transmit queue 0 timed out 49344 ms
+[   86.076572] ice 0000:01:00.0 enp1s0f0np0: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[   87.099927] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 8: transmit queue 0 timed out 49271 ms
+[   87.100235] ice 0000:01:00.1 enp1s0f1np1: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[   88.963513] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[   92.219925] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 55488 ms
+[   92.220732] ice 0000:01:00.0 enp1s0f0np0: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[   92.261222] nvme nvme1: I/O tag 2 (1002) QID 10 timeout, completion polled
+[   92.963590] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[   93.243925] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 2: transmit queue 0 timed out 55415 ms
+[   93.244481] ice 0000:01:00.1 enp1s0f1np1: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[   96.963622] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[   97.851925] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 4: transmit queue 0 timed out 61120 ms
+[   97.852572] ice 0000:01:00.0 enp1s0f0np0: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[   98.875925] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 8: transmit queue 0 timed out 61047 ms
+[   98.876343] ice 0000:01:00.1 enp1s0f1np1: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  100.963686] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[  102.971924] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 3: transmit queue 0 timed out 66240 ms
+[  102.972553] ice 0000:01:00.0 enp1s0f0np0: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  103.995925] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 0: transmit queue 0 timed out 66167 ms
+[  103.996235] ice 0000:01:00.1 enp1s0f1np1: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  104.963720] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[  108.091923] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 71360 ms
+[  108.092741] ice 0000:01:00.0 enp1s0f0np0: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  108.963785] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[  109.115924] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 7: transmit queue 0 timed out 71287 ms
+[  109.116570] ice 0000:01:00.1 enp1s0f1np1: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  112.963843] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[  114.235931] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 0: transmit queue 0 timed out 77504 ms
+[  114.236583] ice 0000:01:00.0 enp1s0f0np0: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  115.259923] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 77431 ms
+[  115.260227] ice 0000:01:00.1 enp1s0f1np1: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  116.963907] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[  119.867923] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 83136 ms
+[  119.868566] ice 0000:01:00.0 enp1s0f0np0: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  120.891922] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 2: transmit queue 0 timed out 83063 ms
+[  120.892143] ice 0000:01:00.1 enp1s0f1np1: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  120.963971] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[  122.431934] nvme nvme1: I/O tag 3 (1003) QID 10 timeout, completion polled
+[  124.964039] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[  124.987924] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 4: transmit queue 0 timed out 88256 ms
+[  124.988559] ice 0000:01:00.0 enp1s0f0np0: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  126.011930] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 88183 ms
+[  126.012354] ice 0000:01:00.1 enp1s0f1np1: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  128.964104] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[  130.107921] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 4: transmit queue 0 timed out 93376 ms
+[  130.108571] ice 0000:01:00.0 enp1s0f0np0: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  131.131921] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 4: transmit queue 0 timed out 93303 ms
+[  131.132386] ice 0000:01:00.1 enp1s0f1np1: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  132.964164] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[  136.251923] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 4: transmit queue 0 timed out 99520 ms
+[  136.252560] ice 0000:01:00.0 enp1s0f0np0: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  136.964227] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[  137.275926] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 9: transmit queue 0 timed out 99447 ms
+[  137.276583] ice 0000:01:00.1 enp1s0f1np1: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  140.964286] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[  141.883920] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 8: transmit queue 0 timed out 105152 ms
+[  141.884480] ice 0000:01:00.0 enp1s0f0np0: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  142.907920] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 105079 ms
+[  142.908228] ice 0000:01:00.1 enp1s0f1np1: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  144.964349] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[  147.003919] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 0: transmit queue 0 timed out 110272 ms
+[  147.004404] ice 0000:01:00.0 enp1s0f0np0: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  148.027919] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 3: transmit queue 0 timed out 110199 ms
+[  148.028223] ice 0000:01:00.1 enp1s0f1np1: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  148.964410] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[  152.123919] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 115392 ms
+[  152.124557] ice 0000:01:00.0 enp1s0f0np0: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  152.639942] nvme nvme1: I/O tag 4 (1004) QID 10 timeout, completion polled
+[  152.964475] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[  153.147919] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 115319 ms
+[  153.148559] ice 0000:01:00.1 enp1s0f1np1: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  156.964533] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[  158.267921] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 121536 ms
+[  158.268568] ice 0000:01:00.0 enp1s0f0np0: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  159.291928] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 0: transmit queue 0 timed out 121463 ms
+[  159.292126] ice 0000:01:00.1 enp1s0f1np1: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  160.964597] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[  163.899918] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 4: transmit queue 0 timed out 127168 ms
+[  163.900565] ice 0000:01:00.0 enp1s0f0np0: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  164.923918] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 0: transmit queue 0 timed out 127095 ms
+[  164.924139] ice 0000:01:00.1 enp1s0f1np1: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  164.964665] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[  168.964725] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[  169.019925] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 4: transmit queue 0 timed out 132288 ms
+[  169.020571] ice 0000:01:00.0 enp1s0f0np0: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  170.043925] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 132215 ms
+[  170.044239] ice 0000:01:00.1 enp1s0f1np1: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  172.965133] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[  174.139917] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 0: transmit queue 0 timed out 137408 ms
+[  174.140574] ice 0000:01:00.0 enp1s0f0np0: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  176.187917] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 3: transmit queue 0 timed out 138359 ms
+[  176.188226] ice 0000:01:00.1 enp1s0f1np1: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  176.965199] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[  180.283925] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 143552 ms
+[  180.284568] ice 0000:01:00.0 enp1s0f0np0: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  180.965247] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[  181.742409] raise-first: /next did not end in 180 s; the server starts again
+[  181.742768] raise-first: nothing went on: /next did not end in 180 s
+[  181.745231] raise-look: giving up: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x30 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served 0x31, waiting 0x2a 0x2b 0x2d 0x2f 0x30 0x31 0x33
+[  181.745237] raise-look: ISR 00000000 00020000 00000000 00000000 00000000 00000000 00000000 00000000
+[  181.745531] raise-look: IRR 00000000 000bac00 00000000 00000000 00000000 00000000 00000000 00000000
+[  181.745682] raise-look: TMR 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
+[  181.746293] raise-look: log <4>[    0.029806] Spurious LAPIC timer interrupt on cpu 0
+[  181.746438] raise-look: log <7>[    0.029814] spurious 8259A interrupt: IRQ3.
+[  181.746582] raise-look: log <6>[    0.071892] APIC: Switch to symmetric I/O mode setup
+[  181.746723] raise-look: log <7>[    0.081773] spurious 8259A interrupt: IRQ1.
+[  181.746865] raise-look: log <4>[    0.081777] APIC: Stale ISR: 00000000,00000000,00000000,00000000,00000000,00000000,00020000,00000000
+[  181.747006] raise-look: log <6>[    0.092623] ..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
+[  181.747325] raise-look: log <9>[    0.578374] raise-look: log <4>[    0.029806] Spurious LAPIC timer interrupt on cpu 0
+[  181.747462] raise-look: log <9>[    0.578656] raise-look: log <7>[    0.029814] spurious 8259A interrupt: IRQ3.
+[  181.747602] raise-look: log <9>[    0.578660] raise-look: log <6>[    0.071892] APIC: Switch to symmetric I/O mode setup
+[  181.747739] raise-look: log <9>[    0.578664] raise-look: log <7>[    0.081773] spurious 8259A interrupt: IRQ1.
+[  181.747875] raise-look: log <9>[    0.578668] raise-look: log <4>[    0.081777] APIC: Stale ISR: 00000000,00000000,00000000,00000000,00000000,00000000,00020000,00000000
+[  181.748011] raise-look: log <9>[    0.578672] raise-look: log <6>[    0.092623] ..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
+[  181.748276] raise-look: log <9>[    0.703181] raise-look: irq SPU: never | Spurious interrupts
+[  181.748551] raise-look: log <2>[    7.227939] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 0: transmit queue 0 timed out 5499 ms
+[  181.748689] raise-look: log <2>[    8.251933] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 0: transmit queue 0 timed out 5885 ms
+[  181.749023] raise-look: log <2>[   13.883935] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 5: transmit queue 0 timed out 5631 ms
+[  181.749299] raise-look: log <2>[   21.051937] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 5: transmit queue 0 timed out 5120 ms
+[  181.749579] raise-look: log <2>[   29.243931] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 5: transmit queue 0 timed out 6144 ms
+[  181.749857] raise-look: log <2>[   29.244553] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 5: transmit queue 0 timed out 6144 ms
+[  181.750141] raise-look: log <2>[   42.043930] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 5312 ms
+[  181.750431] raise-look: log <2>[   43.067930] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 7: transmit queue 0 timed out 5239 ms
+[  181.750724] raise-look: log <2>[   48.187929] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 11456 ms
+[  181.751021] raise-look: log <2>[   49.211930] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 5: transmit queue 0 timed out 11383 ms
+[  181.751324] raise-look: log <2>[   53.819929] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 17088 ms
+[  181.751631] raise-look: log <2>[   54.843929] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 9: transmit queue 0 timed out 17015 ms
+[  181.751941] raise-look: log <2>[   58.939929] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 5: transmit queue 0 timed out 22208 ms
+[  181.752253] raise-look: log <2>[   59.963928] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 7: transmit queue 0 timed out 22135 ms
+[  181.752570] raise-look: log <2>[   64.059931] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 3: transmit queue 0 timed out 27328 ms
+[  181.752891] raise-look: log <2>[   65.083928] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 3: transmit queue 0 timed out 27255 ms
+[  181.753219] raise-look: log <2>[   70.203927] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 4: transmit queue 0 timed out 33472 ms
+[  181.753558] raise-look: log <2>[   71.227928] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 33399 ms
+[  181.753904] raise-look: log <2>[   75.835927] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 39104 ms
+[  181.754259] raise-look: log <2>[   76.859926] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 39031 ms
+[  181.754619] raise-look: log <2>[   80.955927] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 2: transmit queue 0 timed out 44224 ms
+[  181.754983] raise-look: log <2>[   81.979926] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 2: transmit queue 0 timed out 44151 ms
+[  181.755356] raise-look: log <2>[   86.075928] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 3: transmit queue 0 timed out 49344 ms
+[  181.755735] raise-look: log <2>[   87.099927] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 8: transmit queue 0 timed out 49271 ms
+[  181.756118] raise-look: log <2>[   92.219925] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 55488 ms
+[  181.756503] raise-look: log <2>[   93.243925] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 2: transmit queue 0 timed out 55415 ms
+[  181.756890] raise-look: log <2>[   97.851925] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 4: transmit queue 0 timed out 61120 ms
+[  181.757277] raise-look: log <2>[   98.875925] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 8: transmit queue 0 timed out 61047 ms
+[  181.757662] raise-look: log <2>[  102.971924] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 3: transmit queue 0 timed out 66240 ms
+[  181.758049] raise-look: log <2>[  103.995925] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 0: transmit queue 0 timed out 66167 ms
+[  181.758435] raise-look: log <2>[  108.091923] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 71360 ms
+[  181.758821] raise-look: log <2>[  109.115924] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 7: transmit queue 0 timed out 71287 ms
+[  181.759208] raise-look: log <2>[  114.235931] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 0: transmit queue 0 timed out 77504 ms
+[  181.759595] raise-look: log <2>[  115.259923] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 77431 ms
+[  181.759982] raise-look: log <2>[  119.867923] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 83136 ms
+[  181.760367] raise-look: log <2>[  120.891922] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 2: transmit queue 0 timed out 83063 ms
+[  181.760755] raise-look: log <2>[  124.987924] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 4: transmit queue 0 timed out 88256 ms
+[  181.761147] raise-look: log <2>[  126.011930] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 88183 ms
+[  181.761536] raise-look: log <2>[  130.107921] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 4: transmit queue 0 timed out 93376 ms
+[  181.761926] raise-look: log <2>[  131.131921] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 4: transmit queue 0 timed out 93303 ms
+[  181.762314] raise-look: log <2>[  136.251923] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 4: transmit queue 0 timed out 99520 ms
+[  181.762702] raise-look: log <2>[  137.275926] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 9: transmit queue 0 timed out 99447 ms
+[  181.763090] raise-look: log <2>[  141.883920] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 8: transmit queue 0 timed out 105152 ms
+[  181.763477] raise-look: log <2>[  142.907920] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 105079 ms
+[  181.763865] raise-look: log <2>[  147.003919] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 0: transmit queue 0 timed out 110272 ms
+[  181.764253] raise-look: log <2>[  148.027919] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 3: transmit queue 0 timed out 110199 ms
+[  181.764641] raise-look: log <2>[  152.123919] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 115392 ms
+[  181.765031] raise-look: log <2>[  153.147919] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 115319 ms
+[  181.765419] raise-look: log <2>[  158.267921] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 121536 ms
+[  181.765808] raise-look: log <2>[  159.291928] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 0: transmit queue 0 timed out 121463 ms
+[  181.766199] raise-look: log <2>[  163.899918] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 4: transmit queue 0 timed out 127168 ms
+[  181.766586] raise-look: log <2>[  164.923918] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 0: transmit queue 0 timed out 127095 ms
+[  181.766976] raise-look: log <2>[  169.019925] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 4: transmit queue 0 timed out 132288 ms
+[  181.767365] raise-look: log <2>[  170.043925] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 132215 ms
+[  181.767753] raise-look: log <2>[  174.139917] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 0: transmit queue 0 timed out 137408 ms
+[  181.768142] raise-look: log <2>[  176.187917] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 3: transmit queue 0 timed out 138359 ms
+[  181.768529] raise-look: log <2>[  180.283925] ice 0000:01:00.0 enp1s0f0np0: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 143552 ms
+[  181.769113] raise-look: irq 0: 1 on 0 | IR-IO-APIC 2-edge timer
+[  181.769500] raise-look: irq 25: never | PCI-MSI-0000:00:00.2 0-edge AMD-Vi
+[  181.769692] raise-look: irq 26: never | amd_gpio 10 ACPI:Event
+[  181.769884] raise-look: irq 27: never | amd_gpio 3 ACPI:Event
+[  181.770072] raise-look: irq 28: never | IR-PCI-MSI-0000:00:01.1 0-edge PCIe PME, PCIe bwctrl
+[  181.770256] raise-look: irq 29: never | IR-PCI-MSI-0000:00:02.1 0-edge PCIe PME, PCIe bwctrl
+[  181.770441] raise-look: irq 3: never | IR-IO-APIC 3-edge ttyS1
+[  181.770621] raise-look: irq 30: never | IR-PCI-MSI-0000:00:02.2 0-edge PCIe PME, PCIe bwctrl
+[  181.770797] raise-look: irq 31: never | IR-PCI-MSI-0000:00:03.1 0-edge PCIe PME, PCIe bwctrl
+[  181.770975] raise-look: irq 32: never | IR-PCI-MSI-0000:00:03.3 0-edge PCIe PME, PCIe bwctrl
+[  181.771147] raise-look: irq 33: never | IR-PCI-MSI-0000:00:08.1 0-edge PCIe PME, PCIe bwctrl
+[  181.771315] raise-look: irq 34: never | IR-PCI-MSI-0000:00:08.3 0-edge PCIe PME, PCIe bwctrl
+[  181.771481] raise-look: irq 37: never | IR-PCI-MSIX-0000:07:00.3 0-edge xhci_hcd
+[  181.771642] raise-look: irq 40: never | IR-PCI-MSIX-0000:07:00.4 0-edge xhci_hcd
+[  181.771803] raise-look: irq 43: 86 on 1 | IR-PCI-MSIX-0000:01:00.1 0-edge ice-0000:01:00.1:misc
+[  181.771960] raise-look: irq 44: never | IR-PCI-MSIX-0000:01:00.1 1-edge ice-0000:01:00.1:ll_ts
+[  181.772114] raise-look: irq 45: 94 on 3 | IR-PCI-MSIX-0000:01:00.0 0-edge ice-0000:01:00.0:misc
+[  181.772268] raise-look: irq 46: never | IR-PCI-MSIX-0000:01:00.0 1-edge ice-0000:01:00.0:ll_ts
+[  181.772418] raise-look: irq 47: never | IR-PCI-MSIX-0000:01:00.1 2-edge ice-enp1s0f1np1-TxRx-0
+[  181.772568] raise-look: irq 48: never | IR-PCI-MSIX-0000:01:00.0 2-edge ice-enp1s0f0np0-TxRx-0
+[  181.772714] raise-look: irq 49: never | IR-PCI-MSIX-0000:01:00.1 3-edge ice-0000:01:00.1:ctrl-TxRx-0
+[  181.772857] raise-look: irq 50: never | IR-PCI-MSIX-0000:01:00.0 3-edge ice-0000:01:00.0:ctrl-TxRx-0
+[  181.772998] raise-look: irq 52: 28 on 7 | IR-PCI-MSIX-0000:03:00.0 0-edge nvme0q0
+[  181.773135] raise-look: irq 53: never | IR-PCI-MSIX-0000:03:00.0 9-edge nvme0q9
+[  181.773268] raise-look: irq 54: never | IR-PCI-MSIX-0000:03:00.0 1-edge nvme0q1
+[  181.773401] raise-look: irq 55: never | IR-PCI-MSIX-0000:03:00.0 2-edge nvme0q2
+[  181.773530] raise-look: irq 56: never | IR-PCI-MSIX-0000:03:00.0 3-edge nvme0q3
+[  181.773655] raise-look: irq 57: never | IR-PCI-MSIX-0000:03:00.0 4-edge nvme0q4
+[  181.773777] raise-look: irq 58: never | IR-PCI-MSIX-0000:03:00.0 5-edge nvme0q5
+[  181.773895] raise-look: irq 59: 10 on 4 | IR-PCI-MSIX-0000:03:00.0 6-edge nvme0q6
+[  181.774012] raise-look: irq 60: never | IR-PCI-MSIX-0000:03:00.0 7-edge nvme0q7
+[  181.774125] raise-look: irq 61: never | IR-PCI-MSIX-0000:03:00.0 8-edge nvme0q8
+[  181.774238] raise-look: irq 62: never | IR-PCI-MSIX-0000:03:00.0 10-edge nvme0q10
+[  181.774345] raise-look: irq 63: never | IR-PCI-MSIX-0000:03:00.0 11-edge nvme0q11
+[  181.774450] raise-look: irq 64: 28 on 8 | IR-PCI-MSIX-0000:02:00.0 0-edge nvme1q0
+[  181.774552] raise-look: irq 65: never | IR-PCI-MSIX-0000:02:00.0 1-edge nvme1q1
+[  181.774651] raise-look: irq 66: never | IR-PCI-MSIX-0000:02:00.0 2-edge nvme1q2
+[  181.774747] raise-look: irq 67: never | IR-PCI-MSIX-0000:02:00.0 3-edge nvme1q3
+[  181.774841] raise-look: irq 68: never | IR-PCI-MSIX-0000:02:00.0 4-edge nvme1q4
+[  181.774932] raise-look: irq 69: never | IR-PCI-MSIX-0000:02:00.0 5-edge nvme1q5
+[  181.775018] raise-look: irq 7: never | IR-IO-APIC 7-fasteoi pinctrl_amd
+[  181.775102] raise-look: irq 70: never | IR-PCI-MSIX-0000:02:00.0 6-edge nvme1q6
+[  181.775182] raise-look: irq 71: never | IR-PCI-MSIX-0000:02:00.0 7-edge nvme1q7
+[  181.775262] raise-look: irq 72: never | IR-PCI-MSIX-0000:02:00.0 8-edge nvme1q8
+[  181.775336] raise-look: irq 73: never | IR-PCI-MSIX-0000:02:00.0 9-edge nvme1q9
+[  181.775409] raise-look: irq 74: never | IR-PCI-MSIX-0000:02:00.0 10-edge nvme1q10
+[  181.775477] raise-look: irq 75: never | IR-PCI-MSIX-0000:02:00.0 11-edge nvme1q11
+[  181.775541] raise-look: irq 8: never | IR-IO-APIC 8-edge rtc0
+[  181.775602] raise-look: irq 9: never | IR-IO-APIC 9-fasteoi acpi
+[  181.775672] raise-look: irq CAL: 285 on 0, 1155 on 1, 1103 on 2, 1086 on 3, 1088 on 4, 1078 on 5, 1048 on 6, 913 on 7, 748 on 8, 885 on 9, 868 on 10 | Function call interrupts
+[  181.775734] raise-look: irq DFR: never | Deferred Error APIC interrupts
+[  181.775861] raise-look: irq ERR: 2 on 0 | 
+[  181.775935] raise-look: irq IWI: 6 on 0, 20 on 1, 6 on 2, 6 on 3, 9 on 4, 5 on 5, 1 on 6, 9 on 7, 6 on 8, 2 on 9 | IRQ work interrupts
+[  181.776014] raise-look: irq LOC: 34615 on 0, 15209 on 1, 15137 on 2, 16201 on 3, 20299 on 4, 11969 on 5, 840 on 6, 1034 on 7, 1533 on 8, 1576 on 9, 22860 on 10 | Local timer interrupts
+[  181.776155] raise-look: irq MCE: never | Machine check exceptions
+[  181.776317] raise-look: irq MCP: 1 on 0, 1 on 1, 1 on 2, 1 on 3, 1 on 4, 1 on 5, 1 on 6, 1 on 7, 1 on 8, 1 on 9, 1 on 10 | Machine check polls
+[  181.776399] raise-look: irq MIS: never | 
+[  181.776569] raise-look: irq NMI: never | Non-maskable interrupts
+[  181.776656] raise-look: irq NPI: never | Nested posted-interrupt event
+[  181.776744] raise-look: irq PIN: never | Posted-interrupt notification event
+[  181.776830] raise-look: irq PIW: never | Posted-interrupt wakeup event
+[  181.776916] raise-look: irq PMI: never | Performance monitoring interrupts
+[  181.777006] raise-look: irq RES: 8 on 0, 8 on 1, 4 on 2, 10 on 3, 4 on 4, 1 on 5, 3 on 6 | Rescheduling interrupts
+[  181.777089] raise-look: irq RTR: never | APIC ICR read retries
+[  181.777177] raise-look: irq SPU: never | Spurious interrupts
+[  181.777264] raise-look: irq THR: never | Threshold APIC interrupts
+[  181.777359] raise-look: irq TLB: 13 on 0, 8 on 1, 6 on 2, 12 on 3, 14 on 4, 5 on 5, 14 on 6, 14 on 7, 6 on 8, 10 on 9, 15 on 10 | TLB shootdowns
+[  181.777448] raise-look: irq TRM: never | Thermal event interrupts
+[  181.777628] raise-look: irq VPMI: never | Perf Guest Mediated PMI
+[  181.779364] raise-look: I/O APIC 0 at 0xfec00000, 24 pins, those in use: pin 2 00000000 00000002 vector 0x02; pin 3 00000000 00000003 vector 0x03; pin 7 00000000 0000a007 vector 0x07 level; pin 8 00000000 00000008 vector 0x08; pin 9 00000000 0000a009 vector 0x09 level
+[  181.779642] raise-look: I/O APIC 1 at 0xfec01000, 32 pins, those in use: 
+[  181.779982] raise-look: giving up: over after 34 ms
+[  181.797521] raise-look: IOMMU at 0xf7300000: table 0x4c001ff control 0x22003203f48d status 0x198 commands 0x1b50 of 0x1b50 events 0x0 of 0x0
+[  181.797663] raise-look: the IOMMU's tables of interrupts: 2097152 bytes at 0x4c00000 are in no memory that can be read
+[  181.819926] ice 0000:01:00.1 enp1s0f1np1: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 143991 ms
+[  181.820282] ice 0000:01:00.1 enp1s0f1np1: tx_timeout recovery unsuccessful, device is in unrecoverable state.
+[  182.805770] raise-look: came in 1 s before the end of what is served: on processor 0 LOC +988
+[  182.805805] xhci_hcd 0000:07:00.4: WARNING: Host Controller Error
+[  182.806074] xhci_hcd 0000:07:00.3: WARNING: Host Controller Error
+[  182.806689] raise-look: ended, in this order: 0x31
+[  182.896925] workqueue: once_deferred hogged CPU for >10000us 4 times, consider switching to WQ_UNBOUND
+[  183.080258] md: async del_gendisk mode will be removed in future, please upgrade to mdadm-4.5+
+[  183.501098] md0: echo current LBS to md/logical_block_size to prevent data loss issues from LBS changes.
+[  183.501098] 	Note: After setting, array will not be assembled in old kernels (<= 6.18)
+[  183.502121] md_update_sb: can't update sb for read-only array md0
+[  183.536883] raise-next: 184052 ms the server's own drives are there
+[  183.554604] raise-next: 184070 ms the storage server is started
+[  183.555474] raise-next: 184070 ms the network is there
+[  183.646759] raise-next: 184162 ms machine mch_b08617ec2c5d8052d548 runs, and waits for its disks: boot
+[  183.646834] raise-next: 184162 ms machine mch_8866d329d64a9b855f4b runs, and waits for its disks: boot
+[  183.653689] raise-next: 184169 ms machine mch_8866d329d64a9b855f4b goes on
+[  183.653842] raise-next: 184169 ms machine mch_b08617ec2c5d8052d548 goes on
+[  183.654299] raise-next: 184169 ms of this crash no machine is known to be the cause
+[  183.654728] raise-next: 184170 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+[  183.656780] raise-next: 184172 ms what the dead Linux died of is kept
+[  183.807014] raise-look: came in 1 s after it: on processor 0 0 +1, 3 +1, 37 +1, 40 +1, 47 +1, 48 +1, 62 +5066, 74 +53, CAL +66, IWI +11, LOC +1057, RES +2, TLB +6
+[  183.807037] raise-look: after the end of what was served: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x10 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served none, waiting none
+[  183.815663] raise-look: ISR 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
+[  183.815894] raise-look: IRR 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
+[  183.816001] raise-look: TMR 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
+[  183.816697] raise-first: the copy of the crash path's room is taken away
+[  183.824548] raise-first: the reason is in /var/lib/virtax/raised/last.json
+[  183.826791] raise-first: SP5100 TCO timer ends this restart if it hangs
+[
+** replaying previous printk message **
+[  184.965348] raise-look: meanwhile: xAPIC id 0x2000000 version 0x81050010 TPR 0x10 PPR 0x10 SPIV 0x1ff ESR 0x0 timer 0xec LINT 0x10700 0x400, served none, waiting none
+[  185.679550] ------------[ cut here ]------------
+[  185.679977] WARNING: drivers/net/ethernet/intel/ice/ice_flex_pipe.c:524 at ice_destroy_tunnel+0x66/0x3b0 [ice], CPU#1: init/1
+[  185.718929] Modules linked in: raid1 nvme nvme_core nvme_keyring nvme_auth hkdf ice libeth_xdp gnss libie libie_adminq libeth libie_fwlog sch_fq nft_masq nft_limit nft_compat x_tables nft_chain_nat nf_nat nf_conntrack_netlink nf_conntrack nf_defrag_ipv6 nf_defrag_ipv4 nf_tables nfnetlink veth dummy geneve ip6_udp_tunnel udp_tunnel virtax_host(OE) vhost_net vhost vhost_iotlb tap kvm_amd ccp kvm irqbypass nd_pmem nd_btt msr sp5100_tco
+[  185.762508] CPU: 1 UID: 0 PID: 1 Comm: init Tainted: G S   U     OE       7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[  185.775260] Tainted: [S]=CPU_OUT_OF_SPEC, [U]=USER, [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[  185.784405] Hardware name: Supermicro AS -3015MR-H10TNR/H13SRE-F, BIOS 2.6.V1 04/02/2026
+[  185.793645] RIP: 0010:ice_destroy_tunnel+0x66/0x3b0 [ice]
+[  185.799883] Code: 4b 02 00 00 4b 8d 04 64 80 bc c3 80 1e 00 00 00 74 18 49 83 fc 10 0f 83 14 02 00 00 4b 8d 04 64 44 39 ac c3 70 1e 00 00 74 2e <0f> 0b 41 bf fb ff ff ff 4c 89 f7 e8 ea 0a a6 cc 44 89 f8 48 83 c4
+[  185.821245] RSP: 0018:ffffd09f00063668 EFLAGS: 00010293
+[  185.827272] RAX: 0000000000000006 RBX: ffff8b805bd91838 RCX: 00000000000017c2
+[  185.835439] RDX: 0000000000000000 RSI: 00000000000017c2 RDI: 0000000000000000
+[  185.843604] RBP: ffffd09f000636a8 R08: 0000000000000013 R09: 0000000000000000
+[  185.851770] R10: 0000000000000000 R11: 0000000000000000 R12: 0000000000000002
+[  185.859935] R13: 0000000000000001 R14: ffff8b805bd93688 R15: 0000000000000002
+[  185.868086] FS:  00007d370e20b098(0000) GS:ffff8b817865a000(0000) knlGS:0000000000000000
+[  185.877320] CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+[  185.883926] CR2: 000072b560004000 CR3: 00000006d7526000 CR4: 0000000000f50ef0
+[  185.892084] PKRU: 55555554
+[  185.895273] Call Trace:
+[  185.898171]  <TASK>
+[  185.900677]  ice_udp_tunnel_unset_port+0x43/0x80 [ice]
+[  185.906612]  __udp_tunnel_nic_device_sync.part.0+0x360/0x480 [udp_tunnel]
+[  185.914380]  udp_tunnel_nic_flush+0xb3/0x180 [udp_tunnel]
+[  185.920592]  udp_tunnel_nic_unregister+0xe1/0x220 [udp_tunnel]
+[  185.927290]  udp_tunnel_nic_netdevice_event+0x1ed/0x260 [udp_tunnel]
+[  185.934576]  ? _raw_spin_unlock_bh+0x1d/0x30
+[  185.939521]  ? dcbnl_netdevice_event+0xd2/0x100
+[  185.944761]  notifier_call_chain+0x61/0xf0
+[  185.949508]  raw_notifier_call_chain+0x16/0x30
+[  185.954644]  call_netdevice_notifiers_info+0x50/0x80
+[  185.960361]  unregister_netdevice_many_notify+0x527/0xbd0
+[  185.966567]  unregister_netdev+0x57/0xb0
+[  185.971107]  ice_unload+0x80/0x120 [ice]
+[  185.975665]  ice_remove+0xbd/0x340 [ice]
+[  185.980216]  ice_shutdown+0x1b/0x70 [ice]
+[  185.984860]  pci_device_shutdown+0x3a/0x90
+[  185.989585]  device_shutdown+0x153/0x250
+[  185.994117]  kernel_restart+0x3a/0xa0
+[  185.998360]  __do_sys_reboot+0x156/0x250
+[  186.002896]  __x64_sys_reboot+0x1b/0x30
+[  186.007332]  x64_sys_call+0x2239/0x26e0
+[  186.011763]  do_syscall_64+0xd9/0x5a0
+[  186.016004]  ? n_tty_ioctl+0x95/0x130
+[  186.020239]  ? tty_ldisc_deref+0x16/0x20
+[  186.024769]  ? tty_ioctl+0x5a3/0x9c0
+[  186.028900]  ? __wake_up+0x45/0x70
+[  186.032840]  ? __x64_sys_ioctl+0xbf/0x100
+[  186.037445]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  186.044009]  ? do_syscall_64+0x116/0x5a0
+[  186.048526]  ? n_tty_ioctl+0x95/0x130
+[  186.052744]  ? tty_ldisc_deref+0x16/0x20
+[  186.057250]  ? tty_ioctl+0x5a3/0x9c0
+[  186.061367]  ? __x64_sys_ioctl+0xbf/0x100
+[  186.065973]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  186.072521]  ? do_syscall_64+0x116/0x5a0
+[  186.077024]  ? __x64_sys_ioctl+0xbf/0x100
+[  186.081620]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  186.088157]  ? do_syscall_64+0x116/0x5a0
+[  186.092656]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  186.098425] RIP: 0033:0x7d370e2c8a41
+[  186.102542] Code: 00 00 00 0f 05 48 89 c7 e8 3f fe ff ff 48 83 c4 08 c3 48 83 ec 08 48 63 d7 b8 a9 00 00 00 bf ad de e1 fe be 69 19 12 28 0f 05 <48> 89 c7 e8 1a fe ff ff 48 83 c4 08 c3 49 89 ca 48 63 f6 48 63 ff
+[  186.123791] RSP: 002b:00007ffcf9ad20c0 EFLAGS: 00000206 ORIG_RAX: 00000000000000a9
+[  186.132396] RAX: ffffffffffffffda RBX: 00007d370e1e1920 RCX: 00007d370e2c8a41
+[  186.140508] RDX: 0000000001234567 RSI: 0000000028121969 RDI: 00000000fee1dead
+[  186.148618] RBP: 00000000ffffff01 R08: 00000000000000b7 R09: 000000002d98e2f3
+[  186.156728] R10: 0000000000000001 R11: 0000000000000206 R12: 000000000000001a
+[  186.164839] R13: 00007d370e2cfc77 R14: 000000000000003c R15: 0000000000000044
+[  186.172955]  </TASK>
+[  186.175517] ---[ end trace 0000000000000000 ]---
+[  186.180810] ice 0000:01:00.1 enp1s0f1np1 (unregistering): Error removing UDP tunnel - -5
+[  186.180944] ice 0000:01:00.1 enp1s0f1np1 (unregistering): UDP tunnel port sync failed port 6082 type geneve: -5
+[  186.221303] ice 0000:01:00.1: Failed to remove Rx LLDP rule on VSI 6 error: -5
+[  186.259999] ------------[ cut here ]------------
+[  186.260092] WARNING: drivers/net/ethernet/intel/ice/ice_flex_pipe.c:524 at ice_destroy_tunnel+0x66/0x3b0 [ice], CPU#0: init/1
+[  186.278131] Modules linked in: raid1 nvme nvme_core nvme_keyring nvme_auth hkdf ice libeth_xdp gnss libie libie_adminq libeth libie_fwlog sch_fq nft_masq nft_limit nft_compat x_tables nft_chain_nat nf_nat nf_conntrack_netlink nf_conntrack nf_defrag_ipv6 nf_defrag_ipv4 nf_tables nfnetlink veth dummy geneve ip6_udp_tunnel udp_tunnel virtax_host(OE) vhost_net vhost vhost_iotlb tap kvm_amd ccp kvm irqbypass nd_pmem nd_btt msr sp5100_tco
+[  186.321532] CPU: 0 UID: 0 PID: 1 Comm: init Tainted: G S   U  W  OE       7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[  186.334254] Tainted: [S]=CPU_OUT_OF_SPEC, [U]=USER, [W]=WARN, [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[  186.344338] Hardware name: Supermicro AS -3015MR-H10TNR/H13SRE-F, BIOS 2.6.V1 04/02/2026
+[  186.353456] RIP: 0010:ice_destroy_tunnel+0x66/0x3b0 [ice]
+[  186.359659] Code: 4b 02 00 00 4b 8d 04 64 80 bc c3 80 1e 00 00 00 74 18 49 83 fc 10 0f 83 14 02 00 00 4b 8d 04 64 44 39 ac c3 70 1e 00 00 74 2e <0f> 0b 41 bf fb ff ff ff 4c 89 f7 e8 ea 0a a6 cc 44 89 f8 48 83 c4
+[  186.380974] RSP: 0018:ffffd09f00063668 EFLAGS: 00010293
+[  186.386975] RAX: 0000000000000006 RBX: ffff8b805af79838 RCX: 00000000000017c2
+[  186.395125] RDX: 0000000000000000 RSI: 00000000000017c2 RDI: 0000000000000000
+[  186.403270] RBP: ffffd09f000636a8 R08: 0000000000000013 R09: 0000000000000000
+[  186.411416] R10: 0000000000000000 R11: 0000000000000000 R12: 0000000000000002
+[  186.419567] R13: 0000000000000001 R14: ffff8b805af7b688 R15: 0000000000000002
+[  186.427715] FS:  00007d370e20b098(0000) GS:ffff8b81785da000(0000) knlGS:0000000000000000
+[  186.436939] CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+[  186.443526] CR2: 0000747fae0056f0 CR3: 00000006d7526000 CR4: 0000000000f50ef0
+[  186.451680] PKRU: 55555554
+[  186.454855] Call Trace:
+[  186.457741]  <TASK>
+[  186.460231]  ice_udp_tunnel_unset_port+0x43/0x80 [ice]
+[  186.466154]  __udp_tunnel_nic_device_sync.part.0+0x360/0x480 [udp_tunnel]
+[  186.473921]  udp_tunnel_nic_flush+0xb3/0x180 [udp_tunnel]
+[  186.480124]  udp_tunnel_nic_unregister+0xe1/0x220 [udp_tunnel]
+[  186.486814]  udp_tunnel_nic_netdevice_event+0x1ed/0x260 [udp_tunnel]
+[  186.494089]  ? _raw_spin_unlock_bh+0x1d/0x30
+[  186.499024]  ? dcbnl_netdevice_event+0xd2/0x100
+[  186.504256]  notifier_call_chain+0x61/0xf0
+[  186.509002]  raw_notifier_call_chain+0x16/0x30
+[  186.514125]  call_netdevice_notifiers_info+0x50/0x80
+[  186.519842]  unregister_netdevice_many_notify+0x527/0xbd0
+[  186.526042]  unregister_netdev+0x57/0xb0
+[  186.530577]  ice_unload+0x80/0x120 [ice]
+[  186.535129]  ice_remove+0xbd/0x340 [ice]
+[  186.539674]  ice_shutdown+0x1b/0x70 [ice]
+[  186.544321]  pci_device_shutdown+0x3a/0x90
+[  186.549034]  device_shutdown+0x153/0x250
+[  186.553569]  kernel_restart+0x3a/0xa0
+[  186.557811]  __do_sys_reboot+0x156/0x250
+[  186.562344]  __x64_sys_reboot+0x1b/0x30
+[  186.566781]  x64_sys_call+0x2239/0x26e0
+[  186.571211]  do_syscall_64+0xd9/0x5a0
+[  186.575443]  ? n_tty_ioctl+0x95/0x130
+[  186.579678]  ? tty_ldisc_deref+0x16/0x20
+[  186.584204]  ? tty_ioctl+0x5a3/0x9c0
+[  186.588335]  ? __wake_up+0x45/0x70
+[  186.592272]  ? __x64_sys_ioctl+0xbf/0x100
+[  186.596888]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  186.603454]  ? do_syscall_64+0x116/0x5a0
+[  186.607971]  ? n_tty_ioctl+0x95/0x130
+[  186.612189]  ? tty_ldisc_deref+0x16/0x20
+[  186.616695]  ? tty_ioctl+0x5a3/0x9c0
+[  186.620818]  ? __x64_sys_ioctl+0xbf/0x100
+[  186.625423]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  186.631973]  ? do_syscall_64+0x116/0x5a0
+[  186.636475]  ? __x64_sys_ioctl+0xbf/0x100
+[  186.641075]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  186.647621]  ? do_syscall_64+0x116/0x5a0
+[  186.652112]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  186.657879] RIP: 0033:0x7d370e2c8a41
+[  186.661992] Code: 00 00 00 0f 05 48 89 c7 e8 3f fe ff ff 48 83 c4 08 c3 48 83 ec 08 48 63 d7 b8 a9 00 00 00 bf ad de e1 fe be 69 19 12 28 0f 05 <48> 89 c7 e8 1a fe ff ff 48 83 c4 08 c3 49 89 ca 48 63 f6 48 63 ff
+[  186.683241] RSP: 002b:00007ffcf9ad20c0 EFLAGS: 00000206 ORIG_RAX: 00000000000000a9
+[  186.691846] RAX: ffffffffffffffda RBX: 00007d370e1e1920 RCX: 00007d370e2c8a41
+[  186.699959] RDX: 0000000001234567 RSI: 0000000028121969 RDI: 00000000fee1dead
+[  186.708069] RBP: 00000000ffffff01 R08: 00000000000000b7 R09: 000000002d98e2f3
+[  186.716185] R10: 0000000000000001 R11: 0000000000000206 R12: 000000000000001a
+[  186.724298] R13: 00007d370e2cfc77 R14: 000000000000003c R15: 0000000000000044
+[  186.732410]  </TASK>
+[  186.734961] ---[ end trace 0000000000000000 ]---
+[  186.740255] ice 0000:01:00.0 enp1s0f0np0 (unregistering): Error removing UDP tunnel - -5
+[  186.740422] ice 0000:01:00.0 enp1s0f0np0 (unregistering): UDP tunnel port sync failed port 6082 type geneve: -5
+[  186.774475] ice 0000:01:00.0: Failed to remove Rx LLDP rule on VSI 7 error: -5
+[  187.109311] reboot: Restarting system
+[  187.109750] kvm_amd: set kvm_amd.dump_invalid_vmcb=1 to dump internal KVM state.
+[  187.109984] kvm: kvm [299]: vcpu1, guest rIP: 0xffffffff9b373a0f unexpected exit reason 0x56585254
+[  187.123060] kvm_amd: set kvm_amd.dump_invalid_vmcb=1 to dump internal KVM state.
+[  187.123151] kvm: kvm [300]: vcpu1, guest rIP: 0xffffffffb8373a0f unexpected exit reason 0x56585254

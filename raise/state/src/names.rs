@@ -333,6 +333,8 @@ pub struct Build {
 pub struct Places {
     pub build: Build,
     pub msrs: Vec<u32>,
+    /// A machine's rights of protection keys (PKRU) are always in KVM's field when the server stops.
+    pub pkru_kept: bool,
     places: Vec<Place>,
     /// The last one that did not lie in what was copied.
     missed: Cell<Option<Name>>,
@@ -355,7 +357,8 @@ impl Places {
                 return Err(format!("{function} is handed {}, and not {}", handed.join(", "), wanted.join(", ")));
             }
         }
-        let places = Self { build, msrs, places, missed: Cell::new(None) };
+        let pkru_kept = pkru_kept(|function| files.iter().any(|file| file.arguments(function).is_some()))?;
+        let places = Self { build, msrs, pkru_kept, places, missed: Cell::new(None) };
         places.check()?;
         Ok(places)
     }
@@ -412,6 +415,11 @@ impl Places {
             }
             text.push('\n');
         }
+        // Not said on a kernel where they are not, so that its record stays as it was.
+        if self.pkru_kept {
+            text.push_str(PKRU_KEPT);
+            text.push('\n');
+        }
         text
     }
 
@@ -444,9 +452,24 @@ impl Places {
                 _ => return Err(format!("the place of {name} makes no sense")),
             });
         }
-        let places = Self { build, msrs, places, missed: Cell::new(None) };
+        let pkru_kept = text.lines().any(|line| line == PKRU_KEPT);
+        let places = Self { build, msrs, pkru_kept, places, missed: Cell::new(None) };
         places.check()?;
         Ok(places)
+    }
+}
+
+const PKRU_KEPT: &str = "pkru kept";
+
+/// Linux 7.0 puts a machine's PKRU into the server's processor before the last instructions of an entry, and takes it out
+/// after the first ones of an exit (kvm_load_guest_pkru). In between, the server's interrupts can come, so it can stop
+/// there. Linux 6.17 does both between clgi and stgi, where not even an NMI comes, together with the machine's
+/// extended registers (kvm_load_guest_xsave_state). Each kernel has one of the two, and `has` says whether it has a function.
+fn pkru_kept(has: impl Fn(&str) -> bool) -> Result<bool, String> {
+    match (has("kvm_load_guest_pkru"), has("kvm_load_guest_xsave_state")) {
+        (true, false) => Ok(false),
+        (false, true) => Ok(true),
+        _ => Err("this kernel does not show when a machine's protection keys are in the server's processor".into()),
     }
 }
 
@@ -528,7 +551,7 @@ pub mod tests {
             kvm_source: "DD".into(),
             kvm_amd_source: "EE".into(),
         };
-        Places { build, msrs: vec![0x10, 0xc000_0081], places, missed: Cell::new(None) }
+        Places { build, msrs: vec![0x10, 0xc000_0081], pkru_kept: false, places, missed: Cell::new(None) }
     }
 
     impl Places {
@@ -547,7 +570,19 @@ pub mod tests {
     fn what_is_written_is_read_again() {
         let mut places = made_up();
         places.places[VCPU_MMIO_NEEDED.0] = Place { at: 8, size: 4, bit: 3, bits: 1 };
+        assert!(!places.text().contains("pkru kept"), "a record of Linux 7.0 stays as it was");
+        assert_eq!(Places::read(&places.text()), Ok(places.clone()));
+        places.pkru_kept = true;
         assert_eq!(Places::read(&places.text()), Ok(places));
+    }
+
+    #[test]
+    fn a_kernel_that_does_not_show_where_protection_keys_are_is_refused() {
+        let kept = |functions: &[&str]| pkru_kept(|function| functions.contains(&function));
+        assert_eq!(kept(&["kvm_load_guest_pkru"]), Ok(false));
+        assert_eq!(kept(&["kvm_load_guest_xsave_state"]), Ok(true));
+        assert!(kept(&[]).is_err());
+        assert!(kept(&["kvm_load_guest_pkru", "kvm_load_guest_xsave_state"]).is_err());
     }
 
     #[test]
@@ -605,11 +640,38 @@ pub mod tests {
         assert_eq!(build_id(&notes[..24]), None);
     }
 
+    /// Where the type information of a kernel is that this can be asked of. Another release than the one that all of this
+    /// is made for may lack names, and is refused for that when it is the server's own. A folder that somebody names is
+    /// asked in any case.
+    fn types(named: Option<String>, release: &str) -> Result<String, String> {
+        let ours = release.strip_prefix("7.0.0-").is_some_and(|rest| rest.ends_with("-generic"));
+        match named {
+            Some(folder) => Ok(folder),
+            None if ours => Ok("/sys/kernel/btf".to_owned()),
+            None => Err(format!(
+                "this is {release}, and the types are those of 7.0.0-*-generic; RAISE_BTF=<folder> gives others"
+            )),
+        }
+    }
+
+    #[test]
+    fn another_kernel_is_asked_for_its_types_only_when_it_is_named() {
+        assert_eq!(types(None, "7.0.0-56-generic"), Ok("/sys/kernel/btf".to_owned()));
+        for other in ["6.8.0-163-generic", "7.0.0-56-lowlatency", "7.0.1-56-generic", ""] {
+            assert!(types(None, other).is_err(), "{other}");
+            assert_eq!(types(Some("/types".to_owned()), other), Ok("/types".to_owned()));
+        }
+    }
+
     /// With the type information of a real kernel, when there is one here: it goes once with every name as it is, and
     /// then it has to be refused for each name in turn, renamed in the information itself.
     #[test]
     fn a_real_kernel_is_read_and_a_changed_one_refused() {
-        let folder = std::env::var("RAISE_BTF").unwrap_or_else(|_| "/sys/kernel/btf".into());
+        let release = fs::read_to_string("/proc/sys/kernel/osrelease").expect("each Linux says its release");
+        let folder = match types(std::env::var("RAISE_BTF").ok(), release.trim()) {
+            Ok(folder) => folder,
+            Err(why) => return println!("NOT RUN: {why}"),
+        };
         let file = |name: &str| fs::read(format!("{folder}/{name}"));
         let (Ok(vmlinux), Ok(kvm), Ok(kvm_amd)) = (file("vmlinux"), file("kvm"), file("kvm_amd")) else {
             println!("NOT RUN: {folder} has no type information of a kernel with kvm and kvm_amd");
@@ -645,5 +707,9 @@ pub mod tests {
             let error = find(&renamed(&vmlinux, word), &renamed(&kvm, word), &renamed(&kvm_amd, word)).expect_err(word);
             assert!(error.contains(word.trim_start_matches("btf_trace_")), "{word}: {error}");
         }
+        let word = if places.pkru_kept { "kvm_load_guest_xsave_state" } else { "kvm_load_guest_pkru" };
+        println!("this kernel has {word}");
+        let error = find(&renamed(&vmlinux, word), &renamed(&kvm, word), &renamed(&kvm_amd, word)).expect_err(word);
+        assert!(error.contains("protection keys"), "{word}: {error}");
     }
 }

@@ -1,0 +1,84 @@
+=== a-tick (host,kvm=off,-tsc-deadline; ): qemu ended 0 after 6.157 s
+CAME UP: 0.60 s; words: 
+[    0.000000] ACPI: PM-Timer IO Port: 0x608
+[    0.000000] clocksource: hpet: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604467 ns
+[    0.001000] ..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
+[    0.518570] hpet0: at MMIO 0xfed00000, IRQs 2, 8, 0
+[    0.518570] hpet0: 3 comparators, 64-bit 100.000000 MHz counter
+[    0.535598] AMD-Vi: Interrupt remapping enabled
+  0:        129          0          0          0 IR-IO-APIC   2-edge      timer
+LOC:        458        417        353        297   Local timer interrupts
+slept 2 s: from 0.60 to 2.61
+udhcpc: lease of 10.0.2.15 obtained from 10.0.2.2, lease time 86400
+  0:        129          0          0          0 IR-IO-APIC   2-edge      timer
+  4:          0          0         13          0 IR-IO-APIC   4-edge      ttyS0
+ 25:          0          0          0         16 IR-PCI-MSIX-0000:00:02.0   0-edge      nvme0q0
+ 26:          0          0          0          0 IR-PCI-MSIX-0000:00:02.0   1-edge      nvme0q1
+ 27:          0          0          0        127 IR-PCI-MSIX-0000:00:02.0   2-edge      nvme0q2
+ 28:          0          0        506          0 IR-PCI-MSIX-0000:00:02.0   3-edge      nvme0q3
+ 29:          3          0          0          0 IR-PCI-MSIX-0000:00:02.0   4-edge      nvme0q4
+ 30:         12          0          0          0 IR-PCI-MSIX-0000:00:03.0   0-edge      eth0-rx-0
+ 31:          0         17          0          0 IR-PCI-MSIX-0000:00:03.0   1-edge      eth0-tx-0
+ 32:          0          0          4          0 IR-PCI-MSIX-0000:00:03.0   2-edge      eth0
+LOC:       1092        951        950        927   Local timer interrupts
+clockevent0/current_device: lapic clockevent1/current_device: lapic clockevent2/current_device: lapic clockevent3/current_device: lapic broadcast/current_device: hpet 
+DONE at 5.91 s
+=== b-dead (host,kvm=off,-tsc-deadline; acpi_skip_timer_override): qemu ended 0 after .2100 s
+[    0.002000] Kernel panic - not syncing: timer doesn't work through Interrupt-remapped IO-APIC
+[    0.002000]  vpanic+0x38c/0x450
+[    0.002000]  panic+0x5f/0x60
+[    0.002000]  ? timer_irq_works+0x84/0x140
+[    0.002000]  panic_if_irq_remap+0x21/0x30
+[    0.002000]  check_timer+0x4bd/0x590
+=== c-word (host,kvm=off,-tsc-deadline; acpi_skip_timer_override no_timer_check): qemu ended 0 after 6.135 s
+CAME UP: 0.48 s; words: acpi_skip_timer_override no_timer_check 
+[    0.000000] ACPI: PM-Timer IO Port: 0x608
+[    0.000000] clocksource: hpet: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604467 ns
+[    0.001000] ..TIMER: vector=0x30 apic1=0 pin1=0 apic2=-1 pin2=-1
+[    0.398521] hpet0: at MMIO 0xfed00000, IRQs 2, 8, 0
+[    0.398521] hpet0: 3 comparators, 64-bit 100.000000 MHz counter
+[    0.417086] AMD-Vi: Interrupt remapping enabled
+  0:          1          0          0          0 IR-IO-APIC   0-edge      timer
+LOC:        490        429        365        287   Local timer interrupts
+slept 2 s: from 0.49 to 2.49
+udhcpc: lease of 10.0.2.15 obtained from 10.0.2.2, lease time 86400
+  0:          1          0          0          0 IR-IO-APIC   0-edge      timer
+  4:          0          0         17          0 IR-IO-APIC   4-edge      ttyS0
+ 25:          0          0          0         16 IR-PCI-MSIX-0000:00:02.0   0-edge      nvme0q0
+ 26:          0          0          0          0 IR-PCI-MSIX-0000:00:02.0   1-edge      nvme0q1
+ 27:          0          0          0        512 IR-PCI-MSIX-0000:00:02.0   2-edge      nvme0q2
+ 28:          0          0        128          0 IR-PCI-MSIX-0000:00:02.0   3-edge      nvme0q3
+ 29:          3          0          0          0 IR-PCI-MSIX-0000:00:02.0   4-edge      nvme0q4
+ 30:         12          0          0          0 IR-PCI-MSIX-0000:00:03.0   0-edge      eth0-rx-0
+ 31:          0         18          0          0 IR-PCI-MSIX-0000:00:03.0   1-edge      eth0-tx-0
+ 32:          0          0          4          0 IR-PCI-MSIX-0000:00:03.0   2-edge      eth0
+LOC:       1160       1067       1069        996   Local timer interrupts
+clockevent0/current_device: lapic clockevent1/current_device: lapic clockevent2/current_device: lapic clockevent3/current_device: lapic broadcast/current_device: hpet 
+DONE at 5.78 s
+=== d-word-no-pm (host,kvm=off,-tsc-deadline; acpi_skip_timer_override no_timer_check pmtmr=0): qemu ended 124 after 40.01 s
+qemu-system-x86_64: terminating on signal 15 from pid 2190945 (timeout)
+=== e-kvm (host,-tsc-deadline; acpi_skip_timer_override): qemu ended 0 after 5.942 s
+CAME UP: 0.32 s; words: acpi_skip_timer_override 
+[    0.003471] ACPI: PM-Timer IO Port: 0x608
+[    0.020347] clocksource: hpet: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604467 ns
+[    0.030213] ..TIMER: vector=0x30 apic1=0 pin1=0 apic2=-1 pin2=-1
+[    0.250408] hpet0: at MMIO 0xfed00000, IRQs 2, 8, 0
+[    0.250411] hpet0: 3 comparators, 64-bit 100.000000 MHz counter
+[    0.268271] AMD-Vi: Interrupt remapping enabled
+  0:          1          0          0          0 IR-IO-APIC   0-edge      timer
+LOC:        295        266        281        268   Local timer interrupts
+slept 2 s: from 0.32 to 2.32
+udhcpc: lease of 10.0.2.15 obtained from 10.0.2.2, lease time 86400
+  0:          1          0          0          0 IR-IO-APIC   0-edge      timer
+  4:          0          0         16          0 IR-IO-APIC   4-edge      ttyS0
+ 25:          0          0          0         16 IR-PCI-MSIX-0000:00:02.0   0-edge      nvme0q0
+ 26:          0        126          0          0 IR-PCI-MSIX-0000:00:02.0   1-edge      nvme0q1
+ 27:          0          0          0          0 IR-PCI-MSIX-0000:00:02.0   2-edge      nvme0q2
+ 28:          0          0          3          0 IR-PCI-MSIX-0000:00:02.0   3-edge      nvme0q3
+ 29:        512          0          0          0 IR-PCI-MSIX-0000:00:02.0   4-edge      nvme0q4
+ 30:         10          0          0          0 IR-PCI-MSIX-0000:00:03.0   0-edge      eth0-rx-0
+ 31:          0         16          0          0 IR-PCI-MSIX-0000:00:03.0   1-edge      eth0-tx-0
+ 32:          0          0          4          0 IR-PCI-MSIX-0000:00:03.0   2-edge      eth0
+LOC:        538        460        409        500   Local timer interrupts
+clockevent0/current_device: lapic clockevent1/current_device: lapic clockevent2/current_device: lapic clockevent3/current_device: lapic broadcast/current_device: hpet 
+DONE at 5.63 s

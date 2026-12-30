@@ -291,6 +291,25 @@ fn what_a_net_sent_is_kept_or_the_machine_is_not_protected() {
     );
 }
 
+/// It may run somewhere else, so nothing of it may move here before an order
+/// lets it run: who reads it and the vmm that takes it up both know that.
+#[test]
+fn a_machine_whose_state_was_handed_out_comes_back_held_and_says_why() {
+    let back = |phase| {
+        let directory = tempfile::tempdir().unwrap();
+        let keep = running(directory.path());
+        keep.order(|order| order.set_phase(phase));
+        drop(keep);
+        let read = load(directory.path(), After::Vmm).unwrap();
+        let taken = taken_up(directory.path()).unwrap();
+        assert_eq!(read.handed_out, taken.handed_out());
+        (read.paused, read.handed_out)
+    };
+    assert_eq!(back(kept::Phase::Running), (false, false));
+    assert_eq!(back(kept::Phase::Paused), (true, false));
+    assert_eq!(back(kept::Phase::HandedOut), (true, true));
+}
+
 #[test]
 fn a_machine_that_cannot_go_on_is_refused_by_name() {
     let refused = |change: &dyn Fn(&Keep), after| {
@@ -307,10 +326,6 @@ fn a_machine_that_cannot_go_on_is_refused_by_name() {
     assert!(matches!(
         refused(&phase(kept::Phase::Starting), After::Vmm),
         Refused::Starting
-    ));
-    assert!(matches!(
-        refused(&phase(kept::Phase::HandedOut), After::Vmm),
-        Refused::HandedOut
     ));
     assert!(matches!(
         refused(&|keep| keep.ending(&Ending::PowerOff), After::Vmm),
@@ -1042,7 +1057,7 @@ fn a_machine_that_went_on_meanwhile_is_not_taken_up() {
     let phase = |phase| move |keep: &Keep| keep.order(|order| order.set_phase(phase));
     assert!(matches!(
         then(&phase(kept::Phase::HandedOut)),
-        Err(Refused::HandedOut)
+        Err(Refused::RanOn)
     ));
     assert!(matches!(
         then(&|keep| keep.ending(&Ending::PowerOff)),

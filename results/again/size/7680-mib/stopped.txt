@@ -1,0 +1,1 @@
+LOST in round 1 at 21:35:20.957 UTC: the server is not protected 240 s after crash 1: NOT PROTECTED: nowhere are 1952 MiB free in one piece or two for the next second Linux

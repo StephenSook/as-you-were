@@ -1,0 +1,148 @@
+memory: 3939100 kB, processors 4
+lists: memory 6290915 kB, place 2129920 kB
+door: module loaded True, device not there
+machines can be kept on Linux 7.0.0-56-generic
+== an image that is not made
+ok    a device of machines whose module this kernel does not have
+ok    our kernel module for another kernel
+== a load that is as it has to be
+ok    it says so, and so does the kernel
+ok    the record has the hash of the kernel
+ok    and this start of Linux
+ok    and every setting of KVM
+ok    and the words of our kernel module
+ok    the processor is off
+ok    it stays so when a processor goes
+ok    and when it comes back
+ok    each processor offers the same
+== a processor that offers something else than at the load
+ok    the record has the hash of what it offers
+ok    another list than now is a reason
+ok    and so is a record without one
+ok    with the right one all is as before
+== a module that does not know where KVM keeps a machine
+ok    the file for others says that nothing is missing
+ok    KVM was loaded anew
+ok    the file for others has it too
+machines can be kept on Linux 7.0.0-56-generic
+ok    told anew, all is as before
+ok    without the module
+memory: 3939100 kB, processors 4
+lists: memory 6290915 kB, place 2129920 kB
+door: module loaded True, device not there
+machines can be kept on Linux 7.0.0-56-generic
+== an image that can put the network back, and one that cannot
+ok    without the program a note says so
+ok    with it there is no such note
+== programs that were not made together
+ok    without a list a note says so
+ok    but a worker that knows nothing of a crash is named
+ok    and so is a monitor
+ok    when they have ended all is as before
+ok    the list is written
+ok    with the programs of the list there is no note and no reason
+ok    another virtax-worker on the drive
+ok    and nothing is loaded then
+ok      and the one from before stays
+ok    another virtax-vmm on the drive
+ok    and nothing is loaded then
+ok      and the one from before stays
+ok    an empty program from which the next image would be made
+ok    and nothing is loaded then
+ok      and the one from before stays
+ok    and one that is not there
+ok      and the one from before stays
+ok    an older worker that runs is named
+ok    and so is an older monitor
+ok    when they have ended all is as before
+ok    another first program in the image
+ok      and the one from before stays
+ok    another kernel module
+ok      and the one from before stays
+ok    a list that leaves one out
+ok      and the one from before stays
+== a load that is no longer ours, although the kernel says that one is there
+ok    somebody loaded another one over ours
+ok    it is not taken out to load ours
+ok    and not by disarm
+ok    what the reason names takes it out
+ok    somebody loaded another one beside no record of ours
+ok    it is not taken out to load ours
+ok    and not by disarm
+ok    what the reason names takes it out
+ok    somebody took it out
+ok    the one that loaded it was ended in the middle
+ok    it is ours all the same, and disarm takes it out
+memory: 3939100 kB, processors 4
+lists: memory 6290915 kB, place 2129920 kB
+door: module loaded True, device not there
+machines can be kept on Linux 7.0.0-56-generic
+ok    our kernel module was loaded again
+ok    the record is of another start of Linux
+ok    a setting of KVM was changed
+ok    and is as before
+== a server that is no longer as the installer left it
+ok    a dump tool is on again
+ok    and nothing is loaded beside it
+ok      and the one from before stays
+ok    other parts of the kernel run first after a crash
+ok    and nothing is loaded then
+ok      and the one from before stays
+ok    nothing sees that a processor hangs, and a note says so
+ok    with the watchdog on there is no note
+ok    panic_on_oops is off
+ok    and nothing is loaded then
+ok      and the one from before stays
+ok    hardlockup_panic is off
+ok    and nothing is loaded then
+ok      and the one from before stays
+ok    root alone reads what is loaded
+ok    a check of the installer is gone
+ok    a processor whose machines cannot be kept
+ok    the kept disk is not mounted
+ok    and is again
+== something that came only after the load
+ok    a card that nothing knows
+ok    a new load takes it off the bus and says so
+ok    somebody who uses old-style DMA
+ok    and nothing is loaded then
+ok      and the one from before stays
+ok    a watchdog
+ok    a new load knows it
+== what is not loaded at all
+ok    the kernel file of another build
+ok      and the one from before stays
+ok    an image with another build of our kernel module
+ok      and the one from before stays
+ok    an image that is empty
+ok      and the one from before stays
+ok    an image of which only the beginning is there
+ok      and the one from before stays
+ok    an image that has nothing to go on with
+ok      and the one from before stays
+ok    an image that does not know the drives
+ok      and the one from before stays
+ok    an image with an older word of this server
+ok      and the one from before stays
+ok    after all these it is still the usual one
+ok    disarm takes it out
+ok    and then there is none
+ok    without our kernel module
+ok    with a module that was given no region
+ok    with a module that was given a region that others have
+memory: 3939100 kB, processors 4
+lists: memory 6290915 kB, place 2129920 kB
+door: module loaded True, device not there
+machines can be kept on Linux 7.0.0-56-generic
+ok    with a module that cannot watch the stop
+memory: 3939100 kB, processors 4
+lists: memory 6290915 kB, place 2129920 kB
+door: module loaded True, device not there
+machines can be kept on Linux 7.0.0-56-generic
+ok    and all is well again
+/root/still/loads.sh: line 335:  9490 Killed                  bash server.sh crash 1 -1 0 oops=2 > /dev/null 2>&1
+ok    with the switch off this Linux runs on, broken
+ok    with a smaller place than was asked for
+== what raise status says
+ok    the reason is in it
+loads: 114 ok, 0 failed

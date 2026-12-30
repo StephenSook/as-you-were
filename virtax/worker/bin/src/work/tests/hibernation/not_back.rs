@@ -82,6 +82,7 @@ async fn a_machine_that_did_not_come_back_says_so_to_whoever_asks_the_cluster() 
         until: Until::Stop,
         why: Some(REFUSED.into()),
         socket: None,
+        handed_out: false,
     };
     std::fs::write(
         folder.join(format!("{machine}.json")),

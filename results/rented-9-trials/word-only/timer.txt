@@ -1,0 +1,6 @@
+== after crash 1, 7.6 s after the panic, 22:02:31.498 UTC
+[    0.005307] ACPI: LAPIC_NMI (acpi_id[0xff] high edge lint[0x1])
+[    0.029749] Spurious LAPIC timer interrupt on cpu 0
+[    0.029751] No irq handler for 0.37
+[    0.035068] ..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
+[    0.217855] ACPI: Unable to map lapic to logical cpu number

@@ -23,6 +23,29 @@ fn store_of(staged: &Staged) -> (bool, toml::Table) {
     (kept["fresh"].as_bool().expect("fresh or not"), behind)
 }
 
+/// Fails at once when the drive of the test's folders has less free room than
+/// the pool that the test makes there. With less, the guest's requests were not
+/// answered in the test's time, and the test only ran out of it.
+#[allow(clippy::useless_conversion)]
+fn room_for_the_pool() {
+    let at = std::env::temp_dir();
+    let path =
+        std::ffi::CString::new(at.as_os_str().as_encoded_bytes()).expect("a path without NUL");
+    // SAFETY: an all-zero statvfs is a valid value for the kernel to fill in.
+    let mut seen: libc::statvfs = unsafe { std::mem::zeroed() };
+    // SAFETY: path is a valid NUL-terminated string and seen outlives the call.
+    let done = unsafe { libc::statvfs(path.as_ptr(), &raw mut seen) };
+    assert_eq!(done, 0, "the free room of {} cannot be read", at.display());
+    let free = u64::from(seen.f_bavail).saturating_mul(u64::from(seen.f_frsize));
+    assert!(
+        free >= POOL,
+        "needs {} GiB free on {}, has {:.1}",
+        POOL >> 30,
+        at.display(),
+        free as f64 / f64::from(1u32 << 30)
+    );
+}
+
 async fn until(what: &str, done: impl Fn() -> bool) {
     until_within(PATIENCE, what, done).await;
 }
@@ -932,6 +955,7 @@ async fn a_copy_over_a_log_that_lacks_confirmed_writes_is_not_served_as_empty() 
 /// be there when the disk is let go.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_disk_whose_closed_log_is_in_the_pool_in_part_stays_here_when_its_machine_is_removed() {
+    room_for_the_pool();
     let mut staged = Staged::up(55).await;
     until("the new store is known", || !store_of(&staged).0).await;
     staged.machine("mch-source", SMALL).await;
@@ -1060,6 +1084,7 @@ async fn a_copy_over_a_sound_log(place: u8, writes: u64) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_copy_over_a_sound_log_has_what_was_written_when_the_machine_is_removed() {
+    room_for_the_pool();
     a_copy_over_a_sound_log(53, 16).await;
 }
 

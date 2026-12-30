@@ -12,6 +12,7 @@ import pytest
 
 import commit_sum
 from commit_sum import commit_judge
+import commit_keys
 
 RECORDED = Path(__file__).resolve().parents[2] / "results/commit"
 OURS, PLAIN = RECORDED / "ours", RECORDED / "plain"
@@ -99,8 +100,11 @@ def test_it_was_played_as_the_plan_had_fixed_it(plan):
     order = commit_sum.played(RECORDED)
     ours, plain = order["ours"], order["plain"]
     assert ours["builds"] == plain["builds"] == 0 and ours["tests"] == plain["tests"] and ours["at"] < plain["at"]
-    # Today's judge is the one of the plan.
+    # Today's judge is the one of the plan and two lines more: a round that is played now has to have been searched for keys.
     judge = Path(commit_judge.__file__).read_bytes()
+    for line in b"import commit_keys\n", b"    commit_keys.searched(folder)\n":
+        assert judge.count(line) == 1
+        judge = judge.replace(line, b"")
     assert f"`{hashlib.sha256(judge).hexdigest()}`" in plan
     build, = {json.loads((OURS / "series.json").read_text())["build"]}
     assert build in plan and json.loads((PLAIN / "series.json").read_text())["build"] is None
@@ -112,6 +116,19 @@ def test_it_was_played_as_the_plan_had_fixed_it(plan):
     for folder, rounds in (OURS, 20), (PLAIN, 5):
         assert [json.loads((folder / str(n) / "times.json").read_text())["pause_s"] for n in range(1, rounds + 1)] == [
             round(pause, 3) for pause in drawn[:rounds]]
+
+
+def test_only_these_series_are_taken_without_a_search_for_keys(tmp_path):
+    """They were played before the loop searched each round, and the page says what was searched afterwards."""
+    played = [OURS, PLAIN, *(RECORDED / "before").iterdir()]
+    assert {hashlib.sha256((folder / "1/times.json").read_bytes()).hexdigest() for folder in played} == commit_keys.BEFORE
+    assert len(commit_keys.BEFORE) == 11 and not list(RECORDED.rglob(commit_keys.SCAN))
+    folder = Path(shutil.copytree(PLAIN, tmp_path / "plain"))
+    assert len(commit_judge.series(folder)[1]) == 5
+    times = folder / "1/times.json"
+    times.write_text(times.read_text() + "\n")
+    with pytest.raises(ValueError, match="round 1: "):
+        commit_judge.series(folder)
 
 
 def test_the_series_before_are_all_there_and_none_is_counted(text):

@@ -297,6 +297,12 @@ fn form(message: &MessageDescriptor) -> Form {
                 return Form::Wrapper(blocks);
             }
         }
+        // The node itself, with what is told of it beside.
+        "virtax.control.cluster.NodeAnswer" => {
+            if let Some(node) = real_oneofs(message).next() {
+                return Form::Answer(node);
+            }
+        }
         _ => {}
     }
     if let Some(oneof) = only_oneof(message) {
@@ -511,13 +517,24 @@ fn write(message: &DynamicMessage) -> Value {
             .transcode_to::<prost_types::Timestamp>()
             .map_or(Value::Null, |at| Value::String(at.to_string())),
         Form::Wrapper(field) => value_json(&field, &message.get_field(&field)),
-        Form::Answer(oneof) => chosen(message, &oneof).map_or_else(
-            || Value::Object(Map::new()),
-            |(_, value)| match value {
-                Wire::Message(inner) => write(&inner),
-                _ => Value::Null,
-            },
-        ),
+        Form::Answer(oneof) => {
+            let mut answer = chosen(message, &oneof).map_or_else(
+                || Value::Object(Map::new()),
+                |(_, value)| match value {
+                    Wire::Message(inner) => write(&inner),
+                    _ => Value::Null,
+                },
+            );
+            if let Value::Object(out) = &mut answer {
+                for field in descriptor.fields().filter(|field| !in_oneof(field)) {
+                    if message.has_field(&field) {
+                        let value = message.get_field(&field);
+                        out.insert(field.json_name().to_owned(), value_json(&field, &value));
+                    }
+                }
+            }
+            answer
+        }
         Form::Only(oneof) => oneof_value(message, &oneof).unwrap_or(Value::Object(Map::new())),
         Form::Start | Form::Fields => {
             let mut out = Map::new();
@@ -730,10 +747,16 @@ fn read(descriptor: &MessageDescriptor, json: &Value) -> Result<DynamicMessage, 
         }
         Form::Wrapper(field) => message.set_field(&field, read_value(&field, json)?),
         Form::Answer(oneof) => {
+            let mut json = json.clone();
+            if let Value::Object(given) = &mut json {
+                for field in descriptor.fields().filter(|field| !in_oneof(field)) {
+                    take_field(&mut message, &field, given)?;
+                }
+            }
             let (case, inner) = oneof
                 .fields()
                 .find_map(|case| match case.kind() {
-                    Kind::Message(inner) => read(&inner, json).ok().map(|inner| (case, inner)),
+                    Kind::Message(inner) => read(&inner, &json).ok().map(|inner| (case, inner)),
                     _ => None,
                 })
                 .ok_or_else(|| ShapeError::Wrong {
@@ -1598,6 +1621,7 @@ mod tests {
                 at: "10.0.0.9".into(),
                 ..Default::default()
             })),
+            protection: None,
         };
         let shaped = answer(&control, "virtax.control.cluster.NodeAnswer");
         assert_eq!(
@@ -1610,9 +1634,11 @@ mod tests {
         );
         let worker = api::cluster::NodeAnswer {
             node: Some(api::cluster::node_answer::Node::Member(member())),
+            protection: None,
         };
         let shaped = answer(&worker, "virtax.control.cluster.NodeAnswer");
         assert_eq!(shaped["kind"], "worker");
+        assert_eq!(shaped.get("protection"), None);
         assert_eq!(
             wire::<api::cluster::NodeAnswer>(&shaped, "virtax.control.cluster.NodeAnswer"),
             worker

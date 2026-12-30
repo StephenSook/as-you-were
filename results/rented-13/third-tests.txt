@@ -1,0 +1,61 @@
+ok   1 lockup-2: as it was recorded, lines held back
+       HELD through 1
+       before the repair: NOT KNOWN listens unexplained uptime jump
+ok   2 lockup-3: as it was recorded, lines held back
+       HELD through 1
+       before the repair: NOT KNOWN listens unexplained uptime jump
+ok   3 lockup-1: as it was recorded, one line held back
+       HELD through 1
+       before the repair: HELD through 1
+ok   4 write-1: as it was recorded, no hang
+       HELD through 1
+       before the repair: HELD through 1
+ok   5 write-1: 5 s forward
+       NOT KNOWN listens unexplained uptime jump, listens machine's clock ahead
+       before the repair: NOT KNOWN listens unexplained uptime jump
+ok   6 lockup-2: 5 s forward, long after the late lines
+       NOT KNOWN listens unexplained uptime jump, listens machine's clock ahead
+       before the repair: NOT KNOWN listens unexplained uptime jump
+ok   7 lockup-3: 5 s back
+       LOST panic 1, listens uptime reversed, disk listens uptime reversed
+       before the repair: LOST panic 1, listens uptime reversed, disk listens uptime reversed
+ok   8 lockup-2: 40 s forward among the late lines
+       NOT KNOWN listens unexplained uptime jump, listens machine's clock ahead
+       before the repair: NOT KNOWN listens unexplained uptime jump
+ok   9 lockup-2: 30 s forward among the late lines, where the machine had stood still
+       NOT KNOWN listens weak clock alignment, listens packet/line byte totals differ, listens unexplained uptime jump, listens machine's clock ahead
+       before the repair: NOT KNOWN listens weak clock alignment, listens packet/line byte totals differ, listens unexplained uptime jump
+ok  10 lockup-2: 20 s forward there: the case that the second reading of rented-12 missed
+       NOT KNOWN listens weak clock alignment, listens packet/line byte totals differ, listens machine's clock ahead
+       before the repair: NOT KNOWN listens weak clock alignment, listens packet/line byte totals differ, listens unexplained uptime jump
+ok  11 lockup-2: 20 s forward among the late lines, and no time gets one digit more
+       NOT KNOWN listens unexplained uptime jump, listens machine's clock ahead
+       before the repair: NOT KNOWN listens unexplained uptime jump
+ok  12 lockup-2: 3 s forward there
+       NOT KNOWN listens machine's clock ahead
+       before the repair: NOT KNOWN listens unexplained uptime jump
+ok  13 lockup-2: 1.5 s forward there
+       NOT KNOWN listens machine's clock ahead
+       before the repair: NOT KNOWN listens unexplained uptime jump
+ok  14 lockup-3: 3 s forward at the last late line but one
+       NOT KNOWN listens weak clock alignment, listens packet/line byte totals differ, listens unexplained uptime jump, listens machine's clock ahead
+       before the repair: NOT KNOWN listens weak clock alignment, listens packet/line byte totals differ, listens unexplained uptime jump
+ok  15 lockup-2: 20 s forward in both connections
+       NOT KNOWN asks few matching byte ends, asks packet/line byte totals differ, asks unexplained uptime jump, asks machine's clock ahead, listens weak clock alignment, listens packet/line byte totals differ, listens machine's clock ahead
+       before the repair: NOT KNOWN asks few matching byte ends, asks packet/line byte totals differ, asks unexplained uptime jump, listens weak clock alignment, listens packet/line byte totals differ, listens unexplained uptime jump
+ok  16 lockup-2: half a second forward there: under the second that is allowed, so it is not seen
+       HELD through 1
+       before the repair: NOT KNOWN listens unexplained uptime jump
+ok  17 write-1: the clock loses 2 s little by little and never goes back
+       NOT KNOWN listens machine's clock behind at the end
+       before the repair: HELD through 1
+ok  18 round-1 of rented-11: the clock falls 3 s behind and then jumps back to the time. THE REPAIRED COUNTER DOES NOT SEE IT
+       HELD through 2
+       before the repair: NOT KNOWN listens unexplained uptime jump
+ok  19 round-1 of rented-11: the clock falls 5 s behind and then jumps back to the time. THE REPAIRED COUNTER DOES NOT SEE IT
+       HELD through 2
+       before the repair: NOT KNOWN listens unexplained uptime jump
+ok  20 round-1 of rented-11: the clock falls 10 s behind and then jumps back to the time. THE REPAIRED COUNTER DOES NOT SEE IT
+       HELD through 2
+       before the repair: NOT KNOWN listens unexplained uptime jump
+20 cases, 0 RED

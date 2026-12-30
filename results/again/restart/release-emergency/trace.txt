@@ -1,0 +1,34 @@
+20:52:37.116889712 is 325896.25 s since the start of the host, process 3767928
+3767933 325896.715486018:             kvm:kvm_pio: pio_read at 0x604 size 2 count 1 val 0x1 
+3767933 325896.715494003:             kvm:kvm_pio: pio_read at 0x604 size 2 count 1 val 0x1 
+3767933 325907.697420334:             kvm:kvm_pio: pio_write at 0xcf9 size 1 count 1 val 0xf 
+3767933 325908.101426365:             kvm:kvm_pio: pio_read at 0x604 size 2 count 1 val 0x0 
+3767933 325908.101430363:             kvm:kvm_pio: pio_write at 0x604 size 2 count 1 val 0x1 
+3767933 325909.987559445:             kvm:kvm_pio: pio_read at 0x604 size 2 count 1 val 0x1 
+3767933 325909.987567210:             kvm:kvm_pio: pio_read at 0x604 size 2 count 1 val 0x1 
+3767934 325929.259128754: kvm:kvm_apic_accept_irq: apicid 0 vec 0 (NMI|edge)
+3767934 325929.259131269: kvm:kvm_apic_accept_irq: apicid 2 vec 0 (NMI|edge)
+3767934 325929.259131599: kvm:kvm_apic_accept_irq: apicid 3 vec 0 (NMI|edge)
+3767934 325929.741213844:             kvm:kvm_pio: pio_read at 0x604 size 2 count 1 val 0x1 
+3767934 325929.741221378:             kvm:kvm_pio: pio_read at 0x604 size 2 count 1 val 0x1 
+3767935 325976.156157275: kvm:kvm_apic_accept_irq: apicid 0 vec 0 (NMI|edge)
+3767935 325976.156160532: kvm:kvm_apic_accept_irq: apicid 1 vec 0 (NMI|edge)
+3767935 325976.156161203: kvm:kvm_apic_accept_irq: apicid 3 vec 0 (NMI|edge)
+3767935 325976.157165151:             kvm:kvm_pio: pio_write at 0xcf9 size 1 count 1 val 0xf 
+3767933 326002.617110187:             kvm:kvm_pio: pio_read at 0x604 size 2 count 1 val 0x0 
+3767933 326002.617114535:             kvm:kvm_pio: pio_write at 0x604 size 2 count 1 val 0x1 
+3767933 326003.615014194:             kvm:kvm_pio: pio_read at 0x604 size 2 count 1 val 0x1 
+3767933 326003.615022750:             kvm:kvm_pio: pio_read at 0x604 size 2 count 1 val 0x1 
+3767935 326018.448930704: kvm:kvm_apic_accept_irq: apicid 0 vec 0 (NMI|edge)
+3767935 326018.448932928: kvm:kvm_apic_accept_irq: apicid 1 vec 0 (NMI|edge)
+3767935 326018.448933610: kvm:kvm_apic_accept_irq: apicid 3 vec 0 (NMI|edge)
+3767935 326018.855722409:             kvm:kvm_pio: pio_read at 0x604 size 2 count 1 val 0x1 
+3767935 326018.855731196:             kvm:kvm_pio: pio_read at 0x604 size 2 count 1 val 0x1 
+3767934 326063.345077416: kvm:kvm_apic_accept_irq: apicid 0 vec 0 (NMI|edge)
+3767934 326063.345080282: kvm:kvm_apic_accept_irq: apicid 2 vec 0 (NMI|edge)
+3767934 326063.345080662: kvm:kvm_apic_accept_irq: apicid 3 vec 0 (NMI|edge)
+3767934 326063.346084821:             kvm:kvm_pio: pio_write at 0xcf9 size 1 count 1 val 0xf 
+3767933 326089.794892832:             kvm:kvm_pio: pio_read at 0x604 size 2 count 1 val 0x0 
+3767933 326089.794897120:             kvm:kvm_pio: pio_write at 0x604 size 2 count 1 val 0x1 
+3767933 326090.729748966:             kvm:kvm_pio: pio_read at 0x604 size 2 count 1 val 0x1 
+3767933 326090.729757012:             kvm:kvm_pio: pio_read at 0x604 size 2 count 1 val 0x1 

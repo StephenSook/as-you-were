@@ -37,7 +37,7 @@ So the test that says "held" for six crashes in a row can also say "lost".
 
 ## What came out otherwise than I expected
 
-- **Memory that stays away.** `before.md` expects 483.6 MiB after the second crash and each later one. It was 548 MiB after the first and 612 MiB after each of the five others. <!-- fact: rented-7-row-away --> So it stopped growing, as expected, and it is 128 MiB more than expected. The reason is a table of the firmware, 56 bytes long, that lies somewhere else after a start of the server. The kernel reserves the place where it lies. After a crash memory comes back only in whole blocks of 128 MiB, so the block with the table stays away. After the first crash of the row the kernel wrote this line, and after the five others the same two addresses:
+- **Memory that stays away.** `before.md` expects 483.6 MiB after the second crash and each later one. It was 548 MiB after the first and 612 MiB after each of the five others. <!-- fact: rented-7-row-away --> So it stopped growing, as expected, and it is 128 MiB more than expected. The reason is a table of the firmware, 56 bytes long, that lies somewhere else after a start of the server. The kernel reserves the place where it lies. On this server memory comes back after a crash only in whole blocks of 128 MiB, so the block with the table stays away. After the first crash of the row the kernel wrote this line, and after the five others the same two addresses:
 
   `[    0.004681] esrt: Reserving ESRT space from 0x0000000080300018 to 0x0000000080300050.`
 

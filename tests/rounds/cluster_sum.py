@@ -24,7 +24,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "qemu")]
-from cluster_judge import Run, expected, judge, whole, words
+from cluster_judge import MARK, Run, expected, judge, no_key, trials, whole, words
 from judge import read
 import ordered
 import record
@@ -34,7 +34,7 @@ def contents(root):
     return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
 
 
-def unpack(packed, place, mark="cases.json"):
+def unpack(packed, place, mark=MARK):
     """The run of one archive, in a new folder of its own. An archive holds the files of the run that it is named after and
     nothing else, and each of them once: so none can write over what another one held."""
     name = packed.name.removesuffix(".tar.xz")
@@ -52,7 +52,7 @@ def unpack(packed, place, mark="cases.json"):
 
 
 @contextmanager
-def runs(folder, mark="cases.json"):
+def runs(folder, mark=MARK):
     """Every run in there, by its name. A packed one is unpacked for this time."""
     with tempfile.TemporaryDirectory() as d:
         found = {p.parent.name: p.parent for p in folder.glob(f"*/{mark}")}
@@ -67,12 +67,14 @@ def runs(folder, mark="cases.json"):
 
 
 def pack(source, target):
-    target.mkdir(parents=True)
     with runs(source) as found, tempfile.TemporaryDirectory() as d:
+        for run in found:
+            no_key(run)
+        target.mkdir(parents=True)
         checker = record.build(Path(d) / "recheck")
         for run in found:
             whole = not broke_off(judge(run))
-            for i, trial in enumerate(json.loads((run / "cases.json").read_text())):
+            for i, trial in enumerate(trials(run)):
                 path = run / f"{trial['round']}-{trial['case']}"
                 if whole or all((path / name).is_file() for name in record.RAW):
                     record.pack(path, Path(d) / f"run-{run.name}-{i}", checker)
@@ -175,6 +177,16 @@ def numbers(name, found, commit):
         middle, worst, n = spread([m["longest_wait_ms"] for m in beside])
         lines["beside-slowest-ms"] = (middle, "milliseconds", n, worst)
         lines["called-dead"] = (sum(len(f["gave_up"]) for f in found), "servers", sum(len(f["back"]) for f in found), None)
+    if new := [f["new"] for f in found if f["new"]]:
+        lines["new-answered"] = (sum(one["answered"] for one in new), "machines", len(new), None)
+        middle, worst, n = spread([one["ready_s"] for one in new])
+        lines["new-ready-s"] = (middle, "seconds", n, worst)
+    if apart := [f for f in found if f["spread"]]:
+        lines["called-dead"] = (sum(len(f["gave_up"]) for f in apart), "servers", sum(len(f["back"]) for f in apart), None)
+        pauses = [ms / 1000 for f in apart for m in f["machines"].values() for ms in (m.get("pauses_ms") or {}).values() if ms]
+        middle, worst, n = spread(pauses)
+        if n:
+            lines["pause-at-a-crash-s"] = (round(middle, 1), "seconds", n, round(worst, 1))
     # From the order to crash until virtax's worker on that server runs again.
     worker = [f["times"].get(f"server {n} virtax") for f in found for n in f["back"] if beside and n != "1"]
     for key, values in (("beside-pause-s", [m["longest_pause_ms"] / 1000 for m in beside]), ("worker-s", worker),
@@ -212,6 +224,8 @@ def with_numbers(lines, facts):
 def summary(folder):
     order = ordered.match(folder)
     with runs(folder) as roots:
+        for root in roots:
+            no_key(root)
         once(roots)
         found = {root: judge(root) for root in roots}
         makers = set().union(*map(made_by, found))

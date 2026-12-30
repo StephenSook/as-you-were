@@ -1,0 +1,24 @@
+worker: ea89e864f95cc374, udev 255
+2199: wrong address in 0 of 0
+│ Waiting for the disk dsk_0fbab5ceadde8bd5a6f5…
+│ Creating machine mch_51ae8a3bc24d7d50f09f
+2164: machine mch_51ae8a3bc24d7d50f09f on disk dsk_0fbab5ceadde8bd5a6f5
+2164 held-1: monitor 1153 virtax-vmm, phase running
+   before: DISK	dsk_0fbab5ceadde8bd5a6f5 OPEN	worker-0 HELD	worker-0 LAYER	IS	WHOLE	SEGMENTS image-8c37df459620ab644e3142a1-n1	frozen	yes	2 lyr_4112d36c515088fbdcb7	live	-	1 
+   after:  DISK	dsk_0fbab5ceadde8bd5a6f5 OPEN	worker-0 HELD	worker-0 LAYER	IS	WHOLE	SEGMENTS image-8c37df459620ab644e3142a1-n1	frozen	yes	2 lyr_4112d36c515088fbdcb7	live	-	1 
+   2026-12-29T03:18:56.730215Z  WARN virtax_worker::work: the machine has no vmm known here while a vmm here does not say what it holds: nothing is done for it until that
+2164 held-2: monitor 14389 virtax-vmm, phase running
+   before: DISK	dsk_0fbab5ceadde8bd5a6f5 OPEN	worker-0 HELD	worker-0 LAYER	IS	WHOLE	SEGMENTS image-8c37df459620ab644e3142a1-n1	frozen	yes	2 lyr_4112d36c515088fbdcb7	frozen	yes	2 dsk_0fbab5ceadde8bd5a6f5.18f59b4aeab5333a	live	-	1 
+   after:  DISK	dsk_0fbab5ceadde8bd5a6f5 OPEN	worker-0 HELD	worker-0 LAYER	IS	WHOLE	SEGMENTS image-8c37df459620ab644e3142a1-n1	frozen	yes	2 lyr_4112d36c515088fbdcb7	frozen	yes	2 dsk_0fbab5ceadde8bd5a6f5.18f59b4aeab5333a	live	-	1 
+   2026-12-29T03:19:40.955851Z  WARN virtax_worker::work: the machine has no vmm known here while a vmm here does not say what it holds: nothing is done for it until that
+2164 held-3: monitor 15269 virtax-vmm, phase running
+   before: DISK	dsk_0fbab5ceadde8bd5a6f5 OPEN	worker-0 HELD	worker-0 LAYER	IS	WHOLE	SEGMENTS image-8c37df459620ab644e3142a1-n1	frozen	yes	2 lyr_4112d36c515088fbdcb7	frozen	yes	2 dsk_0fbab5ceadde8bd5a6f5.18f59b4aeab5333a	frozen	yes	2 dsk_0fbab5ceadde8bd5a6f5.18f59b5318ce5481	live	-	1 
+   after:  DISK	dsk_0fbab5ceadde8bd5a6f5 OPEN	worker-0 HELD	worker-0 LAYER	IS	WHOLE	SEGMENTS image-8c37df459620ab644e3142a1-n1	frozen	yes	2 lyr_4112d36c515088fbdcb7	frozen	yes	2 dsk_0fbab5ceadde8bd5a6f5.18f59b4aeab5333a	frozen	yes	2 dsk_0fbab5ceadde8bd5a6f5.18f59b5318ce5481	live	-	1 
+   2026-12-29T03:20:15.614700Z  WARN virtax_worker::work: the machine has no vmm known here while a vmm here does not say what it holds: nothing is done for it until that
+2164 control-1: monitor 15482 virtax-vmm, phase running
+   before: DISK	dsk_0fbab5ceadde8bd5a6f5 OPEN	worker-0 HELD	worker-0 LAYER	IS	WHOLE	SEGMENTS image-8c37df459620ab644e3142a1-n1	frozen	yes	2 lyr_4112d36c515088fbdcb7	frozen	yes	2 dsk_0fbab5ceadde8bd5a6f5.18f59b4aeab5333a	frozen	yes	2 dsk_0fbab5ceadde8bd5a6f5.18f59b5318ce5481	frozen	yes	2 dsk_0fbab5ceadde8bd5a6f
+   after:  DISK	dsk_0fbab5ceadde8bd5a6f5 OPEN	worker-0 HELD	worker-0 LAYER	IS	WHOLE	SEGMENTS image-8c37df459620ab644e3142a1-n1	frozen	yes	2 lyr_4112d36c515088fbdcb7	frozen	yes	2 dsk_0fbab5ceadde8bd5a6f5.18f59b4aeab5333a	frozen	yes	2 dsk_0fbab5ceadde8bd5a6f5.18f59b5318ce5481	frozen	yes	2 dsk_0fbab5ceadde8bd5a6f
+2164 control-2: monitor 15677 virtax-vmm, phase running
+   before: DISK	dsk_0fbab5ceadde8bd5a6f5 OPEN	worker-0 HELD	worker-0 LAYER	IS	WHOLE	SEGMENTS image-8c37df459620ab644e3142a1-n1	frozen	yes	2 lyr_4112d36c515088fbdcb7	frozen	yes	2 dsk_0fbab5ceadde8bd5a6f5.18f59b4aeab5333a	frozen	yes	2 dsk_0fbab5ceadde8bd5a6f5.18f59b5318ce5481	frozen	yes	2 dsk_0fbab5ceadde8bd5a6f
+   after:  DISK	dsk_0fbab5ceadde8bd5a6f5 OPEN	worker-0 HELD	worker-0 LAYER	IS	WHOLE	SEGMENTS image-8c37df459620ab644e3142a1-n1	frozen	yes	2 lyr_4112d36c515088fbdcb7	frozen	yes	2 dsk_0fbab5ceadde8bd5a6f5.18f59b4aeab5333a	frozen	yes	2 dsk_0fbab5ceadde8bd5a6f5.18f59b5318ce5481	frozen	yes	2 dsk_0fbab5ceadde8bd5a6f
+ended 0 03:21:55

@@ -65,7 +65,7 @@ On server 4, as root, in a `git clone` of this repository without a change: the 
 
 5. **More rounds.** The same order with a new folder. Before the next one begins the servers restart in the usual way.
 6. **The control.** Plain virtax on the same servers needs an `$AYW_STATE` of its own and servers without a second Linux (`tests/metal/raise.sh remove`, or installed anew by the provider).
-7. **Before the servers are given back:** the folders of the runs, packed, with `tests/metal/clean.py check` run over them. Then `tests/metal/after.sh back` takes the lines of ufw away and looks whether only the login is left. No address and no key of a rented server gets into this repository.
+7. **Before the servers are given back:** the folders of the runs, packed, with `tests/metal/clean.py check` run over them. Then `tests/metal/after.sh back` takes the lines of ufw away and looks whether only the login is left. No address and no key of a rented server may get into this repository: `clean.py` looks for addresses when I call it, and a job on GitHub looks for keys.
 
 ## Tried without them
 

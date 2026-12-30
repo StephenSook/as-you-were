@@ -1,0 +1,26 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s
+     Running tests/overwritten.rs (overwritten-c08f84c81d0ae820)
+
+running 1 test
+round 2, writer 1: the newest answered write is 3, the disk reads "round    2 writer 1 write 2"
+round 2, writer 2: the newest answered write is 3, the disk reads "round    2 writer 2 write 2"
+round 2, writer 3: the newest answered write is 3, the disk reads "round    2 writer 3 write 2"
+round 2, writer 5: the newest answered write is 3, the disk reads "round    2 writer 5 write 2"
+round 13, writer 5: the newest answered write is 3, the disk reads "round   13 writer 5 write 2"
+round 13, writer 7: the newest answered write is 3, the disk reads "round   13 writer 7 write 2"
+
+thread 'a_disk_reads_the_newest_answered_write' (1344173) panicked at worker/storage/tests/overwritten.rs:143:5:
+assertion `left == right` failed: of 160 places read, so many have an older write than the newest answered one
+  left: 6
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test a_disk_reads_the_newest_answered_write ... FAILED
+
+failures:
+
+failures:
+    a_disk_reads_the_newest_answered_write
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.01s
+
+error: test failed, to rerun pass `-p virtax-storage --test overwritten`

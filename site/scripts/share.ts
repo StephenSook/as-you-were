@@ -17,7 +17,7 @@ const site = join(import.meta.dirname, '..')
 // All words of the picture, but for the name and the line of the console on the fallen server.
 export function shareWords(run: Run & Long): [string, string, string] {
   const [, where, what] = wentOn(run)
-  return [headline(run), `${shown(run.went_on.value)} of ${shown(run.of.value)}`, `crashes ${where} ${what}`]
+  return [headline(run), `${shown(run.went_on.value)} of ${shown(run.of.value)}`, run.earlier ? `crashes ${where.replace(':', ',')} with an earlier build` : `crashes ${where} ${what}`]
 }
 
 export const shareAlt = (run: Run & Long): string => {

@@ -1,0 +1,26 @@
+04:57:45 server 6 is ready and keeps machines
+04:57:59.502 without a crash: the command took 4.3 ms on the server, the callers waited 205 and 264 ms, point pnt_5fd38b0c8f3981c66879
+04:58:01.220 without a crash: the command took 5.3 ms on the server, the callers waited 246 and 393 ms, point pnt_5f1cbef8374bef80f950
+04:58:02.933 without a crash: the command took 5.3 ms on the server, the callers waited 336 and 403 ms, point pnt_8dae404a01f0b667fdde
+04:58:03.310 point pnt_8dae404a01f0b667fdde: ready after 0.4 s, the wait ends with 0 ; {"disks": [{"disk": "dsk_257463c986a475e1061e", "name": "boot"}], "made": "2026-12-29T04:58:01.170501181Z", "name": "calm-2", "needs": {"architecture": "x86-64"}, "of": "mch_1711c1f86ab0a906b24b", "ready": true, "shape": {"cpus": 2, "devices": [{"disk": "dsk_96a5660e0eba2126a1d2", "kind": "block", "name": "boot"}, {"address": "10.64.0.2", "egress": true, "kind": "net", "name": "eth0", "names": [], "network": "net_b3db95e75289620a337d"}], "kind": "oci", "memory": 536870912, "most": {"cpus": 2, "memory": 536870912}}}
+04:58:03.682 a copy of its disk: 0
+04:58:04.051 a machine from it: 4 {"device":"eth0","failure":"conflict","reason":"the devices do not line up with the point the machine is to start from"}
+04:58:04.240 3 points are there
+04:58:04.241 the panic is ordered 20 ms after the command
+  1  panic 04:58:05.513 on processor 0 of 4, silent 11,020 and 11,053 ms, protected again after 12.3 s, 4 processors, 3,715 MiB, 352 MiB stays away, lines to 347 and 177, up 31 s
+04:58:21.685 the machine and both connections went on
+04:58:42.329 new points: 1; the command said:
+04:58:42.511 the machine: phase running
+04:58:42.880 point pnt_dc6722ceffd18c24ad05: ready after 0.4 s, the wait ends with 0 ; {"disks": [{"disk": "dsk_8a56c07c1b445a4c416a", "name": "boot"}], "made": "2026-12-29T04:58:05.243900328Z", "name": "crash", "needs": {"architecture": "x86-64"}, "of": "mch_1711c1f86ab0a906b24b", "ready": true, "shape": {"cpus": 2, "devices": [{"disk": "dsk_96a5660e0eba2126a1d2", "kind": "block", "name": "boot"}, {"address": "10.64.0.2", "egress": true, "kind": "net", "name": "eth0", "names": [], "network": "net_b3db95e75289620a337d"}], "kind": "oci", "memory": 536870912, "most": {"cpus": 2, "memory": 536870912}}}
+04:58:43.251 a copy of its disk: 0
+04:58:43.621 a machine from it: 4 {"device":"eth0","failure":"conflict","reason":"the devices do not line up with the point the machine is to start from"}
+04:58:43.812 a new point after all that: 0
+04:58:44.204 point pnt_94f1fe80c922930a7f17: ready after 0.4 s, the wait ends with 0 ; {"disks": [{"disk": "dsk_863785473cc828eab3f2", "name": "boot"}], "made": "2026-12-29T04:58:43.896451986Z", "name": "after", "needs": {"architecture": "x86-64"}, "of": "mch_1711c1f86ab0a906b24b", "ready": true, "shape": {"cpus": 2, "devices": [{"disk": "dsk_96a5660e0eba2126a1d2", "kind": "block", "name": "boot"}, {"address": "10.64.0.2", "egress": true, "kind": "net", "name": "eth0", "names": [], "network": "net_b3db95e75289620a337d"}], "kind": "oci", "memory": 536870912, "most": {"cpus": 2, "memory": 536870912}}}
+04:58:44.582 a copy of its disk: 0
+04:58:44.959 a machine from it: 4 {"device":"eth0","failure":"conflict","reason":"the devices do not line up with the point the machine is to start from"}
+asks: HELD: 793 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+listens: HELD: 406 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+1 of 1 rounds, ended as planned
+S177 panic 20 ms: the machine HELD
+04:58:49 ended with 0, faults 0
+04:58:49 down

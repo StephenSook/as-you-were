@@ -1,0 +1,10 @@
+#!/bin/bash
+# QEMU for tests/qemu/server.sh (QEMU=...): Linux in it does not see KVM, has an IOMMU of AMD that passes on the interrupts, and, unless ALIVE is set,
+# gets no tick of the board's old timer. The IOMMU comes last: it takes a place on the bus, and the names of the network cards follow from their places.
+args=()
+while [ $# -gt 0 ]; do
+  if [ "$1" = -cpu ]; then args+=(-cpu "$2,kvm=off,-tsc-deadline"); shift 2; continue; fi
+  args+=("$1"); shift
+done
+[ -n "${ALIVE:-}" ] || args+=(-smbios file="$(dirname "$0")/hp.bin")
+exec /usr/bin/qemu-system-x86_64 -machine kernel-irqchip=split "${args[@]}" -device amd-iommu,intremap=on

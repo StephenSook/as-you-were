@@ -1,0 +1,2 @@
+  1  panic 05:21:15.765 on processor 4 of 12, silent 2,081 and 2,100 ms, tee enabled: yes, protected again after 17.4 s, 11 processors, 17,678 MiB, 548 MiB stays away, lines to 1,353 and 1,131, 2,541 numbers and 2,632 MiB of the load, END: 8 looks at 8192 MiB in 64 s, 0 pieces wrong
+  2  panic 05:22:59.606 on processor 0 of 11, silent 3,899 and 1,930 ms, tee enabled: yes, protected again after 16.8 s, 11 processors, 17,616 MiB, 612 MiB stays away, lines to 2,555 and 2,158, 5,018 numbers and 5,232 MiB of the load, END: 8 looks at 8192 MiB in 64 s, 0 pieces wrong

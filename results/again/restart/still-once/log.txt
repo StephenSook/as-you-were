@@ -1,0 +1,23 @@
+ 21:08:09 up 3 days, 18:47, 45 users,  load average: 8.18, 7.71, 9.72
+Mem:              60          23          19           0          18          36
+room on the drive before: 1365 GB
+21:08:09 building
+21:08:10 a new server
+server 3: starting
+server 3: it is up at 192.168.99.13, virtax: virtax-0.1.19
+region: made with 64 pages
+twice-1: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1300752, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 438 ms after the stop, no reason on its own drive
+region: made with 64 pages
+twice-2: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1300752, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 439 ms after the stop, no reason on its own drive
+region: made with 64 pages
+twice-3: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1300752, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 447 ms after the stop, no reason on its own drive
+region: made with 64 pages
+twice-4: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1300752, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 448 ms after the stop, no reason on its own drive
+twice-1: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1300752, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 438 ms after the stop, no reason on its own drive
+twice-2: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1300752, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 439 ms after the stop, no reason on its own drive
+twice-3: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1300752, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 447 ms after the stop, no reason on its own drive
+twice-4: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1300752, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 448 ms after the stop, no reason on its own drive
+TOTAL twice: 4 as it has to be, 0 wrong, 0 not complete
+21:10:15 ended with 0
+room on the drive after: 1367 GB
+21:10:15 down

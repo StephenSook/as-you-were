@@ -1,0 +1,192 @@
+[   37.198250] virtax-worker[4751]: 2026-12-27T20:36:30.349544Z  INFO virtax_worker::link: told warm volume="dsk_028ea9af9c6549b3e6df" live="lyr_a4545efc5043b0d6d39a"
+[   37.198250] virtax-worker[4751]: 2026-12-27T20:36:30.349559Z  INFO virtax_worker::link: told warm volume="dsk_0b098b2130f97e81158f" live="lyr_cc0029e5a3f1746174d9"
+[   37.198250] virtax-worker[4751]: 2026-12-27T20:36:30.349566Z  INFO virtax_worker::link: told warm volume="dsk_17d089a690bcad6ceb6f" live="lyr_5e3f8919d0ce0d9f60f7"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349569Z  INFO virtax_worker::link: told warm volume="dsk_19b27af2f41bffff34fb" live="lyr_a2a5a281c5224047632d"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349572Z  INFO virtax_worker::link: told warm volume="dsk_2267516a4ed720fa937e" live="lyr_8817ac135316a1214da7"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349574Z  INFO virtax_worker::link: told warm volume="dsk_407846b2bdbff2240a5c" live="lyr_7367602be08af13d6c91"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349576Z  INFO virtax_worker::link: told warm volume="dsk_49ca35d3e052974b750c" live="lyr_97fbbd8e7472ac6d1125"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349579Z  INFO virtax_worker::link: told warm volume="dsk_540271d72f1df7e1faf6" live="lyr_3079a9a2e2f55f17d028"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349581Z  INFO virtax_worker::link: told warm volume="dsk_541a34ce247d175b3742" live="lyr_31eef06f41c9d415dd69"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349583Z  INFO virtax_worker::link: told warm volume="dsk_56d1ce1cb9fb55a6198b" live="lyr_acc01faec154a1822ba3"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349586Z  INFO virtax_worker::link: told warm volume="dsk_59079a43ed82e89d3ff8" live="lyr_5d67cca9f73838695880"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349588Z  INFO virtax_worker::link: told warm volume="dsk_74852818bea54eb05cd0" live="lyr_b487209d0a44de37ff45"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349597Z  INFO virtax_worker::link: told warm volume="dsk_7efae0afced921dd7e77" live="lyr_68eaff0234d4cc53b585"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349599Z  INFO virtax_worker::link: told warm volume="dsk_8a9c30be4d593c108bb6" live="lyr_22e36bc0ed4d7a7bd756"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349602Z  INFO virtax_worker::link: told warm volume="dsk_8e9a0603ce38fb4a31b0" live="lyr_77c78825750263a7683a"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349605Z  INFO virtax_worker::link: told warm volume="dsk_8f70760a1314abe8b0c9" live="lyr_3c479bb6b39cdcab6394"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349607Z  INFO virtax_worker::link: told warm volume="dsk_961a99a569f690e1c356" live="lyr_3bf9e6d43b4479cc5e6d"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349610Z  INFO virtax_worker::link: told warm volume="dsk_9645c886a7d6afb4ebec" live="lyr_98f72510cb7c37b417bb"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349612Z  INFO virtax_worker::link: told warm volume="dsk_997a6b56ab5444b72277" live="lyr_ca5af39bb2e9597e81ae"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349614Z  INFO virtax_worker::link: told warm volume="dsk_a1bd8abf88caba75c4a4" live="lyr_4b39ebca07ead6c6f910"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349617Z  INFO virtax_worker::link: told warm volume="dsk_a9ee9924ecd0db97095e" live="lyr_b7fce5683f581135f402"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349619Z  INFO virtax_worker::link: told warm volume="dsk_ab67b6ad6ed6e0c94eb0" live="lyr_e59b773607fac468252b"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349621Z  INFO virtax_worker::link: told warm volume="dsk_bc048f1a85f45939737f" live="lyr_66832ef34e79ec5739bf"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349623Z  INFO virtax_worker::link: told warm volume="dsk_cc61d750b2cd53e1ec90" live="lyr_a110f00f826d28a98ff8"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349625Z  INFO virtax_worker::link: told warm volume="dsk_dd6b1f47016d27cff491" live="lyr_52ba156165e693ad494e"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349628Z  INFO virtax_worker::link: told warm volume="dsk_e00df353af8cf93ed927" live="lyr_1a6efae7027d736ba09c"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349630Z  INFO virtax_worker::link: told warm volume="dsk_e00eb6bef41e24e5863d" live="lyr_c661f545394d5aec3ef6"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349632Z  INFO virtax_worker::link: told warm volume="dsk_e7aaa9d652b40b5c5dac" live="lyr_37f36ada62993f50f5b0"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349636Z  INFO virtax_worker::link: told warm volume="dsk_ebfd81ce0f91a140d12f" live="lyr_a5ecef0656570c5cc8d9"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349638Z  INFO virtax_worker::link: told warm volume="dsk_ed0f0965b02fd237ff05" live="lyr_66e988ff2048332c1a82"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349641Z  INFO virtax_worker::link: told warm volume="dsk_ed48f833df58dfc721b8" live="lyr_e62b5d456307b433650a"
+[   37.198635] virtax-worker[4751]: 2026-12-27T20:36:30.349643Z  INFO virtax_worker::link: told warm volume="dsk_f3a691279236c9758be0" live="lyr_f0f389990bc6db616018"
+[   40.137456] virtax-worker[4751]: 2026-12-27T20:36:33.287216Z  INFO virtax_worker::link: granted a segment question=78 layer=disk layer lyr_5d67cca9f73838695880 on=local at=2348810240
+[   40.166340] virtax-worker[4751]: 2026-12-27T20:36:33.314851Z  INFO virtax_worker::link: granted a segment question=77 layer=disk layer lyr_e62b5d456307b433650a on=local at=2281701376
+[   40.273125] virtax-worker[4751]: 2026-12-27T20:36:33.422980Z  INFO virtax_worker::link: granted a segment question=81 layer=disk layer lyr_e59b773607fac468252b on=local at=2415919104
+[   40.293231] virtax-worker[4751]: 2026-12-27T20:36:33.438930Z  INFO virtax_worker::link: granted a segment question=82 layer=disk layer lyr_e62b5d456307b433650a on=local at=2483027968
+[   40.336424] virtax-worker[4751]: 2026-12-27T20:36:33.479745Z  INFO virtax_worker::link: granted a segment question=84 layer=disk layer lyr_22e36bc0ed4d7a7bd756 on=local at=2550136832
+[   40.357979] virtax-worker[4751]: 2026-12-27T20:36:33.509249Z  INFO virtax_worker::link: granted a segment question=85 layer=disk layer lyr_5d67cca9f73838695880 on=local at=2617245696
+[   40.392268] virtax-worker[4751]: 2026-12-27T20:36:33.540726Z  INFO virtax_worker::link: granted a segment question=86 layer=disk layer lyr_68eaff0234d4cc53b585 on=local at=2684354560
+[   40.407162] virtax-worker[4751]: 2026-12-27T20:36:33.556675Z  INFO virtax_worker::link: granted a segment question=88 layer=disk layer lyr_b487209d0a44de37ff45 on=local at=2751463424
+[   40.426934] virtax-worker[4751]: 2026-12-27T20:36:33.572567Z  INFO virtax_worker::link: granted a segment question=89 layer=disk layer lyr_b7fce5683f581135f402 on=local at=2818572288
+[   40.523846] virtax-worker[4751]: 2026-12-27T20:36:33.629346Z  INFO virtax_worker::link: granted a segment question=90 layer=disk layer lyr_97fbbd8e7472ac6d1125 on=local at=2885681152
+[   40.577263] virtax-worker[4751]: 2026-12-27T20:36:33.724582Z  INFO virtax_worker::link: granted a segment question=92 layer=disk layer lyr_e62b5d456307b433650a on=local at=3019898880
+[   40.577263] virtax-worker[4751]: 2026-12-27T20:36:33.638414Z  INFO virtax_worker::link: granted a segment question=91 layer=disk layer lyr_ca5af39bb2e9597e81ae on=local at=2952790016
+[   40.832145] virtax-worker[4751]: 2026-12-27T20:36:33.939184Z  INFO virtax_worker::link: granted a segment question=94 layer=disk layer lyr_98f72510cb7c37b417bb on=local at=3087007744
+[   40.832145] virtax-worker[4751]: 2026-12-27T20:36:33.965033Z  INFO virtax_worker::link: granted a segment question=93 layer=disk layer lyr_37f36ada62993f50f5b0 on=local at=3154116608
+[   40.932838] virtax-worker[4751]: 2026-12-27T20:36:34.084057Z  INFO virtax_worker::link: granted a segment question=96 layer=disk layer lyr_52ba156165e693ad494e on=local at=3221225472
+[   41.003985] virtax-worker[4751]: 2026-12-27T20:36:34.154840Z  INFO virtax_worker::link: granted a segment question=97 layer=disk layer lyr_1a6efae7027d736ba09c on=local at=3288334336
+[   41.071297] virtax-worker[4751]: 2026-12-27T20:36:34.221809Z  INFO virtax_worker::link: granted a segment question=99 layer=disk layer lyr_f0f389990bc6db616018 on=local at=3355443200
+[   41.204533] virtax-worker[4751]: 2026-12-27T20:36:34.355816Z  INFO virtax_worker::link: granted a segment question=102 layer=disk layer lyr_68eaff0234d4cc53b585 on=local at=3489660928
+[   41.204533] virtax-worker[4751]: 2026-12-27T20:36:34.355852Z  INFO virtax_worker::link: granted a segment question=101 layer=disk layer lyr_acc01faec154a1822ba3 on=local at=3422552064
+[   41.245708] virtax-worker[4751]: 2026-12-27T20:36:34.396522Z  INFO virtax_worker::link: granted a segment question=105 layer=disk layer lyr_3c479bb6b39cdcab6394 on=local at=3623878656
+[   41.251390] virtax-worker[4751]: 2026-12-27T20:36:34.397555Z  INFO virtax_worker::link: granted a segment question=104 layer=disk layer lyr_77c78825750263a7683a on=local at=3556769792
+[   41.296463] virtax-worker[4751]: 2026-12-27T20:36:34.445840Z  INFO virtax_worker::link: granted a segment question=107 layer=disk layer lyr_37f36ada62993f50f5b0 on=local at=3690987520
+[   41.361693] virtax-worker[4751]: 2026-12-27T20:36:34.509298Z  INFO virtax_worker::link: granted a segment question=108 layer=disk layer lyr_5e3f8919d0ce0d9f60f7 on=local at=3758096384
+[   41.371436] virtax-worker[4751]: 2026-12-27T20:36:34.521545Z  INFO virtax_worker::link: granted a segment question=109 layer=disk layer lyr_5d67cca9f73838695880 on=local at=3825205248
+[   41.396806] virtax-worker[4751]: 2026-12-27T20:36:34.547192Z  INFO virtax_worker::link: granted a segment question=111 layer=disk layer lyr_acc01faec154a1822ba3 on=local at=3892314112
+[   41.434283] virtax-worker[4751]: 2026-12-27T20:36:34.585115Z  INFO virtax_worker::link: granted a segment question=112 layer=disk layer lyr_8817ac135316a1214da7 on=local at=3959422976
+[   41.453244] virtax-worker[4751]: 2026-12-27T20:36:34.603001Z  INFO virtax_worker::link: granted a segment question=113 layer=disk layer lyr_52ba156165e693ad494e on=local at=4026531840
+[   41.496102] virtax-worker[4751]: 2026-12-27T20:36:34.647255Z  INFO virtax_worker::link: granted a segment question=115 layer=disk layer lyr_1a6efae7027d736ba09c on=local at=4093640704
+[   41.510624] virtax-worker[4751]: 2026-12-27T20:36:34.661914Z  INFO virtax_worker::link: granted a segment question=116 layer=disk layer lyr_3c479bb6b39cdcab6394 on=local at=4160749568
+[   41.531217] virtax-worker[4751]: 2026-12-27T20:36:34.682500Z  INFO virtax_worker::link: granted a segment question=118 layer=disk layer lyr_f0f389990bc6db616018 on=local at=4227858432
+[   41.551221] virtax-worker[4751]: 2026-12-27T20:36:34.702162Z  INFO virtax_worker::link: granted a segment question=119 layer=disk layer lyr_b7fce5683f581135f402 on=local at=4294967296
+[   41.568828] virtax-worker[4751]: 2026-12-27T20:36:34.719670Z  INFO virtax_worker::link: granted a segment question=120 layer=disk layer lyr_c661f545394d5aec3ef6 on=local at=4362076160
+[   41.579231] virtax-worker[4751]: 2026-12-27T20:36:34.730506Z  INFO virtax_worker::link: granted a segment question=121 layer=disk layer lyr_77c78825750263a7683a on=local at=4429185024
+[   41.639744] virtax-worker[4751]: 2026-12-27T20:36:34.790449Z  INFO virtax_worker::link: granted a segment question=123 layer=disk layer lyr_66832ef34e79ec5739bf on=local at=4563402752
+[   41.652392] virtax-worker[4751]: 2026-12-27T20:36:34.803453Z  INFO virtax_worker::link: granted a segment question=124 layer=disk layer lyr_5d67cca9f73838695880 on=local at=4496293888
+[   41.688992] virtax-worker[4751]: 2026-12-27T20:36:34.839589Z  INFO virtax_worker::link: granted a segment question=125 layer=disk layer lyr_66e988ff2048332c1a82 on=local at=4630511616
+[   41.698789] virtax-worker[4751]: 2026-12-27T20:36:34.850079Z  INFO virtax_worker::link: granted a segment question=127 layer=disk layer lyr_8817ac135316a1214da7 on=local at=4697620480
+[   41.698888] virtax-worker[4751]: 2026-12-27T20:36:34.850175Z  INFO virtax_worker::link: granted a segment question=128 layer=disk layer lyr_acc01faec154a1822ba3 on=local at=4764729344
+[   41.738361] virtax-worker[4751]: 2026-12-27T20:36:34.889215Z  INFO virtax_worker::link: granted a segment question=129 layer=disk layer lyr_c661f545394d5aec3ef6 on=local at=4831838208
+[   41.742862] virtax-worker[4751]: 2026-12-27T20:36:34.894051Z  INFO virtax_worker::link: granted a segment question=130 layer=disk layer lyr_e62b5d456307b433650a on=local at=1275068416
+[   41.757895] virtax-worker[4751]: 2026-12-27T20:36:34.908950Z  INFO virtax_worker::link: granted a segment question=133 layer=disk layer lyr_3079a9a2e2f55f17d028 on=local at=4966055936
+[   41.759494] virtax-worker[4751]: 2026-12-27T20:36:34.908999Z  INFO virtax_worker::link: granted a segment question=132 layer=disk layer lyr_98f72510cb7c37b417bb on=local at=4898947072
+[   41.817520] virtax-worker[4751]: 2026-12-27T20:36:34.944943Z  INFO virtax_worker::link: granted a segment question=134 layer=disk layer lyr_4b39ebca07ead6c6f910 on=local at=671088640
+[   41.817520] virtax-worker[4751]: 2026-12-27T20:36:34.960963Z  INFO virtax_worker::link: granted a segment question=135 layer=disk layer lyr_a5ecef0656570c5cc8d9 on=local at=5033164800
+[   41.817520] virtax-worker[4751]: 2026-12-27T20:36:34.961063Z  INFO virtax_worker::link: granted a segment question=137 layer=disk layer lyr_66e988ff2048332c1a82 on=local at=5100273664
+[   41.825430] virtax-worker[4751]: 2026-12-27T20:36:34.971251Z  INFO virtax_worker::link: granted a segment question=139 layer=disk layer lyr_7367602be08af13d6c91 on=local at=5234491392
+[   41.825430] virtax-worker[4751]: 2026-12-27T20:36:34.971298Z  INFO virtax_worker::link: granted a segment question=138 layer=disk layer lyr_b7fce5683f581135f402 on=local at=5167382528
+[   41.831748] virtax-worker[4751]: 2026-12-27T20:36:34.980750Z  INFO virtax_worker::link: granted a segment question=140 layer=disk layer lyr_1a6efae7027d736ba09c on=local at=5301600256
+[   41.834649] virtax-worker[4751]: 2026-12-27T20:36:34.984517Z  INFO virtax_worker::link: granted a segment question=141 layer=disk layer lyr_77c78825750263a7683a on=local at=5368709120
+[   41.863213] virtax-worker[4751]: 2026-12-27T20:36:35.012254Z  INFO virtax_worker::link: granted a segment question=143 layer=disk layer lyr_66832ef34e79ec5739bf on=local at=5435817984
+[   41.863213] virtax-worker[4751]: 2026-12-27T20:36:35.012341Z  INFO virtax_worker::link: granted a segment question=142 layer=disk layer lyr_52ba156165e693ad494e on=local at=5502926848
+[   41.887043] virtax-worker[4751]: 2026-12-27T20:36:35.036222Z  INFO virtax_worker::link: granted a segment question=145 layer=disk layer lyr_a5ecef0656570c5cc8d9 on=local at=5637144576
+[   41.887043] virtax-worker[4751]: 2026-12-27T20:36:35.036479Z  INFO virtax_worker::link: granted a segment question=146 layer=disk layer lyr_cc0029e5a3f1746174d9 on=local at=5570035712
+[   41.907309] virtax-worker[4751]: 2026-12-27T20:36:35.058212Z  INFO virtax_worker::link: granted a segment question=147 layer=disk layer lyr_8817ac135316a1214da7 on=local at=5704253440
+[   41.907309] virtax-worker[4751]: 2026-12-27T20:36:35.058367Z  INFO virtax_worker::link: granted a segment question=148 layer=disk layer lyr_37f36ada62993f50f5b0 on=local at=5771362304
+[   41.923143] virtax-worker[4751]: 2026-12-27T20:36:35.069722Z  INFO virtax_worker::link: granted a segment question=149 layer=disk layer lyr_3c479bb6b39cdcab6394 on=local at=5838471168
+[   41.923143] virtax-worker[4751]: 2026-12-27T20:36:35.069838Z  INFO virtax_worker::link: granted a segment question=150 layer=disk layer lyr_4b39ebca07ead6c6f910 on=local at=5905580032
+[   41.955750] virtax-worker[4751]: 2026-12-27T20:36:35.102727Z  INFO virtax_worker::link: granted a segment question=152 layer=disk layer lyr_a110f00f826d28a98ff8 on=local at=6039797760
+[   41.955750] virtax-worker[4751]: 2026-12-27T20:36:35.102855Z  INFO virtax_worker::link: granted a segment question=151 layer=disk layer lyr_31eef06f41c9d415dd69 on=local at=5972688896
+[   41.988591] virtax-worker[4751]: 2026-12-27T20:36:35.138528Z  INFO virtax_worker::link: granted a segment question=154 layer=disk layer lyr_97fbbd8e7472ac6d1125 on=local at=6174015488
+[   41.997130] virtax-worker[4751]: 2026-12-27T20:36:35.147421Z  INFO virtax_worker::link: granted a segment question=155 layer=disk layer lyr_a4545efc5043b0d6d39a on=local at=6106906624
+[   42.018270] virtax-worker[4751]: 2026-12-27T20:36:35.167060Z  INFO virtax_worker::link: granted a segment question=156 layer=disk layer lyr_cc0029e5a3f1746174d9 on=local at=6241124352
+[   42.018270] virtax-worker[4751]: 2026-12-27T20:36:35.167088Z  INFO virtax_worker::link: granted a segment question=158 layer=disk layer lyr_98f72510cb7c37b417bb on=local at=6308233216
+[   42.054623] virtax-worker[4751]: 2026-12-27T20:36:35.204881Z  INFO virtax_worker::link: granted a segment question=159 layer=disk layer lyr_31eef06f41c9d415dd69 on=local at=6375342080
+[   42.092582] virtax-worker[4751]: 2026-12-27T20:36:35.243400Z  INFO virtax_worker::link: granted a segment question=160 layer=disk layer lyr_b487209d0a44de37ff45 on=local at=6442450944
+[   42.135745] virtax-worker[4751]: 2026-12-27T20:36:35.286916Z  INFO virtax_worker::link: granted a segment question=161 layer=disk layer lyr_b7fce5683f581135f402 on=local at=6509559808
+[   42.147712] virtax-worker[4751]: 2026-12-27T20:36:35.298740Z  INFO virtax_worker::link: granted a segment question=163 layer=disk layer lyr_97fbbd8e7472ac6d1125 on=local at=6576668672
+[   42.188259] virtax-worker[4751]: 2026-12-27T20:36:35.338180Z  INFO virtax_worker::link: granted a segment question=166 layer=disk layer lyr_cc0029e5a3f1746174d9 on=local at=6710886400
+[   42.188259] virtax-worker[4751]: 2026-12-27T20:36:35.338216Z  INFO virtax_worker::link: granted a segment question=164 layer=disk layer lyr_a2a5a281c5224047632d on=local at=6643777536
+[   42.218034] virtax-worker[4751]: 2026-12-27T20:36:35.369250Z  INFO virtax_worker::link: granted a segment question=167 layer=disk layer lyr_ca5af39bb2e9597e81ae on=local at=738197504
+[   42.224738] virtax-worker[4751]: 2026-12-27T20:36:35.376027Z  INFO virtax_worker::link: granted a segment question=168 layer=disk layer lyr_66e988ff2048332c1a82 on=local at=6777995264
+[   42.264848] virtax-worker[4751]: 2026-12-27T20:36:35.416036Z  INFO virtax_worker::link: granted a segment question=171 layer=disk layer lyr_b487209d0a44de37ff45 on=local at=6845104128
+[   42.276572] virtax-worker[4751]: 2026-12-27T20:36:35.420418Z  INFO virtax_worker::link: granted a segment question=169 layer=disk layer lyr_1a6efae7027d736ba09c on=local at=6912212992
+[   42.350094] virtax-worker[4751]: 2026-12-27T20:36:35.501380Z  INFO virtax_worker::link: granted a segment question=172 layer=disk layer lyr_cc0029e5a3f1746174d9 on=local at=6979321856
+[   42.350209] virtax-worker[4751]: 2026-12-27T20:36:35.501430Z  INFO virtax_worker::link: granted a segment question=173 layer=disk layer lyr_a110f00f826d28a98ff8 on=local at=7046430720
+[   42.386603] virtax-worker[4751]: 2026-12-27T20:36:35.537893Z  INFO virtax_worker::link: granted a segment question=175 layer=disk layer lyr_66832ef34e79ec5739bf on=local at=7113539584
+[   42.395489] virtax-worker[4751]: 2026-12-27T20:36:35.546660Z  INFO virtax_worker::link: granted a segment question=176 layer=disk layer lyr_ca5af39bb2e9597e81ae on=local at=939524096
+[   42.437763] virtax-worker[4751]: 2026-12-27T20:36:35.588282Z  INFO virtax_worker::link: granted a segment question=179 layer=disk layer lyr_b487209d0a44de37ff45 on=local at=1677721600
+[   42.437763] virtax-worker[4751]: 2026-12-27T20:36:35.588338Z  INFO virtax_worker::link: granted a segment question=178 layer=disk layer lyr_22e36bc0ed4d7a7bd756 on=local at=7180648448
+[   42.472103] virtax-worker[4751]: 2026-12-27T20:36:35.623390Z  INFO virtax_worker::link: granted a segment question=181 layer=disk layer lyr_ca5af39bb2e9597e81ae on=local at=7314866176
+[   42.481493] virtax-worker[4751]: 2026-12-27T20:36:35.631298Z  INFO virtax_worker::link: granted a segment question=182 layer=disk layer lyr_a5ecef0656570c5cc8d9 on=local at=7247757312
+[   42.527799] virtax-worker[4751]: 2026-12-27T20:36:35.679076Z  INFO virtax_worker::link: granted a segment question=183 layer=disk layer lyr_a110f00f826d28a98ff8 on=local at=7449083904
+[   42.530811] virtax-worker[4751]: 2026-12-27T20:36:35.680534Z  INFO virtax_worker::link: granted a segment question=185 layer=disk layer lyr_8817ac135316a1214da7 on=local at=7381975040
+[   42.583763] virtax-worker[4751]: 2026-12-27T20:36:35.734975Z  INFO virtax_worker::link: granted a segment question=186 layer=disk layer lyr_22e36bc0ed4d7a7bd756 on=local at=7516192768
+[   42.584216] virtax-worker[4751]: 2026-12-27T20:36:35.735124Z  INFO virtax_worker::link: granted a segment question=187 layer=disk layer lyr_a110f00f826d28a98ff8 on=local at=7583301632
+[   42.648856] virtax-worker[4751]: 2026-12-27T20:36:35.800150Z  INFO virtax_worker::link: granted a segment question=189 layer=disk layer lyr_f0f389990bc6db616018 on=local at=7717519360
+[   42.649641] virtax-worker[4751]: 2026-12-27T20:36:35.800251Z  INFO virtax_worker::link: granted a segment question=190 layer=disk layer lyr_7367602be08af13d6c91 on=local at=7650410496
+[   42.684740] virtax-worker[4751]: 2026-12-27T20:36:35.835994Z  INFO virtax_worker::link: granted a segment question=192 layer=disk layer lyr_3079a9a2e2f55f17d028 on=local at=335544320
+[   42.701699] virtax-worker[4751]: 2026-12-27T20:36:35.852985Z  INFO virtax_worker::link: granted a segment question=193 layer=disk layer lyr_e59b773607fac468252b on=local at=7784628224
+[   42.734188] virtax-worker[4751]: 2026-12-27T20:36:35.885388Z  INFO virtax_worker::link: granted a segment question=194 layer=disk layer lyr_3c479bb6b39cdcab6394 on=local at=7851737088
+[   42.763744] virtax-worker[4751]: 2026-12-27T20:36:35.914572Z  INFO virtax_worker::link: granted a segment question=196 layer=disk layer lyr_4b39ebca07ead6c6f910 on=local at=7918845952
+[   42.809757] virtax-worker[4751]: 2026-12-27T20:36:35.960964Z  INFO virtax_worker::link: granted a segment question=197 layer=disk layer lyr_e59b773607fac468252b on=local at=7985954816
+[   42.838087] virtax-worker[4751]: 2026-12-27T20:36:35.989172Z  INFO virtax_worker::link: granted a segment question=198 layer=disk layer lyr_a2a5a281c5224047632d on=local at=8053063680
+[   42.838087] virtax-worker[4751]: 2026-12-27T20:36:35.989205Z  INFO virtax_worker::link: granted a segment question=200 layer=disk layer lyr_37f36ada62993f50f5b0 on=local at=8120172544
+[   42.909563] virtax-worker[4751]: 2026-12-27T20:36:36.059032Z  INFO virtax_worker::link: granted a segment question=201 layer=disk layer lyr_97fbbd8e7472ac6d1125 on=local at=1006632960
+[   42.948637] virtax-worker[4751]: 2026-12-27T20:36:36.099927Z  INFO virtax_worker::link: granted a segment question=203 layer=disk layer lyr_3079a9a2e2f55f17d028 on=local at=8187281408
+[   43.031204] virtax-worker[4751]: 2026-12-27T20:36:36.181987Z  INFO virtax_worker::link: granted a segment question=204 layer=disk layer lyr_31eef06f41c9d415dd69 on=local at=8254390272
+[   43.031204] virtax-worker[4751]: 2026-12-27T20:36:36.182109Z  INFO virtax_worker::link: granted a segment question=206 layer=disk layer lyr_e59b773607fac468252b on=local at=8321499136
+[   43.082663] virtax-worker[4751]: 2026-12-27T20:36:36.233954Z  INFO virtax_worker::link: granted a segment question=209 layer=disk layer lyr_22e36bc0ed4d7a7bd756 on=local at=1946157056
+[   43.087394] virtax-worker[4751]: 2026-12-27T20:36:36.238675Z  INFO virtax_worker::link: granted a segment question=208 layer=disk layer lyr_c661f545394d5aec3ef6 on=local at=1879048192
+[   43.144903] virtax-worker[4751]: 2026-12-27T20:36:36.296125Z  INFO virtax_worker::link: granted a segment question=210 layer=disk layer lyr_3bf9e6d43b4479cc5e6d on=local at=2013265920
+[   43.144903] virtax-worker[4751]: 2026-12-27T20:36:36.296165Z  INFO virtax_worker::link: granted a segment question=211 layer=disk layer lyr_4b39ebca07ead6c6f910 on=local at=8388608000
+[   43.190872] virtax-worker[4751]: 2026-12-27T20:36:36.340583Z  INFO virtax_worker::link: granted a segment question=214 layer=disk layer lyr_a5ecef0656570c5cc8d9 on=local at=1543503872
+[   43.190872] virtax-worker[4751]: 2026-12-27T20:36:36.340804Z  INFO virtax_worker::link: granted a segment question=213 layer=disk layer lyr_5e3f8919d0ce0d9f60f7 on=local at=8455716864
+[   43.269834] virtax-worker[4751]: 2026-12-27T20:36:36.421104Z  INFO virtax_worker::link: granted a segment question=216 layer=disk layer lyr_31eef06f41c9d415dd69 on=local at=8589934592
+[   43.270137] virtax-worker[4751]: 2026-12-27T20:36:36.421333Z  INFO virtax_worker::link: granted a segment question=217 layer=disk layer lyr_52ba156165e693ad494e on=local at=8522825728
+[   43.306349] virtax-worker[4751]: 2026-12-27T20:36:36.457649Z  INFO virtax_worker::link: granted a segment question=219 layer=disk layer lyr_a4545efc5043b0d6d39a on=local at=2080374784
+[   43.308226] virtax-worker[4751]: 2026-12-27T20:36:36.459416Z  INFO virtax_worker::link: granted a segment question=220 layer=disk layer lyr_66e988ff2048332c1a82 on=local at=8657043456
+[   43.349962] virtax-worker[4751]: 2026-12-27T20:36:36.499530Z  INFO virtax_worker::link: granted a segment question=223 layer=disk layer lyr_7367602be08af13d6c91 on=local at=402653184
+[   43.351766] virtax-worker[4751]: 2026-12-27T20:36:36.502705Z  INFO virtax_worker::link: granted a segment question=222 layer=disk layer lyr_5e3f8919d0ce0d9f60f7 on=local at=8724152320
+[   43.419981] virtax-worker[4751]: 2026-12-27T20:36:36.571245Z  INFO virtax_worker::link: granted a segment question=224 layer=disk layer lyr_c661f545394d5aec3ef6 on=local at=1811939328
+[   43.423464] virtax-worker[4751]: 2026-12-27T20:36:36.574731Z  INFO virtax_worker::link: granted a segment question=225 layer=disk layer lyr_66832ef34e79ec5739bf on=local at=1140850688
+[   43.443508] virtax-worker[4751]: 2026-12-27T20:36:36.594113Z  INFO virtax_worker::link: granted a segment question=227 layer=disk layer lyr_3bf9e6d43b4479cc5e6d on=local at=872415232
+[   43.443508] virtax-worker[4751]: 2026-12-27T20:36:36.594155Z  INFO virtax_worker::link: granted a segment question=228 layer=disk layer lyr_5e3f8919d0ce0d9f60f7 on=local at=8791261184
+[   43.569299] virtax-worker[4751]: 2026-12-27T20:36:36.720564Z  INFO virtax_worker::link: granted a segment question=229 layer=disk layer lyr_7367602be08af13d6c91 on=local at=8858370048
+[   43.569666] virtax-worker[4751]: 2026-12-27T20:36:36.720973Z  INFO virtax_worker::link: granted a segment question=230 layer=disk layer lyr_acc01faec154a1822ba3 on=local at=201326592
+[   43.604439] virtax-worker[4751]: 2026-12-27T20:36:36.755659Z  INFO virtax_worker::link: granted a segment question=233 layer=disk layer lyr_3bf9e6d43b4479cc5e6d on=local at=268435456
+[   43.605341] virtax-worker[4751]: 2026-12-27T20:36:36.755922Z  INFO virtax_worker::link: granted a segment question=234 layer=disk layer lyr_98f72510cb7c37b417bb on=local at=8925478912
+[   43.665965] virtax-worker[4751]: 2026-12-27T20:36:36.813724Z  INFO virtax_worker::link: granted a segment question=237 layer=disk layer lyr_a4545efc5043b0d6d39a on=local at=805306368
+[   43.665965] virtax-worker[4751]: 2026-12-27T20:36:36.813789Z  INFO virtax_worker::link: granted a segment question=236 layer=disk layer lyr_77c78825750263a7683a on=local at=469762048
+[   43.711362] virtax-worker[4751]: 2026-12-27T20:36:36.862647Z  INFO virtax_worker::link: granted a segment question=240 layer=disk layer lyr_68eaff0234d4cc53b585 on=local at=1073741824
+[   43.711362] virtax-worker[4751]: 2026-12-27T20:36:36.862676Z  INFO virtax_worker::link: granted a segment question=239 layer=disk layer lyr_a2a5a281c5224047632d on=local at=1610612736
+[   43.791370] virtax-worker[4751]: 2026-12-27T20:36:36.942201Z  INFO virtax_worker::link: granted a segment question=241 layer=disk layer lyr_3079a9a2e2f55f17d028 on=local at=536870912
+[   43.791370] virtax-worker[4751]: 2026-12-27T20:36:36.942246Z  INFO virtax_worker::link: granted a segment question=242 layer=disk layer lyr_a4545efc5043b0d6d39a on=local at=8992587776
+[   43.868885] virtax-worker[4751]: 2026-12-27T20:36:37.020159Z  INFO virtax_worker::link: granted a segment question=244 layer=disk layer lyr_a2a5a281c5224047632d on=local at=9059696640
+[   43.873089] virtax-worker[4751]: 2026-12-27T20:36:37.021722Z  INFO virtax_worker::link: granted a segment question=245 layer=disk layer lyr_3bf9e6d43b4479cc5e6d on=local at=9126805504
+[   43.921262] virtax-worker[4751]: 2026-12-27T20:36:37.072561Z  INFO virtax_worker::link: granted a segment question=249 layer=disk layer lyr_f0f389990bc6db616018 on=local at=9193914368
+[   43.929303] virtax-worker[4751]: 2026-12-27T20:36:37.080589Z  INFO virtax_worker::link: granted a segment question=248 layer=disk layer lyr_68eaff0234d4cc53b585 on=local at=1207959552
+[  119.906102] virtax-worker[4751]: 2026-12-27T20:37:52.459315Z  INFO virtax_worker::link: granted a segment question=1493 layer=disk layer lyr_3bf9e6d43b4479cc5e6d on=local at=134217728
+[  124.006180] virtax-worker[4751]: 2026-12-27T20:37:56.558925Z  INFO virtax_worker::link: granted a segment question=1565 layer=disk layer lyr_8817ac135316a1214da7 on=local at=134217728
+[  128.000672] virtax-worker[4751]: 2026-12-27T20:38:00.554062Z  INFO virtax_worker::link: granted a segment question=1635 layer=disk layer lyr_4b39ebca07ead6c6f910 on=local at=134217728
+[  131.977233] virtax-worker[4751]: 2026-12-27T20:38:04.530678Z  INFO virtax_worker::link: granted a segment question=1703 layer=disk layer lyr_e59b773607fac468252b on=local at=134217728
+[  136.013284] virtax-worker[4751]: 2026-12-27T20:38:08.566594Z  INFO virtax_worker::link: granted a segment question=1776 layer=disk layer lyr_37f36ada62993f50f5b0 on=local at=134217728
+[  140.036233] virtax-worker[4751]: 2026-12-27T20:38:12.589752Z  INFO virtax_worker::link: granted a segment question=1847 layer=disk layer lyr_97fbbd8e7472ac6d1125 on=local at=134217728
+[  143.948549] virtax-worker[4751]: 2026-12-27T20:38:16.500735Z  INFO virtax_worker::link: granted a segment question=1916 layer=disk layer lyr_52ba156165e693ad494e on=local at=134217728
+[  147.769898] virtax-worker[4751]: 2026-12-27T20:38:20.323401Z  INFO virtax_worker::link: granted a segment question=1985 layer=disk layer lyr_ca5af39bb2e9597e81ae on=local at=134217728
+[  151.552472] virtax-worker[4751]: 2026-12-27T20:38:24.105974Z  INFO virtax_worker::link: granted a segment question=2053 layer=disk layer lyr_98f72510cb7c37b417bb on=local at=134217728
+[  155.274174] virtax-worker[4751]: 2026-12-27T20:38:27.827706Z  INFO virtax_worker::link: granted a segment question=2119 layer=disk layer lyr_cc0029e5a3f1746174d9 on=local at=134217728
+[  158.878433] virtax-worker[4751]: 2026-12-27T20:38:31.431302Z  INFO virtax_worker::link: granted a segment question=2184 layer=disk layer lyr_22e36bc0ed4d7a7bd756 on=local at=134217728
+[  162.418026] virtax-worker[4751]: 2026-12-27T20:38:34.971452Z  INFO virtax_worker::link: granted a segment question=2248 layer=disk layer lyr_b487209d0a44de37ff45 on=local at=134217728
+[  165.949572] virtax-worker[4751]: 2026-12-27T20:38:38.502028Z  INFO virtax_worker::link: granted a segment question=2313 layer=disk layer lyr_a2a5a281c5224047632d on=local at=134217728
+[  169.504196] virtax-worker[4751]: 2026-12-27T20:38:42.055968Z  INFO virtax_worker::link: granted a segment question=2377 layer=disk layer lyr_3079a9a2e2f55f17d028 on=local at=134217728
+[  173.011342] virtax-worker[4751]: 2026-12-27T20:38:45.564312Z  INFO virtax_worker::link: granted a segment question=2441 layer=disk layer lyr_5d67cca9f73838695880 on=local at=134217728
+[  176.476802] virtax-worker[4751]: 2026-12-27T20:38:49.029678Z  INFO virtax_worker::link: granted a segment question=2504 layer=disk layer lyr_a4545efc5043b0d6d39a on=local at=134217728
+[  179.993293] virtax-worker[4751]: 2026-12-27T20:38:52.546828Z  INFO virtax_worker::link: granted a segment question=2568 layer=disk layer lyr_31eef06f41c9d415dd69 on=local at=134217728
+[  183.492573] virtax-worker[4751]: 2026-12-27T20:38:56.046037Z  INFO virtax_worker::link: granted a segment question=2632 layer=disk layer lyr_acc01faec154a1822ba3 on=local at=134217728
+[  187.067481] virtax-worker[4751]: 2026-12-27T20:38:59.621009Z  INFO virtax_worker::link: granted a segment question=2696 layer=disk layer lyr_3c479bb6b39cdcab6394 on=local at=134217728
+[  190.554746] virtax-worker[4751]: 2026-12-27T20:39:03.108252Z  INFO virtax_worker::link: granted a segment question=2760 layer=disk layer lyr_1a6efae7027d736ba09c on=local at=134217728
+[  194.018989] virtax-worker[4751]: 2026-12-27T20:39:06.572516Z  INFO virtax_worker::link: granted a segment question=2823 layer=disk layer lyr_66e988ff2048332c1a82 on=local at=134217728
+[  197.450675] virtax-worker[4751]: 2026-12-27T20:39:10.004169Z  INFO virtax_worker::link: granted a segment question=2886 layer=disk layer lyr_5e3f8919d0ce0d9f60f7 on=local at=134217728
+[  200.867646] virtax-worker[4751]: 2026-12-27T20:39:13.421174Z  INFO virtax_worker::link: granted a segment question=2948 layer=disk layer lyr_b7fce5683f581135f402 on=local at=134217728
+[  204.334334] virtax-worker[4751]: 2026-12-27T20:39:16.887829Z  INFO virtax_worker::link: granted a segment question=3011 layer=disk layer lyr_e62b5d456307b433650a on=local at=134217728
+[  207.795427] virtax-worker[4751]: 2026-12-27T20:39:20.348948Z  INFO virtax_worker::link: granted a segment question=3075 layer=disk layer lyr_77c78825750263a7683a on=local at=134217728
+[  211.201985] virtax-worker[4751]: 2026-12-27T20:39:23.755503Z  INFO virtax_worker::link: granted a segment question=3137 layer=disk layer lyr_f0f389990bc6db616018 on=local at=134217728
+[  214.543879] virtax-worker[4751]: 2026-12-27T20:39:27.097409Z  INFO virtax_worker::link: granted a segment question=3198 layer=disk layer lyr_7367602be08af13d6c91 on=local at=134217728
+[  217.913972] virtax-worker[4751]: 2026-12-27T20:39:30.467497Z  INFO virtax_worker::link: granted a segment question=3260 layer=disk layer lyr_a5ecef0656570c5cc8d9 on=local at=134217728
+[  221.292479] virtax-worker[4751]: 2026-12-27T20:39:33.846005Z  INFO virtax_worker::link: granted a segment question=3322 layer=disk layer lyr_a110f00f826d28a98ff8 on=local at=134217728
+[  224.710650] virtax-worker[4751]: 2026-12-27T20:39:37.264108Z  INFO virtax_worker::link: granted a segment question=3384 layer=disk layer lyr_66832ef34e79ec5739bf on=local at=134217728
+[  228.069540] virtax-worker[4751]: 2026-12-27T20:39:40.622902Z  INFO virtax_worker::link: granted a segment question=3445 layer=disk layer lyr_c661f545394d5aec3ef6 on=local at=134217728
+[  232.307755] virtax-worker[4751]: 2026-12-27T20:39:44.861023Z  INFO virtax_worker::link: granted a segment question=3522 layer=disk layer lyr_68eaff0234d4cc53b585 on=local at=134217728

@@ -1,0 +1,68 @@
+== after crash 1
+[    0.203949] pci 0000:01:00.0: [8086:159b] type 00 class 0x020000 PCIe Endpoint
+[    0.203974] pci 0000:01:00.0: BAR 0 [mem 0xf2000000-0xf3ffffff 64bit pref]
+[    0.203977] pci 0000:01:00.0: BAR 3 [mem 0xf4210000-0xf421ffff 64bit pref]
+[    0.203978] pci 0000:01:00.0: ROM [mem 0xf4100000-0xf41fffff pref]
+[    0.204202] pci 0000:01:00.0: 63.012 Gb/s available PCIe bandwidth, limited by 16.0 GT/s PCIe x4 link at 0000:00:01.1 (capable of 126.024 Gb/s with 16.0 GT/s PCIe x8 link)
+[    0.204259] pci 0000:01:00.1: [8086:159b] type 00 class 0x020000 PCIe Endpoint
+[    0.204283] pci 0000:01:00.1: BAR 0 [mem 0xf0000000-0xf1ffffff 64bit pref]
+[    0.204286] pci 0000:01:00.1: BAR 3 [mem 0xf4200000-0xf420ffff 64bit pref]
+[    0.204287] pci 0000:01:00.1: ROM [mem 0xf4000000-0xf40fffff pref]
+[    0.254904] pci 0000:01:00.0: Adding to iommu group 14
+[    0.254910] pci 0000:01:00.1: Adding to iommu group 15
+[    0.571395] ice: Intel(R) Ethernet Connection E800 Series Linux Driver
+[    0.571397] ice: Copyright (c) 2018, Intel Corporation.
+[    0.757322] ice 0000:01:00.0: DDP package already present on device: ICE OS Default Package version (address)
+[    0.779563] ice 0000:01:00.0: 63.012 Gb/s available PCIe bandwidth, limited by 16.0 GT/s PCIe x4 link at 0000:00:01.1 (capable of 126.024 Gb/s with 16.0 GT/s PCIe x8 link)
+[    0.780381] ice 0000:01:00.0: PTP init successful
+[    0.797791] ice 0000:01:00.0: DCB is enabled in the hardware, max number of TCs supported on this port are 8
+[    0.797792] ice 0000:01:00.0: FW LLDP is disabled, DCBx/LLDP in SW mode.
+[    0.797823] ice 0000:01:00.0: Commit DCB Configuration to the hardware
+[    0.799870] ice 0000:01:00.0: Failed to add generic LLDP Rx filter on VSI 6 error: -5, falling back to specialized AQ control
+[    0.993696] ice 0000:01:00.1: DDP package already present on device: ICE OS Default Package version (address)
+[    1.016704] ice 0000:01:00.1: 63.012 Gb/s available PCIe bandwidth, limited by 16.0 GT/s PCIe x4 link at 0000:00:01.1 (capable of 126.024 Gb/s with 16.0 GT/s PCIe x8 link)
+[    1.016987] ice 0000:01:00.1: PTP init successful
+[    1.034250] ice 0000:01:00.1: DCB is enabled in the hardware, max number of TCs supported on this port are 8
+[    1.034251] ice 0000:01:00.1: FW LLDP is disabled, DCBx/LLDP in SW mode.
+[    1.034282] ice 0000:01:00.1: Commit DCB Configuration to the hardware
+[    1.036327] ice 0000:01:00.1: Failed to add generic LLDP Rx filter on VSI 8 error: -5, falling back to specialized AQ control
+[    1.046434] ice 0000:01:00.0 raise0: renamed from eth0
+[    1.046570] ice 0000:01:00.1 raise1: renamed from eth1
+[    1.046605] ice 0000:01:00.0 enp1s0f0np0: renamed from raise0
+[    1.046681] ice 0000:01:00.1 enp1s0f1np1: renamed from raise1
+[    1.356220] ice 0000:01:00.0 enp1s0f0np0: NIC Link is up 25 Gbps Full Duplex, Requested FEC: RS-FEC, Negotiated FEC: RS-FEC, Autoneg Advertised: On, Autoneg Negotiated: True, Flow Control: None
+[    1.359178] ice 0000:01:00.1 enp1s0f1np1: NIC Link is up 25 Gbps Full Duplex, Requested FEC: RS-FEC, Negotiated FEC: RS-FEC, Autoneg Advertised: On, Autoneg Negotiated: True, Flow Control: None
+== after crash 2
+[    0.202195] pci 0000:01:00.0: [8086:159b] type 00 class 0x020000 PCIe Endpoint
+[    0.202219] pci 0000:01:00.0: BAR 0 [mem 0xf2000000-0xf3ffffff 64bit pref]
+[    0.202222] pci 0000:01:00.0: BAR 3 [mem 0xf4210000-0xf421ffff 64bit pref]
+[    0.202224] pci 0000:01:00.0: ROM [mem 0xf4100000-0xf41fffff pref]
+[    0.202360] pci 0000:01:00.0: 63.012 Gb/s available PCIe bandwidth, limited by 16.0 GT/s PCIe x4 link at 0000:00:01.1 (capable of 126.024 Gb/s with 16.0 GT/s PCIe x8 link)
+[    0.202418] pci 0000:01:00.1: [8086:159b] type 00 class 0x020000 PCIe Endpoint
+[    0.202442] pci 0000:01:00.1: BAR 0 [mem 0xf0000000-0xf1ffffff 64bit pref]
+[    0.202445] pci 0000:01:00.1: BAR 3 [mem 0xf4200000-0xf420ffff 64bit pref]
+[    0.202446] pci 0000:01:00.1: ROM [mem 0xf4000000-0xf40fffff pref]
+[    0.252518] pci 0000:01:00.0: Adding to iommu group 14
+[    0.252534] pci 0000:01:00.1: Adding to iommu group 15
+[    0.645916] ice: Intel(R) Ethernet Connection E800 Series Linux Driver
+[    0.645917] ice: Copyright (c) 2018, Intel Corporation.
+[    0.835300] ice 0000:01:00.0: DDP package already present on device: ICE OS Default Package version (address)
+[    0.857443] ice 0000:01:00.0: 63.012 Gb/s available PCIe bandwidth, limited by 16.0 GT/s PCIe x4 link at 0000:00:01.1 (capable of 126.024 Gb/s with 16.0 GT/s PCIe x8 link)
+[    0.858291] ice 0000:01:00.0: PTP init successful
+[    0.875020] ice 0000:01:00.0: DCB is enabled in the hardware, max number of TCs supported on this port are 8
+[    0.875021] ice 0000:01:00.0: FW LLDP is disabled, DCBx/LLDP in SW mode.
+[    0.875052] ice 0000:01:00.0: Commit DCB Configuration to the hardware
+[    0.877187] ice 0000:01:00.0: Failed to add generic LLDP Rx filter on VSI 6 error: -5, falling back to specialized AQ control
+[    1.072227] ice 0000:01:00.1: DDP package already present on device: ICE OS Default Package version (address)
+[    1.092810] ice 0000:01:00.1: 63.012 Gb/s available PCIe bandwidth, limited by 16.0 GT/s PCIe x4 link at 0000:00:01.1 (capable of 126.024 Gb/s with 16.0 GT/s PCIe x8 link)
+[    1.093081] ice 0000:01:00.1: PTP init successful
+[    1.111198] ice 0000:01:00.1: DCB is enabled in the hardware, max number of TCs supported on this port are 8
+[    1.111199] ice 0000:01:00.1: FW LLDP is disabled, DCBx/LLDP in SW mode.
+[    1.111230] ice 0000:01:00.1: Commit DCB Configuration to the hardware
+[    1.113265] ice 0000:01:00.1: Failed to add generic LLDP Rx filter on VSI 8 error: -5, falling back to specialized AQ control
+[    1.123362] ice 0000:01:00.0 raise0: renamed from eth0
+[    1.123513] ice 0000:01:00.1 raise1: renamed from eth1
+[    1.123554] ice 0000:01:00.0 enp1s0f0np0: renamed from raise0
+[    1.123634] ice 0000:01:00.1 enp1s0f1np1: renamed from raise1
+[    1.438347] ice 0000:01:00.0 enp1s0f0np0: NIC Link is up 25 Gbps Full Duplex, Requested FEC: RS-FEC, Negotiated FEC: RS-FEC, Autoneg Advertised: On, Autoneg Negotiated: True, Flow Control: None
+[    1.441338] ice 0000:01:00.1 enp1s0f1np1: NIC Link is up 25 Gbps Full Duplex, Requested FEC: RS-FEC, Negotiated FEC: RS-FEC, Autoneg Advertised: On, Autoneg Negotiated: True, Flow Control: None

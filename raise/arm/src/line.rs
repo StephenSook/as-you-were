@@ -69,13 +69,27 @@ const PROCESSOR: [&str; 47] = [
 /// 2.7 GiB for each port. cloud-init: at each start it can ask the provider for the network by a DHCP client of its own,
 /// and then it takes away the routes that were put back. What it wrote for netplan stays in force. libahci: some SATA cards
 /// want their drives started one after the other, and then Linux looks at one port after the other, 0.3 s each, and the
-/// server's own system waits for that. After a crash the drives run already. The last two: a second Linux that fails
-/// starts the server again.
-const OWN: &str = "maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 reset_devices quiet \
-                   oops=panic panic=-1";
+/// server's own system waits for that. After a crash the drives run already. iommu=soft: a card that names only memory below
+/// 4 GiB gets its data copied, which a kernel that wakes below that sees no need for, and later it takes the dead one's
+/// memory above. no_ipi_broadcast=1: a crash stops the other processors each by its number, and only those that run. By a
+/// broadcast it also reaches the one that sleeps since the crash before. Without this word the usual restart of a virtual
+/// server with UEFI hung after two crashes in a row. no_timer_check: Linux wants to see some ticks of the board's old timer
+/// (IRQ 0) before it goes on, and ends itself when none come while an IOMMU passes on the interrupts (`check_timer` in
+/// arch/x86/kernel/apic/io_apic.c). After a second crash on processor 0 a real server gave none, twice: an interrupt of
+/// the dead Linux held them back, and only the first program ends that one (raise/first/src/apic.rs). Later Linux goes by
+/// each processor's own timer, which it measures by the ACPI timer and not by those ticks. In a virtual server of KVM it
+/// leaves that look out by itself. The last two: a second Linux that fails starts the server again.
+const OWN: &str = "maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 \
+                   no_timer_check reset_devices quiet oops=panic panic=-1";
 
 /// A driver can hang while the server restarts. Without this word the kernel stops most watchdogs before the drivers.
 pub const STRIKES: &str = "watchdog.stop_on_reboot=0";
+
+/// On a server with UEFI the firmware's list names a place in memory where the loader of the server's first Linux wrote down
+/// where that one's image lies. A later Linux would look there too and write 16 zeros over it, whoever has that memory by
+/// now (`efi_config_parse_tables` in drivers/firmware/efi/efi.c). It does not look when it was told of an image before. This
+/// word tells it of one that begins nowhere. Its own image it finds where its loader says, and that counts before this word.
+pub const NOWHERE: &str = "initrdmem=0,1";
 
 /// How fast the time counter runs, and that nobody has to measure it. The kernel has no other word for the second.
 pub const RATE: &str = "tsc_early_khz=";
@@ -230,10 +244,12 @@ pub fn line(running: &str, areas: &Areas, told: &Told, rate: Option<u32>) -> Res
     let same = running
         .split_whitespace()
         .filter(|word| SAME.contains(&word.split('=').next().unwrap_or_default()))
+        // Otherwise the line grew with each crash.
+        .filter(|word| !OWN.split(' ').any(|own| own == *word))
         .map(str::to_owned);
     let rate = rate.and_then(|rate| rate_words(running, rate));
     let switches = switches(running).into_iter().filter(|word| rate.is_none() || !word.starts_with("setcpuid="));
-    let own = [Some(OWN.into()), Some(STRIKES.into()), rate.clone(), Some(told)];
+    let own = [Some(OWN.into()), Some(STRIKES.into()), Some(NOWHERE.into()), rate.clone(), Some(told)];
     let line = same.chain(switches).chain(own.into_iter().flatten()).collect::<Vec<_>>().join(" ");
     if line.len() > LONGEST {
         return Err(format!("the command line of the second Linux has {} letters, more than {LONGEST}", line.len()));
@@ -269,8 +285,8 @@ mod tests {
             line(RUNNING, &areas(), &order(), KHZ).as_deref(),
             Ok("memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0,115200 amd_iommu=on \
                 kvm_amd.avic=0 mitigations=off nosmt maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled \
-                libahci.ignore_sss=1 reset_devices quiet oops=panic panic=-1 \
-                watchdog.stop_on_reboot=0 tsc_early_khz=2994374 setcpuid=tsc_known_freq raise.still=0000000000000001@0x100000000 raise.boot=b")
+                libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 no_timer_check reset_devices quiet oops=panic panic=-1 \
+                watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=2994374 setcpuid=tsc_known_freq raise.still=0000000000000001@0x100000000 raise.boot=b")
         );
     }
 
@@ -282,6 +298,30 @@ mod tests {
         let next = answers(2, 0x1_0000_0000, "c");
         let third = line(&running, &areas(), &next, KHZ).expect("a line");
         assert_eq!(third, second.replace("=0000000000000001@", "=0000000000000002@").replace("boot=b", "boot=c"));
+    }
+
+    #[test]
+    fn each_linux_after_a_crash_stops_the_others_one_by_one() {
+        for word in ["", " no_ipi_broadcast=0", " no_ipi_broadcast=1"] {
+            let running = format!("{RUNNING}{word}");
+            let second = line(&running, &areas(), &order(), KHZ).expect("a line");
+            let third = line(&second, &areas(), &answers(2, 0x1_0000_0000, "c"), KHZ).expect("a line");
+            for made in [second, third] {
+                let words: Vec<&str> = made.split(' ').filter(|word| word.starts_with("no_ipi_broadcast")).collect();
+                assert_eq!(words, ["no_ipi_broadcast=1"], "beside{word}");
+            }
+        }
+    }
+
+    #[test]
+    fn no_linux_after_a_crash_waits_for_the_ticks_of_the_board_s_timer() {
+        for word in ["", " no_timer_check"] {
+            let second = line(&format!("{RUNNING}{word}"), &areas(), &order(), KHZ).expect("a line");
+            let third = line(&second, &areas(), &answers(2, 0x1_0000_0000, "c"), KHZ).expect("a line");
+            for made in [second, third] {
+                assert_eq!(made.split(' ').filter(|word| *word == "no_timer_check").count(), 1, "beside{word}: {made}");
+            }
+        }
     }
 
     #[test]
@@ -348,7 +388,8 @@ mod tests {
         let made = line(&running, &areas, &Told::Boot("b".into()), None).expect("a line");
         assert!(made.starts_with("memmap=1024M!0x140000000 console=tty1 "), "{made}");
         assert!(
-            made.ends_with(" panic=-1 watchdog.stop_on_reboot=0 raise.boot=b") && !made.contains("raise.still="),
+            made.ends_with(" panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 raise.boot=b")
+                && !made.contains("raise.still="),
             "{made}"
         );
         assert!(line(&running, &areas, &order(), None).expect_err("machines").contains("no kept region"));

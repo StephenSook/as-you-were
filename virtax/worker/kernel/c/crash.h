@@ -100,6 +100,12 @@ struct virtax_crash_host {
 	/* What the stop broke off: its address, and its name with the place in it. Only to be shown. */
 	u64 address;
 	char where[96];
+	/*
+	 * Only of the processor that crashed: the machine whose guest or monitor
+	 * it was at work for, as its place in the table and one more. 0 is no
+	 * machine, or an interrupt that came there by chance.
+	 */
+	u32 guilty;
 	u8 xsave[VIRTAX_CRASH_XSAVE] __aligned(64);
 };
 

@@ -190,7 +190,38 @@ def test_the_rounds_on_record_say_what_stands_beside_them(name):
     # Its longest standstill was another time than the crash.
     ({"stood": [(40, 1000.2, 1002.4), (41, 1003.0, 1003.1)]}, "processor 1 stood still from 1003.0 to 1003.1"),
     ({"stood": [(40, 1000.2, 1002.4), (500, 1000.2, 1002.4)]}, "processor 1 made 500 turns after the crash"),
+    # It stood still at the time of the crash, and no longer than a machine does on any day.
+    ({"stood": [(40, 1000.2, 1002.4), (41, 1000.99, 1001.02)]}, "no crash seen at the crash: processor 1 stood still for only 0.030 s"),
+    ({"stood": [(40, 1000.1, 1001.09), (41, 1000.2, 1002.4)]}, "no crash seen at the crash: processor 0 stood still for only 0.990 s"),
 ])
 def test_a_crash_that_the_machine_does_not_show_gives_no_answer(tmp_path, words, says):
     done = across(tmp_path, **words)
     assert done.returncode == 2 and "INCOMPLETE" in done.stdout and says in done.stdout, done.stdout + done.stderr
+
+
+COUNTED = sorted(path for name in ("rented-traps-1/across-*", "rented-traps-2/eight")
+                 for path in (HERE.parents[1] / "results").glob(f"{name}/machines/*/traps.txt"))
+
+
+@pytest.mark.parametrize("file", COUNTED, ids=[f"{path.parts[-4]}-{path.parts[-2]}" for path in COUNTED])
+def test_a_machine_of_the_counted_crashes_shows_the_crash_and_a_copy_without_it_is_refused(tmp_path, file):
+    """The second Linux wrote whole seconds. Here it is the one that lies in the standstill of both processors."""
+    lines = file.read_text().splitlines()
+    stood = [json.loads(line[6:]) for line in lines if line.startswith("stood ")]
+    second = int(max(one["from"] for one in stood)) + 1
+    assert second <= min(one["to"] for one in stood)
+
+    def said(change=lambda line: line):
+        copy = tmp_path / "traps.txt"
+        copy.write_text("".join(f"{line}\n" for line in map(change, lines) if line))
+        done = subprocess.run([sys.executable, "-I", HERE / "traps.py", "across", copy, str(second)], capture_output=True, text=True)
+        return done.returncode, done.stdout
+
+    def short(line):
+        return "stood " + json.dumps(json.loads(line[6:]) | {"from": second - .01, "to": second + .02}) if line.startswith("stood ") else line
+    # In across-planted four writes were left out on purpose, in the last machine.
+    assert said() == (int("WRONG" in (said_then := (file.parent / "said.txt").read_text())), said_then)
+    code, words = said(short)
+    assert code == 2 and "INCOMPLETE" in words and "no crash seen at the crash" in words and "RIGHT" not in words
+    code, words = said(lambda line: "" if line.startswith("end ") else line)  # Its file ends right after the crash.
+    assert code == 2 and "INCOMPLETE" in words and "RIGHT" not in words

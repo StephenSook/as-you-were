@@ -1,0 +1,17 @@
+04:55:26 server 6 is ready and keeps machines
+04:55:39.579 without a crash: the command took 0.191 s, the callers waited 333 and 374 ms; {"disks": [{"disk": "dsk_e28632847095c63469fa", "name": "boot"}], "id": "pnt_e7341c1f1c16ca9f1d11", "inside": (left out)
+04:55:40.797 without a crash: the command took 0.218 s, the callers waited 279 and 366 ms; {"disks": [{"disk": "dsk_27ec83ead72ff1e1c8f5", "name": "boot"}], "id": "pnt_7f2458ed2c91177bfc51", "inside": (left out)
+04:55:41.992 without a crash: the command took 0.195 s, the callers waited 183 and 182 ms; {"disks": [{"disk": "dsk_107ef8ae04953b6b971a", "name": "boot"}], "id": "pnt_6c0c47265247e3d0170c", "inside": (left out)
+04:55:42.189 the panic is ordered 175 ms after the command, 90 % of its time; 3 points are there
+  1  panic 04:55:43.667 on processor 2 of 4, silent 3,343 and 3,406 ms, protected again after 10.1 s, 3 processors, 3,716 MiB, 352 MiB stays away, lines to 425 and 219, up 28 s
+04:55:58.729 the machine and both connections went on
+04:56:19.178 points: 4, of them from the crash: [{"disks": [{"disk": "dsk_2c68e6108e8414b98884", "name": "boot"}], "id": "pnt_48991960667f59a7fdac", "inside": (left out)
+04:56:19.362 the command's words, if they reached the drive:
+04:56:19.548 the machine: phase running
+LOST in round 2 at 04:57:19.551 UTC: TimeoutExpired: Command '['bash', 'server.sh', 'ssh', '6', "vx 'point' 'wait' 'pnt_48991960667f59a7fdac' --json"]' timed out after 60 seconds
+asks: HELD: 1,976 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+listens: HELD: 1,012 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+1 of 1 rounds, stopped
+S177 90 %: NOT HELD (1)
+04:57:23 ended with 1, faults 0
+04:57:23 down

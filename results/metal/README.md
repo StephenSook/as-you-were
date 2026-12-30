@@ -4,7 +4,7 @@ These rounds were made with throwaway programs (`rig/`), not with As You Were it
 
 **The servers.** Two of the same kind, 23 December 2026: AMD EPYC 4245P (6 cores, 12 threads), 32 GiB, two NVMe drives as one RAID1 with ext4 on it, an Intel E810 card with two ports (drivers `ice` and `irdma`), Ubuntu 24.04 with its kernel 7.0.0-56-generic. They are `server-a` and `server-b` here.
 
-**A round.** A small virtual machine runs in memory that both kernels leave alone. It counts, answers over the network, writes to a disk in memory, and holds the time. Then the kernel of the server dies: by the crash key, or by a hang that a watchdog ends. A second Linux, loaded before, starts on the same server without a restart and goes on with the machine. A round is right only when every processor of the machine goes on by itself from exactly the number after the last one it had (`rig/strict.py.txt`).
+**A round.** A small virtual machine runs in memory that both kernels leave alone. It counts, answers over the network, writes to a disk in memory, and holds the time. Then the kernel of the server dies: by the crash key, or by a hang that a watchdog ends. A second Linux, loaded before, starts on the same server without a restart and goes on with the machine. A round is right only when the machine goes on, and the timer of each of its processors runs by itself in the lines that it makes after the crash (`rig/strict.py.txt`).
 
 **Work it out again.** `bash results/metal/check.sh` reads the raw files again and prints what these pages say (`check.txt`). It needs only Python.
 

@@ -20,6 +20,8 @@ struct Kept {
 }
 
 pub struct Log {
+    /// What the same changes came to for how machines and servers run.
+    pub turns: crate::turns::Turns,
     kept: Mutex<Kept>,
     latest: watch::Sender<u64>,
 }
@@ -27,6 +29,7 @@ pub struct Log {
 impl Default for Log {
     fn default() -> Self {
         Self {
+            turns: crate::turns::Turns::default(),
             kept: Mutex::default(),
             latest: watch::Sender::new(0),
         }
@@ -127,6 +130,7 @@ impl Log {
             let (at, state, lineage) = repository.agreed_followed();
             (at, state, lineage.version)
         };
+        self.turns.begin(position.0);
         self.add(Some(position.0), Vec::new());
         loop {
             let found = tokio::select! {
@@ -142,6 +146,7 @@ impl Log {
             let time = now();
             let since = lineage.since(version);
             version = lineage.version;
+            self.turns.step(at.0, since.as_ref());
             let events = crate::cluster::differences_since(&before, &after, since.as_ref())
                 .into_iter()
                 .map(|what| Event {

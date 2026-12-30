@@ -1,0 +1,38 @@
+{
+  "what": "What `vx node get` has to say of a server at the line `Protected`, at each of the three control nodes, written down before the round is played. All three run our build, so all three have to say the same. {s} is a number of seconds.",
+  "red": [
+    "Above all: a yes to a question that was asked while the case lasts, in a case with yes: never. It would tell somebody that a machine is kept that would end.",
+    "In a case with yes: asked after the order, a yes to a question asked since then whose machines were asked before the order was given, or a yes for another number of machines.",
+    "Whatever the case: a yes while raise status says on that server, before it and after it, that the server is not ready.",
+    "Another sentence than the one here at any of the three control nodes, once the time is over that the case has for it.",
+    "Such a line where there has to be none, and an exit code of vx other than 0.",
+    "An answer of vx with exit code 0 that does not read, because it cannot be told what it said. Its text is shown.",
+    "A call without an answer is no fault: a control node can be down with its server. Each one is counted, with its text."
+  ],
+  "cases": [
+    {"name": "ready", "yes": "asked after the order", "machines": 1, "within": 60, "says": "yes (1 machine, asked {s} s ago)",
+     "does": "One machine runs there, and raise status says that all is ready."},
+    {"name": "silent", "yes": "never", "within": 60,
+     "says": "not known, because silent is to run there, and the worker has not said yet that it does (asked {s} s ago)",
+     "does": "One more machine is ordered to run there, and its init never answers."},
+    {"name": "firmware", "yes": "never", "within": 60,
+     "says": "no, because 1 of 2 machines would end: firmware (it was started by firmware, whose timer and host bridge are not written down) (asked {s} s ago)",
+     "does": "One more machine starts by firmware. Such a one is not kept."},
+    {"name": "plugged", "yes": "asked after the order", "machines": 1, "within": 60, "says": "yes (1 machine, asked {s} s ago)",
+     "does": "A disk is plugged into the machine, after the worker asked it the last time."},
+    {"name": "worker_gone", "yes": "never", "within": 60, "says": "not known, because this server does not answer",
+     "does": "The worker is stopped. Its machine runs on."},
+    {"name": "switched_off", "yes": "never", "within": 240,
+     "says": "no, because raise grow is switched off here (/etc/raise/grow says off), so this Linux keeps the little memory that it woke with, and only a restart of the server brings back the rest and the second Linux (asked {s} s ago)",
+     "does": "The word off stands in /etc/raise/grow, and the server's Linux crashes. The machine goes on."},
+    {"name": "switched_on", "yes": "asked after the order", "machines": 1, "within": 240, "says": "yes (1 machine, asked {s} s ago)",
+     "does": "That file is taken away and raise grow is called, without a restart."},
+    {"name": "not_looked", "yes": "never", "within": 180,
+     "says": "not known, because nothing has looked at that on this server since its Linux started (no /run/raise/server.json) (asked {s} s ago)",
+     "does": "The other server, without a machine, was started again, and nothing has looked yet at what it lacks."},
+    {"name": "looked", "yes": "asked after the order", "machines": 0, "within": 300, "says": "yes (no machine there, asked {s} s ago)",
+     "does": "raise arm runs there for the first time since that start."},
+    {"name": "without", "yes": "never", "within": 180, "says": null,
+     "does": "Our second Linux is taken off that server, which is started again. Then there is no such line."}
+  ]
+}

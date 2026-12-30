@@ -1,0 +1,10 @@
+# run.sh <folder>: report 2842 on two releases of virtax, by plan.md
+set -u; here=s2842; cd $here; . env.sh; export PATH=bin:ci-bin:/root/ayw/ci-bin:/root/lab/zig/cur:$HOME/.cargo/bin:$PATH; git -C ../s244/virtax fetch -q --tags origin || exit 2
+for tag in v0.1.25 v0.1.26; do
+  t=$here/src-$tag; [ -d $t ] || git -C ../s244/virtax worktree add -q --detach $t $tag || exit 2; echo "== $tag $(git -C $t rev-parse HEAD)"
+  git -C $t checkout -q -- worker; if git -C $t apply --check $here/old-copy.patch 2> fit-$tag.txt; then git -C $t apply $here/old-copy.patch; echo "$tag: the report's patch as it stands"
+  elif [ -s $here/old-copy-$tag.patch ]; then git -C $t apply $here/old-copy-$tag.patch && echo "$tag: the patch fitted by hand"; else echo "$tag: THE PATCH DOES NOT FIT: $(head -3 fit-$tag.txt | tr '\n' ' ')"; continue; fi
+  cd $t; export CARGO_TARGET_DIR=$here/target-$tag; nice -n 19 cargo test --locked -p virtax-worker --bin virtax-worker --no-run > $here/build-$tag.txt 2>&1; b=$?; echo "$tag builds: $b $(date -u +%T)"; [ $b = 0 ] || { echo "$tag: NOT RUN, it does not build: $(grep -m3 -iE "^error|Error:" $here/build-$tag.txt | tr "\n" " " | cut -c1-300)"; cd $here; continue; }
+  for test in an_old_copy a_switch_cut_short_after; do for i in 1 2 3 4 5; do
+    nice -n 19 cargo test --locked -p virtax-worker --bin virtax-worker $test > $here/run-$tag-$test-$i.txt 2>&1; echo "$tag $test run $i: $? $(grep -E '^test ' $here/run-$tag-$test-$i.txt | sed 's/^test .*:://' | sort | tr '\n' ';' | cut -c1-520)"; done; done; cd $here
+done; echo "OVER $(date -u +%T)"

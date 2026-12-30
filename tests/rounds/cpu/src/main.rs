@@ -6,6 +6,7 @@
 mod monitor;
 mod network;
 mod numbers;
+mod odd;
 mod storage;
 #[path = "../../../../raise/next/src/whole.rs"]
 mod whole;
@@ -58,6 +59,8 @@ struct Setting {
     seconds: u64,
     /// What the second Linux does wrong on purpose.
     plant: Plant,
+    /// Whether the machine has a page of numbers (guest.c). The one of odd/odd.c has none.
+    counts: bool,
 }
 
 /// The faults of the controls. Each one changes what was read of the machine before it goes on.
@@ -74,6 +77,8 @@ enum Plant {
     Notes,
     /// The server's processor that panicked saved nothing of the vector registers that it had of the machine's.
     Panicked,
+    /// One bit of every register is another one. Only a machine without a Linux says so of each (odd/odd.c).
+    Odd,
 }
 
 /// Where the selector of the code segment stands in what KVM says of a processor (kvm_sregs).
@@ -130,6 +135,7 @@ impl Plant {
             "clock" => Self::Clock,
             "notes" => Self::Notes,
             "panicked" => Self::Panicked,
+            "odd" => Self::Odd,
             _ => return None,
         })
     }
@@ -211,6 +217,7 @@ impl Plant {
                 processor.xsave[512..520].copy_from_slice(&3u64.to_le_bytes());
             }
             Self::Clock => chips.crashed_at = 0,
+            Self::Odd => state.processors.iter_mut().for_each(odd::change),
         }
         println!("round: planted by this test: {self:?}");
     }
@@ -237,7 +244,8 @@ fn panicked(record: &Record<'_>) -> Result<Option<Panicked>, String> {
 }
 
 const USAGE: &str = "cpu-round start <machine's address> <port> <disk> <processors, as 2 or 2of4> <MiB> \
-                     <busy: 0 or 1> <seconds after> <- or a fault, or plain> [<word for its kernel>]";
+                     <busy: 0 or 1> <seconds after> <- or a fault, or plain> [<word for its kernel>]\n\
+                     cpu-round listen <folder of virtax's monitors> <seconds>";
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -246,6 +254,10 @@ async fn main() -> ExitCode {
     let next = Path::new(words[0]).ends_with("next");
     let done = match words[1..] {
         [] if next => second().await,
+        ["listen", sockets, seconds] => match seconds.parse() {
+            Ok(seconds) => monitor::overhear(Path::new(sockets), Duration::from_secs(seconds)).await,
+            Err(_) => Err(USAGE.into()),
+        },
         ["start", address, port, disk, processors, memory, busy, seconds, plant, ref words @ ..] => {
             let plant = (Plant::named(plant).map(Some)).or((plant == "plain").then_some(None));
             let (on, most) = processors.split_once("of").unwrap_or((processors, processors));
@@ -288,6 +300,7 @@ async fn start(
 ) -> Result<(), String> {
     let programs = std::env::current_exe().map_err(|error| error.to_string())?;
     let programs = programs.parent().expect("a folder").to_owned();
+    let odd = words.split(' ').any(|word| word.starts_with(odd::WORD));
     let network = Network::find(address)?;
     network.up(true)?;
     let sockets = Path::new(SOCKETS);
@@ -295,7 +308,7 @@ async fn start(
     let mut monitor = Monitor::start(&programs, sockets, Path::new(ASSETS), "").await?;
     let keeps = after.is_some();
     if let Some((seconds, plant)) = after {
-        let setting = Setting { network, disk: disk.into(), seconds, plant };
+        let setting = Setting { network, disk: disk.into(), seconds, plant, counts: !odd };
         write(ORDER, serde_json::to_vec(&setting).expect("plain values"))?;
         monitor.keep(Path::new(MACHINE), None).await?;
     }
@@ -326,7 +339,7 @@ async fn start(
         }),
         fittings: Some(Fittings {
             boot: Some(fittings::Boot::Kernel(KernelBoot {
-                kernel: programs.join("guest-kernel").display().to_string(),
+                kernel: programs.join(if odd { odd::FILE } else { "guest-kernel" }).display().to_string(),
                 command_line,
                 initramfs: None,
             })),
@@ -441,9 +454,11 @@ async fn second() -> Result<(), String> {
         println!("round: note {note}");
     }
     steps.done("record");
-    let numbers = numbers::read(&directory.join("memory"))?;
-    println!("round: stop {}", serde_json::to_string(&numbers).expect("plain values"));
-    steps.done("numbers");
+    if setting.counts {
+        let numbers = numbers::read(&directory.join("memory"))?;
+        println!("round: stop {}", serde_json::to_string(&numbers).expect("plain values"));
+        steps.done("numbers");
+    }
 
     // The reader has virtax's messages from the same file.
     let mut state = kept.state;
@@ -468,6 +483,7 @@ async fn second() -> Result<(), String> {
     tokio::time::sleep(Duration::from_secs(setting.seconds)).await;
     // They count when no line of the machine comes through any more.
     match numbers::read(&directory.join("memory")) {
+        _ if !setting.counts => {}
         Ok(numbers) => println!("round: end {}", serde_json::to_string(&numbers).expect("plain values")),
         Err(why) => println!("round: no numbers at the end: {why}"),
     }

@@ -1,6 +1,6 @@
 # What our own guard cost the machines, and what a look of it costs now
 
-An installed server asks itself about once a minute whether a second Linux still waits for a crash (`raise-watch.timer`). In the builds before commit efe74caec each of these looks read everything: all programs, the image, the module, the kernel's names. Now a look compares marks and reads everything only when something changed, or in parts once a day. <!-- not a result: what the program does, and a commit -->
+An installed server asks itself about once a minute whether a second Linux still waits for a crash (`raise-watch.timer`). In the builds before commit efe74caec each of these looks read everything: all programs, the image, the module, the kernel's names. Now a look compares marks. It reads everything only when something changed, when the last answer is too old or in doubt, and every ten minutes while the server is not protected. Else it does so in parts once a day. <!-- not a result: what the program does, and a commit -->
 
 ## How it was found
 

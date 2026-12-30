@@ -1,0 +1,165 @@
+21:04:59.948452602 is 326639.08 s since the start of the host, process 3971360
+3971369 326639.599691710:             kvm:kvm_pio: pio_read at 0x604 size 2 count 1 val 0x1 
+3971369 326639.599699424:             kvm:kvm_pio: pio_read at 0x604 size 2 count 1 val 0x1 
+3971369 326639.617273076: kvm:kvm_apic_accept_irq: apicid 1 vec 0 (INIT|level)
+3971369 326639.617278275: kvm:kvm_apic_accept_irq: apicid 1 vec 0 (INIT|level)
+3971369 326639.617286351: kvm:kvm_apic_accept_irq: apicid 1 vec 153 (SIPI|edge)
+3971369 326639.617320044: kvm:kvm_apic_accept_irq: apicid 1 vec 153 (SIPI|edge)
+3971369 326639.617498980: kvm:kvm_apic_accept_irq: apicid 2 vec 0 (INIT|level)
+3971369 326639.617503088: kvm:kvm_apic_accept_irq: apicid 2 vec 0 (INIT|level)
+3971369 326639.617510632: kvm:kvm_apic_accept_irq: apicid 2 vec 153 (SIPI|edge)
+3971369 326639.617543224: kvm:kvm_apic_accept_irq: apicid 2 vec 153 (SIPI|edge)
+3971369 326639.617695159: kvm:kvm_apic_accept_irq: apicid 3 vec 0 (INIT|level)
+3971369 326639.617699177: kvm:kvm_apic_accept_irq: apicid 3 vec 0 (INIT|level)
+3971369 326639.617707032: kvm:kvm_apic_accept_irq: apicid 3 vec 153 (SIPI|edge)
+3971369 326639.617740354: kvm:kvm_apic_accept_irq: apicid 3 vec 153 (SIPI|edge)
+3971373 326640.528556769:           kvm:kvm_entry:  vcpu 3 rip 0xffffffffaad529bd
+3971373 326641.450504499:           kvm:kvm_entry:  vcpu 3 rip 0xffffffffac0a4b5b
+3971369 326651.900961180:             kvm:kvm_pio: pio_write at 0xcf9 size 1 count 1 val 0xf 
+3971369 326651.978743268: kvm:kvm_apic_accept_irq: apicid 1 vec 0 (INIT|edge)
+3971369 326651.978745512: kvm:kvm_apic_accept_irq: apicid 2 vec 0 (INIT|edge)
+3971369 326651.978746393: kvm:kvm_apic_accept_irq: apicid 3 vec 0 (INIT|edge)
+3971369 326651.988794722: kvm:kvm_apic_accept_irq: apicid 1 vec 159 (SIPI|edge)
+3971369 326651.988796405: kvm:kvm_apic_accept_irq: apicid 2 vec 159 (SIPI|edge)
+3971369 326651.988796806: kvm:kvm_apic_accept_irq: apicid 3 vec 159 (SIPI|edge)
+3971369 326651.989562285: kvm:kvm_apic_accept_irq: apicid 1 vec 0 (INIT|edge)
+3971369 326651.989563628: kvm:kvm_apic_accept_irq: apicid 2 vec 0 (INIT|edge)
+3971369 326651.989563948: kvm:kvm_apic_accept_irq: apicid 3 vec 0 (INIT|edge)
+3971369 326651.999609201: kvm:kvm_apic_accept_irq: apicid 1 vec 159 (SIPI|edge)
+3971369 326651.999610613: kvm:kvm_apic_accept_irq: apicid 2 vec 159 (SIPI|edge)
+3971369 326651.999610924: kvm:kvm_apic_accept_irq: apicid 3 vec 159 (SIPI|edge)
+3971369 326652.000739136: kvm:kvm_apic_accept_irq: apicid 1 vec 0 (INIT|edge)
+3971369 326652.000740518: kvm:kvm_apic_accept_irq: apicid 2 vec 0 (INIT|edge)
+3971369 326652.000740889: kvm:kvm_apic_accept_irq: apicid 3 vec 0 (INIT|edge)
+3971369 326652.010785290: kvm:kvm_apic_accept_irq: apicid 1 vec 159 (SIPI|edge)
+3971369 326652.010786753: kvm:kvm_apic_accept_irq: apicid 2 vec 159 (SIPI|edge)
+3971369 326652.010787374: kvm:kvm_apic_accept_irq: apicid 3 vec 159 (SIPI|edge)
+3971369 326652.020054212: kvm:kvm_apic_accept_irq: apicid 1 vec 0 (INIT|edge)
+3971369 326652.020056737: kvm:kvm_apic_accept_irq: apicid 2 vec 0 (INIT|edge)
+3971369 326652.020057078: kvm:kvm_apic_accept_irq: apicid 3 vec 0 (INIT|edge)
+3971369 326652.030105677: kvm:kvm_apic_accept_irq: apicid 1 vec 135 (SIPI|edge)
+3971369 326652.030107059: kvm:kvm_apic_accept_irq: apicid 2 vec 135 (SIPI|edge)
+3971369 326652.030107781: kvm:kvm_apic_accept_irq: apicid 3 vec 135 (SIPI|edge)
+3971369 326652.035154402: kvm:kvm_apic_accept_irq: apicid 1 vec 0 (INIT|edge)
+3971369 326652.035156065: kvm:kvm_apic_accept_irq: apicid 2 vec 0 (INIT|edge)
+3971369 326652.035156776: kvm:kvm_apic_accept_irq: apicid 3 vec 0 (INIT|edge)
+3971369 326652.045206086: kvm:kvm_apic_accept_irq: apicid 1 vec 135 (SIPI|edge)
+3971369 326652.045207419: kvm:kvm_apic_accept_irq: apicid 2 vec 135 (SIPI|edge)
+3971369 326652.045207780: kvm:kvm_apic_accept_irq: apicid 3 vec 135 (SIPI|edge)
+3971369 326652.328248183:             kvm:kvm_pio: pio_read at 0x604 size 2 count 1 val 0x0 
+3971369 326652.328252071:             kvm:kvm_pio: pio_write at 0x604 size 2 count 1 val 0x1 
+3971369 326653.062796584: kvm:kvm_apic_accept_irq: apicid 1 vec 0 (INIT|edge)
+3971369 326653.062800251: kvm:kvm_apic_accept_irq: apicid 2 vec 0 (INIT|edge)
+3971369 326653.062801263: kvm:kvm_apic_accept_irq: apicid 3 vec 0 (INIT|edge)
+3971369 326653.072855232: kvm:kvm_apic_accept_irq: apicid 1 vec 135 (SIPI|edge)
+3971369 326653.072856955: kvm:kvm_apic_accept_irq: apicid 2 vec 135 (SIPI|edge)
+3971369 326653.072857506: kvm:kvm_apic_accept_irq: apicid 3 vec 135 (SIPI|edge)
+3971373 326652.045975023:           kvm:kvm_entry:  vcpu 3 rip 0x7f0ffcfa
+3971373 326653.072865932:           kvm:kvm_entry:  vcpu 3 rip 0x0
+3971369 326654.156756111:             kvm:kvm_pio: pio_read at 0x604 size 2 count 1 val 0x1 
+3971369 326654.156764337:             kvm:kvm_pio: pio_read at 0x604 size 2 count 1 val 0x1 
+3971369 326654.181677252: kvm:kvm_apic_accept_irq: apicid 1 vec 0 (INIT|level)
+3971369 326654.181685166: kvm:kvm_apic_accept_irq: apicid 1 vec 0 (INIT|level)
+3971369 326654.181702890: kvm:kvm_apic_accept_irq: apicid 1 vec 153 (SIPI|edge)
+3971369 326654.181741212: kvm:kvm_apic_accept_irq: apicid 1 vec 153 (SIPI|edge)
+3971369 326654.182415891: kvm:kvm_apic_accept_irq: apicid 2 vec 0 (INIT|level)
+3971369 326654.182421461: kvm:kvm_apic_accept_irq: apicid 2 vec 0 (INIT|level)
+3971369 326654.182429657: kvm:kvm_apic_accept_irq: apicid 2 vec 153 (SIPI|edge)
+3971369 326654.182463270: kvm:kvm_apic_accept_irq: apicid 2 vec 153 (SIPI|edge)
+3971369 326654.183289193: kvm:kvm_apic_accept_irq: apicid 3 vec 0 (INIT|level)
+3971369 326654.183294784: kvm:kvm_apic_accept_irq: apicid 3 vec 0 (INIT|level)
+3971369 326654.183303680: kvm:kvm_apic_accept_irq: apicid 3 vec 153 (SIPI|edge)
+3971373 326653.073405296:           kvm:kvm_entry:  vcpu 3 rip 0x7f10b1b7
+3971373 326654.183314040:           kvm:kvm_entry:  vcpu 3 rip 0x0
+3971369 326654.183339448: kvm:kvm_apic_accept_irq: apicid 3 vec 153 (SIPI|edge)
+3971373 326655.798260134:           kvm:kvm_entry:  vcpu 3 rip 0xffffffff955529bd
+3971373 326656.182262050:           kvm:kvm_entry:  vcpu 3 rip 0xffffffff968a4b5b
+3971371 326675.488592471: kvm:kvm_apic_accept_irq: apicid 0 vec 0 (NMI|edge)
+3971371 326675.488594394: kvm:kvm_apic_accept_irq: apicid 2 vec 0 (NMI|edge)
+3971371 326675.488594725: kvm:kvm_apic_accept_irq: apicid 3 vec 0 (NMI|edge)
+3971371 326676.147930118:             kvm:kvm_pio: pio_read at 0x604 size 2 count 1 val 0x1 
+3971371 326676.147938324:             kvm:kvm_pio: pio_read at 0x604 size 2 count 1 val 0x1 
+3971371 326676.785160358: kvm:kvm_apic_accept_irq: apicid 2 vec 0 (INIT|level)
+3971371 326676.785165468: kvm:kvm_apic_accept_irq: apicid 2 vec 0 (INIT|level)
+3971371 326676.785172521: kvm:kvm_apic_accept_irq: apicid 2 vec 153 (SIPI|edge)
+3971371 326676.785204010: kvm:kvm_apic_accept_irq: apicid 2 vec 153 (SIPI|edge)
+3971372 326676.793794687: kvm:kvm_apic_accept_irq: apicid 3 vec 0 (INIT|level)
+3971372 326676.793799536: kvm:kvm_apic_accept_irq: apicid 3 vec 0 (INIT|level)
+3971372 326676.793809936: kvm:kvm_apic_accept_irq: apicid 3 vec 153 (SIPI|edge)
+3971373 326675.488734338:           kvm:kvm_entry:  vcpu 3 rip 0x101218007
+3971373 326676.793818041:           kvm:kvm_entry:  vcpu 3 rip 0x0
+3971372 326676.793841144: kvm:kvm_apic_accept_irq: apicid 3 vec 153 (SIPI|edge)
+3971373 326678.458406346:           kvm:kvm_entry:  vcpu 3 rip 0xffffffffa4580dfe
+3971373 326678.778672240:           kvm:kvm_entry:  vcpu 3 rip 0xffffffffa4580dfe
+3971371 326691.782930963: kvm:kvm_apic_accept_irq: apicid 2 vec 0 (NMI|edge)
+3971371 326692.632285540:             kvm:kvm_pio: pio_read at 0x604 size 2 count 1 val 0x1 
+3971371 326692.632293876:             kvm:kvm_pio: pio_read at 0x604 size 2 count 1 val 0x1 
+3971371 326693.040697293: kvm:kvm_apic_accept_irq: apicid 2 vec 0 (INIT|level)
+3971371 326693.040702303: kvm:kvm_apic_accept_irq: apicid 2 vec 0 (INIT|level)
+3971371 326693.040709005: kvm:kvm_apic_accept_irq: apicid 2 vec 153 (SIPI|edge)
+3971371 326693.040740024: kvm:kvm_apic_accept_irq: apicid 2 vec 153 (SIPI|edge)
+3971372 326693.048873681: kvm:kvm_apic_accept_irq: apicid 3 vec 0 (INIT|level)
+3971372 326693.048878329: kvm:kvm_apic_accept_irq: apicid 3 vec 0 (INIT|level)
+3971372 326693.048887847: kvm:kvm_apic_accept_irq: apicid 3 vec 153 (SIPI|edge)
+3971373 326689.153722658:           kvm:kvm_entry:  vcpu 3 rip 0xffffffffa4135a05
+3971373 326693.048894440:           kvm:kvm_entry:  vcpu 3 rip 0x0
+3971372 326693.048918866: kvm:kvm_apic_accept_irq: apicid 3 vec 153 (SIPI|edge)
+3971371 326703.739081032:             kvm:kvm_pio: pio_write at 0xcf9 size 1 count 1 val 0xf 
+3971369 326703.813945522: kvm:kvm_apic_accept_irq: apicid 1 vec 0 (INIT|edge)
+3971369 326703.813948027: kvm:kvm_apic_accept_irq: apicid 2 vec 0 (INIT|edge)
+3971369 326703.813948598: kvm:kvm_apic_accept_irq: apicid 3 vec 0 (INIT|edge)
+3971369 326703.823997076: kvm:kvm_apic_accept_irq: apicid 1 vec 159 (SIPI|edge)
+3971369 326703.823998729: kvm:kvm_apic_accept_irq: apicid 2 vec 159 (SIPI|edge)
+3971369 326703.823998990: kvm:kvm_apic_accept_irq: apicid 3 vec 159 (SIPI|edge)
+3971369 326703.824686703: kvm:kvm_apic_accept_irq: apicid 1 vec 0 (INIT|edge)
+3971369 326703.824688086: kvm:kvm_apic_accept_irq: apicid 2 vec 0 (INIT|edge)
+3971369 326703.824688366: kvm:kvm_apic_accept_irq: apicid 3 vec 0 (INIT|edge)
+3971369 326703.834732747: kvm:kvm_apic_accept_irq: apicid 1 vec 159 (SIPI|edge)
+3971369 326703.834734039: kvm:kvm_apic_accept_irq: apicid 2 vec 159 (SIPI|edge)
+3971369 326703.834734370: kvm:kvm_apic_accept_irq: apicid 3 vec 159 (SIPI|edge)
+3971369 326703.835829299: kvm:kvm_apic_accept_irq: apicid 1 vec 0 (INIT|edge)
+3971369 326703.835830672: kvm:kvm_apic_accept_irq: apicid 2 vec 0 (INIT|edge)
+3971369 326703.835830992: kvm:kvm_apic_accept_irq: apicid 3 vec 0 (INIT|edge)
+3971369 326703.845876635: kvm:kvm_apic_accept_irq: apicid 1 vec 159 (SIPI|edge)
+3971369 326703.845878118: kvm:kvm_apic_accept_irq: apicid 2 vec 159 (SIPI|edge)
+3971369 326703.845878409: kvm:kvm_apic_accept_irq: apicid 3 vec 159 (SIPI|edge)
+3971369 326703.872522890: kvm:kvm_apic_accept_irq: apicid 1 vec 0 (INIT|edge)
+3971369 326703.872525515: kvm:kvm_apic_accept_irq: apicid 2 vec 0 (INIT|edge)
+3971369 326703.872525856: kvm:kvm_apic_accept_irq: apicid 3 vec 0 (INIT|edge)
+3971369 326703.882577009: kvm:kvm_apic_accept_irq: apicid 1 vec 135 (SIPI|edge)
+3971369 326703.882579304: kvm:kvm_apic_accept_irq: apicid 2 vec 135 (SIPI|edge)
+3971369 326703.882579634: kvm:kvm_apic_accept_irq: apicid 3 vec 135 (SIPI|edge)
+3971369 326703.887441769: kvm:kvm_apic_accept_irq: apicid 1 vec 0 (INIT|edge)
+3971369 326703.887443352: kvm:kvm_apic_accept_irq: apicid 2 vec 0 (INIT|edge)
+3971369 326703.887443662: kvm:kvm_apic_accept_irq: apicid 3 vec 0 (INIT|edge)
+3971369 326703.897485127: kvm:kvm_apic_accept_irq: apicid 1 vec 135 (SIPI|edge)
+3971369 326703.897486530: kvm:kvm_apic_accept_irq: apicid 2 vec 135 (SIPI|edge)
+3971369 326703.897486841: kvm:kvm_apic_accept_irq: apicid 3 vec 135 (SIPI|edge)
+3971369 326704.160056443:             kvm:kvm_pio: pio_read at 0x604 size 2 count 1 val 0x0 
+3971369 326704.160060430:             kvm:kvm_pio: pio_write at 0x604 size 2 count 1 val 0x1 
+3971369 326704.683943022: kvm:kvm_apic_accept_irq: apicid 1 vec 0 (INIT|edge)
+3971369 326704.683945607: kvm:kvm_apic_accept_irq: apicid 2 vec 0 (INIT|edge)
+3971369 326704.683946399: kvm:kvm_apic_accept_irq: apicid 3 vec 0 (INIT|edge)
+3971369 326704.693994136: kvm:kvm_apic_accept_irq: apicid 1 vec 135 (SIPI|edge)
+3971369 326704.693995959: kvm:kvm_apic_accept_irq: apicid 2 vec 135 (SIPI|edge)
+3971369 326704.693996250: kvm:kvm_apic_accept_irq: apicid 3 vec 135 (SIPI|edge)
+3971373 326703.898153194:           kvm:kvm_entry:  vcpu 3 rip 0x7f0ffcfa
+3971373 326704.694013642:           kvm:kvm_entry:  vcpu 3 rip 0x0
+3971369 326705.214700474:             kvm:kvm_pio: pio_read at 0x604 size 2 count 1 val 0x1 
+3971369 326705.214708349:             kvm:kvm_pio: pio_read at 0x604 size 2 count 1 val 0x1 
+3971369 326705.233683135: kvm:kvm_apic_accept_irq: apicid 1 vec 0 (INIT|level)
+3971369 326705.233689868: kvm:kvm_apic_accept_irq: apicid 1 vec 0 (INIT|level)
+3971369 326705.233696661: kvm:kvm_apic_accept_irq: apicid 1 vec 153 (SIPI|edge)
+3971369 326705.233727729: kvm:kvm_apic_accept_irq: apicid 1 vec 153 (SIPI|edge)
+3971369 326705.234140436: kvm:kvm_apic_accept_irq: apicid 2 vec 0 (INIT|level)
+3971369 326705.234144754: kvm:kvm_apic_accept_irq: apicid 2 vec 0 (INIT|level)
+3971369 326705.234151496: kvm:kvm_apic_accept_irq: apicid 2 vec 153 (SIPI|edge)
+3971369 326705.234182925: kvm:kvm_apic_accept_irq: apicid 2 vec 153 (SIPI|edge)
+3971369 326705.234688927: kvm:kvm_apic_accept_irq: apicid 3 vec 0 (INIT|level)
+3971369 326705.234693155: kvm:kvm_apic_accept_irq: apicid 3 vec 0 (INIT|level)
+3971369 326705.234701070: kvm:kvm_apic_accept_irq: apicid 3 vec 153 (SIPI|edge)
+3971373 326704.694579076:           kvm:kvm_entry:  vcpu 3 rip 0x7f10b1b7
+3971373 326705.234719685:           kvm:kvm_entry:  vcpu 3 rip 0x0
+3971369 326705.234734703: kvm:kvm_apic_accept_irq: apicid 3 vec 153 (SIPI|edge)
+3971373 326706.802225861:           kvm:kvm_entry:  vcpu 3 rip 0xffffffff933529bd
+3971373 326707.243232585:           kvm:kvm_entry:  vcpu 3 rip 0xffffffff946a4b5b

@@ -1,0 +1,2 @@
+12:14:57 begins: real-1, tests ac50e5d06 (55 sums OK), words: --moved --point --new worker-2 --stays 1, usual restarts so far: server 2 9, server 3 8
+12:23:38 three.sh ended with 1, usual restarts so far: server 2 9, server 3 8

@@ -1495,6 +1495,7 @@ version = "0.0.0"
 dependencies = [
  "libc",
  "prost",
+ "raise-dead",
  "raise-first",
  "raise-state",
  "serde",

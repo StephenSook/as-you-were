@@ -1,0 +1,26 @@
+1333 ms the worker is told of 1 machines
+1334 ms this program's place among those that are ended when memory runs out: -999
+1701 ms the server's own drives are there
+1739 ms the storage server is started
+3525 ms the network is there
+3560 ms machine mch_1720934309b15cf2cc5c runs, and waits for its disks: boot
+3564 ms machine mch_1720934309b15cf2cc5c goes on
+3564 ms of this crash no machine is known to be the cause
+3565 ms 4 processors run
+3567 ms what the dead Linux died of is kept
+5437 ms card 0000:00:1f.2 (8086:2922) offers no reset: it has its driver now, ahci
+5437 ms card 0000:00:1f.3 (8086:2930) has no driver here and never had the bus in the dead Linux: nothing to forget
+5438 ms this Linux has 3715 MiB and 4 processors, before it had 1923 MiB; the dead one had 4377 more
+5438 ms 0 pieces with 0 bytes stay away because they are in use
+5439 ms 127 MiB at 0x0 stay away: this Linux woke in a part of it
+5440 ms 32 MiB at 0x68000000 stay away: this Linux woke in a part of it
+5440 ms 95 MiB at 0x78000000 stay away: this Linux woke in a part of it
+5441 ms 80 MiB at 0x218000000 stay away: this Linux woke in a part of it
+5442 ms 16 MiB at 0x288000000 stay away: this Linux woke in a part of it
+5443 ms 747 ms: looked
+5443 ms 748 ms: marked
+5444 ms 990 ms: place
+5445 ms 990 ms: enough
+5445 ms 1856 ms: memory
+5446 ms NOT PROTECTED: raise itself is of another build
+it went on in a second Linux with 1 of 1 machines

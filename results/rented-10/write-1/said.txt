@@ -1,0 +1,8 @@
+LOST in round 1 at 02:08:19.651 UTC: a crash that the callers did not notice: they waited 85 and 101 ms
+the load: HELD 562 numbers confirmed over one connection by one start of the program, all on the disk and none wrong, beside 608 MiB written
+THIS WAY: write
+asks: HELD: 401 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+listens: HELD: 341 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+left: the machine's file was not read: python in the machine: exit 255: ssh: connect to host (address) port 22: Connection refused
+
+0 of 1 rounds, stopped

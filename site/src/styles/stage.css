@@ -10,7 +10,9 @@
 :root {
   /* One unit for the whole scene. It follows the width and the height of the screen, so that the first screen holds the button. */
   --stage-h: max(100svh, 620px);
-  --u: min(0.93vw, (var(--stage-h) - var(--band) - 230px - var(--second) - var(--tape)) / 46);
+  --u: min(0.93vw, (var(--stage-h) - var(--band) - var(--free) - var(--second) - var(--tape)) / 46);
+  /* What the scene leaves free: headline and button, and air between the headline and the number. */
+  --free: 244px;
   /* The row under the button for the second one. Beside the first there is room for it on a wide screen only. */
   --second: 0px;
   /* The bars with their slider, between the servers and the button (tape.css). */
@@ -26,7 +28,7 @@
   /* The camera stands as far away as the scene is large, so every screen sees the same picture. */
   --lens: calc(var(--u) * 130);
   /* The line where the servers stand, from the top of the stage. The camera looks at it. */
-  --spare: max(0px, var(--stage-h) - var(--band) - 230px - var(--second) - var(--tape) - 46 * var(--u));
+  --spare: max(0px, var(--stage-h) - var(--band) - var(--free) - var(--second) - var(--tape) - 46 * var(--u));
   --ground-y: calc(var(--stage-h) - var(--front) - var(--foot) - 0.5 * var(--spare));
   /* How far a fallen server reaches down the screen, and the room for button and label under it. */
   --front: calc(var(--u) * 11);
@@ -77,6 +79,13 @@
   }
 }
 
+/* Here the name has a row of its own over the headline. */
+@media (min-width: 641px) and (max-width: 1099px) and (min-height: 491px) and (orientation: landscape) {
+  :root {
+    --free: 276px;
+  }
+}
+
 @media (max-width: 640px), (max-width: 900px) and (orientation: portrait) {
   :root[data-sample] {
     --band: 40px;
@@ -91,7 +100,9 @@
     --look: var(--time-look-phone);
     --tilt: var(--time-tilt-phone);
     --lens: max(1100px, 282 * var(--u));
-    --u: 1vw;
+    /* The scene is as wide as the screen. In a low window it follows the height, or the number lies on the headline: 33 is 1.5 times the
+       lowest server. */
+    --u: min(1vw, (var(--stage-h) - var(--band) - var(--flat) - var(--second) - var(--tape)) / (var(--round) + 33));
     --pitch-u: 27.3;
     --w: calc(var(--u) * 19.6);
     /* On a phone only the height gives way when the screen is low. */
@@ -382,11 +393,6 @@
 
 /* A phone on its side: the servers stand low, and there is room for two lines and not for three. */
 @media (min-width: 641px) and (max-width: 900px) and (max-height: 660px) and (orientation: landscape) {
-  /* A little smaller, so that the number stays clear of the headline. */
-  :root {
-    --u: min(0.93vw, (var(--stage-h) - var(--band) - 254px - var(--second) - var(--tape)) / 46);
-  }
-
   .intro {
     font-size: 14px;
   }
@@ -398,8 +404,9 @@
 
 /* So low that the button would lie under the first screen. Until the press it changes places with the words over it. */
 @media (min-width: 641px) and (max-width: 1099px) and (max-height: 490px) and (orientation: landscape) {
-  /* As above, for the wider ones too. */
+  /* A little smaller, so that the number stays clear of the headline. */
   :root {
+    --free: 230px;
     --u: min(0.93vw, (var(--stage-h) - var(--band) - 254px - var(--second) - var(--tape)) / 46);
   }
 
@@ -533,7 +540,8 @@ html:not(.js) :is(.crash, .again),
 .act .kernel {
   grid-area: 1 / 1;
   justify-self: end;
-  max-width: 436px;
+  /* Three rows: with 436px the last word stood alone in a fourth one, near to the line under it. */
+  max-width: 472px;
   margin: 0;
   padding: 0 var(--s-24) var(--shape-edge);
   font: 600 15px / 18px var(--type-text);

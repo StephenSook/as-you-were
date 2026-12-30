@@ -1,0 +1,16 @@
+# inside.sh <wakes> <minutes>: on a virtual server with virtax as published, by plan.md
+set -u; most=$1 end=$(($(date +%s) + $2 * 60)); { vx version || true; } 2> /dev/null | head -3; echo "worker $(sha256sum "$(readlink -f /proc/$(pgrep -xo virtax-worker)/exe)" | cut -c1-16)"
+d=$(vx disk copy "$(cat python.disk)" --json | jq -r .id); vx disk wait "$d" > /dev/null 2>&1
+m=$(vx machine create --json --cpus 1 --memory 128M --wait "$d" -- sh -c 'while :; do date +%s > /dev/shm/now; sleep 1; done' 2> /dev/null | jq -r .id); [ -n "$m" ] || { echo 'NOT RUN: no machine'; exit 2; }; sleep 8
+used() { timeout 15 vx machine exec "$m" --no-terminal -- grep used /proc/net/sockstat 2>&1 | tr -d '\r' | tail -1 | cut -c1-160; }
+cycle() { vx machine hibernate "$m" --wait > /tmp/said 2>&1 && vx machine wake "$m" --wait >> /tmp/said 2>&1 || { echo "wake $1 FAILED: $(tail -2 /tmp/said | tr '\n' ' ' | cut -c1-300)"; return 1; }; }
+echo "== asks without a wake"; for i in 1 2 3 4 5 6; do echo "ask $i: $(used)"; done
+echo "== 5 wakes"; for n in 1 2 3 4 5; do cycle $n || exit 1; sleep 5; echo "wake $n: $(used)"; done; sleep 70; echo "70 s later: $(used)"
+echo "== the limit, from $(date -u +%T)"
+look() {
+  vmm=$(for p in $(pgrep -x virtax-vmm); do ls -l /proc/$p/fd 2> /dev/null | grep -q "$m" && echo $p; done | head -1); a=$(awk '{print $14 + $15}' /proc/${vmm:-self}/stat); sleep 5; b=$(awk '{print $14 + $15}' /proc/${vmm:-self}/stat)
+  s=$(used); w=$(timeout 15 vx machine exec "$m" --no-terminal -- sh -c 'echo $(($(date +%s) - $(cat /dev/shm/now)))' 2>&1 | tr -d '\r' | tail -1 | cut -c1-120)
+  echo "wake $1 $(date -u +%T): $s; the program wrote ${w} s ago; its monitor${vmm:+ $vmm} took $((b - a)) ticks of 100 in 5 s; the server has load $(cut -d' ' -f1 /proc/loadavg)"; case $s in *used*) bad=0 ;; *) bad=$((bad + 1)) ;; esac; }
+bad=0 n=5; while [ $n -lt $most ] && [ "$(date +%s)" -lt $end ]; do n=$((n + 1)); cycle $n || { sleep 70; echo "70 s later: $(used)"; break; }; sleep 1
+  if [ $((n % 50)) = 0 ] || [ $bad != 0 ] || { [ $n -gt 1000 ] && [ $((n % 5)) = 0 ]; }; then look $n; [ $bad -lt 2 ] || { sleep 70; echo "70 s later: $(used)"; break; }; fi; done
+echo "ended after $n wakes, $(date -u +%T)"; sleep 70; look "$n, 70 s later"; vx machine list; echo "== the worker's words"; journalctl -u virtax-worker --no-pager -o short-precise | grep -i "init did not\|too many open\|os error 24" | tail -6 | cut -c1-420

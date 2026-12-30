@@ -39,6 +39,7 @@ When B hears from the cluster again, its worker first tells the cluster that the
 
 - `cut-1` is in no number of `summary.txt`. It broke off at its last step, because the test had no name yet for a disk that does not start again. What it shows stands in its files and in the second list of `orders.txt`.
 - `alive-1` and `cut-2` ended as "incomplete" for the test of that time, because its two watches ended 10 s apart. The judge now counts the time in which both servers were watched.
+- The judge got one more rule on 27 December, after these rounds. When no look at the target shows a monitor of the machine, its journal has to say that the machine was ended before the first look. Else the round is INCOMPLETE and no longer FAIL for this alone, because a look can miss a monitor. What it says of the rounds here did not change.
 - `orders.txt` also names five rounds with virtax alone, `plain-...`. Their files are not in this tree, and nothing on this page is counted from them.
 - In all rounds here A started the machine from its disk. `orders.txt` had expected that A goes on with it as it was when it moved.
 - `servers/` in each round holds what virtax' programs wrote on A (61) and B (62).

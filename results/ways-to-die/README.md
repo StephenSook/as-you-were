@@ -16,6 +16,22 @@ Three virtual servers run one virtax cluster. Four machines are on server 3 and 
 - `plain/hang-3` says that the machines on server 2 lost their old connections. That is the test's doing and not virtax's: it waited 180 seconds before it pressed reset, and the program in the machines ends a connection after 150 seconds without a question. Those four machines answered every question that was asked on new connections. The runs after it wait 90 seconds for a sign of life. The last look can take half a minute more, so reset came after 92 to 122 seconds.
 - `ours/hang-3` and `plain/hang-2` broke off by a fault of the test. They are here with their files, and in no number.
 
+## A crash while no second Linux waits
+
+My build protects a server only while a second Linux waits in its memory. In two moments none does. I had written that a crash in them ends the machines, and had not tried it. On 26 December 2026 I played both twice, on three virtual servers, with the release, commit de53afe1b208 (`no-second-linux`). They are not counted. <!-- not a result: how the four runs were set up -->
+
+- `swap`: `raise arm` puts one second Linux in the place of another. Linux lets the old one go before it reads the new one. The test ends Linux between the two, and Linux writes into its last words that no second one is loaded.
+- `twice`: server 3 crashes and its four machines go on in the second Linux. Then that one crashes too, before the next one waits. The test looks for this right before it orders the second crash. <!-- not a result: how the test does it, tests/rounds/died.py -->
+
+| | Machines of server 3 that went on | Their marker on the disk is there | No answer from them |
+| --- | ---: | ---: | ---: |
+| `swap`, 2 runs | 0 of 8 | 8 of 8 | 26.1 s at the longest <!-- fact: ways-to-die-no-second-linux-swap-went-on, ways-to-die-no-second-linux-swap-marker-kept, ways-to-die-no-second-linux-swap-silent-s --> |
+| `twice`, 2 runs | 0 of 8 | 8 of 8 | 27.8 s at the longest <!-- fact: ways-to-die-no-second-linux-twice-went-on, ways-to-die-no-second-linux-twice-marker-kept, ways-to-die-no-second-linux-twice-silent-s --> |
+
+All four ended as I had written down before. The server started again as any computer does, and virtax started its four machines again from their disks. Their memory and their open connections were lost. The four machines on server 2 went on. <!-- fact: ways-to-die-no-second-linux-swap-beside-went-on, ways-to-die-no-second-linux-twice-beside-went-on -->
+
+The servers started by themselves 10 seconds after their Linux had ended, because the test sets `kernel.panic` to 10. Ubuntu leaves it at 0, and then a server stands still until somebody presses reset. Two builds ran on the same computer beside the four runs, so their times are no measurement. <!-- not a result: a setting of the test, and what ran beside it -->
+
 ## How to read the times of a hang
 
 - With our build nearly all of the time is Linux' own watchdog, which looks for a hung processor only every so often. The part after the panic is a few seconds, as in `results/one-of-three`.
@@ -27,6 +43,7 @@ Three virtual servers run one virtax cluster. Four machines are on server 3 and 
 
 ## What this does not show
 
+- After a comeback the server loads the next second Linux first and then takes back the rest of its memory (`raise grow`). No crash of these runs came in that second part.
 - No real server is in these runs. Whether a real one gives the second Linux its memory whole after a hang is not known from them.
 - A hang here is one processor in an endless loop of a module made for it. A server can hang in other ways, for instance with all of its processors, or in its firmware. None was tried.
 - After a reset nothing was tried to keep the memory, although some computers leave it as it was.

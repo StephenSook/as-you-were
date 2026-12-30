@@ -100,9 +100,10 @@ git add -A
 GIT_AUTHOR_DATE=2026-12-01T00:00:00Z GIT_COMMITTER_DATE=2026-12-01T00:00:00Z \
   git -c user.name=ayw -c user.email=ayw@localhost -c core.hooksPath=/dev/null commit -q -m virtax
 
-# What we change and do not carry would be missing on the test servers, and nothing would say so.
+# What we change and do not carry would be missing on the test servers, and nothing would say so. The console's tests are no
+# part of its program.
 paths=$(guest/init/try/source --paths) || die 'virtax cannot say what its guest is made of'
-missing=$(grep -E '^virtax/(console|installer/node)/' <<< "$changed" | grep -v '\.service$' || [ $? = 1 ])
+missing=$(grep -E '^virtax/(console|installer/node)/' <<< "$changed" | grep -vE '\.service$|^virtax/console/bin/tests/' || [ $? = 1 ])
 for path in $paths; do
   case $path in Cargo.toml | Cargo.lock | rust-toolchain.toml) continue ;; esac
   missing+=$(grep -E "^virtax/$path(/|$)" <<< "$changed" || [ $? = 1 ])

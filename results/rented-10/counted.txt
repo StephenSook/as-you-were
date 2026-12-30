@@ -1,0 +1,40 @@
+round  1 irq-1     held, crash 01:41:27, silent 2012 and 1663 ms, ready after 9.2 s, 420 MiB away
+round  2 oops-1    held, crash 01:46:01, silent 2024 and 2028 ms, ready after 9.1 s, 420 MiB away
+round  3 vcpu-1    held, crash 01:50:28, silent 2055 and 1741 ms, ready after 8.8 s, 548 MiB away
+round  4 lockup-1  held, crash 01:55:29, silent 39719 and 39770 ms, ready after 9.0 s, 548 MiB away, stood still for 34.3 s
+round  5 irq-2     held, crash 02:00:03, silent 2171 and 2138 ms, ready after 9.0 s, 548 MiB away
+round  6 oops-2    held, crash 02:04:26, silent 2202 and 2201 ms, ready after 10.1 s, 548 MiB away
+round  7 write-1   not held
+round  8 lockup-2  held, crash 02:11:39, silent 40528 and 40506 ms, ready after 8.8 s, 548 MiB away, stood still for 34.4 s
+round  9 write-2   held, crash 02:29:40, silent 2045 and 1767 ms, ready after 8.9 s, 420 MiB away
+round 10 write-3   held, crash 02:39:16, silent 2078 and 2048 ms, ready after 9.3 s, 548 MiB away
+round 11 vcpu-2    held, crash 02:43:43, silent 2348 and 2368 ms, ready after 9.8 s, 420 MiB away
+round 12 vcpu-3    held, crash 02:47:48, silent 2009 and 1843 ms, ready after 9.0 s, 420 MiB away
+round 13 oops-3    held, crash 02:52:17, silent 1982 and 1982 ms, ready after 9.1 s, 548 MiB away
+round 14 write-4   held, crash 02:56:46, silent 2183 and 2125 ms, ready after 9.3 s, 548 MiB away
+round 15 write-5   held, crash 03:01:04, silent 2063 and 2098 ms, ready after 9.5 s, 420 MiB away
+round 16 irq-3     held, crash 03:05:40, silent 2174 and 2204 ms, ready after 9.2 s, 548 MiB away
+round 17 lockup-3  held, crash 03:11:09, silent 22388 and 22405 ms, ready after 8.8 s, 548 MiB away, stood still for 21.6 s
+round 18 lockup-4  held, crash 03:15:54, silent 39888 and 39900 ms, ready after 9.0 s, 548 MiB away, stood still for 34.3 s
+round 19 irq-4     held, crash 03:20:00, silent 2018 and 1899 ms, ready after 9.1 s, 548 MiB away
+round 20 oops-4    held, crash 03:24:30, silent 3923 and 2125 ms, ready after 9.4 s, 548 MiB away
+round 21 lockup-5  held, crash 03:29:53, silent 38180 and 38179 ms, ready after 8.9 s, 548 MiB away, stood still for 34.1 s
+round 22 vcpu-4    held, crash 03:34:28, silent 2054 and 1756 ms, ready after 10.0 s, 548 MiB away
+round 23 irq-5     held, crash 03:38:59, silent 2026 and 1960 ms, ready after 9.1 s, 548 MiB away
+round 24 oops-5    held, crash 03:44:32, silent 2026 and 1794 ms, ready after 9.3 s, 420 MiB away
+round 25 vcpu-5    held, crash 03:49:29, silent 2013 and 1904 ms, ready after 8.8 s, 548 MiB away
+FACT {"id": "rented-10-oops-held", "value": 5, "unit": "crashes of a real server by the way oops after which both machines and their three connections went on", "n": 5, "worst": null, "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38", "run": "python3 results/rented-10/counted.py"}
+FACT {"id": "rented-10-oops-silent", "value": 3923, "unit": "ms that one of the two callers heard nothing at a held crash, the longest, worst: the shortest", "n": 5, "worst": 1982, "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38", "run": "python3 results/rented-10/counted.py"}
+FACT {"id": "rented-10-oops-protected", "value": 10.1, "unit": "s from the crash until raise status said yes again, the longest, worst: the shortest", "n": 5, "worst": 9.1, "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38", "run": "python3 results/rented-10/counted.py"}
+FACT {"id": "rented-10-irq-held", "value": 5, "unit": "crashes of a real server by the way irq after which both machines and their three connections went on", "n": 5, "worst": null, "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38", "run": "python3 results/rented-10/counted.py"}
+FACT {"id": "rented-10-irq-silent", "value": 2204, "unit": "ms that one of the two callers heard nothing at a held crash, the longest, worst: the shortest", "n": 5, "worst": 2012, "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38", "run": "python3 results/rented-10/counted.py"}
+FACT {"id": "rented-10-irq-protected", "value": 9.2, "unit": "s from the crash until raise status said yes again, the longest, worst: the shortest", "n": 5, "worst": 9.0, "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38", "run": "python3 results/rented-10/counted.py"}
+FACT {"id": "rented-10-vcpu-held", "value": 5, "unit": "crashes of a real server by the way vcpu after which both machines and their three connections went on", "n": 5, "worst": null, "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38", "run": "python3 results/rented-10/counted.py"}
+FACT {"id": "rented-10-vcpu-silent", "value": 2368, "unit": "ms that one of the two callers heard nothing at a held crash, the longest, worst: the shortest", "n": 5, "worst": 2009, "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38", "run": "python3 results/rented-10/counted.py"}
+FACT {"id": "rented-10-vcpu-protected", "value": 10.0, "unit": "s from the crash until raise status said yes again, the longest, worst: the shortest", "n": 5, "worst": 8.8, "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38", "run": "python3 results/rented-10/counted.py"}
+FACT {"id": "rented-10-lockup-held", "value": 5, "unit": "crashes of a real server by the way lockup after which both machines and their three connections went on", "n": 5, "worst": null, "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38", "run": "python3 results/rented-10/counted.py"}
+FACT {"id": "rented-10-lockup-silent", "value": 40528, "unit": "ms that one of the two callers heard nothing at a held crash, the longest, worst: the shortest", "n": 5, "worst": 22405, "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38", "run": "python3 results/rented-10/counted.py"}
+FACT {"id": "rented-10-lockup-protected", "value": 9.0, "unit": "s from the crash until raise status said yes again, the longest, worst: the shortest", "n": 5, "worst": 8.8, "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38", "run": "python3 results/rented-10/counted.py"}
+FACT {"id": "rented-10-write-held", "value": 4, "unit": "crashes of a real server by the way write after which both machines and their three connections went on", "n": 5, "worst": null, "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38", "run": "python3 results/rented-10/counted.py"}
+FACT {"id": "rented-10-write-silent", "value": 2183, "unit": "ms that one of the two callers heard nothing at a held crash, the longest, worst: the shortest", "n": 4, "worst": 2045, "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38", "run": "python3 results/rented-10/counted.py"}
+FACT {"id": "rented-10-write-protected", "value": 9.5, "unit": "s from the crash until raise status said yes again, the longest, worst: the shortest", "n": 4, "worst": 8.9, "commit": "16489dd1d84fb7ed09f0051b56c1d65605829d38", "run": "python3 results/rented-10/counted.py"}

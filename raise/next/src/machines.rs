@@ -1,8 +1,11 @@
 //! The machines that were kept, each one brought back on its own: one that cannot go on is named with its reason and
 //! holds up none of the others.
 
+use crate::cause::Cause;
+use crate::steps::Steps;
 use crate::{programs, whole};
 use prost::Message;
+use raise_first::went::ORDER;
 use raise_state::record::Record;
 use raise_state::room::Room;
 use raise_state::state;
@@ -26,58 +29,60 @@ use virtax_vmm::proto::saved;
 use virtax_vmm::vmm_client::VmmClient;
 use virtax_vmm::{HoldingRequest, RestoreRequest};
 
-/// The file without which nothing in a machine's folder is a machine (docs/KEPT.md). The folder of one that ended stays,
-/// and so does the one of a machine that was never kept: they are not here to go on, and virtax starts what is to run.
-const ORDER: &str = "order";
 /// How many bytes the reason of one machine may have.
 const REASON: usize = 700;
-
-/// The names of all machines that were kept. A name that begins with a dot is none (docs/KEPT.md).
-pub fn kept(folder: &Path) -> Result<Vec<String>, String> {
-    let failed = |error: std::io::Error| format!("{}: {error}", folder.display());
-    let mut names = Vec::new();
-    let entries = match fs::read_dir(folder) {
-        // The monitor of a kept machine makes it, and none ran here yet.
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(names),
-        entries => entries.map_err(failed)?,
-    };
-    for entry in entries {
-        let entry = entry.map_err(failed)?;
-        let name = entry.file_name();
-        let name = name.to_str().ok_or_else(|| format!("{name:?} is no name of a machine"))?;
-        if !name.starts_with('.') && entry.path().join(ORDER).exists() {
-            names.push(name.to_owned());
-        }
-    }
-    names.sort();
-    Ok(names)
-}
 
 /// The taps of a machine's network, or none when its monitor had written down that it cannot go on, or when the crash
 /// wrote nothing down about it. `written` says that by the number that the record has for a machine: the folder of one
 /// that an earlier crash ended can still be there. The network does not wait for the rest of a machine to be read, and
 /// what that shows is not known here.
 pub fn taps_of(directory: &Path, written: impl Fn(u64) -> bool) -> Vec<String> {
-    let order = record::newest(&directory.join(ORDER)).ok().flatten();
-    let order = order.and_then(|(_, order)| Order::decode(&order[..]).ok()).unwrap_or_default();
-    let runs = matches!(order.phase(), Phase::Running | Phase::Paused);
-    if !runs || !order.unprotected.is_empty() || !written(order.crash) {
+    let Some(order) = order_in(directory) else { return Vec::new() };
+    let whole = order.phase() != Phase::Starting;
+    if !whole || !order.unprotected.is_empty() || !written(order.crash) {
         return Vec::new();
     }
     // One whose devices cannot be read does not go on either, and says so itself.
     keep::taps(order, directory).unwrap_or_default()
 }
 
+/// Whether the machine may run on another server: its state was handed out for a move, or its order does not read. A read
+/// can fail once and not again when the machine is brought back, and only by this word does the worker ask the cluster
+/// whether it left.
+pub fn handed_out(directory: &Path) -> bool {
+    order_in(directory).is_none_or(|order| order.phase() == Phase::HandedOut)
+}
+
+/// What the monitor wrote down to start the machine with again, or none when that does not read.
+fn order_in(directory: &Path) -> Option<Order> {
+    let (_, order) = record::newest(&directory.join(ORDER)).ok()??;
+    Order::decode(&order[..]).ok()
+}
+
+/// What became of a machine that its monitor had back.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Back {
+    /// It runs, and each of its disks is attached.
+    On,
+    /// It stands still, as it did when the server's Linux ended. Its disks are attached when it is told to run.
+    Still,
+    /// It runs, and what it asks of these disks waits.
+    Waits(Vec<String>),
+    /// It ran again, and its monitor ended it: that happens when a disk is not this server's any more.
+    Ended(String),
+}
+
 /// Has each machine go on by `go_on`, all at the same time. `said` hears of each one as soon as it is over, and the
 /// answer has why the others do not go on.
-pub async fn each<F, Work>(
+pub async fn each<F, Work, T>(
     machines: &[String],
     go_on: F,
-    mut said: impl FnMut(&str, &Result<(), String>),
+    mut said: impl FnMut(&str, &Result<T, String>),
 ) -> BTreeMap<String, String>
 where
     F: Fn(String) -> Work,
-    Work: Future<Output = Result<(), String>> + Send + 'static,
+    Work: Future<Output = Result<T, String>> + Send + 'static,
+    T: Send + 'static,
 {
     let mut all = JoinSet::new();
     let mut names = BTreeMap::new();
@@ -184,11 +189,14 @@ pub struct Way {
     /// The room of the crash path, and the number of the record in it that counts.
     pub room: Arc<Room>,
     pub number: u64,
+    pub cause: Arc<Cause>,
     /// How long one step of a machine may take. The network has patience of its own.
     pub patience: Duration,
     /// Whether it is over with the network, and how long a machine waits for that word.
     pub network: watch::Receiver<Over>,
     pub network_patience: Duration,
+    /// Hears of a machine that runs while its disks are not attached yet.
+    pub steps: Arc<Steps>,
 }
 
 /// Brings one machine back: what the monitor kept of it, what the crash wrote down of its processors, and a new
@@ -196,9 +204,83 @@ pub struct Way {
 ///
 /// All that needs no network is done while that comes up. The monitor opens its taps as soon as they are there: a frame
 /// that comes before the machine runs then waits in the tap, and is not lost.
-pub async fn go_on(machine: String, way: Way) -> Result<(), String> {
-    let log = programs::socket(&machine).with_extension("log");
-    bring(machine, way).await.map_err(|why| programs::with_last_words(&why, &log))
+pub async fn go_on(machine: String, way: Way) -> Result<Back, String> {
+    let socket = programs::socket(&machine);
+    let log = socket.with_extension("log");
+    let steps = way.steps.clone();
+    bring(machine.clone(), way).await.map_err(|why| programs::with_last_words(&why, &log))?;
+    let waits = |disks: &[String]| steps.done(&waiting(&machine, disks));
+    Ok(attached(|| asked(&socket), DISKS, waits).await)
+}
+
+/// How long this program waits for the disks of a machine that runs. The server's own system starts after it, and that
+/// starts another storage server when the first one has ended.
+pub const DISKS: Duration = Duration::from_secs(1);
+
+/// raise-first reads these words. A machine that runs has its processors at work, but what it asks of a disk that is not
+/// attached waits, and it is ended when the storage server says that the disk is not this server's any more.
+pub fn waiting(machine: &str, disks: &[String]) -> String {
+    format!("machine {machine} runs, and waits for its disks: {}", disks.join(", "))
+}
+
+/// What the monitor at this socket says of the machine that it had back. None while nothing can be said.
+async fn asked(socket: &Path) -> Option<Back> {
+    let channel = || virtax_program::unix_channel(socket);
+    let ended = |why| Some(Back::Ended(programs::with_last_words(why, &socket.with_extension("log"))));
+    let holding = VmmClient::new(channel()).holding(HoldingRequest::default()).await;
+    match holding.map(|answer| answer.into_inner().holding.and_then(stands)) {
+        Ok(Some(Back::Ended(_))) => {
+            let said = KeepingClient::new(channel()).protection(ProtectionRequest {}).await;
+            let why = said.map(|said| said.into_inner().ended).unwrap_or_default();
+            if why.is_empty() { ended("its monitor does not say why") } else { Some(Back::Ended(why)) }
+        }
+        Ok(back) => back,
+        Err(_) if !listens(socket) => ended("its monitor is gone"),
+        Err(_) => None,
+    }
+}
+
+/// None between two states: a monitor lets the disks of a machine go before it says that this one is stopped, and has
+/// nothing built meanwhile.
+fn stands(holding: Holding) -> Option<Back> {
+    let Holding::Busy(busy) = holding else { return Some(Back::Ended(String::new())) };
+    match busy.phase() {
+        Now::Running | Now::Paused if busy.built.is_none() => None,
+        Now::Paused => Some(Back::Still),
+        Now::Running if busy.lost.is_empty() => Some(Back::On),
+        Now::Running => Some(Back::Waits(busy.lost)),
+        Now::Stopped | Now::Hibernated => Some(Back::Ended(String::new())),
+    }
+}
+
+/// Asks until every disk of a machine that runs is attached, or the machine is ended again, for this long at most.
+/// `waits` hears once of the disks that it runs without.
+async fn attached<Asked>(ask: impl Fn() -> Asked, long: Duration, waits: impl Fn(&[String])) -> Back
+where
+    Asked: Future<Output = Option<Back>>,
+{
+    let until = tokio::time::Instant::now() + long;
+    let mut last = None;
+    loop {
+        match tokio::time::timeout_at(until, ask()).await.unwrap_or_default() {
+            Some(Back::Waits(disks)) => {
+                if last.is_none() {
+                    waits(&disks);
+                }
+                last = Some(disks);
+            }
+            Some(back) => return back,
+            None => {}
+        }
+        if tokio::time::Instant::now() >= until {
+            return Back::Waits(last.unwrap_or_else(|| {
+                let unknown = vec!["its monitor does not say which".into()];
+                waits(&unknown);
+                unknown
+            }));
+        }
+        tokio::time::sleep(Duration::from_millis(2)).await;
+    }
 }
 
 async fn bring(machine: String, way: Way) -> Result<(), String> {
@@ -206,6 +288,7 @@ async fn bring(machine: String, way: Way) -> Result<(), String> {
     let begun = async {
         let directory = Path::new(programs::MACHINES).join(&machine);
         let kept = load(&directory, After::Panic).map_err(|why| why.to_string())?;
+        way.cause.may_go_on(&machine, kept.crash)?;
         let record = Record::read(&way.room, way.number)?;
         let left = state::machine(&record, kept.crash).map_err(|why| why.to_string())?;
         // The reader has virtax's messages from the same file, but not the same types.
@@ -322,16 +405,16 @@ pub struct Told {
 }
 
 /// Every monitor that runs here is asked, whoever started it and wherever it listens. What it says goes by what it wrote
-/// itself, so it is looked up here whether that is still there.
-pub async fn unprotected(processes: &Path, kept: &Path) -> Result<Told, String> {
-    let mut told = ask(processes, kept).await?;
+/// itself, so it is looked up here whether that is still there, and whether virtax's module says the same in `written`.
+pub async fn unprotected(processes: &Path, kept: &Path, written: &Path) -> Result<Told, String> {
+    let mut told = ask(processes, kept, written).await?;
     // One that starts or ends does not listen for a moment. What is silent at two looks one after the other stays so.
     for _ in 0..AGAIN {
         if told.silent.is_empty() {
             break;
         }
         tokio::time::sleep(LATER).await;
-        let next = ask(processes, kept).await?;
+        let next = ask(processes, kept, written).await?;
         let same = next.silent.keys().eq(told.silent.keys());
         told = next;
         if same {
@@ -341,7 +424,7 @@ pub async fn unprotected(processes: &Path, kept: &Path) -> Result<Told, String> 
     Ok(told)
 }
 
-async fn ask(processes: &Path, kept: &Path) -> Result<Told, String> {
+async fn ask(processes: &Path, kept: &Path, written: &Path) -> Result<Told, String> {
     let (mut told, mut asked) = (Told::default(), JoinSet::new());
     for (process, socket) in running(processes)? {
         let socket = match socket {
@@ -351,9 +434,9 @@ async fn ask(processes: &Path, kept: &Path) -> Result<Told, String> {
                 continue;
             }
         };
-        let kept = kept.to_owned();
+        let (kept, written) = (kept.to_owned(), written.to_owned());
         asked.spawn(async move {
-            let said = tokio::time::timeout(ANSWER, lacking(process, &socket, &kept)).await;
+            let said = tokio::time::timeout(ANSWER, lacking(process, &socket, &kept, &written)).await;
             (process, said.unwrap_or_else(|_| Err(format!("it gives no answer in {} s", ANSWER.as_secs()))))
         });
     }
@@ -443,7 +526,7 @@ fn orders(monitor: &Path) -> Result<PathBuf, String> {
 }
 
 /// The machine of the monitor that is this process, when a crash would end it, with the reason. Or why nobody can say it.
-async fn lacking(process: u32, socket: &Path, kept: &Path) -> Result<Option<(String, String)>, String> {
+async fn lacking(process: u32, socket: &Path, kept: &Path, written: &Path) -> Result<Option<(String, String)>, String> {
     let nobody = |why: &dyn std::fmt::Display| format!("it cannot be asked at {}: {why}", socket.display());
     let other = tokio::net::UnixStream::connect(socket).await.and_then(|stream| stream.peer_cred());
     let other = other.map_err(|error| nobody(&error))?;
@@ -460,8 +543,8 @@ async fn lacking(process: u32, socket: &Path, kept: &Path) -> Result<Option<(Str
     }
     let said = KeepingClient::new(channel()).protection(ProtectionRequest {}).await;
     let said = said.map(tonic::Response::into_inner).map_err(|status| status.message().into());
-    let there = kept.join(&machine).join(ORDER).exists();
-    Ok(lacks(said, there).map(|why| (machine, why)))
+    let why = lacks(said, || missing(&kept.join(&machine).join(ORDER), written));
+    Ok(why.map(|why| (machine, why)))
 }
 
 /// Whether virtax gives a machine such a name. It becomes a part of a path.
@@ -472,32 +555,47 @@ fn is_id(name: &str) -> bool {
         })
 }
 
-/// `there`: what its monitor writes of the machine is where the second Linux looks for it.
-fn lacks(said: Result<Protection, String>, there: bool) -> Option<String> {
+/// What the second Linux would not find of a machine: what its monitor writes of it, in the file `order`, and what
+/// virtax's module writes down of its processors in a crash. `written` lists the machines that it would do that for, with
+/// the number that the order has too, and how many processors of each.
+fn missing(order: &Path, written: &Path) -> Option<String> {
+    if !order.exists() {
+        return Some("nothing of it is kept any more".into());
+    }
+    // Before the list: a machine that the module takes between these two is not accused then.
+    let order = record::newest(order).ok().flatten().and_then(|(_, order)| Order::decode(&order[..]).ok());
+    let Some(order) = order else { return Some("what is kept of it does not read".into()) };
+    let list = match fs::read_to_string(written) {
+        Ok(list) => list,
+        Err(error) => return Some(format!("{}: {error}", written.display())),
+    };
+    let same: Vec<u32> = list
+        .lines()
+        .filter_map(|line| {
+            let (number, count) = line.strip_prefix("0x")?.split_once(' ')?;
+            (u64::from_str_radix(number, 16) == Ok(order.crash)).then_some(count.trim().parse().ok()?)
+        })
+        .collect();
+    match same[..] {
+        [count] if count >= order.processors => None,
+        [count] => Some(format!("a crash would write down {count} of its {} processors", order.processors)),
+        [] => Some("a crash would write down none of its processors".into()),
+        _ => Some("another machine has its number in what a crash would write down".into()),
+    }
+}
+
+/// `missing`: what of the machine is not where the second Linux looks for it.
+fn lacks(said: Result<Protection, String>, missing: impl FnOnce() -> Option<String>) -> Option<String> {
     match said {
         Err(why) => Some(format!("its monitor does not say: {why}")),
         Ok(said) if !said.lacks.is_empty() => Some(said.lacks.join("; ")),
-        Ok(_) => (!there).then(|| "nothing of it is kept any more".into()),
+        Ok(_) => missing(),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn only_the_folders_of_machines_are_machines() {
-        let folder = std::env::temp_dir().join(format!("raise-next-machines-{}", std::process::id()));
-        for name in ["two", "one", ".assets", "ended"] {
-            fs::create_dir_all(folder.join(name)).expect("a folder");
-            fs::write(folder.join(name).join(if name == "ended" { "access" } else { ORDER }), "").expect("a file");
-        }
-        fs::write(folder.join("note"), "").expect("a file");
-        assert_eq!(kept(&folder), Ok(vec!["one".into(), "two".into()]));
-        assert!(kept(&folder.join("note")).is_err_and(|why| why.contains("raise-next-machines")));
-        fs::remove_dir_all(&folder).expect("removed");
-        assert_eq!(kept(&folder), Ok(vec![]));
-    }
 
     #[test]
     fn a_monitor_is_ready_when_somebody_listens_and_not_when_its_socket_has_a_name() {
@@ -571,7 +669,8 @@ mod tests {
         }
 
         async fn silent(&self) -> BTreeMap<u32, String> {
-            let told = unprotected(&self.0.join("proc"), &self.0).await.expect("the folder reads");
+            let (processes, written) = (self.0.join("proc"), self.0.join("written"));
+            let told = unprotected(&processes, &self.0, &written).await.expect("the folder reads");
             assert_eq!(told.without, BTreeMap::new(), "a monitor is no machine");
             told.silent
         }
@@ -709,14 +808,40 @@ mod tests {
         let said = |why: &[&str]| {
             Ok(Protection { lacks: why.iter().map(|why| (*why).to_owned()).collect(), ..Default::default() })
         };
-        assert_eq!(lacks(said(&[]), true), None);
-        assert_eq!(lacks(said(&["x", "y"]), true).as_deref(), Some("x; y"));
-        assert_eq!(lacks(said(&[]), false).as_deref(), Some("nothing of it is kept any more"));
+        assert_eq!(lacks(said(&[]), || None), None);
+        assert_eq!(lacks(said(&["x", "y"]), || None).as_deref(), Some("x; y"));
+        assert_eq!(lacks(said(&[]), || Some("z".into())).as_deref(), Some("z"));
         // The makers' own monitor does not know the question.
         assert_eq!(
-            lacks(Err("unknown service".into()), true).as_deref(),
+            lacks(Err("unknown service".into()), || None).as_deref(),
             Some("its monitor does not say: unknown service")
         );
+    }
+
+    #[test]
+    fn a_machine_that_a_crash_would_not_write_down_is_named() {
+        let folder = std::env::temp_dir().join(format!("raise-next-missing-{}", std::process::id()));
+        fs::create_dir_all(&folder).expect("a folder");
+        let (file, written) = (folder.join(ORDER), folder.join("written"));
+        assert_eq!(missing(&file, &written).as_deref(), Some("nothing of it is kept any more"));
+        fs::write(&file, "").expect("written");
+        assert_eq!(missing(&file, &written).as_deref(), Some("what is kept of it does not read"));
+        fs::remove_file(&file).expect("removed");
+        let order = Order { crash: 0x57, processors: 2, written: 2, ..Default::default() };
+        let mut kept = record::Record::create(&file, 4096).expect("a record");
+        assert!(kept.put(&order.encode_to_vec()));
+        assert!(missing(&file, &written).is_some_and(|why| why.contains("written")), "the module says nothing");
+        for (list, why) in [
+            ("0x9 1\n0x57 2\n", None),
+            ("0x57 1\n", Some("a crash would write down 1 of its 2 processors")),
+            ("", Some("a crash would write down none of its processors")),
+            ("0x9 1\n0x571 2\n", Some("a crash would write down none of its processors")),
+            ("0x57 2\n0x57 2\n", Some("another machine has its number in what a crash would write down")),
+        ] {
+            fs::write(&written, list).expect("written");
+            assert_eq!(missing(&file, &written).as_deref(), why, "{list:?}");
+        }
+        fs::remove_dir_all(&folder).expect("removed");
     }
 
     #[test]
@@ -751,13 +876,40 @@ mod tests {
         };
         assert_eq!(named(Phase::Running, &[], 0x57), ["tap7", "tap9"]);
         assert_eq!(named(Phase::Paused, &[], 0x57), ["tap7", "tap9"]);
+        assert!(!handed_out(&folder));
         assert!(named(Phase::Starting, &[], 0x57).is_empty());
-        assert!(named(Phase::HandedOut, &[], 0x57).is_empty());
+        assert_eq!(named(Phase::HandedOut, &[], 0x57), ["tap7", "tap9"], "it comes back held");
+        assert!(handed_out(&folder));
         assert!(named(Phase::Running, &["it has a shadow stack"], 0x57).is_empty());
         assert!(named(Phase::Running, &[], 0x58).is_empty(), "the crash wrote another one down");
         // As when the Linux ended between the order for a net and its device.
         has(&["eth0"]);
         assert_eq!(named(Phase::Running, &[], 0x57), ["tap7"]);
+        fs::remove_dir_all(&folder).expect("removed");
+    }
+
+    #[test]
+    fn a_machine_whose_order_does_not_read_may_run_on_another_server() {
+        let folder = std::env::temp_dir().join(format!("raise-next-unread-order-{}", std::process::id()));
+        let place = folder.join(ORDER);
+        // A read of it fails.
+        fs::create_dir_all(&place).expect("a folder");
+        assert!(handed_out(&folder));
+        fs::remove_dir(&place).expect("removed");
+        for bytes in [&b""[..], b"no record"] {
+            fs::write(&place, bytes).expect("written");
+            assert!(handed_out(&folder), "{bytes:?}");
+        }
+        fs::remove_file(&place).expect("removed");
+        // Nothing in it is whole yet, or what is whole is no order.
+        let mut kept = record::Record::create(&place, 4096).expect("a record");
+        assert!(handed_out(&folder));
+        assert!(kept.put(b"\xff"));
+        assert!(handed_out(&folder) && taps_of(&folder, |_| true).is_empty());
+        for phase in [Phase::Starting, Phase::Running, Phase::Paused] {
+            assert!(kept.put(&Order { phase: phase.into(), ..Default::default() }.encode_to_vec()));
+            assert!(!handed_out(&folder), "{phase:?}");
+        }
         fs::remove_dir_all(&folder).expect("removed");
     }
 
@@ -788,6 +940,66 @@ mod tests {
         assert_eq!(heard.last(), Some(&("late".into(), false)));
         assert!(heard.contains(&("good".into(), true)));
     }
+
+    #[test]
+    fn a_machine_goes_on_only_with_its_disks() {
+        let busy = |phase: Now, built: bool, lost: &[&str]| {
+            stands(Holding::Busy(Box::new(Busy {
+                phase: phase.into(),
+                built: built.then(Default::default),
+                lost: lost.iter().map(|disk| (*disk).into()).collect(),
+                ..Default::default()
+            })))
+        };
+        assert_eq!(busy(Now::Running, true, &[]), Some(Back::On));
+        assert_eq!(busy(Now::Running, true, &["boot"]), Some(Back::Waits(vec!["boot".into()])));
+        // Its disks are attached when it is told to run.
+        assert_eq!(busy(Now::Paused, true, &["boot"]), Some(Back::Still));
+        // Its monitor takes it down, and has not said so yet.
+        assert_eq!(busy(Now::Running, false, &[]), None);
+        assert_eq!(busy(Now::Stopped, false, &[]), Some(Back::Ended(String::new())));
+        assert_eq!(stands(Holding::Spare(Default::default())), Some(Back::Ended(String::new())));
+    }
+
+    #[tokio::test]
+    async fn the_disks_of_a_machine_are_waited_for_and_not_for_ever() {
+        use std::cell::{Cell, RefCell};
+        let waits = |disks: &[&str]| Some(Back::Waits(disks.iter().map(|disk| (*disk).into()).collect()));
+        let ended = Back::Ended("it was on its way to another server".into());
+        // What the monitor says from one question to the next, and what is heard of it.
+        let run = async |said: &[Option<Back>], long: u64| {
+            let (at, heard) = (Cell::new(0), RefCell::new(Vec::new()));
+            let ask = || {
+                let now = said[at.get().min(said.len() - 1)].clone();
+                at.set(at.get() + 1);
+                async { now }
+            };
+            let hears = |disks: &[String]| heard.borrow_mut().push(disks.join(" "));
+            let back = attached(ask, Duration::from_millis(long), hears).await;
+            (back, heard.into_inner())
+        };
+        let long = 60_000;
+        assert_eq!(run(&[Some(Back::On)], long).await, (Back::On, vec![]), "the usual one says one line");
+        let one_by_one = [None, waits(&["boot", "data"]), waits(&["data"]), Some(Back::On)];
+        assert_eq!(run(&one_by_one, long).await, (Back::On, vec!["boot data".into()]));
+        let refused = [waits(&["boot"]), None, Some(ended.clone())];
+        assert_eq!(run(&refused, long).await, (ended, vec!["boot".into()]));
+        let late = run(&[waits(&["boot", "data"]), waits(&["data"])], 30).await;
+        assert_eq!(late, (Back::Waits(vec!["data".into()]), vec!["boot data".into()]));
+        let unknown = "its monitor does not say which";
+        assert_eq!(run(&[None], 30).await, (Back::Waits(vec![unknown.into()]), vec![unknown.into()]));
+        let silent = attached(std::future::pending::<Option<Back>>, Duration::from_millis(30), |_: &[String]| ());
+        assert_eq!(silent.await, Back::Waits(vec![unknown.into()]), "it does not answer at all");
+    }
+
+    #[tokio::test]
+    async fn a_machine_whose_monitor_is_gone_does_not_go_on() {
+        let socket = std::env::temp_dir().join(format!("raise-next-gone-{}", std::process::id()));
+        drop(std::os::unix::net::UnixListener::bind(&socket).expect("a socket"));
+        assert_eq!(asked(&socket).await, Some(Back::Ended("its monitor is gone".into())));
+        fs::remove_file(&socket).expect("removed");
+    }
+
     #[tokio::test]
     async fn a_monitor_opens_its_taps_as_soon_as_they_are_up_and_not_before() {
         let folder = std::env::temp_dir().join(format!("raise-next-taps-{}", std::process::id()));

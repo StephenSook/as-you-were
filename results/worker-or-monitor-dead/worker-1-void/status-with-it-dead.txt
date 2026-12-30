@@ -1,0 +1,13 @@
+protected against a crash of this server's Linux: no
+protected against the loss of the whole server: no
+NOT PROTECTED: 1 machines run, and nothing would write their processors down in a crash
+this server keeps machines: 1 now
+Linux 7.0.0-56-generic started 2026-12-29T03:55:16Z, in the usual way
+since then it was 7.6 s without a second Linux
+whole looks of raise-watch since then: 1, the last one because it was the first time since the start
+no crash is written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+code 1
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_f75a0cc3e03d00677876  hundred-896774db  oci   running  2     512 MiB  worker-0

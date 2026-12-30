@@ -782,6 +782,45 @@ results/rented-5/n-09/judged/9-restart/meta.json:generic-api-key:1
 results/rented-5/n-10/judged/10-live/meta.json:generic-api-key:1
 results/rented-5/n-10/judged/10-panic/meta.json:generic-api-key:1
 results/rented-5/n-10/judged/10-restart/meta.json:generic-api-key:1
+# In the crashes on 7.0.0-44-generic: the same two scripts named apic.sh. All 18 finds were compared with the sums of the two files.
+results/kernels/installed-44-1/judged/1-live/meta.json:generic-api-key:1
+results/kernels/installed-44-1/judged/1-panic/meta.json:generic-api-key:1
+results/kernels/installed-44-1/judged/1-restart/meta.json:generic-api-key:1
+results/kernels/installed-44-2/judged/2-live/meta.json:generic-api-key:1
+results/kernels/installed-44-2/judged/2-panic/meta.json:generic-api-key:1
+results/kernels/installed-44-2/judged/2-restart/meta.json:generic-api-key:1
+results/kernels/installed-44-3/judged/3-live/meta.json:generic-api-key:1
+results/kernels/installed-44-3/judged/3-panic/meta.json:generic-api-key:1
+results/kernels/installed-44-3/judged/3-restart/meta.json:generic-api-key:1
+# In those on 6.17.0-42-generic: the same two scripts with the same two sums, 36 finds.
+results/kernels/installed-617-1/judged/1-live/meta.json:generic-api-key:1
+results/kernels/installed-617-1/judged/1-panic/meta.json:generic-api-key:1
+results/kernels/installed-617-1/judged/1-restart/meta.json:generic-api-key:1
+results/kernels/installed-617-2/judged/2-live/meta.json:generic-api-key:1
+results/kernels/installed-617-2/judged/2-panic/meta.json:generic-api-key:1
+results/kernels/installed-617-2/judged/2-restart/meta.json:generic-api-key:1
+results/kernels/installed-617-3/judged/3-live/meta.json:generic-api-key:1
+results/kernels/installed-617-3/judged/3-panic/meta.json:generic-api-key:1
+results/kernels/installed-617-3/judged/3-restart/meta.json:generic-api-key:1
+results/kernels/repaired-617-1/judged/1-live/meta.json:generic-api-key:1
+results/kernels/repaired-617-1/judged/1-panic/meta.json:generic-api-key:1
+results/kernels/repaired-617-1/judged/1-restart/meta.json:generic-api-key:1
+results/kernels/repaired-617-2/judged/2-live/meta.json:generic-api-key:1
+results/kernels/repaired-617-2/judged/2-panic/meta.json:generic-api-key:1
+results/kernels/repaired-617-2/judged/2-restart/meta.json:generic-api-key:1
+results/kernels/repaired-617-3/judged/3-live/meta.json:generic-api-key:1
+results/kernels/repaired-617-3/judged/3-panic/meta.json:generic-api-key:1
+results/kernels/repaired-617-3/judged/3-restart/meta.json:generic-api-key:1
+# In those of the release 0c6fcfa0f832: these two, and three files with "key" in their name. All 45 finds were compared with the sums of the five files.
+results/kernels/joined-44-1/judged/1-live/meta.json:generic-api-key:1
+results/kernels/joined-44-1/judged/1-panic/meta.json:generic-api-key:1
+results/kernels/joined-44-1/judged/1-restart/meta.json:generic-api-key:1
+results/kernels/joined-617-1/judged/1-live/meta.json:generic-api-key:1
+results/kernels/joined-617-1/judged/1-panic/meta.json:generic-api-key:1
+results/kernels/joined-617-1/judged/1-restart/meta.json:generic-api-key:1
+results/kernels/joined-56-1/judged/1-live/meta.json:generic-api-key:1
+results/kernels/joined-56-1/judged/1-panic/meta.json:generic-api-key:1
+results/kernels/joined-56-1/judged/1-restart/meta.json:generic-api-key:1
 # In the rounds of the two rented servers of one cluster (results/rented-cluster): meta.json lists the SHA-256 of each program and
 # script, and the rule takes apic.sh, key_search.py, look_for_keys.py and test_look_for_keys.py for names of keys; looked-up.jsonl
 # holds the fingerprint of the key that the image of Python is signed with (GPG_KEY). Each was looked at by hand.

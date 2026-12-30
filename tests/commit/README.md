@@ -20,6 +20,7 @@ was not shut down and recovers. It has to have each row that was confirmed and n
 |---|---|
 | `commit_loop.py` | plays the rounds, and stops at the first one that does not end as expected |
 | `commit_judge.py` | says what came out of each round, from the files alone, at any time |
+| `commit_keys.py` | refuses a round whose files were not searched for the keys of its server, or hold one |
 | `test_commit.py` | both with a made-up server and planted faults |
 
     AYW_STATE=<folder> AYW_NET=<free number> tests/rounds/next.sh ready 1 <our release>
@@ -47,6 +48,14 @@ Before the first round the machine and the server write out once what they have 
 first start and does not wait for its disk. In our trial that line was gone after the crash, and Postgres refused every question.
 That is no fault of a build: nothing had said that this line was written. The first row comes after that step, no round has one,
 and the judge looks at both times. So it cannot be what kept a row.
+
+**Is a key of the server in the files?** After each round, also one that breaks off, the loop searches all its files for the server's
+private keys and for the API key of virtax there, also in what is compressed. The search is that of
+[`tests/rounds/run.py`](../rounds/run.py): [`tests/ci/keys.sh`](../ci/keys.sh) first has to find a line that it planted itself. `key-scan.json` in the round has what came
+out. The series ends at the first round that is not "checked", and the judge refuses it. The loop does this since 27 December 2026, after
+the rounds of [`results/commit`](../../results/commit/README.md) were played. The judge takes those 11 series without it, by the SHA-256
+of their times, and no others. What was searched there afterwards stands on their page. <!-- not a result: what the programs do, and how
+many series lie there -->
 
 **What this does not show.** The crash is one of Linux and no loss of power: what the server had handed to its drive counts as
 written, also what the drive had not yet put away for good. [`results/disk-power`](../../results/disk-power) is about that. The

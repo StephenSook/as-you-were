@@ -1,0 +1,89 @@
+ 20:27:50 up 3 days, 18:06, 45 users,  load average: 10.13, 11.93, 11.31
+Mem:              60          24           6           0          30          35
+room on the drive before: 1433 GB
+20:27:50 a new server of 9472 MiB
+server 4: starting
+server 4: it is up at 192.168.99.14, virtax: virtax-ours-39ff5e0808ba
+tar: ./programs/virtax-control: time stamp 2026-12-26 20:28:00 is 0.820915068 s in the future
+tar: ./programs/virtax-host-dkms_0.1.19+ayw.3957f02277f4_all.deb: time stamp 2026-12-26 20:28:00 is 0.820555582 s in the future
+tar: ./programs/virtax-ingress: time stamp 2026-12-26 20:28:00 is 0.703266474 s in the future
+tar: ./programs/virtax-install: time stamp 2026-12-26 20:28:00 is 0.603454875 s in the future
+tar: ./programs/virtax-vmm: time stamp 2026-12-26 20:28:00 is 0.565389204 s in the future
+tar: ./programs/virtax-worker: time stamp 2026-12-26 20:28:00 is 0.202620285 s in the future
+tar: ./programs/raise: time stamp 2026-12-26 20:28:00 is 0.198227564 s in the future
+tar: ./programs/raise-first: time stamp 2026-12-26 20:28:00 is 0.195820988 s in the future
+tar: ./programs/raise-net: time stamp 2026-12-26 20:28:00 is 0.185472785 s in the future
+tar: ./programs/raise-next: time stamp 2026-12-26 20:28:00 is 0.113264952 s in the future
+tar: ./programs/raise-state: time stamp 2026-12-26 20:28:00 is 0.111319493 s in the future
+tar: ./programs/release: time stamp 2026-12-26 20:28:00 is 0.111228763 s in the future
+tar: ./programs: time stamp 2026-12-26 20:28:00 is 0.111210869 s in the future
+tar: ./tree/raise/image/build.sh: time stamp 2026-12-26 20:28:00 is 0.111119217 s in the future
+tar: ./tree/raise/image/devices: time stamp 2026-12-26 20:28:00 is 0.111079001 s in the future
+tar: ./tree/raise/image: time stamp 2026-12-26 20:28:00 is 0.111061558 s in the future
+tar: ./tree/raise/install/any-card.conf: time stamp 2026-12-26 20:28:00 is 0.111016003 s in the future
+tar: ./tree/raise/install/apic.sh: time stamp 2026-12-26 20:28:00 is 0.110974344 s in the future
+tar: ./tree/raise/install/arm.sh: time stamp 2026-12-26 20:28:00 is 0.110907609 s in the future
+tar: ./tree/raise/install/boot.sh: time stamp 2026-12-26 20:28:00 is 0.110875118 s in the future
+tar: ./tree/raise/install/came-up.sh: time stamp 2026-12-26 20:28:00 is 0.110821807 s in the future
+tar: ./tree/raise/install/dumps.sh: time stamp 2026-12-26 20:28:00 is 0.110779328 s in the future
+tar: ./tree/raise/install/generator.sh: time stamp 2026-12-26 20:28:00 is 0.110734623 s in the future
+ok    keeps         machines
+ok    kernel        7.0.0-56-generic (wanted: 7.0.0-*-generic of Ubuntu)
+ok    options       missing: none
+ok    lockdown      [none] (wanted: none, kept memory is read by its address)
+ok    secure boot   not there (wanted: 0 or not there, it locks kept memory)
+ok    crash path    crash_kexec_post_notifiers is N (wanted: N, nothing may run before the second Linux)
+ok    /dev/kvm      there
+ok    processor     AMD EPYC 4345P 8-Core Processor
+ok    encryption    not switched on (wanted: off, the second Linux has another key)
+ok    virtax        0.1.19+ayw.39ff5e0808ba (wanted: 0.1.19, or our build of it)
+ok    one build     virtax and these programs were made together
+ok    crash dumps   as it has to be
+ok    interrupts    as it has to be
+ok    own system    its drive can be brought back after a crash
+ok    boot menu     GRUB with /etc/default/grub.d, and python3
+ok    way back      GRUB notes on ext2 that a start failed
+ok    memory        wants 3 GiB for the kept areas, 1952 MiB for the second Linux and 2 GiB for this one; has 8 GiB
+ok    kernel line   areas of others on it: none
+ok    second Linux  1952 MiB (at least 1952 MiB: 576 for the tables of virtax's network + 768 for Linux, its own programs and virtax's + 64 for 4 processors + 16 for a kept disk of 1 GiB + 8 for a region of 2 GiB + 256 for 8 machines + 256 to spare)
+failures: 0
+/etc/modprobe.d/zz-raise-kvm.conf switches it off. It counts from the next load of KVM on, at the latest after a restart.
+At the next start 2 GiB at 0x100000000 and 1 GiB at 0x180000000 are kept, and 1952 MiB are set aside for the second Linux.
+Restart this server now. The kept disk is made then.
+If that start does not come up, press reset once: the start after it is as before the installation.
+starts without room for the second Linux: 0
+20:28:15 the server gets its second Linux ready by itself
+loaded: /boot/vmlinuz-7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, as written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 0 now
+Linux 7.0.0-56-generic started 2026-12-26T20:28:05Z, in the usual way
+since then it was 12.7 s without a second Linux
+whole looks of raise-watch since then: 1, the last one because it was the first time since the start
+no crash is written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+20:28:22 server 4 is ready and keeps machines
+20:28:23 firmware: UEFI
+20:28:40 round 1, crash 1 on processor 1 of 4: goes on, protected again: 0, second Linux: yes, memory 3458 MiB
+20:28:49 round 1, crash 2 on processor 2 of 3: goes on, protected again: 0, second Linux: yes, memory 3681 MiB
+20:28:50 round 1: the machine is the same start
+20:29:26 round 1: restarted, back after 35 s, second Linux: no
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+20:29:42 round 2, crash 1 on processor 2 of 4: goes on, protected again: 0, second Linux: yes, memory 3458 MiB
+20:29:50 round 2, crash 2 on processor 0 of 3: goes on, protected again: 0, second Linux: yes, memory 3681 MiB
+20:29:51 round 2: the machine is the same start
+20:30:00 round 2: restarted, back after 9 s, second Linux: no
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+20:30:17 round 3, crash 1 on processor 3 of 4: goes on, protected again: 0, second Linux: yes, memory 3458 MiB
+20:30:26 round 3, crash 2 on processor 1 of 3: goes on, protected again: 0, second Linux: yes, memory 3681 MiB
+20:30:26 round 3: the machine is the same start
+20:34:28 round 3: NOT BACK in 240 s
+ 20:34:37 up 3 days, 18:13, 41 users,  load average: 10.78, 11.04, 11.08
+room on the drive after: 1408 GB
+20:34:37 ended with 1, faults 0
+20:34:37 down

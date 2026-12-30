@@ -1,0 +1,6 @@
+The third rented server of this plan does not exist yet, so there is nothing to say of it here.
+
+This file gets its first dated block when the server is there and before anything on it is changed. before.md says what
+stands in it. The block comes below these lines, and they stay.
+
+Written on 30 December 2026, 01:38 UTC.

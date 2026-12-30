@@ -1,0 +1,47 @@
+since: table of devices: pages 512, changed 1
+wrote: since: table of devices: 1 pages, the entry of a card that this Linux has a driver for
+since: ring of commands: pages 2, changed 2
+wrote: since: ring of commands: 2 pages, commands of this Linux to its IOMMU
+since: log of events: pages 2, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 2, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: kept region: pages 262144, changed 0
+since: kept keep: pages 262144, changed 19
+wrote: since: kept keep: 4 pages, the lists of the file system of /keep
+wrote: since: kept keep: 1 pages, a file in /keep
+wrote: since: kept keep: 14 pages, the journal of the file system of /keep
+busy: 60 s, drive 5390 MiB, network 436 MiB there and back, 0 pieces wrong
+kernel: 0 lines about a refused access, a drive or a card
+wrote: under load: ring of commands: 2 pages, commands of this Linux to its IOMMU
+held: table of devices: pages 512, changed 0, written over 0, given 0
+held: ring of commands: pages 2, changed 2, written over 0, given 0
+held: log of events: pages 2, changed 0, written over 0, given 0
+held: page tables: pages 29, changed 0, written over 0, given 0
+held: kept region: pages 262144, changed 0, written over 0, given 0
+held: kept keep: pages 262144, changed 0, written over 0, given 0

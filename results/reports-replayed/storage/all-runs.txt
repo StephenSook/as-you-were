@@ -1,0 +1,67 @@
+== v0.1.20 29f53836edd998a25ee6ca6dd8ad66c9b3f6311c
+v0.1.20 overwritten builds: 0
+v0.1.20 engine builds: 0
+v0.1.20 2024 run 1: 0 0
+v0.1.20 2057 run 1: 101 a_write_after_a_freeze_the_cluster_heard_of_is_there_after_a_restart ... ok;a_write_after_a_freeze_the_cluster_did_not_hear_of_is_there_after_a_restart ... FAILED;result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 294 filtered out; finished in 2.01s;
+v0.1.20 2069 run 1: 101 a_disk_is_as_flushed_when_two_reads_fail_and_8_mib_are_written ... FAILED;a_disk_is_as_flushed_when_two_reads_fail_and_one_block_is_written ... FAILED;a_disk_is_as_flushed_when_the_pool_answers_every_read ... ok;result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 293 filtered out; finished in
+v0.1.20 2024 run 2: 101 1
+v0.1.20 2057 run 2: 101 a_write_after_a_freeze_the_cluster_heard_of_is_there_after_a_restart ... ok;a_write_after_a_freeze_the_cluster_did_not_hear_of_is_there_after_a_restart ... FAILED;result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 294 filtered out; finished in 2.01s;
+v0.1.20 2069 run 2: 101 a_disk_is_as_flushed_when_two_reads_fail_and_one_block_is_written ... FAILED;a_disk_is_as_flushed_when_two_reads_fail_and_8_mib_are_written ... FAILED;a_disk_is_as_flushed_when_the_pool_answers_every_read ... ok;result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 293 filtered out; finished in
+v0.1.20 2024 run 3: 0 0
+v0.1.20 2057 run 3: 101 a_write_after_a_freeze_the_cluster_heard_of_is_there_after_a_restart ... ok;a_write_after_a_freeze_the_cluster_did_not_hear_of_is_there_after_a_restart ... FAILED;result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 294 filtered out; finished in 2.01s;
+v0.1.20 2069 run 3: 101 a_disk_is_as_flushed_when_two_reads_fail_and_8_mib_are_written ... FAILED;a_disk_is_as_flushed_when_two_reads_fail_and_one_block_is_written ... FAILED;a_disk_is_as_flushed_when_the_pool_answers_every_read ... ok;result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 293 filtered out; finished in
+v0.1.20 2024 run 4: 101 1
+v0.1.20 2057 run 4: 101 a_write_after_a_freeze_the_cluster_heard_of_is_there_after_a_restart ... ok;a_write_after_a_freeze_the_cluster_did_not_hear_of_is_there_after_a_restart ... FAILED;result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 294 filtered out; finished in 2.01s;
+v0.1.20 2069 run 4: 101 a_disk_is_as_flushed_when_two_reads_fail_and_one_block_is_written ... FAILED;a_disk_is_as_flushed_when_two_reads_fail_and_8_mib_are_written ... FAILED;a_disk_is_as_flushed_when_the_pool_answers_every_read ... ok;result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 293 filtered out; finished in
+v0.1.20 2024 run 5: 101 3
+v0.1.20 2057 run 5: 101 a_write_after_a_freeze_the_cluster_heard_of_is_there_after_a_restart ... ok;a_write_after_a_freeze_the_cluster_did_not_hear_of_is_there_after_a_restart ... FAILED;result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 294 filtered out; finished in 2.01s;
+v0.1.20 2069 run 5: 101 a_disk_is_as_flushed_when_two_reads_fail_and_8_mib_are_written ... FAILED;a_disk_is_as_flushed_when_two_reads_fail_and_one_block_is_written ... FAILED;a_disk_is_as_flushed_when_the_pool_answers_every_read ... ok;result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 293 filtered out; finished in
+v0.1.20 2024 run 6: 101 4
+v0.1.20 2057 run 6: 101 a_write_after_a_freeze_the_cluster_heard_of_is_there_after_a_restart ... ok;a_write_after_a_freeze_the_cluster_did_not_hear_of_is_there_after_a_restart ... FAILED;result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 294 filtered out; finished in 2.01s;
+v0.1.20 2069 run 6: 101 a_disk_is_as_flushed_when_two_reads_fail_and_8_mib_are_written ... FAILED;a_disk_is_as_flushed_when_two_reads_fail_and_one_block_is_written ... FAILED;a_disk_is_as_flushed_when_the_pool_answers_every_read ... ok;result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 293 filtered out; finished in
+v0.1.20 2024 run 7: 101 6
+v0.1.20 2057 run 7: 101 a_write_after_a_freeze_the_cluster_did_not_hear_of_is_there_after_a_restart ... FAILED;a_write_after_a_freeze_the_cluster_heard_of_is_there_after_a_restart ... ok;result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 294 filtered out; finished in 2.01s;
+v0.1.20 2069 run 7: 101 a_disk_is_as_flushed_when_two_reads_fail_and_8_mib_are_written ... FAILED;a_disk_is_as_flushed_when_two_reads_fail_and_one_block_is_written ... FAILED;a_disk_is_as_flushed_when_the_pool_answers_every_read ... ok;result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 293 filtered out; finished in
+v0.1.20 2024 run 8: 0 0
+v0.1.20 2057 run 8: 101 a_write_after_a_freeze_the_cluster_did_not_hear_of_is_there_after_a_restart ... FAILED;a_write_after_a_freeze_the_cluster_heard_of_is_there_after_a_restart ... ok;result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 294 filtered out; finished in 2.01s;
+v0.1.20 2069 run 8: 101 a_disk_is_as_flushed_when_two_reads_fail_and_8_mib_are_written ... FAILED;a_disk_is_as_flushed_when_two_reads_fail_and_one_block_is_written ... FAILED;a_disk_is_as_flushed_when_the_pool_answers_every_read ... ok;result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 293 filtered out; finished in
+v0.1.20 2024 run 9: 0 0
+v0.1.20 2057 run 9: 101 a_write_after_a_freeze_the_cluster_did_not_hear_of_is_there_after_a_restart ... FAILED;a_write_after_a_freeze_the_cluster_heard_of_is_there_after_a_restart ... ok;result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 294 filtered out; finished in 2.01s;
+v0.1.20 2069 run 9: 101 a_disk_is_as_flushed_when_two_reads_fail_and_8_mib_are_written ... FAILED;a_disk_is_as_flushed_when_two_reads_fail_and_one_block_is_written ... FAILED;a_disk_is_as_flushed_when_the_pool_answers_every_read ... ok;result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 293 filtered out; finished in
+v0.1.20 2024 run 10: 101 1
+v0.1.20 2057 run 10: 101 a_write_after_a_freeze_the_cluster_heard_of_is_there_after_a_restart ... ok;a_write_after_a_freeze_the_cluster_did_not_hear_of_is_there_after_a_restart ... FAILED;result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 294 filtered out; finished in 2.01s;
+v0.1.20 2069 run 10: 101 a_disk_is_as_flushed_when_two_reads_fail_and_8_mib_are_written ... FAILED;a_disk_is_as_flushed_when_two_reads_fail_and_one_block_is_written ... FAILED;a_disk_is_as_flushed_when_the_pool_answers_every_read ... ok;result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 293 filtered out; finished in
+== v0.1.25 b04059eb6d59dd6b3a74f2d1f6763a46e4064843
+v0.1.25 overwritten builds: 0
+v0.1.25 engine builds: 0
+v0.1.25 2024 run 1: 0 0
+v0.1.25 2057 run 1: 0 a_write_after_a_freeze_the_cluster_did_not_hear_of_is_there_after_a_restart ... ok;a_write_after_a_freeze_the_cluster_heard_of_is_there_after_a_restart ... ok;result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 427 filtered out; finished in 2.01s;
+v0.1.25 2069 run 1: 0 a_disk_is_as_flushed_when_two_reads_fail_and_8_mib_are_written ... ok;a_disk_is_as_flushed_when_two_reads_fail_and_one_block_is_written ... ok;a_disk_is_as_flushed_when_the_pool_answers_every_read ... ok;result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 426 filtered out; finished in 8.04s;
+v0.1.25 2024 run 2: 0 0
+v0.1.25 2057 run 2: 0 a_write_after_a_freeze_the_cluster_did_not_hear_of_is_there_after_a_restart ... ok;a_write_after_a_freeze_the_cluster_heard_of_is_there_after_a_restart ... ok;result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 427 filtered out; finished in 2.01s;
+v0.1.25 2069 run 2: 0 a_disk_is_as_flushed_when_two_reads_fail_and_8_mib_are_written ... ok;a_disk_is_as_flushed_when_two_reads_fail_and_one_block_is_written ... ok;a_disk_is_as_flushed_when_the_pool_answers_every_read ... ok;result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 426 filtered out; finished in 8.06s;
+v0.1.25 2024 run 3: 0 0
+v0.1.25 2057 run 3: 0 a_write_after_a_freeze_the_cluster_heard_of_is_there_after_a_restart ... ok;a_write_after_a_freeze_the_cluster_did_not_hear_of_is_there_after_a_restart ... ok;result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 427 filtered out; finished in 2.01s;
+v0.1.25 2069 run 3: 0 a_disk_is_as_flushed_when_two_reads_fail_and_8_mib_are_written ... ok;a_disk_is_as_flushed_when_two_reads_fail_and_one_block_is_written ... ok;a_disk_is_as_flushed_when_the_pool_answers_every_read ... ok;result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 426 filtered out; finished in 8.04s;
+v0.1.25 2024 run 4: 0 0
+v0.1.25 2057 run 4: 0 a_write_after_a_freeze_the_cluster_did_not_hear_of_is_there_after_a_restart ... ok;a_write_after_a_freeze_the_cluster_heard_of_is_there_after_a_restart ... ok;result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 427 filtered out; finished in 2.02s;
+v0.1.25 2069 run 4: 0 a_disk_is_as_flushed_when_two_reads_fail_and_one_block_is_written ... ok;a_disk_is_as_flushed_when_two_reads_fail_and_8_mib_are_written ... ok;a_disk_is_as_flushed_when_the_pool_answers_every_read ... ok;result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 426 filtered out; finished in 8.05s;
+v0.1.25 2024 run 5: 0 0
+v0.1.25 2057 run 5: 0 a_write_after_a_freeze_the_cluster_heard_of_is_there_after_a_restart ... ok;a_write_after_a_freeze_the_cluster_did_not_hear_of_is_there_after_a_restart ... ok;result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 427 filtered out; finished in 2.01s;
+v0.1.25 2069 run 5: 0 a_disk_is_as_flushed_when_two_reads_fail_and_8_mib_are_written ... ok;a_disk_is_as_flushed_when_two_reads_fail_and_one_block_is_written ... ok;a_disk_is_as_flushed_when_the_pool_answers_every_read ... ok;result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 426 filtered out; finished in 8.05s;
+v0.1.25 2024 run 6: 0 0
+v0.1.25 2057 run 6: 0 a_write_after_a_freeze_the_cluster_heard_of_is_there_after_a_restart ... ok;a_write_after_a_freeze_the_cluster_did_not_hear_of_is_there_after_a_restart ... ok;result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 427 filtered out; finished in 2.02s;
+v0.1.25 2069 run 6: 0 a_disk_is_as_flushed_when_two_reads_fail_and_8_mib_are_written ... ok;a_disk_is_as_flushed_when_two_reads_fail_and_one_block_is_written ... ok;a_disk_is_as_flushed_when_the_pool_answers_every_read ... ok;result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 426 filtered out; finished in 8.07s;
+v0.1.25 2024 run 7: 0 0
+v0.1.25 2057 run 7: 0 a_write_after_a_freeze_the_cluster_did_not_hear_of_is_there_after_a_restart ... ok;a_write_after_a_freeze_the_cluster_heard_of_is_there_after_a_restart ... ok;result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 427 filtered out; finished in 2.02s;
+v0.1.25 2069 run 7: 0 a_disk_is_as_flushed_when_two_reads_fail_and_8_mib_are_written ... ok;a_disk_is_as_flushed_when_two_reads_fail_and_one_block_is_written ... ok;a_disk_is_as_flushed_when_the_pool_answers_every_read ... ok;result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 426 filtered out; finished in 8.05s;
+v0.1.25 2024 run 8: 0 0
+v0.1.25 2057 run 8: 0 a_write_after_a_freeze_the_cluster_did_not_hear_of_is_there_after_a_restart ... ok;a_write_after_a_freeze_the_cluster_heard_of_is_there_after_a_restart ... ok;result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 427 filtered out; finished in 2.02s;
+v0.1.25 2069 run 8: 0 a_disk_is_as_flushed_when_two_reads_fail_and_8_mib_are_written ... ok;a_disk_is_as_flushed_when_two_reads_fail_and_one_block_is_written ... ok;a_disk_is_as_flushed_when_the_pool_answers_every_read ... ok;result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 426 filtered out; finished in 8.05s;
+v0.1.25 2024 run 9: 0 0
+v0.1.25 2057 run 9: 0 a_write_after_a_freeze_the_cluster_heard_of_is_there_after_a_restart ... ok;a_write_after_a_freeze_the_cluster_did_not_hear_of_is_there_after_a_restart ... ok;result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 427 filtered out; finished in 2.02s;
+v0.1.25 2069 run 9: 0 a_disk_is_as_flushed_when_two_reads_fail_and_8_mib_are_written ... ok;a_disk_is_as_flushed_when_two_reads_fail_and_one_block_is_written ... ok;a_disk_is_as_flushed_when_the_pool_answers_every_read ... ok;result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 426 filtered out; finished in 8.05s;
+v0.1.25 2024 run 10: 0 0
+v0.1.25 2057 run 10: 0 a_write_after_a_freeze_the_cluster_did_not_hear_of_is_there_after_a_restart ... ok;a_write_after_a_freeze_the_cluster_heard_of_is_there_after_a_restart ... ok;result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 427 filtered out; finished in 2.02s;
+v0.1.25 2069 run 10: 0 a_disk_is_as_flushed_when_two_reads_fail_and_one_block_is_written ... ok;a_disk_is_as_flushed_when_two_reads_fail_and_8_mib_are_written ... ok;a_disk_is_as_flushed_when_the_pool_answers_every_read ... ok;result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 426 filtered out; finished in 8.06s;
+OVER 03:12:42

@@ -1,4 +1,5 @@
-//! raise-net take <file>: keeps what the network of this virtax server is made of.
+//! raise-net take <file> [after-put]: keeps what the network of this virtax server is made of. After put: only when the
+//! cards and virtax's settings are what the list in the file says.
 //! raise-net follow <file>: does so again after each change, for as long as it runs.
 //! raise-net status <file>: says NOT PROTECTED with each thing that is not in the file, and ends with 1 then.
 //! raise-net notes <file>: says what would come back later than the rest. status says that too.
@@ -14,7 +15,7 @@ use std::time::Instant;
 
 use raise_net::follow::{self, Keeper};
 use raise_net::ground;
-use raise_net::known::Known;
+use raise_net::known::{Known, Look};
 use raise_net::left::{self, LeftOut};
 use raise_net::nat::{self, Counted};
 use raise_net::taps;
@@ -74,13 +75,15 @@ fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().skip(1).collect();
     let started = Instant::now();
     let done = match words.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-        ["take", file] => Keeper::new(Path::new(file), false).and_then(|mut keeper| {
-            let new = keeper.take()?;
-            let known = new.as_ref().map_or_else(|| Known::read(Path::new(file)), |known| Ok(known.clone()))?;
-            let mut told = told(file, &known);
-            told["us"] = serde_json::json!(started.elapsed().as_micros());
-            Ok(told)
-        }),
+        ["take", file, ref after @ ..] if matches!(after, [] | ["after-put"]) => {
+            Keeper::new(Path::new(file), false).and_then(|mut keeper| {
+                let new = if after.is_empty() { keeper.take(&Look::now()) } else { keeper.take_after_put(&Look::now()) }?;
+                let known = new.as_ref().map_or_else(|| Known::read(Path::new(file)), |known| Ok(known.clone()))?;
+                let mut told = told(file, &known);
+                told["us"] = serde_json::json!(started.elapsed().as_micros());
+                Ok(told)
+            })
+        }
         ["follow", file] => left::said(Path::new(left::FILE)).and_then(|lines| {
             let refused = ground::ask_as_before().unwrap_or_else(|why| vec![why]);
             refused.iter().for_each(|why| eprintln!("raise-net: the cards go on asking often: {why}"));
@@ -124,8 +127,8 @@ fn main() -> ExitCode {
         ["end", file, _, ..] => end(file, &words[2..].iter().map(String::as_str).collect::<Vec<_>>()),
         ["nat", file, block] => nat(file, block)
             .map(|counted| serde_json::json!({ "nat": file, "counted": counted, "us": started.elapsed().as_micros() })),
-        _ => Err("use: raise-net take|follow|status|notes <file> | raise-net put <file> [--none|<tap>...] | raise-net end <file> <tap>... | \
-                  raise-net nat <file> <block>".to_owned()),
+        _ => Err("use: raise-net take <file> [after-put] | raise-net follow|status|notes <file> | raise-net put <file> [--none|<tap>...] | \
+                  raise-net end <file> <tap>... | raise-net nat <file> <block>".to_owned()),
     };
     match done {
         Ok(line) => {

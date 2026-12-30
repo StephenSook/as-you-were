@@ -1,0 +1,59 @@
+03:49:29.153 UTC, the order: insmod /root/ayw-die/die.ko way=vcpu pid=4411
+[   92.129493] die: vcpu: on processor 3, in insmod (5259)
+[   92.277454] die: vcpu: an interrupt took processor 1 out of a machine, in its thread virtax-cpu-1 (4411)
+[   92.277476] Kernel panic - not syncing: die: in the thread of a machine
+[   92.295612] CPU: 1 UID: 0 PID: 4411 Comm: virtax-cpu-1 Kdump: loaded Tainted: G           OE       7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   92.310673] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[   92.316658] Hardware name: Supermicro AS -3015MR-H10TNR/H13SRE-F, BIOS 2.6.V1 04/02/2026
+[   92.325767] Call Trace:
+[   92.328544]  <IRQ>
+[   92.330835]  dump_stack_lvl+0x27/0xa0
+[   92.334980]  dump_stack+0x10/0x20
+[   92.338726]  vpanic+0x38c/0x450
+[   92.342284]  panic+0x5f/0x60
+[   92.345547]  out_of_a_machine+0x54/0x60 [die]
+[   92.350468]  __flush_smp_call_function_queue+0x9c/0x4a0
+[   92.356365]  generic_smp_call_function_single_interrupt+0x13/0x20
+[   92.363235]  __sysvec_call_function_single+0x1d/0xe0
+[   92.368842]  sysvec_call_function_single+0x9b/0xc0
+[   92.374251]  </IRQ>
+[   92.376624]  <TASK>
+[   92.378997]  asm_sysvec_call_function_single+0x1b/0x20
+[   92.384796] RIP: 0010:vcpu_enter_guest+0x5c6/0x1100 [kvm]
+[   92.390922] Code: d9 ff 48 83 bb 00 08 00 00 00 0f 85 bf 05 00 00 eb 0b cc cc cc 65 c6 05 4f 1a 60 df 01 c6 83 c2 0a 00 00 01 fb 0f 1f 44 00 00 <48> 83 83 38 19 00 00 01 fa 0f 1f 44 00 00 c6 83 c2 0a 00 00 00 0f
+[   92.412024] RSP: 0018:ffffcf27bc4ebc00 EFLAGS: 00000246
+[   92.417916] RAX: 0000000000000000 RBX: ffff8d24b1400000 RCX: 0000000000000000
+[   92.425950] RDX: 0000000000000000 RSI: 0000000000000000 RDI: 0000000000000000
+[   92.433981] RBP: ffffcf27bc4ebc90 R08: 0000000000000000 R09: 0000000000000000
+[   92.442015] R10: 0000000000000000 R11: 0000000000000000 R12: 0000000000000000
+[   92.450058] R13: 0000000000000000 R14: ffff8d244bf90000 R15: 0000000000000000
+[   92.458100]  ? kvm_apic_has_interrupt+0x52/0x130 [kvm]
+[   92.463931]  ? kvm_cpu_has_interrupt+0x57/0x90 [kvm]
+[   92.469553]  vcpu_run+0x46/0x2b0 [kvm]
+[   92.473808]  kvm_arch_vcpu_ioctl_run+0x31e/0x570 [kvm]
+[   92.479624]  ? kvm_arch_vcpu_ioctl_run+0x5/0x570 [kvm]
+[   92.485436]  kvm_vcpu_ioctl+0x303/0x9b0 [kvm]
+[   92.490375]  ? fire_user_return_notifiers+0x37/0x70
+[   92.495883]  __x64_sys_ioctl+0xa5/0x100
+[   92.500216]  x64_sys_call+0x1250/0x26e0
+[   92.504553]  do_syscall_64+0xd9/0x5a0
+[   92.508693]  ? arch_exit_to_user_mode_prepare.isra.0+0xc3/0xe0
+[   92.515267]  ? do_syscall_64+0x116/0x5a0
+[   92.519698]  ? fire_user_return_notifiers+0x37/0x70
+[   92.525197]  ? arch_exit_to_user_mode_prepare.isra.0+0xcd/0xe0
+[   92.531771]  ? do_syscall_64+0x116/0x5a0
+[   92.536203]  ? arch_exit_to_user_mode_prepare.isra.0+0xcd/0xe0
+[   92.542777]  ? do_syscall_64+0x116/0x5a0
+[   92.547212]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   92.552911] RIP: 0033:0x72198af24cfd
+[   92.556959] Code: 04 25 28 00 00 00 48 89 45 c8 31 c0 48 8d 45 10 c7 45 b0 10 00 00 00 48 89 45 b8 48 8d 45 d0 48 89 45 c0 b8 10 00 00 00 0f 05 <89> c2 3d 00 f0 ff ff 77 1a 48 8b 45 c8 64 48 2b 04 25 28 00 00 00
+[   92.578059] RSP: 002b:0000721988beb800 EFLAGS: 00000246 ORIG_RAX: 0000000000000010
+[   92.586589] RAX: ffffffffffffffda RBX: 0000721988beb9d8 RCX: 000072198af24cfd
+[   92.594630] RDX: 0000000000000000 RSI: 000000000000ae80 RDI: 000000000000003f
+[   92.602670] RBP: 0000721988beb850 R08: 00007219140008e0 R09: 0000000000000007
+[   92.610708] R10: 00007219140014e0 R11: 0000000000000246 R12: 0000721988beb958
+[   92.618732] R13: 000072198ae2a6e0 R14: 000072198b012000 R15: 0000000000000000
+[   92.626769]  </TASK>
+[    0.029806] No irq handler for 0.37
+
+[    0.000000] 

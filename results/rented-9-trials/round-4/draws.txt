@@ -1,0 +1,1 @@
+no draw to check: the processors and the wait were chosen before

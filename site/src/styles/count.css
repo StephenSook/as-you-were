@@ -102,7 +102,8 @@ html:has(.recount), .paper:has(.recount) {
   min-height: 60px;
   margin: 0 var(--s-8) var(--s-8) 0;
   padding-inline: var(--s-24);
-  font: 900 27px/1 var(--type-display);
+  /* One row on a phone. */
+  font: 900 min(27px, 5.8vw)/1 var(--type-display);
   font-stretch: 92%;
 }
 

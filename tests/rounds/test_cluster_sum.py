@@ -8,7 +8,8 @@ import pytest
 import cluster_judge
 import cluster_sum
 from conftest import change
-from test_cluster_judge import kept, lost, one_of_three, play_all, quick  # noqa: F401: three played runs, made once
+# Played runs, each made once.
+from test_cluster_judge import copy, grown, kept, lost, one_of_three, play_all, quick, spread  # noqa: F401
 
 RESULTS = Path(__file__).resolve().parents[2] / "results"
 RECORDED = sorted(p.parent for name in ("cluster-*", "one-of-three/*", "three-*/*") for p in RESULTS.glob(f"{name}/summary.txt"))
@@ -163,6 +164,20 @@ def test_machines_beside_the_crash_are_counted_by_themselves(one_of_three, quick
     assert found["beside-slowest-ms"][1:] == (4, max(row["took_ms"] for row in looks))
     assert found["silent-s"][1] == found["beside-pause-s"][1] == 4
     assert found["worker-s"] == (7.0, 1, 7.0) and found["called-dead"] == (0, 1, None)
+
+
+def test_a_new_machine_and_crashes_one_after_the_other_have_numbers_of_their_own(grown, spread, tmp_path):  # noqa: F811
+    folder = tmp_path / "new/cluster-played"
+    assert cluster_sum.main(["--pack", str(shutil.copytree(grown, tmp_path / "made/1").parent), str(folder)]) == 0
+    found = facts(folder)
+    assert found["new-answered"] == (1, 1, None) and found["new-ready-s"] == (0, 1, 0) and found["went-on"] == (8, 8, 8)
+    assert "called-dead" not in found and "pause-at-a-crash-s" not in found
+    folder = tmp_path / "apart/cluster-played"
+    shutil.copytree(spread, folder / "1")
+    cluster_sum.main([str(folder)])
+    found = facts(folder)
+    # Four machines on each worker, and each of them had a pause at the crashes of servers 2 and 3.
+    assert found["called-dead"] == (0, 3, None) and found["pause-at-a-crash-s"][1] == 16 and "new-answered" not in found
 
 
 def test_the_longest_time_without_an_answer():

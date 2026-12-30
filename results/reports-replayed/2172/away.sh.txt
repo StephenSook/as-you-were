@@ -1,0 +1,25 @@
+# [SENDS=5] away.sh <tree> <name> <rounds> [control]: report 2172 on the cluster whose disks cluster.sh left, by plan-2172.md
+export TREE=$1; name=$2 rounds=$3; . env.sh; export AYW_NET=96 AYW_STATE=state-$name; c=$TREE/tests/qemu/cluster.sh
+trap 'bash $c down > down-$name.txt 2>&1; echo "down $(date -u +%T)"' EXIT
+bash $c up 3 --virtax release > cluster-$name.txt 2>&1 || { echo "NOT RUN: $(tail -4 cluster-$name.txt)"; exit 2; }
+on() { bash $SERVER ssh "$@"; }; out=192.168.$AYW_NET.73
+. image.inc.sh; image || exit 2
+on 63 'cat > outside.py' < outside.py; on 63 'cat > client.py' < client.py; on 63 'setsid nohup python3 -I -u outside.py > outside.log 2>&1 < /dev/null & sleep 1; pgrep -fc "I -u outside"; vx node list' < /dev/null
+workers=($(on 63 'vx node list --json' < /dev/null | jq -r '.. | objects | select(.kind? == "worker") | .name' | sort -u)); echo "workers: ${workers[*]}"; [ ${#workers[@]} = 2 ] || { echo 'NOT RUN: not two workers'; exit 2; }
+server_of() { echo $((59 + ${1##*-})); }  # worker-2 is on server 61, as tests/qemu/cluster.sh numbers them
+for i in $(seq $rounds) ${4:-}; do
+  from=${workers[$((i % 2))]:-${workers[0]}} to=; [ "$i" = control ] && from=${workers[0]}; for w in ${workers[*]}; do [ $w = $from ] || to=$w; done; n=$(server_of $from)
+  m=$(on 63 "d=\$(vx disk copy \$(cat python.disk) --json | jq -r .id); vx disk wait \$d > /dev/null; n=\$(vx network create --name away-$i-$RANDOM --json | jq -r .id); vx machine create --json --cpus 1 --memory 256M --net eth0=\$n --on $from --wait \$d -- python -c \"\$(cat client.py)\" $out ${SENDS:-0} | jq -r .id" < /dev/null)
+  [ -n "$m" ] || { echo "NOT RUN: no machine in round $i"; exit 2; }
+  sleep 4; port=$(on 63 "grep connected outside.log | tail -1 | cut -d' ' -f2" < /dev/null); on 63 "timeout 30 vx machine move $m --to $to --wait > /dev/null 2>&1; echo move \$?; sleep 8; vx machine get $m --json | jq -r '.on, .phase' | xargs; grep ' $port ' outside.log | tail -1" < /dev/null | sed "s/^/  /"
+  [ -n "$port" ] && [ "$port" != "${last:-}" ] || { echo "NOT RUN: the machine did not connect"; exit 2; }
+  last=$port; t=$(date +%s.%N); if [ "$i" = control ]; then echo "round $i: $m left $from for $to, port $port; no restart"; else echo "round $i: $m left $from (server $n) for $to, port $port; restart of $from at $(date -u +%T)"; on $n 'systemctl reboot' < /dev/null > /dev/null 2>&1; fi
+  sleep 90; on 63 "grep ' $port ' outside.log" < /dev/null > away-$name-${SENDS:+sends-}$i.txt; python3 -I - "$t" away-$name-${SENDS:+sends-}$i.txt <<'PY'
+import sys
+t, rows = float(sys.argv[1]), [l.split() for l in open(sys.argv[2])]
+end = [r for r in rows if r[2] == "ENDED"]; looks = [(float(r[0]) - t, int(r[3]), int(r[5])) for r in rows if r[2] == "sent" and float(r[0]) > t]
+quiet = [a for a, _, left in looks if left > 20000]
+print("  RESET" if end else "  no reset", f"{float(end[0][0]) - t:.1f} s after the order: {' '.join(end[0][3:])}" if end else f"in 90 s; not taken at the end: {looks[-1][2]} bytes", f"; more than 20 kB waited from {min(quiet):.1f} to {max(quiet):.1f} s" if quiet else "; nothing waited for long")
+PY
+  on 63 "vx machine stop $m > /dev/null 2>&1; vx machine remove $m > /dev/null 2>&1" < /dev/null; for _ in $(seq 60); do on 63 "vx node list" < /dev/null | grep -E "^$from .* alive " > /dev/null && break; sleep 2; done; sleep 5
+done

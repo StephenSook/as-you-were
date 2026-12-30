@@ -20,7 +20,7 @@ NAMES = ("contrast", "commit", "silences", "answers", "console", "how")
 # Those that are drawn once more for a narrow screen.
 TWICE = ("contrast", "commit", "how", "silences")
 # Made by a program of its own beside draw.py, wide and narrow. Only kubernetes has a PNG, and its own test looks at that.
-ELSEWHERE = ("moving", "two-seconds", "hundred", "hundred-strip", "hundred-real", "kubernetes")
+ELSEWHERE = ("moving", "two-seconds", "hundred", "hundred-strip", "hundred-real", "kubernetes", "squares")
 
 
 def load(path):
@@ -106,19 +106,23 @@ def test_the_pictures_are_what_the_files_say(tmp_path):
     assert differ(made, PICTURES) == [], "make them again: tests/pictures/README.md"
 
 
-def test_the_front_page_has_them():
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert draw.put(readme, draw.make(SERIES, ROUND, CONTROLS, pngs=False)[1]) == readme
-    for spoiled in (readme.replace(draw.MARKS[0], ""), readme.replace(draw.MARKS[0], "", 1), readme + "".join(draw.MARKS)):
-        with pytest.raises(draw.Refused):
-            draw.put(spoiled, ["w", "x", "y", "z"])
+def test_the_pages_have_them():
+    said = {name: (ROOT / name).read_text(encoding="utf-8") for name in ("README.md", "docs/EARLIER-BUILDS.md")}
+    parts = draw.make(SERIES, ROUND, CONTROLS, pngs=False)[1]
+    assert {name: draw.put(text, parts[name], name) for name, text in said.items()} == said
+    for text in said.values():
+        for spoiled in (text.replace(draw.MARKS[0], ""), text.replace(draw.MARKS[0], "", 1), text + "".join(draw.MARKS)):
+            with pytest.raises(draw.Refused):
+                draw.put(spoiled, parts["README.md"] if text == said["README.md"] else parts["docs/EARLIER-BUILDS.md"])
+    readme, earlier = said.values()
     for name in NAMES:
-        assert f"docs/pictures/{name}.svg" in readme or f"]({name}.svg)" in (PICTURES / "README.md").read_text(encoding="utf-8"), f"no way to {name}"
+        assert f"docs/pictures/{name}.svg" in readme or f'"pictures/{name}.svg' in earlier or f"]({name}.svg)" in (PICTURES / "README.md").read_text(encoding="utf-8"), f"no way to {name}"
     # The drawing of a comeback stands where the front page tells how it goes, and not behind a link alone.
     assert 'src="docs/pictures/how.svg"' in readme.split("\n## How it works\n")[1].split("\n## ")[0]
     assert "](docs/pictures/README.md)" in readme, "the front page has no way to the other pictures"
     for name in TWICE:
-        assert re.search(rf'<source media="\(max-width: \d+px\)" srcset="docs/pictures/{name}-narrow\.svg">\n<img alt="[^"]+" src="docs/pictures/{name}\.svg">', readme)
+        text, at = (readme, "docs/pictures") if name == "how" else (earlier, "pictures")
+        assert re.search(rf'<source media="\(max-width: \d+px\)" srcset="{at}/{name}-narrow\.svg">\n<img alt="[^"]+" src="{at}/{name}\.svg">', text)
 
 
 def test_no_words_put_the_last_answer_before_the_panic_when_it_came_after_it():
@@ -136,9 +140,9 @@ def test_no_words_put_the_last_answer_before_the_panic_when_it_came_after_it():
 
 
 def test_what_the_picture_of_all_silences_leaves_out_is_told(tmp_path):
-    """The front page has the public crashes and the lost one in the section of this picture, and the picture says it itself."""
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    section = next(part for part in readme.split("\n## ") if "docs/pictures/silences.svg" in part)
+    """The page has the public crashes and the lost one in the section of this picture, and the picture says it itself."""
+    readme = (ROOT / "docs/EARLIER-BUILDS.md").read_text(encoding="utf-8")
+    section = next(part for part in readme.split("\n## ") if "pictures/silences.svg" in part)
     assert "fact: ours-public-carried-on " in section and "fact: ours-public-lost, " in section
     assert "ours-public-asked-shorter" in (PICTURES / "README.md").read_text(encoding="utf-8")
     facts = json.loads((ROOT / "results/facts.json").read_text(encoding="utf-8"))
@@ -230,7 +234,7 @@ def test_the_narrow_drawing_says_the_same(name):
 
 
 def test_each_silence_has_its_crash():
-    """As many connections as the facts of the front page count machines, with the same ending."""
+    """As many connections as the facts of the pages count machines, with the same ending."""
     facts = json.loads((ROOT / "results/facts.json").read_text(encoding="utf-8"))
     went = [("vx-went-on-qemu-00354d0e-00354d0e", None), ("cluster-ours-went-on", "three-59704e324-all-went-on", "cluster-plain-old-went-on"),
             ("one-of-three-ours-went-on", "three-59704e324-one-went-on", "one-of-three-plain-went-on")]
@@ -257,24 +261,6 @@ def test_the_crashes_of_the_real_server_are_all_there_and_once():
     for place in draw.EARLIER:
         with pytest.raises(draw.Refused, match="twice"):
             draw.silence_groups(*(kind(ROOT / "results" / name) for kind, name in zip((draw.Round, draw.Plain), place)), ROOT)
-
-
-def test_the_front_page_says_which_lines_the_film_has():
-    """39 and 32 again, from the counts of each series and not by draw.py: its own count comes from the raw files."""
-    build = RAW.build
-    listed = lambda name, kind: sum(line.split()[2] == kind for line in (ROOT / "results" / name / "order.txt").read_text(encoding="utf-8").splitlines())
-    facts = json.loads((ROOT / "results/facts.json").read_text(encoding="utf-8"))
-    mine = listed("rented-2", "ours") + sum(facts[f"three-{build[:9]}-{kind}-went-on"]["value"] for kind in ("all", "one"))
-    beside = listed("rented-controls-2", "plain") + listed("rented-controls-1", "plain") + facts["cluster-plain-old-went-on"]["n"] + facts["one-of-three-plain-went-on"]["n"]
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    drawn = re.search(r"With virtax alone (\d+) lines, .* With As You Were (\d+) lines of ", readme)
-    said = f"The film shows those of one build, {build}: {mine} of these {drawn[2]}, and {beside} of the {drawn[1]} with virtax alone."
-    assert readme.count(said) == 1 and readme.index('src="docs/pictures/silences.svg"') < readme.index(said) < readme.index("[Which rounds the picture includes]")
-    groups = draw.silence_groups(RAW, ALONE, ROOT)
-    assert draw.film(RAW, groups).startswith(said)
-    # A round of another build is no line of the film.
-    groups[0][2][0].build = "0" * 12
-    assert f": {mine - 1} of these " in draw.film(RAW, groups)
 
 
 @pytest.mark.parametrize("file, old, new", [
@@ -378,7 +364,6 @@ def test_one_longer_series_of_both_kinds(series, monkeypatch):
     # The rounds that are made up here have no raw files, so there is no silence of theirs to draw.
     monkeypatch.setattr(draw, "silences_picture", lambda *_: ("", "", ""))
     monkeypatch.setattr(draw, "silence_groups", lambda *_: [])
-    monkeypatch.setattr(draw, "film", lambda *_: "")
     # Both kinds in one series, in one order.txt: the topmost of each kind is drawn, the others are named below.
     for path in (series.parent / CONTROLS.name / ALONE.name).rglob("*.*"):
         if path.is_file():

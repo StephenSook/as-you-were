@@ -1,6 +1,7 @@
 """Run the outside controls through a dedicated QEMU server's SSH interface."""
 import argparse
 from contextlib import contextmanager
+from functools import partial
 import ipaddress
 import json
 import os
@@ -52,6 +53,11 @@ def our_build():
     if not found:
         raise ValueError("the list of our build names no commit")
     return found[1]
+
+
+# What lies only on the server where vx is, and must be in no file that others get: what virtax keeps for itself there, and the key
+# with which this server logs in to the others.
+SECRETS = (*(f"/root/cluster/.virtax-state/{name}" for name in ("api-key", "kek", "node-key", "ca-key.pem")), "/root/.ssh/id_ed25519")
 
 
 class Ear:
@@ -214,13 +220,27 @@ class Rig:
         info = dict(line.split("=", 1) for line in self.call("show", timeout=30).splitlines())
         return [Path(info["login_file"])]
 
+    def servers(self):
+        """Each of them has keys of its own that say who it is. In a cluster there are more."""
+        return [self]
+
+    def only_there(self):
+        """What only the servers themselves can say. One that is missing would be searched for in vain, and nothing would tell that."""
+        asked = [(path, self.desk) for path in SECRETS]
+        asked += [("/etc/ssh/ssh_host_*_key", partial(rig.call, "ssh")) for rig in self.servers()]
+        for path, ask in asked:
+            said = ask(f"cat {path}", timeout=10)
+            if not any(len(line) >= 20 for line in said.splitlines()):  # tests/ci/keys.sh looks for no shorter one.
+                raise ValueError(f"a server says no key that could be searched for: {path}")
+            yield said.rstrip("\n") + "\n"
+
     @contextmanager
     def keys(self, folder):
-        """Files with all the keys of this server: those, and the one of virtax, which lies only there."""
+        """Files with all the keys of this server, or of all servers of a cluster: those that lie here, and one with all the others."""
         with tempfile.TemporaryDirectory(dir=folder) as d:
-            own = Path(d) / "api"
+            own = Path(d) / "own"
             own.touch(0o600)
-            own.write_text(self.desk("cat /root/cluster/.virtax-state/api-key", timeout=10))
+            own.write_text("".join(self.only_there()))
             yield [*self.key_files(folder), own]
 
     def scan(self, path, offset):

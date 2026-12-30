@@ -1,0 +1,53 @@
+since: table of devices: pages 512, changed 1
+wrote: since: table of devices: 1 pages, the entry of a card that this Linux has a driver for
+since: ring of commands: pages 2, changed 2
+wrote: since: ring of commands: 2 pages, commands of this Linux to its IOMMU
+since: log of events: pages 2, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 2, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: kept region: pages 262144, changed 4
+wrote: since: kept region: 2 pages, UNKNOWN, in its tables
+wrote: since: kept region: 1 pages, UNKNOWN, in its notes
+wrote: since: kept region: 1 pages, UNKNOWN, in its structs
+wrote: at 0x2000 of it: 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+wrote: at 0x801000 of it: 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+wrote: at 0xc19000 of it: 00000000000200000100000000020000020000000002000003000000000200000400000000020000050000000002000006000000000200000700000000020000
+wrote: at 0x20c0000 of it: 002000c0ffff2700405e91ce358fffff0100000000000000000000000000000000000000000000000000000000020000ffffffff020000000000000000000000
+since: kept keep: pages 262144, changed 22
+wrote: since: kept keep: 4 pages, the lists of the file system of /keep
+wrote: since: kept keep: 1 pages, a file in /keep
+wrote: since: kept keep: 17 pages, the journal of the file system of /keep
+busy: 60 s, drive 5089 MiB, network 372 MiB there and back, 0 pieces wrong
+kernel: 0 lines about a refused access, a drive or a card
+wrote: under load: ring of commands: 2 pages, commands of this Linux to its IOMMU
+wrote: under load: kept keep: 1 pages, the lists of the file system of /keep
+held: table of devices: pages 512, changed 0, written over 0, given 0
+held: ring of commands: pages 2, changed 2, written over 0, given 0
+held: log of events: pages 2, changed 0, written over 0, given 0
+held: page tables: pages 27, changed 0, written over 0, given 0
+held: kept region: pages 262144, changed 0, written over 0, given 0
+held: kept keep: pages 262144, changed 1, written over 0, given 0

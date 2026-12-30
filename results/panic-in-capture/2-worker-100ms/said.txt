@@ -1,0 +1,38 @@
+05:00:09 server 6 is ready and keeps machines
+05:00:23.385 without a crash: the command took 4.5 ms on the server, the callers waited 150 and 218 ms, point pnt_c17162fa7cf04c5c1955
+05:00:25.102 without a crash: the command took 7.1 ms on the server, the callers waited 243 and 315 ms, point pnt_7956deb9cdad3c0c17e9
+05:00:26.798 without a crash: the command took 4.7 ms on the server, the callers waited 251 and 247 ms, point pnt_0d84a411bc955df5ffd2
+05:00:27.167 point pnt_0d84a411bc955df5ffd2: ready after 0.4 s, the wait ends with 0 ; {"disks": [{"disk": "dsk_407e7b17f77132cde505", "name": "boot"}], "made": "2026-12-29T05:00:24.590550733Z", "name": "calm-2", "needs": {"architecture": "x86-64"}, "of": "mch_7e6487ad48f6dfa1a43e", "ready": true, "shape": {"cpus": 2, "devices": [{"disk": "dsk_c5a5e64669caed2ed551", "kind": "block", "name": "boot"}, {"address": "10.64.0.2", "egress": true, "kind": "net", "name": "eth0", "names": [], "network": "net_b5b7ff953b4ac2b25967"}], "kind": "oci", "memory": 536870912, "most": {"cpus": 2, "memory": 536870912}}}
+05:00:27.529 a copy of its disk: 0
+05:00:28.076 a machine from it: 5 {"failure":"exhausted","reason":"no worker has room for the machine"}
+05:00:28.259 3 points are there
+05:01:01.313 the worker was killed 100 ms after the command and runs again: active; the callers waited 157 and 187 ms
+05:01:01.683 new points: 1; the command said: {
+  "disks": [
+    {
+      "disk": "dsk_1a1363e05cdd78143f5c",
+      "name": "boot"
+    }
+  ],
+  "id": "pnt_824e849bc8dd721da382",
+  "inside": (left out)
+    "args": [
+      "python",
+      "-I",
+      "-c",
+      "# SPDX-License-Identifier: Apache-2.0\n# Runs in the machine, as its only program. Whoever con
+05:01:01.869 the machine: phase running
+05:01:02.240 point pnt_824e849bc8dd721da382: ready after 0.4 s, the wait ends with 0 ; {"disks": [{"disk": "dsk_1a1363e05cdd78143f5c", "name": "boot"}], "made": "2026-12-29T05:00:27.743119961Z", "name": "crash", "needs": {"architecture": "x86-64"}, "of": "mch_7e6487ad48f6dfa1a43e", "ready": true, "shape": {"cpus": 2, "devices": [{"disk": "dsk_c5a5e64669caed2ed551", "kind": "block", "name": "boot"}, {"address": "10.64.0.2", "egress": true, "kind": "net", "name": "eth0", "names": [], "network": "net_b5b7ff953b4ac2b25967"}], "kind": "oci", "memory": 536870912, "most": {"cpus": 2, "memory": 536870912}}}
+05:01:02.614 a copy of its disk: 0
+05:01:03.168 a machine from it: 5 {"failure":"exhausted","reason":"no worker has room for the machine"}
+05:01:03.351 a new point after all that: 0
+05:01:03.767 point pnt_9f9a6099ccbfcf0dd6ec: ready after 0.4 s, the wait ends with 0 ; {"disks": [{"disk": "dsk_883edbbab6543775c3de", "name": "boot"}], "made": "2026-12-29T05:01:02.647210539Z", "name": "after", "needs": {"architecture": "x86-64"}, "of": "mch_7e6487ad48f6dfa1a43e", "ready": true, "shape": {"cpus": 2, "devices": [{"disk": "dsk_c5a5e64669caed2ed551", "kind": "block", "name": "boot"}, {"address": "10.64.0.2", "egress": true, "kind": "net", "name": "eth0", "names": [], "network": "net_b5b7ff953b4ac2b25967"}], "kind": "oci", "memory": 536870912, "most": {"cpus": 2, "memory": 536870912}}}
+05:01:04.166 a copy of its disk: 0
+05:01:04.723 a machine from it: 5 {"failure":"exhausted","reason":"no worker has room for the machine"}
+NOT BEGUN in round 1 at 05:01:04.724 UTC: the control has no crash, so the row is not judged
+asks: HELD: 929 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+listens: HELD: 476 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+0 of 1 rounds, stopped
+S177 worker 100 ms: NOT HELD (2)
+05:01:08 ended with 2, faults 0
+05:01:08 down

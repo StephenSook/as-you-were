@@ -1,0 +1,2 @@
+06:48:55 ours-words/read-panic begins, uncounted, tests of fb30537022a8562fde05caaec9a7dc53b46279f1, load 8.94 6.56 4.91
+06:54:38 ours-words/read-panic ended with 0

@@ -19,6 +19,7 @@ mod making;
 mod names;
 mod out;
 mod ports;
+mod protected;
 mod registries;
 mod secrets;
 mod services;

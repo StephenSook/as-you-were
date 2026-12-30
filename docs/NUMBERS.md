@@ -1,16 +1,18 @@
-# The numbers on the front page
+# The numbers of the front page and of the pages behind it
 
 ## Which build each one is from
 
-The build of a release is made once. Rounds were played while I built, so the numbers of `README.md` are from several builds of mine. A build is named by its commit, and each folder has the raw files.
+The build of a release is made once. Rounds were played while I built, so the numbers of `README.md`, [EARLIER-BUILDS.md](EARLIER-BUILDS.md) and [MORE-TESTS.md](MORE-TESTS.md) are from several builds of mine. A build is named by its commit ([some have another id in this repository](COMMITS.md)), and each folder has the raw files.
 
-| What `README.md` shows | My build | virtax beside it | Files |
+| What these pages show | My build | virtax beside it | Files |
 | --- | --- | --- | --- |
 | The picture of the two sessions of `psql` | 59704e324c85 | v0.1.19 | `results/psql-pair` |
 | The session of `psql`, and those of `redis-cli` and `curl` | 35828c8be2ca | v0.1.19 | `results/stock` |
 | The small Kubernetes | de53afe1b208 | v0.1.19 | `results/k3s` |
-| The 100 crashes of the real server with the release, at the top | de53afe1b208 | - | `results/rented-4` | <!-- not a result: a row that names a folder -->
-| The real server with the release, and with eight machines on it | de53afe1b208 | - | `results/rented-3`, `results/rented-traps-2` |
+| The build that I hand in: ten rounds of two crashes of a real server, and 25 crashes that died in other ways | 969a6ec05115, a lab commit, public as `fb0fea232ff3`, the same tree | - | `results/rented-11`, `results/rented-12` | <!-- not a result: a row that names two folders -->
+| The build before it: eight crashes of a real server in a row, the row that was lost, and 25 crashes that died in other ways | 16489dd1d84f, a lab commit | v0.1.19, beside the lost row | `results/rented-8`, `results/rented-9`, `results/rented-10` | <!-- not a result: a row that names three folders -->
+| The 100 crashes of the real server | de53afe1b208 | - | `results/rented-4` | <!-- not a result: a row that names a folder -->
+| The real server with the same build, and with eight machines on it | de53afe1b208 | - | `results/rented-3`, `results/rented-traps-2` |
 | The real server beside virtax alone, and the picture at the top | 59704e324c85 | v0.1.19 | `results/rented-2`, `results/rented-controls-2` |
 | That server with eight machines on it, before that | 59704e324c85 | - | `results/rented-traps-1` |
 | One COMMIT on that server | 59704e324c85 | - | `results/rented-commit-1` |
@@ -30,7 +32,7 @@ The build of a release is made once. Rounds were played while I built, so the nu
 
 ## The writes on the real server
 
-[The comparison on the real server](../README.md#on-a-real-server)
+[The comparison on the real server](EARLIER-BUILDS.md#on-a-real-server)
 
 The last row is about writes of a few seconds. In virtax, [by design](https://docs.virtax.dev/internals/storage#writes-and-flushes), a flush can return before the write reaches the drive, and [older writes survived](../results/rented-controls-2/README.md) in one longer test.
 
@@ -38,15 +40,15 @@ The 1,044 writes with virtax alone and the 920 with my build say nothing about s
 
 ## On a day without a crash
 
-I published the [plan](../results/rented-cost-1/before.md) first. On the rented server, I measured my build, virtax alone, then mine again.
+I published the [plan](../results/rented-cost-1/before.md) first. On the rented server, I measured my build, virtax alone, then mine again. The build was `59704e324c85`, an older one. Each comparison here is with virtax v0.1.19 alone. The writes came one at a time: each began when the one before had ended, so one long wait counts once.
 
-- **Synced writes** of 4096 bytes took **1.8 times as long** as with virtax alone. Median times were 258 and 228 microseconds against 130 microseconds. <!-- fact: rented-cost-1-write-bytes, rented-cost-1-write-ratio, rented-cost-1-write-before-us, rented-cost-1-write-after-us, rented-cost-1-write-makers-us -->
+- **Synced writes** of 4096 bytes took **1.8 times as long** as with virtax alone. Median times were 258 and 228 microseconds against 130 microseconds. The 1.8 is not made from these three rounded middles. It is 1.809, made from each machine's own times ([`number.py`](../results/rented-cost-1/number.py)). <!-- fact: rented-cost-1-write-bytes, rented-cost-1-write-ratio, rented-cost-1-write-before-us, rented-cost-1-write-after-us, rented-cost-1-write-makers-us -->
 - **Slow writes.** With my build, 67 of 36,000 took over a millisecond. With virtax alone, none of 18,000 did. My longest took 43 milliseconds. <!-- fact: rented-cost-1-write-over-1-ms, rented-cost-1-write-longest-ms, rented-cost-1-write-makers-over-1-ms -->
 - **A CPUID exit and return** took **1.06 times as long**. I timed only that kind of exit. <!-- fact: rented-cost-1-exit-ratio -->
-- **Replies** took about 1 percent longer in my test. I can't rule out a slowdown of about 7 percent. <!-- not a result: rounded from results/rented-cost-1/number.txt -->
+- **Replies** took about 1 percent longer than with virtax alone in my test. I can't rule out a slowdown of about 7 percent. <!-- not a result: rounded from results/rented-cost-1/number.txt -->
 - **Memory.** I reserved 13,120 MiB of 32 GiB at boot, including 10 GiB of kept memory and 2,880 MiB for the second Linux. <!-- not a result: server settings in server.txt -->
 
-Waiting for the drive may explain the slower writes. I [didn't measure that wait separately](../results/rented-cost-1/README.md).
+Waiting for the drive may explain the slower writes. I [didn't measure that wait separately](../results/rented-cost-1/README.md). With [a later build](../results/rented-cost-2/README.md) a synced write took 1.716 times as long for a machine that is not kept, and 1.748 times for one that is. <!-- fact: rented-cost-2-write-sync-stock, rented-cost-2-write-keep-stock -->
 
 ## What is in the two seconds of silence
 
@@ -79,7 +81,7 @@ The same server crashed three more times with de53afe1b208 (`results/rented-3`).
 | The caller of the judged machine | 3,367 ms | 2,036 ms | 1,860 ms <!-- fact: rented-3-silence-e-1, rented-3-silence-e-2, rented-3-silence-e-3 --> |
 | The caller of the third machine | 3,430 ms | 3,450 ms | 3,401 ms <!-- fact: rented-3-old-wait-e-1, rented-3-old-wait-e-2, rented-3-old-wait-e-3 --> |
 
-With the build before the release (`results/rented-2`) the caller of the third machine waited just as long: 3,418, 3,447 and 3,441 ms. <!-- fact: rented-2-old-wait-b-1, rented-2-old-wait-b-2, rented-2-old-wait-b-3 --> The caller of the judged machine waited 1,931, 2,029 and 2,019 ms there. <!-- fact: rented-2-silence-b-1, rented-2-silence-b-2, rented-2-silence-b-3 -->
+With the build before it (`results/rented-2`) the caller of the third machine waited just as long: 3,418, 3,447 and 3,441 ms. <!-- fact: rented-2-old-wait-b-1, rented-2-old-wait-b-2, rented-2-old-wait-b-3 --> The caller of the judged machine waited 1,931, 2,029 and 2,019 ms there. <!-- fact: rented-2-silence-b-1, rented-2-silence-b-2, rented-2-silence-b-3 -->
 
 The first line of the table taken apart, by the same program as above:
 
@@ -95,8 +97,28 @@ The first line of the table taken apart, by the same program as above:
 - **TCP makes the long waits.** It repeats a lost question after pauses that double. In e-1 the caller repeated its question 0.21, 0.42, 0.84 and 1.68 s after the last answer, and all four came to a server that was not back yet. Its next repeat, at 3.35 s, was answered. The third machine's caller has one question open at a time. I think that its waits ended in the same way, but its packets were not recorded. <!-- not a result: read out of packets.pcap of e-1 -->
 - **Before the stop.** In e-1 and e-2 the caller got no more answers for a tenth or two of a second before the processors were told to stop. I read from the times that this was most likely the processor that crashed. It first writes its last words to the serial console, and what it had to do for the machine's packets waits. I did not look for it in the server. <!-- not a result: read from the times of packets and pings -->
 
-**Over the 100 crashes** of the same server with the release (`results/rented-4`) the caller of the judged machine heard nothing for 1,842 to 3,535 ms, and in half of them for 2,121.5 ms or less. <!-- fact: rented-4-went-on-after-100, rented-4-silent-after-100, rented-4-silent-half-after-100 -->
+**Over the 100 crashes** of the same server (`results/rented-4`) the caller of the judged machine heard nothing for 1,842 to 3,535 ms, and in half of them for 2,121.5 ms or less. <!-- fact: rented-4-went-on-after-100, rented-4-silent-after-100, rented-4-silent-half-after-100 -->
 In 10 of 100 it was more than three seconds. <!-- fact: rented-4-over-three --> The machine was not away for longer in those: by the packets it was sending again after 1.84 to 2.43 s in all of them. <!-- fact: rented-4-again --> What took longer was TCP, as in e-1: an open question had not reached the machine before the crash. The caller's TCP sent it five times in vain, and the sixth time only after 3.1 to 3.5 s. <!-- not a result: read out of the packets, repeats.txt of that folder --> Repeats that come too early are not the reason by themselves, because 51 of the 90 other rounds have them too: there the machine already had the question, and answered it as soon as it was back. <!-- not a result: read out of the packets, repeats.txt of that folder --> [Its page](../results/rented-4/README.md#why-ten-rounds-were-silent-for-longer) has all three kinds, and what is not known.
+
+## The same steps with newer builds
+
+The 100-round build, `de53afe1b208`, loaded the driver of each network card and waited until the driver had found its card. From commit 8d8d5e18c on Linux looked for the cards beside everything else. Two rows of crashes on rented servers of the same kind show what that gave: [`results/rented-7`](../results/rented-7/README.md) with the build daaf1fff1e64, and [eight crashes](../results/rented-8/README.md) with 16489dd1d84f. The build that I hand in, 969a6ec05115, waits for each card again, one port after the other, because of [a fault in a card's driver](LIMITS.md#a-fault-in-the-driver-ice). Its column has the 20 crashes of [`results/rented-11`](../results/rented-11/README.md), under load. The three are lab commits, not public under these ids ([their ids here](COMMITS.md)). The times count from when the crash path told the other processors to stop. Each cell has the least and the most. <!-- not a result: how many crashes that page has, which counts them itself -->
+
+| What happens | 59704e324c85, 3 crashes | de53afe1b208, 3 crashes | daaf1fff1e64, 6 crashes | 16489dd1d84f, 8 crashes | 969a6ec05115, 20 crashes <!-- not a result: how many crashes each column has --> |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| The network is there | 1,826 to 1,843 ms | 1,829 to 1,852 ms | 1,556 to 1,684 ms | 1,491 to 2,156 ms | 1,759 to 1,961 ms <!-- not a result: added up from what tests/rounds/two_seconds.py prints, and printed by row_waits.py --> |
+| The machine goes on | 1,841 to 1,850 ms | 1,837 to 1,861 ms | 1,584 to 1,713 ms | 1,522 to 2,184 ms | 1,789 to 1,995 ms <!-- not a result: added up from what tests/rounds/two_seconds.py prints, and printed by row_waits.py --> |
+| The network's own steps, together | 908 to 914 ms | 894 to 923 ms | 552 to 585 ms | 562 to 597 ms | 820 to 854 ms <!-- not a result: printed by two_seconds.py and row_waits.py of tests/rounds --> |
+| Of them, the loading of kernel modules | 493 to 501 ms | 491 to 501 ms | 32 to 37 ms | 31 to 36 ms | 477 to 506 ms <!-- not a result: printed by two_seconds.py and row_waits.py of tests/rounds --> |
+
+- **The build that I hand in is slower again.** The ports in turn bring its machines back 0.31 s later: in the middle 1,900 ms after the stop of the other processors, against 1,590, by the server's own count, in the trial before it, with both ports at once and the same load (10 crashes; an eleventh was lost). The network took 502 ms after the storage server had started, against 108. The caller that asks can hear it much later still. A likely explanation: it sends its question again by itself, its try at about 2.0 s often comes too early, and the next one is at about 3.9 s. Why the clock of these tries began earlier at 11 of the 20 crashes is not known. In all, callers waited 1.9 to 4.0 seconds ([the trial](../results/rented-11/README.md#what-the-ports-in-turn-cost)). When the server died in [five other ways](../results/rented-12/README.md#the-silence-is-longer-than-with-the-build-before), the one who asks waited 2,197 ms in the middle without the hangs, against 2,054 with the build before (19 crashes; the round that is not held is left out). The ports in turn are a possible cause: this build has two more changes. <!-- not a result: the middles and waits of 20 crashes and of 20 more, counted on those pages -->
+- **The look for the cards took 295 to 336 ms in the two builds that did it beside other steps.** Those steps ran beside it. So the network's own steps became about 0.35 s shorter, and not the 0.46 s of the loading. <!-- not a result: printed by tests/rounds/row_waits.py -->
+- **One of the eight was slower.** In seven of them the machine went on after 1,736 ms at most, and in the second one after 2,184 ms. That time was lost before the worker was told of the machine. I don't know why. <!-- not a result: printed by tests/rounds/row_waits.py -->
+- **What the caller's own TCP makes of it.** The packets of both rows show when its Linux sent the waiting question again: about 1.7 s after the last answer, and then at about 3.4 s. In 11 of the 14 crashes the repeat at 1.7 s was answered, 20 to 325 ms later. In the other three the answer came right after the next repeat, so those callers waited 3,361 to 3,401 ms. <!-- not a result: printed by tests/rounds/row_waits.py -->
+- **In two of these three the network came back after the repeat at 1.7 s.** In the third, the first crash of `results/rented-7`, I can't tell. The steps count from the stop of the processors, and the row's files do not say how long after the last answer that was. <!-- not a result: read off the two clocks that row_waits.py prints -->
+- **This does not show that long waits are rarer now.** Here it was 3 of 14, and 10 of 100 with the 100-round build, whose callers asked in another way. <!-- not a result: two counts from above that are not compared -->
+
+`python3 tests/rounds/row_waits.py results/rented-7/row` prints this for the six crashes, and it reads the eight in `results/rented-8/row` the same way. <!-- not a result: where the files are -->
 
 ## The first crash of a virtual server
 
@@ -158,18 +180,18 @@ It seems to be the computer and not the build: on the computer of the later one 
 
 Each was `./try --yes` from nothing, with virtax v0.1.18 alone, and each ended with a whole round. <!-- fact: try-public-ended -->
 A job took between 4.2 and 13.3 minutes. The workflow needs no secret and no right but to read. <!-- fact: try-public-shortest, try-public-longest -->
-They recorded the packets and the console besides, to see why some old connections get no word after the crash. So they are not counted in the table of `README.md`.
+They recorded the packets and the console besides, to see why some old connections get no word after the crash. So they are not counted in the table of [EARLIER-BUILDS.md](EARLIER-BUILDS.md#on-virtual-servers).
 
 ## The crashes with my build on computers of GitHub
 
 `results/github-ours/all-rounds.txt` lists all 33, in five runs and with one build. After 21 of 22 judged crashes the machine and its caller's connection went on. One round is LOST: the machine went on there too, but the connection did not. Eleven have no verdict. <!-- fact: ours-public-carried-on, ours-public-lost, ours-public-not-judged -->
 In 20 of 21 rounds that carried on I asked that connection only until 8.9 to 18.8 s after the crash, so a loss as late as this one would not have shown there. <!-- fact: ours-public-asked-shorter, ours-public-last-answer-shortest, ours-public-asked-shorter-longest -->
 The files of the first five and of the lost one are in `results/github-ours`. Those of the others are only in the public runs, where GitHub keeps them until 7 January 2027.
-On an AMD EPYC 7763 no machine answered within a quarter of an hour in 3 of 10 rounds, and in 2 of 10 it fell silent before a crash was ordered. So the workflow plays only the half with virtax alone on that processor, as it does on one by Intel. <!-- fact: ours-public-7763-no-machine, ours-public-7763-silent-before -->
+On an AMD EPYC 7763 no machine answered within a quarter of an hour in 3 of 10 rounds, and in 2 of 10 it fell silent before a crash was ordered. So the workflow plays only the half with virtax alone on that processor, as it does on one by Intel, unless I ask it for my half alone. <!-- fact: ours-public-7763-no-machine, ours-public-7763-silent-before -->
 
 ## On a boxd machine
 
-On 27 December 2026 I ran `./try` from a fresh clone on a new boxd machine with 8 processors and 32 GiB of memory. Its kernel was 6.18.0-boxd6. My build is not published yet, so only the half with virtax v0.1.19 alone ran. It took 4 minutes and 34 seconds, after 17 seconds for the line that installs what is missing, and ended with exit code 0. This was one run. It is counted nowhere, and its files are not in this repository. <!-- not a result: one uncounted run, with the times that ./try printed -->
+On 27 December 2026 I ran `./try` from a fresh clone on a new boxd machine with 8 processors and 32 GiB of memory. Its kernel was 6.18.0-boxd6. No build of mine was published then, so only the half with virtax v0.1.19 alone ran. It took 4 minutes and 34 seconds, after 17 seconds for the line that installs what is missing, and ended with exit code 0. This was one run. It is counted nowhere, and its files are not in this repository. <!-- not a result: one uncounted run, with the times that ./try printed -->
 
 On 24 December 2026, with virtax v0.1.18 alone, all steps took 393 seconds there from nothing. <!-- fact: try-from-nothing-3 --> Most of that goes into making the server, which is done once.
 
@@ -181,13 +203,55 @@ Use x86-64 Linux with KVM. On Intel, only the test with virtax alone runs.
 git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./try
 ```
 
-`./try` talks to a machine from outside its virtual server, then makes the server's Linux panic. It runs virtax v0.1.19 first. Once I publish my build, it repeats the test and prints both results.
+`./try` talks to a machine from outside its virtual server, then makes the server's Linux panic. It runs virtax v0.1.19 first. When a build of mine is published, it repeats the test with that one and prints both results.
 
-Allow 9.4 GB of free memory and 11 GB of disk. For virtax alone, run `./try plain` instead. It asks for 5 GB of memory and 8 GB of disk. <!-- not a result: estimates rounded up -->
+On x86-64 Linux with KVM, 9.4 GB of free memory and 11 GB of free disk. The half with my build needs an AMD processor: on Intel only the half with virtax alone runs. <!-- not a result: what ./try asks for, as docs/NUMBERS.md says --> If something is missing, `./try` shows one line that installs QEMU and adds you to the group `kvm`, and asks before it runs that line: `Shall I run it now? [Y/n]`. Until my build is published, `./try` says so and runs only the half with virtax alone. The three counts below work now. [What it does and what it needs](#try-it) | [On a boxd machine](#on-a-boxd-machine) | [Install on your server](INSTALL.md) | [Server console](pictures/README.md#console)
 
-`./try` asks before fixing missing requirements. `./try forget` removes the servers and lists [what stays](NUMBERS.md#what-try-forget-leaves).
+For virtax alone, run `./try plain` instead. It asks for 5 GB of memory and 8 GB of disk. <!-- not a result: estimates rounded up -->
 
-In a fork, enable **Actions**, choose **try**, then **Run workflow**. I haven't tested that route.
+`./try forget` removes the servers and lists [what stays](NUMBERS.md#what-try-forget-leaves).
+
+In a fork, enable **Actions**, choose **try**, then **Run workflow**. It uses no secrets. I ran it this way on this repository ([run 52361907869](https://github.com/StephenSook/as-you-were/actions/runs/52361907869)), not from a fork.
+
+## Count the crashes again
+
+Without a server, count crashes again from their saved files, on any computer with Python 3.12. On my PC each of these counts takes 5 seconds or less. First the build that I hand in, out of the raw files: the ten rounds of its trial, two crashes in each. It ends with `HELD`: <!-- not a result: times of one PC, and what the command counts -->
+
+```sh
+python3 tests/hundred/rounds.py results/rented-11
+```
+
+Then its 25 crashes in five other ways. It asks the second counter once more of the raw files and reads what the other two wrote down after each round. 23 lines say `held`, and two say `not held`: <!-- not a result: what the command counts -->
+
+```sh
+python3 results/rented-12/counted.py
+```
+
+Then the build right before it and its eight crashes in a row, out of the raw files alone. It ends with `HELD`: <!-- not a result: what the command counts -->
+
+```sh
+python3 tests/hundred/count.py results/rented-8/row
+```
+
+`count.py` alone says `HELD` of a trial without a crash too. So read its line `The servers panicked 8 times`, and how often the machine looked at its memory, here 703 times. `rounds.py` asks for both itself. <!-- not a result: what the command prints, held by tests/rounds/test_claimed.py -->
+
+Then the 100 crashes of the rented server, out of what both counting programs and my other checks wrote down: <!-- not a result: what the command counts -->
+
+```sh
+python3 results/rented-4/count.py
+```
+
+| Look for | It means |
+| --- | --- |
+| `h-001 disk: whole, silent for 1900 ms` | The first crash, while another machine wrote to its disk. The machine went on, everything else that was checked was right too, and its caller heard nothing for 1,900 ms. <!-- fact: rented-4-silence-h-001 --> |
+| `  silent for 1842 to 3535 ms, half of them for 2121.5 ms or less` | The caller heard nothing for 1,842 to 3,535 ms, and in half of the crashes for 2,121.5 ms or less. <!-- fact: rented-4-silent-after-100, rented-4-silent-half-after-100 --> |
+| `  eight: 25 of 25 went on` | In 25 of the crashes eight machines ran at once. The one that is counted went on after each of these. <!-- fact: rented-4-eight-after-100 --> |
+
+Then eight earlier rounds, with a [third count](../tests/second-count/README.md) that reads the saved packets and answers itself. Three are with my build `59704e324c85`, two with that build and a part left out, and three with virtax alone: <!-- not a result: what the command counts -->
+
+```sh
+python3 tests/second-count/count.py --table
+```
 
 ## The other ways to call `./try`
 

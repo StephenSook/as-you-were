@@ -1,0 +1,8 @@
+BOOT_IMAGE=/vmlinuz-7.0.0-56-generic root=UUID=49f4dbbd-3903-43fd-a853-f3182dc12f52 ro memmap=1024M$0x100000000 memmap=1024M!0x140000000 crashkernel=1824M panic=10 kho=off console=tty1 console=ttyS0 nousershstk no_timer_check
+[    0.000000] ACPI: HP nx6115 laptop detected: Ignoring BIOS IRQ0 override
+[    0.000000] ACPI: PM-Timer IO Port: 0x608
+[    0.000000] ACPI: BIOS IRQ0 override ignored.
+[    0.007000] ..TIMER: vector=0x30 apic1=0 pin1=0 apic2=-1 pin2=-1
+[    0.431453] AMD-Vi: Interrupt remapping enabled
+  0:          7          0          0          0 IR-IO-APIC   0-edge      timer
+LOC:       8815       8177       8554       8233   Local timer interrupts

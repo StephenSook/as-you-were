@@ -1,0 +1,17 @@
+21:06:21.203 no monitor: FileNotFoundError(2, 'No such file or directory')
+21:06:23.204 a server, the last bytes of its firmware: faed664883f8fd761cf6c107750f6683c108660fb6c56639d874cbeb046641ebf16683c9ff6689c8665b665e665f66c3ea5be000f030362f32332f393900fc00
+21:06:34.869 event RESET {"guest": true, "reason": "guest-reset"}, 0.000 s ago
+21:06:34.875 event RESET {"guest": true, "reason": "guest-reset"}, 0.000 s ago
+21:06:34.875 NOT USUAL: another reset 0.0 s after the one before, and no Linux between them
+21:06:36.877 a usual start: the console spoke 2 s after the reset, Linux began 2 s after it
+21:07:18.159 event RESET {"guest": true, "reason": "guest-reset"}, 0.000 s ago
+21:07:18.186 event RESET {"guest": true, "reason": "guest-reset"}, 0.000 s ago
+21:07:18.186 NOT USUAL: another reset 0.0 s after the one before, and no Linux between them
+21:07:20.189 a usual start: the console spoke 2 s after the reset, Linux began 2 s after it
+21:07:52.979 event RESET {"guest": true, "reason": "guest-reset"}, 0.000 s ago
+21:07:53.003 event RESET {"guest": true, "reason": "guest-reset"}, 0.000 s ago
+21:07:53.003 NOT USUAL: another reset 0.0 s after the one before, and no Linux between them
+21:07:55.006 a usual start: the console spoke 2 s after the reset, Linux began 2 s after it
+21:08:07.682 event SHUTDOWN {"guest": false, "reason": "host-qmp-quit"}, 0.000 s ago
+21:08:07.683 no monitor: EOFError()
+21:08:09.683 over

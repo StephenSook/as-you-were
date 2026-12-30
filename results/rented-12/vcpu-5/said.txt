@@ -1,0 +1,6 @@
+  1  panic 08:18:02.588 on processor 9 of 12, silent 2,438 and 2,461 ms, tee enabled: yes, protected again after 9.3 s, 11 processors, 17,678 MiB, 548 MiB stays away, lines to 1,406 and 1,178, 2,686 numbers and 2,752 MiB of the load, END: 8 looks at 8192 MiB in 64 s, 0 pieces wrong
+the load: HELD 2,689 numbers confirmed over one connection by one start of the program, all on the disk and none wrong, beside 2,752 MiB written
+THIS WAY: vcpu
+asks: HELD: 1,409 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+listens: HELD: 1,181 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+1 of 1 rounds, ended as planned

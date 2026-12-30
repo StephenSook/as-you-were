@@ -1,0 +1,7 @@
+0c6fcfa0f Merge the storage guard of a layer after a freeze, and the limit of a refused machine's connections
+17:36:43 the second release begins
+17:48:06 the second release: 0
+c6dbaccbf08846888a78625afa9ab2b021b18bdbc78525a2bb7c0002076ec894  first/as-you-were-0c6fcfa0f832-x86_64.tar.xz
+c6dbaccbf08846888a78625afa9ab2b021b18bdbc78525a2bb7c0002076ec894  second/as-you-were-0c6fcfa0f832-x86_64.tar.xz
+83 files are in both, 83 of them the same, of 83 in the first
+GREEN: 83 of 83 files and the archives are the same

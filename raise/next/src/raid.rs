@@ -60,6 +60,13 @@ fn record(drive: &Path, version: &str) -> Option<String> {
     good.then(|| text(&head[168..]))
 }
 
+/// Whether a part with these words of the kernel has all that was written. One can be "faulty" and "in_sync" at once,
+/// while a block that it could not write is not noted yet (drivers/md/md.c, state_show).
+fn is_good(state: &str) -> bool {
+    let has = |word| state.trim().split(',').any(|one| one == word);
+    has("in_sync") && !has("faulty")
+}
+
 impl Raid {
     /// The array that this block device of the running server is, and the drives it is made of. `device` is its folder
     /// in /sys, and `dev` is /dev. One that this program could not bring back is an error.
@@ -94,7 +101,7 @@ impl Raid {
                 continue;
             }
             let state = fs::read_to_string(part.join("state")).unwrap_or_default();
-            if !state.trim().split(',').any(|word| word == "in_sync") {
+            if !is_good(&state) {
                 continue;
             }
             let way = part.join("block").canonicalize().map_err(|error| format!("{}: {error}", part.display()))?;
@@ -222,6 +229,20 @@ mod tests {
         fs::write(&small, [0; 512]).expect("a drive");
         assert_eq!(record(&small, "1.0"), None);
         fs::remove_file(&small).expect("the drive");
+    }
+
+    #[test]
+    fn a_part_with_an_error_is_no_good_one() {
+        for (state, good) in [
+            ("in_sync\n", true),
+            ("in_sync,write_mostly\n", true),
+            ("faulty,in_sync,blocked\n", false),
+            ("faulty\n", false),
+            ("spare\n", false),
+            ("", false),
+        ] {
+            assert_eq!(is_good(state), good, "{state}");
+        }
     }
 
     #[test]

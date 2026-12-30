@@ -1,0 +1,15 @@
+memory free at the start: 45 GB
+up 03:53:56
+v0.1.19: leader ctl-2 at (address), others (address),(address)
+NAME       KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-1      control  x86-64        (address)                                 f4b34be023851dd2  5-9
+ctl-2      control  x86-64        (address)                                 f4b34be023851dd2  5-9
+ctl-3      control  x86-64        (address)                                 f4b34be023851dd2  5-9
+ingress-1  ingress  x86-64        (address)   serving                alive   f4b34be023851dd2  5-9
+worker-2   worker   x86-64        (address)   serving     included   alive   f4b34be023851dd2  5-9
+worker-3   worker   x86-64        (address)   serving     included   alive   f4b34be023851dd2  5-9
+call 76 at other (address): did not come back in 5 s; the machine is running
+call 224 at other (address): did not come back in 5 s; the machine is running
+other: 2 of 240 did not come back; the others took 0.012 to 0.059 s
+leader: 0 of 60 did not come back; the others took 0.013 to 0.018 s
+waits.py: 0

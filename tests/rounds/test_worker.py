@@ -10,6 +10,8 @@ import worker
 STEPS = {"end": (1_000, 2_000), "again": (3_000, 4_000), "use": (5_000, 6_000)}  # in milliseconds
 NOT_KEPT = "not protected: this server has no part for it"
 SECOND = f"{worker.AFTER_A_CRASH} It is not protected: this Linux is the second one"
+STUCK = {"lacks": ["this Linux is the second one"], "restart": True}
+READY = {"lacks": [], "restart": False}
 
 
 def look(boot, worker_run="a", **machines):
@@ -23,7 +25,7 @@ def look(boot, worker_run="a", **machines):
         if pid:
             seen[name]["inside"] = {"code": 0, "out": [guest, "1", "2", str(starts)], "err": ""}
     return {"boot": boot, "machines": seen, "files": [], "room": {"pages": 1982 << 20, "free": 1 << 30},
-            "worker": {"InvocationID": worker_run, "ActiveState": "active"}}
+            "worker": {"InvocationID": worker_run, "ActiveState": "active"}, "second": [STUCK, STUCK]}
 
 
 def runs(old, new):
@@ -237,6 +239,33 @@ def test_one_fault_after_a_crash_is_enough(tmp_path, fault):
     said = good_crash()
     fault(said)
     assert judged(tmp_path, said) == 1
+
+
+def ready_again(waiting="", second=(READY, READY)):
+    """A crash after which the server got ready for the next one, as `raise grow` makes it."""
+    said = good_crash()
+    for at in ["after", "after-again", "at-the-end"]:
+        said[at]["second"] = list(second)
+        for name in ["stays", "strict"]:
+            said[at]["machines"][name]["get"]["waiting"] = waiting
+    return said
+
+
+NOBODY_LOOKED = "not protected: whether this server is ready for a crash is not known: nobody has looked"
+
+
+@pytest.mark.parametrize("waiting,second", [
+    ("", (READY, READY)), (NOBODY_LOOKED, (None, None)), (NOBODY_LOOKED, (None, READY)), ("", (None, READY)),
+    ("not protected: the image is another one", ({"lacks": ["the image is another one"], "restart": False},) * 2)])
+def test_a_server_that_is_ready_again_needs_no_restart(tmp_path, waiting, second):
+    assert judged(tmp_path, ready_again(waiting, second)) == 0
+
+
+@pytest.mark.parametrize("waiting,second", [
+    (SECOND, (READY, READY)), (NOBODY_LOOKED, (READY, READY)), ("", (None, None)), ("", (STUCK, STUCK)),
+    (NOBODY_LOOKED, (STUCK, STUCK)), (SECOND, ({"lacks": ["the image is another one"], "restart": False},) * 2)])
+def test_a_machine_that_says_something_else_than_its_server_is_a_fault(tmp_path, waiting, second):
+    assert judged(tmp_path, ready_again(waiting, second)) == 1
 
 
 def other_machines_than_those_of_the_restarts(said):

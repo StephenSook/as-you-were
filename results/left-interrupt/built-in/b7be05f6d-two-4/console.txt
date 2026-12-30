@@ -1,0 +1,2 @@
+[   82.785775] Kernel panic - not syncing: sysrq triggered crash
+[   82.808335] two: 2 interrupts wait on processor 2, irqs off 1

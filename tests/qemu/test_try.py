@@ -662,7 +662,7 @@ set -- "$AYW_STATE/try-20260102T000000Z" {recorded} "$AYW_STATE/ours-20260102T00
         whole = 'cp -R "$2" "$1"; as_of "$1" "$tree"; ssh-keygen -q -t ed25519 -N "" -f "$AYW_STATE/key"; mkdir "$AYW_STATE/aywt88-1"; ' \
                 'ssh-keygen -q -t ed25519 -N "" -f "$AYW_STATE/aywt88-1/ssh_host_ed25519_key"; '
         step, code, said = self.job(whole)
-        self.assertEqual((step, code, said.count("keys: ")), ("No key in what is given out", 0, 2), said)
+        self.assertEqual((step, code, said.count("\nno line of these keys is in this folder")), ("No key in what is given out", 0, 2), said)
         for key in ("key", "aywt88-1/ssh_host_ed25519_key"):
             step, code, said = self.job(whole + f'cat "$AYW_STATE/{key}" > "$1.log"')
             self.assertEqual((step, code), ("No key in what is given out", 1), said)

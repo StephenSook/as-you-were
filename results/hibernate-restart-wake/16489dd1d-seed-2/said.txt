@@ -1,0 +1,18 @@
+03:23:56 server 6 is ready and keeps machines
+  1  panic 03:25:23.810 on processor 0 of 4, silent 3,251 and 3,322 ms, protected again after 10.2 s, 4 processors, 3,971 MiB, 352 MiB stays away, lines to 1,780 and 913, up 98 s
+03:25:38.648 after the comeback: 4 processors, 3,971 MiB; the machine has 1,784 lines, up 98 s
+03:25:40.277 hibernate: 0 after 1.4 s; phase hibernated
+03:25:51.196 restarted in the usual way after 10.7 s: 4 processors, 4,092 MiB, protected: yes; phase hibernated
+03:25:52.125 wake: 0 after 0.7 s; phase running
+03:26:00.923 new connections: same start of the machine and of its program, count 1,788 before and 1,793 after, up 98 s before and 107 s now, no wrong page
+03:28:30.970 the old connection that asks: went on 8.6 s after the wake
+03:28:30.971 the old connection that listens: did not go on: open, and silent for 150 s
+101  panic 03:28:32.361 on processor 0 of 4, silent 1,593 and 1,597 ms, protected again after 6.3 s, 4 processors, 3,971 MiB, 352 MiB stays away, lines to 8,246 and 1,647, up 268 s
+03:28:41.807 the second crash was held on the new connections
+03:28:46.807 the old connection that asks, after the second crash: open, its last line 0.0 s ago
+03:28:46.807 the old connection that listens, after the second crash: open, its last line 188.1 s ago
+no fault of the computer under it
+the machine's file: 1 start, 8,498 numbers; lines that came: old asks 5,116, new asks 3,382, old listens 916, new listens 1,727; numbers that came to nobody: 0; nothing wrong
+S503: HELD
+03:28:54 ended with 0, faults 0
+03:28:54 down

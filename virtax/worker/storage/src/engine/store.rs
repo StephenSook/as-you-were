@@ -1800,6 +1800,48 @@ mod tests {
         }
     }
 
+    /// A server that stops while the next segment of a kept log is made
+    /// leaves a log that replays to its end, so the volume is served again.
+    /// Stopped after the segment has its name and before its first write, it
+    /// is zeros as long as a segment. Stopped while the spare is filled, before
+    /// its name, nothing of it has a name.
+    #[test]
+    fn a_stop_while_a_segment_of_a_kept_log_is_made_leaves_a_log_that_replays() {
+        let replays = |root: &Path, name: &str| {
+            let store = opened(root, name, Opening::Recover);
+            store.write_through();
+            let replayed =
+                super::super::layer::replay(&store, super::super::format::tag(name), None)
+                    .expect("the log replays to its end");
+            assert_eq!(replayed.seq, 0, "nothing was written to the log");
+        };
+        let stopped = |store: &Arc<LayerStore>| {
+            let began = std::time::Instant::now();
+            while !store.stop_filling() {
+                assert!(began.elapsed() < Duration::from_secs(30), "it ends");
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        };
+        let root = tempfile::tempdir().unwrap();
+        let store = opened(root.path(), "named", Opening::Fresh { local_from: 0 });
+        store.write_through();
+        store.log_file(0).unwrap();
+        stopped(&store);
+        let dir = store.dir().to_owned();
+        drop(store);
+        replays(root.path(), "named");
+        assert_eq!(fs::metadata(dir.join("0")).unwrap().len(), RECORDED_SEGMENT);
+
+        let root = tempfile::tempdir().unwrap();
+        let store = opened(root.path(), "filling", Opening::Fresh { local_from: 0 });
+        store.write_through();
+        fill(store.dir(), RECORDED_SEGMENT, &Mutex::new(true)).unwrap();
+        let dir = store.dir().to_owned();
+        drop(store);
+        assert!(inode(&dir.join(SPARE)).is_none() && inode(&dir.join("0")).is_none());
+        replays(root.path(), "filling");
+    }
+
     /// The same process can have the layer open once more while the thread of
     /// the time before still fills one: the names are what counts.
     #[test]

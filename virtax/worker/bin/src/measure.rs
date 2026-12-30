@@ -1,11 +1,15 @@
-use std::sync::Arc;
+use std::path::Path;
+use std::sync::{Arc, Mutex, Once, PoisonError};
 use std::time::{Duration, Instant};
 
 use tokio_util::sync::CancellationToken;
-use virtax_cluster::Usage;
+use virtax_cluster::{Overcommit, Usage};
+use virtax_host_module::{Control, KeepStatus};
 
 use crate::cluster::Cluster;
 use crate::metered::HostPressure;
+
+pub mod recorded;
 
 pub const EVERY: Duration = Duration::from_secs(10);
 
@@ -90,6 +94,211 @@ fn memory_total(meminfo: &str) -> Option<u64> {
         .parse()
         .ok()?;
     Some(kib * 1024)
+}
+
+/// What the host module's kept region has for machines: the bytes of the
+/// pages it gives out, and of those it can give out now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Region {
+    pub pages: u64,
+    pub free: u64,
+}
+
+/// What is known of this host's kept region.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kept {
+    /// The module is there and has not said yet whether it has one.
+    NotHeard,
+    /// There is none, or no module.
+    Nothing,
+    Region(Region),
+}
+
+/// The module's newest answer, and when it came.
+#[derive(Debug, Clone, Copy)]
+struct Heard {
+    region: Option<Region>,
+    at: Instant,
+}
+
+static HEARD: Mutex<Option<Heard>> = Mutex::new(None);
+
+/// The kept region, on a host whose module has one: each page of a machine
+/// comes from it then, and none from the memory that /proc/meminfo counts,
+/// which does not have the region in it.
+fn region() -> Kept {
+    static ASKS: Once = Once::new();
+    ASKS.call_once(|| ask_on_own_thread(hear, on_a_thread));
+    let heard = *HEARD.lock().unwrap_or_else(PoisonError::into_inner);
+    known(heard, Instant::now())
+}
+
+/// What is known at `now` by what was `heard`. Nothing heard is not the same
+/// as no region: /proc/meminfo would then stand for memory that no machine
+/// gets.
+fn known(heard: Option<Heard>, now: Instant) -> Kept {
+    match heard {
+        None => Kept::NotHeard,
+        Some(heard) => holds(heard, now).map_or(Kept::Nothing, Kept::Region),
+    }
+}
+
+/// For so long the module's answer says what is free.
+const HOLDS: Duration = Duration::from_secs(30);
+
+/// What still holds at `now` of what was heard. The region is there for as
+/// long as the module is. What it had free is no word on now when the module
+/// has not answered since, and then no machine is asked for.
+fn holds(heard: Heard, now: Instant) -> Option<Region> {
+    let old = now.saturating_duration_since(heard.at) > HOLDS;
+    heard.region.map(|region| Region {
+        free: if old { 0 } else { region.free },
+        ..region
+    })
+}
+
+type Asks = Box<dyn FnOnce() + Send>;
+
+fn on_a_thread(asks: Asks) -> std::io::Result<()> {
+    std::thread::Builder::new()
+        .name(String::from("virtax-region"))
+        .spawn(asks)
+        .map(drop)
+}
+
+/// Asks the module again and again, and is back when it has answered once.
+/// The question waits while the module does something long, such as writing a
+/// layer to a file, and the report that says that this worker is there must
+/// not wait with it. So it has a thread of its own. Without that thread
+/// nothing is ever heard, and the host gets no new machine.
+///
+/// `ask` asks once and says whether an answer came; `start` makes the thread.
+fn ask_on_own_thread(
+    ask: impl Fn() -> bool + Send + 'static,
+    start: impl FnOnce(Asks) -> std::io::Result<()>,
+) {
+    let (first, came) = std::sync::mpsc::channel();
+    let asks = start(Box::new(move || {
+        loop {
+            if ask() {
+                let _ = first.send(());
+            }
+            std::thread::sleep(EVERY / 2);
+        }
+    }));
+    match asks {
+        Ok(()) => {
+            let _ = came.recv_timeout(DEADLINE);
+        }
+        Err(error) => tracing::warn!(
+            %error,
+            "the host module is not asked for its kept region, so this worker takes no new machine until it is started again"
+        ),
+    }
+}
+
+/// Asks the module once and keeps what it says. Whether it said anything.
+fn hear() -> bool {
+    let Some(region) = answer(Control::open().and_then(|control| control.keep_status())) else {
+        return false;
+    };
+    let at = Instant::now();
+    *HEARD.lock().unwrap_or_else(PoisonError::into_inner) = Some(Heard { region, at });
+    true
+}
+
+/// The kept region by what the module `said`; none when that is no answer. No
+/// module, and one that does not know the question, keep nothing.
+fn answer(said: std::io::Result<KeepStatus>) -> Option<Option<Region>> {
+    match said {
+        Ok(kept) => Some(kept.armed.then_some(Region {
+            pages: kept.pages.0,
+            free: kept.free.0,
+        })),
+        Err(error) => match error.raw_os_error() {
+            Some(libc::ENOENT | libc::ENOTTY) => Some(None),
+            _ => None,
+        },
+    }
+}
+
+/// What a machine takes of the host's own Linux beside its memory: its
+/// monitor, its devices and what the kernel keeps for them.
+const BESIDE: u64 = 64 << 20;
+
+/// What the host's own Linux keeps free, whatever the region has.
+const SPARE: u64 = 256 << 20;
+
+/// A page of 4 KiB costs 8 bytes in the page table of its monitor, 8 in that
+/// of KVM, 9 in the module's list of the layer's pages (a node of 576 bytes
+/// for 64 of them) and 3 bits in its maps. With what is rounded up: 32 bytes.
+const PAGES: u64 = 4096 / 32;
+
+/// The largest machine a host with `region` can take now: what the region
+/// has free, or less where its own Linux, with `available` left, could not
+/// carry a machine of that size.
+fn takes(region: Region, available: u64) -> u64 {
+    let carries = available
+        .saturating_sub(SPARE + BESIDE)
+        .saturating_mul(PAGES);
+    region.free.min(region.pages).min(carries)
+}
+
+/// The memory the worker tells: all of it, what is in use and what could be
+/// reclaimed. With a kept region that is the region: all that a machine
+/// cannot get of it now is in use. Its size is the same in the small second
+/// Linux after a crash, where /proc/meminfo has another one. As long as the
+/// module has not said whether there is one, all is in use, so no machine
+/// comes that the region may have no room for.
+fn told(meminfo: &str, kept: Kept) -> (Option<u64>, Option<u64>, Option<u64>) {
+    let region = match kept {
+        Kept::Region(region) => region,
+        Kept::Nothing => {
+            return (
+                memory_total(meminfo),
+                memory_in_use(meminfo),
+                memory_reclaimable(meminfo),
+            );
+        }
+        Kept::NotHeard => {
+            let total = memory_total(meminfo);
+            return (total, total, Some(0));
+        }
+    };
+    let available = bytes(meminfo, "MemAvailable:").unwrap_or(0);
+    let in_use = region.pages - takes(region, available);
+    (Some(region.pages), Some(in_use), Some(0))
+}
+
+/// Whether the configuration at `path` has a ratio for this worker. The
+/// configuration as it was read does not tell: without one it has virtax's
+/// own, 2.
+pub fn ratio_written(path: &Path) -> bool {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|text| text.parse::<toml::Table>().ok())
+        .is_some_and(|all| {
+            all.get("own")
+                .is_some_and(|own| own.get("overcommit").is_some())
+        })
+}
+
+/// How far placement may promise the memory the worker tells: `ratio`, which
+/// its configuration has.
+///
+/// A kept region is promised once, unless that ratio was `written` there:
+/// when a region is full, the next machine that needs a page stands still,
+/// also one that has run for long, and there is no swap to help it. Before the
+/// module has said whether there is one, the same holds.
+pub fn promises(ratio: Overcommit, written: bool) -> Overcommit {
+    promises_with(ratio, written, region())
+}
+
+fn promises_with(ratio: Overcommit, written: bool, kept: Kept) -> Overcommit {
+    match kept {
+        Kept::Region(_) | Kept::NotHeard if !written => Overcommit::Times(1.0),
+        _ => ratio,
+    }
 }
 
 /// Cumulative stall microseconds from a `/proc/pressure/*` line (`some` or `full`).
@@ -220,6 +429,18 @@ async fn on_own_thread_every<C: Cluster>(
     heard: Arc<crate::link::Hearing>,
     every: Duration,
 ) -> anyhow::Result<()> {
+    with_region(cluster, stop, putting_away, heard, every, region).await
+}
+
+/// The same on a host of which `region` says what it keeps.
+pub async fn with_region<C: Cluster>(
+    cluster: Arc<C>,
+    stop: CancellationToken,
+    putting_away: bool,
+    heard: Arc<crate::link::Hearing>,
+    every: Duration,
+    region: impl Fn() -> Kept + Send + 'static,
+) -> anyhow::Result<()> {
     let (ended, done) = tokio::sync::oneshot::channel();
     std::thread::Builder::new()
         .name(String::from("virtax-usage"))
@@ -228,7 +449,7 @@ async fn on_own_thread_every<C: Cluster>(
                 .enable_all()
                 .build()
                 .map(|runtime| {
-                    runtime.block_on(measure(cluster, stop, putting_away, heard, every));
+                    runtime.block_on(measure(cluster, stop, putting_away, heard, every, region));
                 });
             let _ = ended.send(ran);
         })?;
@@ -243,6 +464,7 @@ async fn measure<C: Cluster>(
     putting_away: bool,
     heard: Arc<crate::link::Hearing>,
     every: Duration,
+    region: impl Fn() -> Kept,
 ) {
     let cpus = std::thread::available_parallelism().map_or(1, usize::from);
     let page = page_size();
@@ -268,6 +490,8 @@ async fn measure<C: Cluster>(
 
         let after = ticks(&read("/proc/stat"));
         let meminfo = read("/proc/meminfo");
+        let kept = region();
+        let (memory_total, memory_in_use, memory_reclaimable) = told(&meminfo, kept);
         let away = putting_away.then(crate::away::held).flatten();
         let disk = heard.disk();
         let usage = Usage {
@@ -278,9 +502,9 @@ async fn measure<C: Cluster>(
             },
             memory: memory(&meminfo).unwrap_or(0.0),
             cpus: u32::try_from(cpus).unwrap_or(u32::MAX),
-            memory_total: memory_total(&meminfo).unwrap_or(0),
-            memory_in_use: memory_in_use(&meminfo),
-            memory_reclaimable: memory_reclaimable(&meminfo),
+            memory_total: memory_total.unwrap_or(0),
+            memory_in_use,
+            memory_reclaimable,
             memory_put_away: away.map(|(put_away, _)| put_away),
             put_away_room: away.map(|(_, room)| room),
             disk: disk.map(|disk| disk.size),
@@ -319,10 +543,16 @@ async fn measure<C: Cluster>(
 
         crate::metered::usage(&usage);
         crate::metered::host(&pressure);
-        if tokio::time::timeout(DEADLINE, cluster.usage(usage))
-            .await
-            .is_err()
-        {
+        let telling = async {
+            match kept {
+                Kept::Nothing => cluster.usage(usage).await,
+                Kept::NotHeard | Kept::Region(_) => {
+                    cluster.usage(usage.clone()).await;
+                    cluster.record(usage).await;
+                }
+            }
+        };
+        if tokio::time::timeout(DEADLINE, telling).await.is_err() {
             tracing::warn!(
                 seconds = DEADLINE.as_secs(),
                 "a usage report was not taken in time; the next one goes when it is due"
@@ -333,6 +563,9 @@ async fn measure<C: Cluster>(
 
 #[cfg(test)]
 mod own_thread_tests;
+
+#[cfg(test)]
+mod region_tests;
 
 #[cfg(test)]
 mod tests {

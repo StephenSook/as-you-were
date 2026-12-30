@@ -1,0 +1,2 @@
+  1  panic 16:44:54.920 on processor 1 of 4, silent 6,881 and 3,866 ms, protected again after 10.0 s, 3 processors, 61,316 MiB, 1,760 MiB stays away, lines to 2,828 and 1,490, up 158 s. NOT WHOLE: more than 768 MiB stay away
+  2  panic 16:46:10.702 on processor 0 of 3, silent 3,247 and 3,272 ms, protected again after 11.8 s, 3 processors, 61,535 MiB, 1,536 MiB stays away, lines to 4,173 and 2,188, up 234 s. NOT WHOLE: more than 768 MiB stay away

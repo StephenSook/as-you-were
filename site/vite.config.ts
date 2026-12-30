@@ -6,6 +6,7 @@ import { keptIn } from './scripts/build-run.ts'
 import { readComeback } from './scripts/rounds.ts'
 import { countAlt, shareAlt, size } from './scripts/share.ts'
 import { isCounted, isLong, isRun, isSession, isWatched, type Series } from './src/data/run.ts'
+import { type HandedIn, handedIn } from './src/data/handed.ts'
 import { type Kernel, kernelsIn } from './src/data/kernels.ts'
 import { escape } from './src/data/link.ts'
 import { kubernetes } from './src/evidence/kubernetes.ts'
@@ -67,6 +68,13 @@ function builtSeries(): Series[] {
   return series
 }
 
+// How the build that is handed in did. Beside a made-up sample no page says it.
+function handed(series: Series[]): HandedIn | null {
+  if (series.some((one) => one.sample)) return null
+  const [facts, readme] = [['results', 'facts.json'], ['README.md']].map((path) => readFileSync(join(root, ...path), 'utf8')) as [string, string]
+  return handedIn(JSON.parse(facts) as Parameters<typeof handedIn>[0], readme, (path) => inRepository(join(root, path), 'what the pages say of the build that is handed in'))
+}
+
 // Writes the stage into the page at build time, so that the page says the same without scripts.
 function runPages(): Plugin {
   return {
@@ -79,6 +87,7 @@ function runPages(): Plugin {
       if (page.includes('<!--evidence-->')) {
         return page.replace('<!--evidence-->', () => evidenceHtml({
           series: series.filter(isCounted),
+          handed: handed(series),
           session: series.find(isSession) ?? null,
           watched: series.find(isWatched) ?? null,
           repo: repository,
@@ -105,8 +114,8 @@ function runPages(): Plugin {
       const long = proof ? series.find(isLong) : undefined
       const kernel = proof ? kernelHtml(kernels()) : ''
       return page
-        .replace('<!--stage-->', () => stageHtml(first, repository, { proof, kernel, other: proof ? otherHtml(series.filter(isRun)) : '', also: long ? alsoHtml(long) : '' }))
-        .replace('<!--road-->', () => roadHtml(first, repository, { proof, notes: proof ? notesHtml(kernelNote, long ? hundredHtml(long) : '') : '' }))
+        .replace('<!--stage-->', () => stageHtml(first, repository, { proof, kernel, other: proof ? otherHtml(series.filter(isRun)) : '', also: long ? alsoHtml(long, handed(series)) : '' }))
+        .replace('<!--road-->', () => roadHtml(first, repository, { proof, notes: proof ? notesHtml(kernelNote, long ? hundredHtml(long, handed(series)) : '') : '' }))
     },
   }
 }

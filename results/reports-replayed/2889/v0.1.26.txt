@@ -1,0 +1,62 @@
+vx 0.1.26, built from e16fa162809ef631bdc10aac1d9501f014ade150.
+worker f59b5e06b4bea17b
+== asks without a wake
+ask 1: sockets: used 5
+ask 2: sockets: used 5
+ask 3: sockets: used 5
+ask 4: sockets: used 5
+ask 5: sockets: used 5
+ask 6: sockets: used 5
+== 5 wakes
+wake 1: sockets: used 7
+wake 2: sockets: used 7
+wake 3: sockets: used 7
+wake 4: sockets: used 7
+wake 5: sockets: used 7
+70 s later: sockets: used 5
+== the limit, from 06:09:42
+wake 50 06:10:39: sockets: used 12; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.87
+wake 100 06:11:41: sockets: used 12; the program wrote 0 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 1.40
+wake 150 06:12:43: sockets: used 12; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 1.00
+wake 200 06:13:44: sockets: used 12; the program wrote 0 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 1.51
+wake 250 06:14:46: sockets: used 12; the program wrote 0 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 1.31
+wake 300 06:15:48: sockets: used 12; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 1.62
+wake 350 06:16:50: sockets: used 12; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.85
+wake 400 06:17:52: sockets: used 12; the program wrote 0 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 1.78
+wake 450 06:18:52: sockets: used 12; the program wrote 0 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 1.43
+wake 500 06:19:54: sockets: used 12; the program wrote 0 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.57
+wake 550 06:20:56: sockets: used 12; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 1.61
+wake 600 06:21:57: sockets: used 12; the program wrote 0 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.84
+wake 650 06:22:59: sockets: used 12; the program wrote 0 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 1.38
+wake 700 06:24:01: sockets: used 12; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.72
+wake 750 06:25:03: sockets: used 12; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 1.53
+wake 800 06:26:04: sockets: used 12; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.68
+wake 850 06:27:06: sockets: used 12; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.78
+wake 900 06:28:07: sockets: used 12; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 1.78
+wake 950 06:29:08: sockets: used 12; the program wrote 0 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 1.97
+wake 1000 06:30:10: sockets: used 12; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 1.09
+wake 1005 06:30:21: sockets: used 12; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.92
+wake 1010 06:30:31: sockets: used 12; the program wrote 0 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.78
+wake 1015 06:30:42: sockets: used 12; the program wrote 0 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.66
+wake 1020 06:30:53: sockets: used 12; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.58
+wake 1025 06:31:04: sockets: used 12; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.49
+wake 1030 06:31:14: sockets: used 12; the program wrote 0 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.42
+wake 1035 06:31:25: sockets: used 12; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.35
+wake 1040 06:31:36: sockets: used 12; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 2.21
+wake 1045 06:31:46: sockets: used 12; the program wrote 0 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 1.87
+wake 1050 06:31:57: sockets: used 12; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 1.58
+wake 1055 06:32:08: sockets: used 12; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 1.23
+wake 1060 06:32:19: sockets: used 12; the program wrote 0 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 1.12
+wake 1065 06:32:29: sockets: used 12; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.94
+wake 1070 06:32:40: sockets: used 12; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.80
+wake 1075 06:32:51: sockets: used 13; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.68
+wake 1080 06:33:01: sockets: used 13; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.57
+wake 1085 06:33:12: sockets: used 12; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.56
+wake 1090 06:33:23: sockets: used 12; the program wrote 0 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.47
+wake 1095 06:33:33: sockets: used 12; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 1.11
+wake 1100 06:33:44: sockets: used 12; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.94
+ended after 1100 wakes, 06:33:44
+wake 1100, 70 s later 06:34:59: sockets: used 5; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.27
+ID                        NAME  KIND  PHASE    CPUS  MEMORY   WORKER
+mch_158c03a7886055f7b534        oci   running  1     128 MiB  worker-0
+== the worker's words

@@ -1,0 +1,37 @@
+What was expected of each round, by reading the code, written before the turn in which it was played.
+Times are UTC, 26 December 2026, and 27 December from 01:02 on.
+It is put together from the notes of the day and shortened to the rounds of this page. "The old server" is the one that the machine leaves.
+In no round with this build two copies, an old copy that runs, or a line lost that the machine had confirmed.
+
+12:31  control, only the old server crashes after the cluster agreed: two copies, FAIL two_copies
+       corner: PASS. The old copy comes back held and never runs. The machine starts from its disk at the old server
+       taken-alone, taken, let-go, let-go-alone, taken-again: PASS. One copy, at the old server, held until the call-off is agreed.
+       The caller's connection goes on
+       taken-cut: PASS. It stands still while the old server hears nothing of the cluster
+       agreed-alone: PASS at the new server. What the old server brings back is held and is ended
+       taken-held: PASS. No answer until its owner lets it run, and it is still paused then
+       rounds, paused: PASS. One copy, at the old server, the connection goes on
+       agreed-both: FAIL goes_on_nowhere. It is held down and a person decides. After a stop and a start each confirmed line is there
+       The machine waits for the agreed word: 17.73 s once, on a slowed server. For a quiet one 9 to 10 s, an estimate and no rule
+13:59  control-ran, the step "ran": FAIL goes_on_nowhere, as in the round 3-ran of ../move-crash
+16:44  After the first four rounds. The control did not go wrong, because the monitor has a second guard. Its next build lacks that one
+       too: FAIL two_copies. corner and taken-alone were misjudged by faults of the judge, and are played again, expected as before
+18:14  After agreed-alone was judged FAIL two_copies. The judge now reads KVM's count of a machine's exits and Linux's count of its own
+       time, and wants none at all of the copy that the cluster did not choose. taken-held: both stay at 0 while the copy is held
+19:30  agreed-both: the cluster could also take the machine back to the old server when the new one refuses it. Then PASS would be right
+21:27  agreed-held: PASS. The worker of the old server ends the paused copy at its first look in which it follows the cluster. Both
+       counts of it are 0 to its end. A minute after the crash its owner lets the machine run, on the new server, the same connection
+22:37  After taken-held was judged FAIL ran_while_paused. The judge took the machine for paused too early, and is mended. Played again
+22:47  The judge now also counts an answer that comes more than 0.1 s after the monitor said that it holds the machine, and exits of it
+       from there to the crash. It does not see a paused machine that runs before the first of these looks (up to about 1 s) or after
+       the last one (up to 0.9 s)
+
+The rounds with the repair of the disk
+13:59  9-way, the step "ran", both servers crash: PASS. One copy, at the new server, the same connection. The disk is not refused, it waits,
+       and it opens once the worker there has the cluster's word that the disk is here
+19:22  10-way-alone, only the old server crashes: PASS at the new server. The repair does nothing there. Each round of this kind the same
+23:56  3-rounds-2, a crash of both servers while the machine is copied for the second time: PASS. One copy, at the old server
+01:02  1-way-2, as 9-way: PASS, a silence of about 3 s. The worker tells the cluster once that the machine came, and an order to move it to
+       the other server is taken within 120 s. A FAIL keeps the commit out. If the crash misses its step, the commit has no round
+03:44  1-way-4: PASS, as 1-way-2. If the crash left the note that the machine never ran here, the worker says so. If it left none, the round
+       shows only that the third commit does no harm

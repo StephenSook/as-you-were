@@ -1,7 +1,7 @@
 // The page as it goes out, built from the recorded rounds of this repository.
 import type { Page } from '@playwright/test'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import type { Session, Tally, Watched } from '../src/data/run.ts'
 import { buildIn, releaseIn } from '../src/data/release.ts'
@@ -37,8 +37,8 @@ for (const id of ids)
       await page.goto(`/?run=${id}`)
       await expect(page.locator(`.stage[data-run="${id}"] .crash`)).toBeEnabled()
       const label = page.locator('.label')
-      // The first page plays the release. The others are of a build from before it, and say so.
-      const own = `${id === 'real-hundred' ? 'build ' : 'an earlier build, '}${buildIn(data)}`
+      // None of them is of the build that is handed in, and each says so.
+      const own = `an earlier build, ${buildIn(data)}`
       await expect(label).toHaveText(new RegExp(`^Recorded run, \\d+ December 2026, ${data.servers} ${data.real ? 'real' : 'virtual'} servers? on AMD\\. I crashed (it|them) on purpose\\. ${id === 'three' ? `A fourth, with the shared storage, stays up\\. virtax alone ran on ${dayOf(data.plain)}, on another computer\\. ` : data.real ? `${dayOf(data.plain) === dayOf(data) ? '' : `virtax alone ran on ${dayOf(data.plain)}\\. `}The caller, another server in the same data centre, measured both: my change and virtax alone\\. ` : ''}Shown: ${id === 'three' ? '' : 'the '}first counted run of ${own}${id === 'three' ? ', machine 1, on Server 2' : ''}\\.$`))
       // On a phone the line has less room. What stays up is never left out, and nothing is for one server.
       const seen = await label.innerText()
@@ -92,7 +92,7 @@ for (const id of ids)
       expect(counts[next]!.t - counts[next - 1]!.t).toBeGreaterThanOrEqual(data.pause_ms - 300)
       expect(counts.map(({ n }) => n)).toEqual(counts.map(({ n }) => n).sort((a, b) => a - b))
       for (const words of [page.locator('h1'), result]) await expect(words).not.toContainText(/\d\s*(ms|s|seconds?|minutes?)\b/)
-      await expect(result).toContainText(`${data.went_on.value} of ${data.of.value} ${id === 'three' ? `machines went on, in ${data.rounds.value} runs.` : 'crashes.'}`)
+      await expect(result).toContainText(id === 'three' ? `${data.went_on.value} of ${data.of.value} machines went on, in ${data.rounds.value} runs.` : `An earlier build: ${data.went_on.value} of ${data.of.value} went on.`)
       await expect(result).toContainText(`virtax v0.1.19 alone: ${data.plain.went_on.value} of ${data.plain.of.value}.`)
 
       // The result, the servers over it, the line under it and the way down keep clear of one another. All in one frame: the screen shakes when a server falls.
@@ -297,7 +297,7 @@ test('the table has a pair of rows for each series, and the one of three has no 
     'Three virtual servers crash together, with my change',
     'One virtual server crashes on a public computer of GitHub, with my change', 'The same on virtax v0.1.21 alone',
   ])
-  await expect(page.locator('main section[id] h2')).toHaveText(['100 crashes of one real server', 'A transaction, open while the server panics', 'A small Kubernetes in the machines', 'The first of the 100 crashes', 'Three virtual servers crash together', 'One real server crashes', 'One virtual server crashes'])
+  await expect(page.locator('main section[id] h2')).toHaveText(['The build that I hand in', '100 crashes of one real server', 'A transaction, open while the server panics', 'A small Kubernetes in the machines', 'The first of the 100 crashes', 'Three virtual servers crash together', 'One real server crashes', 'One virtual server crashes'])
 })
 
 test('the proof says whose the longest wait on the real server was, and what the caller of virtax alone met there', async ({ page, run }) => {
@@ -319,11 +319,12 @@ test('the proof says whose the longest wait on the real server was, and what the
   await expect(page.locator('main .anew')).toHaveText(`There virtax alone lost the caller's connection, and a new one had an answer after ${anew!.least.text} to ${anew!.most.text}.`)
 })
 
-test('the hundred crashes of the real server open the proof, and can be read on every screen down to 320 px', async ({ page, run }) => {
+test('after the build that is handed in the hundred crashes of an earlier one open the proof, and can be read on every screen down to 320 px', async ({ page, run }) => {
   const { loads, version } = run('real-hundred') as unknown as Tally
   await page.goto('/evidence/')
-  await expect(page.locator('h1')).toHaveText('100 of 100 crashes of a real server: the machine went on.')
-  await expect(page.locator('main > section').first()).toHaveAttribute('id', 'real-hundred')
+  await expect(page.locator('h1')).toHaveText('The build I hand in held 10 of 10 rounds and 23 of 25 crashes.')
+  await expect(page.locator('main > section').first()).toHaveAttribute('id', 'handed-in')
+  await expect(page.locator('main > section').nth(1)).toHaveAttribute('id', 'real-hundred')
   // Its first round is the one that the first page plays. The moving picture is of an earlier round, and stands at that one alone.
   await expect(page.locator('#real-hundred-round h2')).toHaveText('The first of the 100 crashes')
   await expect(page.locator('#real-hundred-round .moving')).toHaveCount(0)
@@ -331,13 +332,13 @@ test('the hundred crashes of the real server open the proof, and can be read on 
   // Its answers are packed. The links to them lead to the one file of them that lies open.
   await expect(page.locator('#real-hundred-round a[href*="/results/rented-4/open/h-001/guest.jsonl#L"]')).not.toHaveCount(0)
   const part = page.locator('#real-hundred')
-  await expect(part.locator('p').first()).toHaveText(`I crashed its Linux under four loads. The machine went on after 100 of 100 crashes. This was the release, build ${buildIn({ version })}.`)
+  await expect(part.locator('p').first()).toHaveText(`I crashed its Linux under four loads, and restarted the server before each crash. The machine went on after 100 of 100 crashes. My third count of the same rounds says so of 93 and leaves 7 undecided. This was an earlier build, ${buildIn({ version })}.`)
   await expect(part.locator('td')).toHaveText(['25 of 25', '25 of 25', '25 of 25', '25 of 25'])
   await expect(part.locator('figcaption')).toContainText('from 1,842 to 3,535 ms. In 10 of them it was more than 3 s.')
   await expect(part.locator('p').last()).toContainText('If the rounds are independent and each has the same chance, the true share for crashes like these is at least 96.3%, with 95% confidence. My rounds cannot show that they are: it was one server, under four loads.')
   await expect(part.locator('p').last().locator('a').last()).toHaveAttribute('href', /\/tree\/[0-9a-f]{40}\/results\/rented-4$/)
   await expect(part.locator('svg.waits rect')).toHaveCount(100)
-  // The release is what was crashed.
+  // The 100-round build is what was crashed.
   expect(buildIn({ version }).startsWith(releaseIn(readFileSync(join(site, '..', 'docs', 'LIMITS.md'), 'utf8'))!)).toBe(true)
   for (const [width, height] of screens) {
     await page.setViewportSize({ width, height })
@@ -363,10 +364,10 @@ test('the hundred crashes of the real server open the proof, and can be read on 
   expect(loads!.each.map(({ name }) => name)).toEqual(['idle', 'net', 'disk', 'eight'])
 })
 
-test('a run of a build from before the release says so, and the proof says whether the release was in the same crash', async ({ page, run }) => {
+test('each run is of a build from before the one that is handed in and says so, and the proof says whether that one was in the same crash', async ({ page, run }) => {
   const release = releaseIn(readFileSync(join(site, '..', 'docs', 'LIMITS.md'), 'utf8'))!
   await page.goto('/evidence/')
-  expect(run('real-hundred').earlier).toBe(false)
+  expect(run('real-hundred').earlier).toBe(true)
   expect(buildIn(run('real-hundred'))).toMatch(new RegExp(`^${release}`))
   await expect(page.locator('#real-hundred-round > p', { hasText: 'This was my build' })).toHaveCount(0)
   for (const id of ids.filter((one) => one !== 'real-hundred')) {
@@ -375,9 +376,9 @@ test('a run of a build from before the release says so, and the proof says wheth
     // git knows which one came first. It ends with an error when that is not so.
     execFileSync('git', ['merge-base', '--is-ancestor', buildIn(data), release], { cwd: site })
     await expect(page.locator(`#${id} > p`, { hasText: 'This was my build' })).toHaveText(id === 'real'
-      ? /^This was my build [0-9a-f]+\. The release, build [0-9a-f]+, did it again in \d+ of \d+ crashes\.$/
-      : `This was my build ${buildIn(data)}. The table has no run of this crash with the release, build ${buildIn(run('real-later'))}.`)
-    await expect(page.locator(`#${id} > p`, { hasText: 'This was my build' })).toContainText(`the release, build ${release}`, { ignoreCase: true })
+      ? /^This was my build [0-9a-f]+\. My later build [0-9a-f]+ did it again in \d+ of \d+ crashes\.$/
+      : `This was my build ${buildIn(data)}. The table has no run of this crash with my later build ${buildIn(run('real-later'))}.`)
+    await expect(page.locator(`#${id} > p`, { hasText: 'This was my build' })).toContainText(`my later build ${release}`, { ignoreCase: true })
   }
 })
 
@@ -514,13 +515,13 @@ test('every link to a file leads to lines that git holds, and they hold what the
     })))
     expect(links.length).toBeGreaterThan(2)
     for (const { href, text, anew } of links) {
-      const [, commit, file, from, to] = /\/blob\/([0-9a-f]{40})\/([^#]+)(?:#L(\d+)(?:-L(\d+))?)?(?:#[a-z-]+)?$/.exec(href)!
+      const [, commit, file, from, to] = /\/blob\/([0-9a-f]{40})\/([^#]+)(?:#L(\d+)(?:-L(\d+))?)?(?:#[a-z][a-z0-9-]*)?$/.exec(href)!
       // The whole text of a session, and what the page of limits names, are whole files and no line.
       if (!from) {
         expect(held(commit!, file!).join('').trim(), href).not.toBe('')
         whole.push(file!)
         // A part of a file has the words of a heading for its name.
-        const part = /#([a-z-]+)$/.exec(href)?.[1]
+        const part = /#([a-z][a-z0-9-]*)$/.exec(href)?.[1]
         const heads = held(commit!, file!).flatMap((line) => /^#+ (.*)$/.exec(line)?.[1]!.toLowerCase().replace(/[^\w -]/g, '').replaceAll(' ', '-') ?? [])
         if (part) expect(heads, href).toContain(part)
         continue
@@ -559,10 +560,17 @@ test('every link to a file leads to lines that git holds, and they hold what the
   await expect(page.locator('figure:has([data-control="one"]) caption')).toContainText('The file has its times in ns. Here they are in ms from the first question on.')
   console.log(`links read from git: ${checked}, files: ${files.size}, times worked out from ns: ${derived}`)
   const talk = run('session') as unknown as Session
-  // The files that the page of limits leads to, in its order.
-  const limits = [...readFileSync(join(site, '..', 'docs', 'LIMITS.md'), 'utf8').matchAll(/\]\((?!https:)([^\s)#]+)(?:#[^\s)]*)?\)/g)].map(([, to]) => posix.join('docs', to!))
+  // The files that the page of limits leads to, in its order: those of this commit, itself for a link to one of its parts, and those that
+  // it names in another commit of this repository. A folder has another kind of link.
+  const limits = [...readFileSync(join(site, '..', 'docs', 'LIMITS.md'), 'utf8').matchAll(/\]\(([^\s)#]*)(?:#[^\s)]*)?\)/g)].flatMap(([, to]) => {
+    const pinned = /^https:\/\/github\.com\/StephenSook\/as-you-were\/blob\/[0-9a-f]{40}\/(.+)$/.exec(to!)?.[1]
+    if (pinned || to!.startsWith('https:')) return pinned ? [pinned] : []
+    const own = to ? posix.join('docs', to) : 'docs/LIMITS.md'
+    return statSync(join(site, '..', own)).isFile() ? [own] : []
+  })
   // Between them the one on the writes that virtax alone kept.
-  expect(whole).toEqual([...[talk, talk.plain].map(({ folder, file }) => `${folder}/${file}`), 'results/rented-controls-2/README.md', ...limits])
+  // First the page of the crashes in five other ways, and the third count of the hundred.
+  expect(whole).toEqual(['results/rented-12/README.md', 'results/rented-4/README.md', ...[talk, talk.plain].map(({ folder, file }) => `${folder}/${file}`), 'results/rented-controls-2/README.md', ...limits])
   const rounds = JSON.parse(readFileSync(join(site, 'rounds.json'), 'utf8')) as object
   expect(fresh).toBe(2)
   // Each series whose wait was measured has the longest one in the table.

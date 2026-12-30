@@ -1,0 +1,16 @@
+Written at 2026-12-26 22:11:24 UTC, before the turn.
+What trial-8 has to show, with the release that room-runs/trial-8.go names.
+
+1. The run is passed: eight of eight machines go on, and the ninth, with one processor, is made on worker-3 within 60 s after the
+   last crash and answers. Silences between 1 and 10 s. The servers have the sizes of three.sh and no overcommit, for in this build a
+   protected server tells virtax its region as its memory: 2990 MiB for 3 GiB. Four machines of 512 MiB and a ninth fit.
+   What could be red and new: right after a crash the second Linux is small. Our worker says that it has no room until that Linux has
+   taken the memory of the old one. If that takes longer than 60 s, the ninth is refused, and the sizes or the plan have to say so.
+2. refused.sh: the machine that may grow goes to worker-2 (less was given there), its module refuses it, the worker tries four times
+   (at once, after 5, 30 and 120 s), and then the machine waits until it is stopped and started or a worker is named for it.
+3. fewer.sh: after a panic on the last processor a server of four counts three, a machine with four is refused for want of room, one
+   with three runs, and after the restart one with four runs again.
+
+Added at 2026-12-27 03:42:59 UTC, before the turn.
+CORRECTION, written before the turn: point 1 says 2990 MiB for 3 GiB. virtax counts a region of 3 GiB as 2988 MiB (repair-mixed-1,
+mixed.jsonl). Four machines of 512 MiB and a ninth of 512 MiB are 2560 MiB, so they fit as point 1 says. The first text stays.

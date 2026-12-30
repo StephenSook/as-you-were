@@ -1,0 +1,10 @@
+05:46:25 server 6 is ready and keeps machines
+05:46:44.398 16 more callers ask; the namespace has tcp_rto_max_ms 120000
+  1  panic 05:47:12.079 on processor 0 of 4, silent 3,233 and 3,292 ms, protected again after 9.7 s, 4 processors, 3,715 MiB, 352 MiB stays away, lines to 973 and 498, up 55 s
+05:47:28.999 crash 1: usual 3429 3318 3455 3280; capped 3285 3325 3305 3426; thin 3431 3273 3520 3275; both 3276 3443 3307 3250
+asks: HELD: 1,032 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+listens: HELD: 529 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+1 of 1 rounds, ended as planned
+S143 cap None: HELD; the namespace has 120000 again
+05:47:32 ended with 0, faults 0
+05:47:32 down

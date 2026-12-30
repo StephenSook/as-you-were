@@ -1395,6 +1395,12 @@ impl Prepared {
         self.0.maker.joins.end_when_refused();
     }
 
+    /// Has no device of the machine do anything before the machine is let run,
+    /// also when it was at work in the state that comes.
+    pub fn stand(&self) {
+        lock(&self.0.root).stand();
+    }
+
     /// Sets the prepared machine from `state` and lets it run, or holds it
     /// paused; the machine is told as a resume tells it, and nothing is
     /// fetched, opened or allocated for it.

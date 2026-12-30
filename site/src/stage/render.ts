@@ -1,9 +1,10 @@
 // The stage as HTML text. The build writes it into the page, and the browser writes it again for another run,
 // so the page without scripts and the page with scripts hold the same words.
 import { escape } from '../data/link.ts'
-import { type Kernel, kernelLimit } from '../data/kernels.ts'
+import { type Kernel, kernelShort } from '../data/kernels.ts'
 import { buildIn } from '../data/release.ts'
 import type { Control, Loads, Long, Run, RunEvent, Step } from '../data/run.ts'
+import type { HandedIn } from '../data/handed.ts'
 import { panicOf } from '../data/window.ts'
 
 export const words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
@@ -54,7 +55,7 @@ export const bare = ({ events }: Pick<Run, 'events'>, server: number): boolean =
 }
 
 // Which one of the recorded runs and machines is shown, and of which build of mine. It is a rule from before the runs, not a choice.
-// Trials came before the counted ones, and a build from before the release is not the one that a visitor would install.
+// Trials came before the counted ones, and a build from before the one that is handed in is not the one that a visitor would install.
 type Shown = Pick<Run, 'machine' | 'version' | 'events' | 'earlier'>
 export const mine = (run: Pick<Run, 'version' | 'earlier'>): string => (run.earlier ? `an earlier build, ${buildIn(run)}` : buildOf(run))
 const which = (run: Shown): string => {
@@ -82,10 +83,10 @@ export const came = (run: Run): string => `Answer ${shown(span(run).after)} afte
 export const whose = (run: Run): string => `${which(run).replace('f', 'F')}: ${came(run).replace('A', 'a')}.`
 
 // How it ended, over all the machines of this series, and how the same crash ended on virtax alone.
-export function outcome({ machine, went_on, of, rounds }: Pick<Run, 'machine' | 'went_on' | 'of' | 'rounds'>): string {
+export function outcome({ machine, went_on, of, rounds, earlier }: Pick<Run, 'machine' | 'went_on' | 'of' | 'rounds'> & Partial<Pick<Run, 'earlier'>>): string {
   const all = `${shown(went_on.value)} of ${shown(of.value)}`
   // Here one machine of each crash was judged, also where more of them were on the server and went on. So the crashes are counted.
-  if (machine.of === 1) return `The work went on in ${all} crash${of.value === 1 ? '' : 'es'}.`
+  if (machine.of === 1) return earlier ? `An earlier build: ${all} went on.` : `The work went on in ${all} crash${of.value === 1 ? '' : 'es'}.`
   return `${all} machines went on, in ${shown(rounds.value)} run${rounds.value === 1 ? '' : 's'}.`
 }
 export const alone = ({ version, went_on, of }: Pick<Control, 'version' | 'went_on' | 'of'>): string =>
@@ -258,12 +259,20 @@ export const loadsOf = ({ each }: Loads): string => `${words[each.length] ?? eac
 export const wentOn = ({ went_on, of, real }: Pick<Long, 'went_on' | 'of' | 'real'>): [string, string, string] =>
   [`${shown(went_on.value)} of ${shown(of.value)} crash${of.value === 1 ? '' : 'es'}`, `of a ${real ? 'real' : 'virtual'} server:`, 'the machine went on']
 
-// The count of the long series, beside the headline of a wide screen. The others have it in two lines under the stage.
-export function alsoHtml(long: Long): string {
+// How the build that is handed in did, or else the count of the long series: beside the headline of a wide screen. The others have it in two
+// lines under the stage.
+const held = ({ rounds, ways }: HandedIn): [string, string, string] =>
+  [`${shown(rounds.value)} of ${shown(rounds.n)} rounds held,`, `and ${shown(ways.value)} of ${shown(ways.n)} crashes`, 'in five other ways']
+export function alsoHtml(long: Long, handed: HandedIn | null = null): string {
+  if (handed) return `<p class="also"><a href="evidence/#handed-in">${['The build I hand in:', ...held(handed)].map((row) => `<span>${row}</span>`).join(' ')}</a></p>`
   const [often, where, what] = wentOn(long)
   return `<p class="also"><a href="evidence/#${long.id}" data-tally="${long.id}"><span>${often}</span> <span>${where}</span> <span>${what},</span> <span>under ${loadsOf(long.loads)}</span></a></p>`
 }
-export function hundredHtml(long: Long): string {
+export function hundredHtml(long: Long, handed: HandedIn | null = null): string {
+  if (handed) {
+    const [rounds, ways, how] = held(handed)
+    return `<p class="hundred"><a href="evidence/#handed-in"><span>The build I hand in: ${rounds}</span> <span>${ways} ${how}</span></a></p>`
+  }
   const [often, where, what] = wentOn(long)
   return `<p class="hundred"><a href="evidence/#${long.id}" data-tally="${long.id}"><span>${often} ${where}</span> <span>${what}, under ${loadsOf(long.loads)}</span></a></p>`
 }
@@ -310,14 +319,14 @@ function recoveryHtml({ recovery }: Run): string {
 
 // What the owner of a server asks first. Beside the button of a wide screen it stands with its limit.
 export const kernelHtml = (kernels: Kernel[]): string =>
-  `<p class="kernel"><span>No custom kernel: the server keeps its Ubuntu kernel,</span> <span>and the second Linux starts from that same kernel file.</span> <a href="evidence/#limits">${kernelLimit(kernels)}</a></p>`
+  `<p class="kernel"><span>No custom kernel: the server keeps its Ubuntu kernel,</span> <span>and the second Linux starts from that same kernel file.</span> <a href="evidence/#limits">${kernelShort(kernels)}</a></p>`
 
 // Under the stage of the others there is room for one line. The limit is behind it.
 export const kernelNote = '<p class="kernel"><a href="evidence/#limits">No custom kernel: the server keeps its Ubuntu kernel.</a></p>'
 
 // The result, and the button that plays the crash once more. A phone has both in more rows, and no room for the version.
 function afterHtml(run: Run, proof: string): string {
-  const result = outcome(run).replace(/ in (?=\d)|, /, '$&<br>')
+  const result = outcome(run).replace(/ in (?=\d)|[,:] /, '$&<br>')
   const plain = alone(run.plain).replace(/ v[\d.]+/, '<span class="version">$&</span>')
   const again = `${press(run.servers)} again`.replace(/^\w+ \w+ /, '$&<br>')
   return `<div class="after"><p>${result} <span class="alone">${plain}${proof}</span></p> <button class="again" type="button">${again}</button></div>`

@@ -1,0 +1,16 @@
+Every take of results/film-take, also those that broke off. The times are UTC on 29 December 2026
+
+take             ordered        what came of it                                                                  the recording                       in the film
+dry              nothing        05:39, no crash: the same connection and the same transaction                   whole, crash check not applicable   no, it is the dry run
+p-1, 1st start   05:49:08       broke off: the order did not arrive, so NOTHING CRASHED. See below              no crash                            no
+p-1, 2nd start   06:03:00       crash 1 of at most 4: the machine and its connection went on                    fit                                 no, it is the practice
+t-1              06:06:45       crash 2 of at most 4: the machine and its connection went on                    fit                                 yes
+t-2 and t-3      nothing        not played: t-1 is the first one that is fit                                    -                                   no
+
+What was wrong in p-1. take.py did not tell ssh in which file the server's own key stands, so the login for the order failed. The server
+did not crash, and COMMIT was answered at once. My check correctly matched the two answers of psql, but it passed a take in which the server never crashed. I saw
+the empty console, and stopped the next take before it ordered anything.
+What is changed in take.py, before any crash: the order names that file, and the check asks for one line of a panic on the console and for
+"it went on in a second Linux with 1 of 1 machines". By the new check p-1 is wrong. what.txt has the new sum.
+The script of the dry run differs from the published record.sh only in its quotes.
+p-1 was played again, by the changed program.

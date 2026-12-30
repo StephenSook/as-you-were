@@ -1,0 +1,8 @@
+# Made by tests/qemu/release.sh. <SHA-256> <length> <file>
+commit daaf1fff1e644e2eff229c471a316bc268c02798
+virtax de90dd701891ac41cfb1fd255b9afea95cfa77c6
+glibc 2.39-0ubuntu8.14
+from https://github.com/StephenSook/as-you-were/releases/download/build-daaf1fff1e64
+file 6da9076d557c58d843e30c38bfbbe0fcb841e880b83eeff1e719ef4d6e69bd76 46587984 as-you-were-daaf1fff1e64-x86_64.tar.xz
+file 74acdbcdd7a5079e1cff39b7d6840d5bc18cdce60ef7bca1db8f90ee05dfa45a 114666819 as-you-were-daaf1fff1e64-source.tar.gz
+file 278390fa557eca32a931dadf6aa7831444d96d36829c1c38989d6e768b2213c7 19066880 as-you-were-daaf1fff1e64-glibc-2.39-0ubuntu8.14-source.tar

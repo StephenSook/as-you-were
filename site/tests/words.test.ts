@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { Counted, Long, Run } from '../src/data/run.ts'
 import { plainHtml } from '../src/evidence/page.ts'
-import { kernelsIn } from '../src/data/kernels.ts'
+import { kernelLimit, kernelsIn } from '../src/data/kernels.ts'
 import { alone, alsoHtml, crashOf, headline, hundredHtml, intro, kernelHtml, kernelNote, label, labelHtml, otherHtml, outcome, pressHtml, says, waits, whose, wordOf } from '../src/stage/render.ts'
 
 const run = (parts: Partial<Run>): Run => ({
@@ -59,12 +59,16 @@ test('on which builds of the kernel machines are protected is read in the source
   const now = kernelsIn(file)
   for (const { release, ubuntu, line } of now) {
     expect(file.split('\n')[line - 1]).toContain(`"${release}"`)
-    expect(file.split('\n')[line - 2]).toContain(`Ubuntu ${ubuntu}, `)
+    const above = file.split('\n').slice(line - 3, line - 1).filter((one) => one.trim() !== '[').at(-1)
+    expect(above).toContain(`Ubuntu ${ubuntu}, linux-image-${release}.`)
   }
   const said = (...releases: string[]): string => kernelHtml(releases.map((release, line) => ({ release, ubuntu: '24.04', line }))).replace(/<[^>]*>/g, '')
   const always = 'No custom kernel: the server keeps its Ubuntu kernel, and the second Linux starts from that same kernel file. '
   expect(said('7.0.0-56-generic')).toBe(`${always}So far machines are protected on one kernel build only, 7.0.0-56-generic of Ubuntu 24.04.`)
-  expect(said('7.0.0-56-generic', '6.8.0-90-generic')).toBe(`${always}So far machines are protected on 2 kernel builds only: 7.0.0-56-generic of Ubuntu 24.04, 6.8.0-90-generic of Ubuntu 24.04.`)
+  // The first page has room for one name. Of several it says how many, and the page behind the link names each.
+  const two = ['7.0.0-56-generic', '6.8.0-90-generic'].map((release, line) => ({ release, ubuntu: '24.04', line }))
+  expect(said(...two.map(({ release }) => release))).toBe(`${always}So far machines are protected on two kernel builds only.`)
+  expect(kernelLimit(two)).toBe('So far machines are protected on two kernel builds only: 7.0.0-56-generic of Ubuntu 24.04, 6.8.0-90-generic of Ubuntu 24.04.')
   for (const html of [kernelHtml(now), kernelNote]) expect(html).toContain('<a href="evidence/#limits">')
   // The one line of a small screen begins as the wide one does.
   expect(always).toContain(kernelNote.replace(/<[^>]*>/g, '').slice(0, -1))
@@ -72,6 +76,10 @@ test('on which builds of the kernel machines are protected is read in the source
   const id = '"0123456789abcdef0123456789abcdef01234567",'
   const list = (...releases: string[]): string => `const TRIED: &[[&str; 4]] = &[\n${releases.map((one) => `    [\n        // Ubuntu 24.04, linux-image-${one}.\n        "${one}",\n        ${id}\n        ${id}\n        ${id}\n    ],\n`).join('')}];\n\nlet other = "7.0.0-57-generic";\n`
   expect(kernelsIn(list('7.0.0-56-generic', '6.8.0-90-generic'))).toEqual([{ release: '7.0.0-56-generic', ubuntu: '24.04', line: 4 }, { release: '6.8.0-90-generic', ubuntu: '24.04', line: 11 }])
+  // The same with the comment above the bracket, as this list has it since it holds more than one build. A line more between them is another form.
+  const outside = (between = ''): string => list('7.0.0-56-generic', '6.17.0-42-generic').replace(/    \[\n        (\/\/ .*\n)/g, `    $1${between}    [\n`)
+  expect(kernelsIn(outside())).toEqual([{ release: '7.0.0-56-generic', ubuntu: '24.04', line: 4 }, { release: '6.17.0-42-generic', ubuntu: '24.04', line: 11 }])
+  expect(() => kernelsIn(outside('\n'))).toThrow(/kernels\.rs/)
   for (const other of ['', list(), list('7.0.0-56-generic', '7.0.0-56-generic'), list('7.0.0-56-generic').replace('TRIED', 'KNOWN'), list('7.0.0-56-generic').replace('image-7', 'image-8')]) expect(() => kernelsIn(other)).toThrow(/kernels\.rs/)
 })
 
@@ -80,7 +88,7 @@ test('a recorded run says when it was, on what, and that the crash was on purpos
   expect(label(run({ servers: 1, real: true, cpu: 'Intel(R) Xeon(R)', machine: one }))).toBe('Recorded run, 20 December 2026, 1 real server on Intel. I crashed it on purpose. Shown: the first counted run of build 0123456789ab.')
   const caller = { text: 'in the same data centre', path: 'results/x/README.md', line: 9, kept: 'c' }
   expect(label(run({ servers: 1, real: true, machine: one, caller }))).toBe('Recorded run, 20 December 2026, 1 real server on AMD. I crashed it on purpose. The caller was another server in the same data centre. Shown: the first counted run of build 0123456789ab.')
-  // A build from before the release is not shown without saying so.
+  // A build from before the one that is handed in is not shown without saying so.
   expect(label(run({ earlier: true }))).toMatch(/ Shown: first counted run of an earlier build, 0123456789ab, machine 1\.$/)
   // The plan of the round on virtax alone says that only the build is another one there, so the caller is the same.
   const plain = { cpu: run({}).cpu, date_utc: '2026-12-20', same: { text: 'on the server only the build is another one' } } as Run['plain']
@@ -159,6 +167,8 @@ test('the result is a count over all rounds, says how many rounds that were, and
   // One machine of each crash was judged there, so the crashes are counted.
   expect(outcome(single)).toBe('The work went on in 5 of 5 crashes.')
   expect(outcome({ ...single, ...{ went_on: counted(0), of: counted(1) } })).toBe('The work went on in 0 of 1 crash.')
+  // Of a build from before the one that is handed in the result says so itself.
+  expect(outcome({ ...single, earlier: true })).toBe('An earlier build: 5 of 5 went on.')
   // One that was lost is not hidden by the words.
   expect(outcome({ machine: { n: 1, of: 8 }, ...good, went_on: counted(23) })).toBe('23 of 24 machines went on, in 3 runs.')
   expect(alone({ version: 'vx 0.1.19', ...lost })).toBe('virtax v0.1.19 alone: 0 of 24.')

@@ -1,0 +1,22 @@
+elfcorehdr=0x218000000 memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 no_timer_check reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=105ecd60d368522e@0x101000000 
+two                    12288  0
+[    0.169205] Spurious LAPIC timer interrupt on cpu 0
+[    0.169224] spurious 8259A interrupt: IRQ1.
+[    0.171597] No irq handler for 0.39
+[    0.172373] No irq handler for 0.38
+[    0.174654] ..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
+  0:         28          0          0  IO-APIC   2-edge      timer
+ 24:          0          0          0 PCI-MSIX-0000:00:03.0   0-edge      virtio2-config
+ 25:          0          0       3068 PCI-MSIX-0000:00:03.0   1-edge      virtio2-req.0
+ 26:          0       5006          0 PCI-MSIX-0000:00:03.0   2-edge      virtio2-req.1
+ 27:       2410          0          0 PCI-MSIX-0000:00:03.0   3-edge      virtio2-req.2
+ 28:          0          0          0 PCI-MSIX-0000:00:04.0   0-edge      virtio3-config
+ 29:         16          0          0 PCI-MSIX-0000:00:04.0   1-edge      virtio3-req.0
+ 30:          0          1          0 PCI-MSIX-0000:00:04.0   2-edge      virtio3-req.1
+ 31:          0          0         12 PCI-MSIX-0000:00:04.0   3-edge      virtio3-req.2
+ 32:          0          0          0 PCI-MSIX-0000:00:01.0   0-edge      virtio0-config
+ 33:        824          0          0 PCI-MSIX-0000:00:01.0   1-edge      virtio0-input.0
+ 34:        654          0          0 PCI-MSIX-0000:00:01.0   2-edge      virtio0-output.0
+ 35:          0          0          0 PCI-MSIX-0000:00:02.0   0-edge      virtio1-config
+ 36:          4          0          0 PCI-MSIX-0000:00:02.0   1-edge      virtio1-input.0
+ 37:         12          0          0 PCI-MSIX-0000:00:02.0   2-edge      virtio1-output.0

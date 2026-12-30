@@ -1,4 +1,5 @@
 """The parts of the three-server test that need no server: whose network it is, and when three crashes count as one."""
+import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 import json
@@ -16,7 +17,8 @@ import pytest
 QEMU = Path(__file__).resolve().parents[1] / "qemu"
 sys.path.insert(0, str(QEMU))
 import cluster
-from cluster_crash import SEC, bound, comeback
+import cluster_crash
+from cluster_crash import SEC, apart, bound, comeback, planned
 
 NET = "199"
 # It notes what it is asked for. A server that was told to start is a server on somebody's bridge.
@@ -164,6 +166,62 @@ def test_the_firmware_of_a_rented_server_takes_its_own_time():
         bound([dict(r, back="second_linux") for r in rows])
 
 
+def test_each_server_has_its_time_in_the_words():
+    assert list(planned(["2@0", "1@1.5", "3@20"]).items()) == [(2, 0), (1, 1.5), (3, 20)]
+    assert planned(["1@0", "2@0", "3@60"]) == {1: 0, 2: 0, 3: 60}
+
+
+@pytest.mark.parametrize("words", ["2@0", "2@0 1@1", "2@0 1@1 2@3", "2@1 1@2 3@3", "2@0 1@9 3@8", "2@0 1@1 3@60.1", "2@0 1@1 3@x",
+                                   "2@0 1@-1 3@4", "2@0 1@1 4@4", "2@0 1@1 3", "2@0 1@1 3@4 1@5"])
+def test_a_time_that_is_no_plan(words):
+    with pytest.raises(ValueError, match="each of the three servers once"):
+        planned(words.split())
+
+
+def spread(**last):
+    rows = [dict(server=n, asked_ns=str(at * SEC), panic_seen_ns=at * SEC + 9, back_ns=(at + 2) * SEC) for n, at in ((1, 106), (2, 100), (3, 120))]
+    rows[-1].update(last)
+    return rows
+
+
+def test_three_crashes_each_at_its_time():
+    plan = {2: 0, 1: 5.5, 3: 20}
+    assert apart(spread(), plan) == {2: 0, 1: 6, 3: 20}
+    assert apart(spread(asked_ns=121 * SEC, panic_seen_ns=122 * SEC, back_ns=122 * SEC + 1), plan)[3] == 21
+    for last, why in ((dict(asked_ns=121 * SEC + 1, panic_seen_ns=122 * SEC, back_ns=123 * SEC), "server 3 crashed 21.0 s after"),
+                      (dict(asked_ns=118 * SEC, panic_seen_ns=118 * SEC), "server 3 crashed 18.0 s after"),
+                      (dict(panic_seen_ns=120 * SEC - 1), "invalid panic of server 3"),
+                      (dict(panic_seen_ns=121 * SEC + 1), "invalid panic of server 3"),
+                      (dict(back_ns=120 * SEC + 9), "invalid panic of server 3")):
+        with pytest.raises(ValueError, match=why):
+            apart(spread(**last), plan)
+    for rows, times in ((spread()[:-1], plan), (spread(), {}), (spread(), {2: 0, 1: 5.5})):
+        with pytest.raises(ValueError, match="missing server"):
+            apart(rows, times)
+
+
+def test_the_driver_crashes_each_server_at_its_time(tmp_path, monkeypatch, capsys):
+    (tmp_path / "cluster-199").mkdir()
+    (tmp_path / "cluster-199/owner").touch()
+    monkeypatch.setenv("AYW_STATE", str(tmp_path))
+    monkeypatch.setenv("AYW_NET", "199")
+    monkeypatch.setattr(cluster_crash, "monitor", lambda n, stack: n)
+
+    def observe(n, watched):
+        assert n == watched
+        now = cluster_crash.clock()
+        return dict(server=n - 59, asked_ns=now, panic_seen_ns=now, back_ns=now + 1)
+
+    monkeypatch.setattr(cluster_crash, "observe", observe)
+    cluster_crash.main(["2@0", "1@0.3", "3@1.2"])
+    *rows, last = map(json.loads, capsys.readouterr().out.splitlines())
+    assert [row["server"] for row in rows] == [1, 2, 3]
+    after = last["after_s"]
+    assert after["2"] == 0 and .3 <= after["1"] + .05 < .8 and 1.2 <= after["3"] + .05 < 1.7
+    with pytest.raises(SystemExit, match="each of the three servers once"):
+        cluster_crash.main(["2@0", "1@0.3"])
+
+
 class Dying:
     """The console of a server that just crashed, and the line on which its own computer tells of a reset."""
 
@@ -273,6 +331,33 @@ def test_a_machine_that_is_moved_before_the_crash(monkeypatch):
     assert said == [("machine", "move"), *[("machine", "get")] * 3, "it answers"]
 
 
+@pytest.mark.parametrize("kind", ["qemu", "metal"])
+def test_the_keys_of_all_four_servers_are_searched_for(tmp_path, monkeypatch, kind):
+    """Of a server on this computer the key files lie here. Each server says its own ones besides, and the desk what virtax has."""
+    monkeypatch.setenv("AYW_RIG", kind)
+    asked = []
+
+    def call(self, action, *words, timeout=0):
+        if action == "show":
+            return f"login_file={tmp_path}/login-{self.number}\n"
+        asked.append((self.number, *words))
+        return f"what only {self.number} says to {words[0].rpartition('/')[2]}\n"
+    monkeypatch.setattr(cluster.Rig, "call", call)
+    for n in (60, 61, 62, 63):
+        (tmp_path / f"ayw160-{n}").mkdir()
+        (tmp_path / f"ayw160-{n}/ssh_host_ed25519_key").touch()
+    with cluster.Machine(0).keys(tmp_path / "ayw160-63") as keys:
+        *files, own = keys
+        said = own.read_text()
+        assert own.stat().st_mode & 0o77 == 0
+    here = ["key", *(f"ayw160-{n}/ssh_host_ed25519_key" for n in (60, 61, 62, 63))]
+    assert files == [tmp_path / name for name in (here if kind == "qemu" else [f"login-{n}" for n in (60, 61, 62, 63)])]
+    assert not own.exists() and len(said.splitlines()) == len(asked) == 9
+    assert {number for number, _ in asked[:5]} == {"63"} and [name.rpartition("/")[2] for _, name in asked[:5]] == [
+        "api-key", "kek", "node-key", "ca-key.pem", "id_ed25519"]
+    assert asked[5:] == [(str(n), "cat /etc/ssh/ssh_host_*_key") for n in (60, 61, 62, 63)]
+
+
 def test_a_machine_from_a_point_of_another_one(monkeypatch):
     """The one that the point was taken of is stopped before the other one begins, so that each worker has its four."""
     said = []
@@ -324,6 +409,37 @@ def test_a_worker_that_takes_no_machine_yet_is_asked_again(monkeypatch):
         with pytest.raises(RuntimeError):
             cluster.Machine(0).vx(*args)
         assert len(said) == 1
+
+
+def test_a_new_machine_for_which_there_is_no_room(tmp_path, monkeypatch):
+    """It is asked for as long as virtax may need, and then the row says what virtax had of that worker. Nothing is looked
+    for afterwards, because nothing was made."""
+    said, now = [], iter(range(0, 9000, 25))
+
+    def vx(self, *args, timeout=60):
+        said.append(args[:2])
+        if args[:2] == ("machine", "create"):
+            assert args[args.index("--cpus") + 1] == "1"  # As many as such a server has for sure after a crash.
+            raise RuntimeError("vx machine create") from RuntimeError(cluster.NO_ROOM)
+        return json.dumps(dict(members=[dict(name="worker-2", memoryTotal=1),
+                                        dict(name="worker-3", cpus=1, memoryTotal=5, overcommit="1.4", at="there")]))
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(cluster.Rig, "vx", vx)
+    monkeypatch.setattr(cluster.Rig, "create", lambda self, owner: self.make(
+        owner, "machine", "create", "d-1", "--cpus", str(self.cpus), "--wait"))
+    monkeypatch.setattr(cluster.time, "monotonic", lambda: next(now))
+    monkeypatch.setattr(cluster.time, "sleep", lambda seconds: None)
+    root = tmp_path / "run-1"
+    root.mkdir()
+    with ExitStack() as stack:
+        rigs, args = [], argparse.Namespace(new="worker-3", takeover=True)
+        assert cluster.one_more(root, args, dict(round=17), rigs, {}, None, stack) is None
+    row = json.loads((root / "new.jsonl").read_text())
+    room = dict(health=None, placement=None, cpus=1, memoryTotal=5, memoryInUse=None, memoryGiven=None, overcommit="1.4")
+    assert row["error"] == "Refused: virtax had no room for it on worker-3 for 60 s" and row["id"] is None
+    assert row["room"] == row["room_after"] == room and len(rigs) == 1
+    assert set(said) == {("node", "list"), ("machine", "create")} and said.count(("machine", "create")) == 3
 
 
 @pytest.mark.parametrize("all_went_on", [True, False])

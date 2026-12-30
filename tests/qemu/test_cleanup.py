@@ -9,7 +9,7 @@ import time
 
 import pytest
 
-from owned import Owned, resolve
+from owned import Owned, Refused, resolve
 from session import bounded, session
 from tests.metal.targets import require_target
 
@@ -200,6 +200,21 @@ def test_reply_recovery_is_journaled():
         assert [r["state"] for r in recorded] == ["intent", "made"]
         assert recorded[-1]["resource"] == "one"
     assert provider.rows == []
+
+
+def test_what_was_refused_is_not_looked_for():
+    """Nothing was made, so the cleanup has nothing to find. Not finding it would else be a cleanup that broke off."""
+    def create(label):
+        raise Refused("no room")
+
+    with session("refused") as owner:
+        with pytest.raises(Refused, match="no room"):
+            owner.provision("machine", create)
+        assert [json.loads(line)["state"] for line in owner.journal.read_text().splitlines()] == ["intent", "done"]
+        owner.release()
+        again = Owned.create("refused")
+        assert again.entries == [] and again.stop() == []
+    assert owner.stop() == []
 
 
 def test_wrong_run_refuses_recovery():

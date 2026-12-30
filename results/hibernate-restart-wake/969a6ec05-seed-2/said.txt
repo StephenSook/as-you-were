@@ -1,0 +1,18 @@
+03:05:27 server 6 is ready and keeps machines
+  1  panic 03:06:56.291 on processor 0 of 4, silent 3,450 and 3,500 ms, protected again after 11.2 s, 4 processors, 3,715 MiB, 352 MiB stays away, lines to 1,764 and 908, up 98 s
+03:07:11.012 after the comeback: 4 processors, 3,715 MiB; the machine has 1,768 lines, up 98 s
+03:07:12.735 hibernate: 0 after 1.5 s; phase hibernated
+03:07:23.463 restarted in the usual way after 10.5 s: 4 processors, 4,092 MiB, protected: yes; phase hibernated
+03:07:24.430 wake: 0 after 0.8 s; phase running
+03:07:33.224 new connections: same start of the machine and of its program, count 1,771 before and 1,773 after, up 99 s before and 108 s now, no wrong page
+03:10:03.273 the old connection that asks: did not go on: ConnectionResetError: [Errno 104] Connection reset by peer
+03:10:03.274 the old connection that listens: did not go on: open, and silent for 150 s
+101  panic 03:10:04.757 on processor 0 of 4, silent 1,625 and 1,724 ms, protected again after 6.2 s, 4 processors, 3,715 MiB, 352 MiB stays away, lines to 4,979 and 1,638, up 268 s
+03:10:13.944 the second crash was held on the new connections
+03:10:18.944 the old connection that asks, after the second crash: ConnectionResetError: [Errno 104] Connection reset by peer
+03:10:18.944 the old connection that listens, after the second crash: open, its last line 187.8 s ago
+no fault of the computer under it
+the machine's file: 1 start, 5,133 numbers; lines that came: old asks 1,771, new asks 3,361, old listens 912, new listens 1,718; numbers that came to nobody: 1; nothing wrong
+S503: HELD
+03:10:26 ended with 0, faults 0
+03:10:26 down

@@ -1,0 +1,6 @@
+loaded: /boot/vmlinuz-7.0.0-56-generic and /root/still/second.img, as written down
+note: the image has no bin/raise-net, so after a crash machines come back without their network
+note: /usr/lib/raise/release is not there, so nothing says whether these programs were made together
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+ends with 0

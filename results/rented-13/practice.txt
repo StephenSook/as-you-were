@@ -1,0 +1,39 @@
+Practice of the programs of this plan, 29 December 2026, on virtual servers inside the server that asks. Nothing here is counted, no real
+server was crashed for it, and none of it says anything about a real one. All times are UTC. Each line has the build in it: commit
+969a6ec05, the one of this plan, or 0.1.19 of virtax's makers. The programs were changed in between, where a line says so.
+
+begin  end    what was played                                   what came of it
+20:14  20:17  one round, first crash on processor 1             HELD, by all three counters and the repaired third one
+20:17  20:18  one round, the last moment over before it began   NOT BEGUN, as it has to be
+20:18  20:23  one round, and after the first comeback the       LOST, as it has to be. The third counter: "LOST panic 2". The second one
+              program of the asked machine was killed on        found a file missing and counted nothing
+              purpose
+20:23  20:26  both databases, without a crash                   Both went on. Postgres's own checks had said nothing at all and ended with 0:
+                                                                the machine had got an empty file. Since then only their last line counts
+20:26  20:31  both databases, one crash                         NOT AS SAID. The kept one went on. The other one was started anew and
+                                                                refused every caller
+20:32  20:38  the same again, to find the cause                 NOT AS SAID. A line of the image's own settings had not reached the disk before
+                                                                the crash. Since then both machines write everything out (sync) before a round
+20:39  20:40  a second pair on the same server, by mistake      One machine could not be made, and database.sh passed it in silence. Since
+                                                                then it ends there
+20:41  20:44  one round, first crash on processor 2, with the   HELD, by all three counters and the repaired third one
+              programs changed after an outside reading
+20:44  20:46  both databases, without a crash                   Both went on. Postgres's own checks find nothing in either
+20:47  20:49  both databases, one crash                         BOTH AS SAID. The kept one was silent for 3.4 s at most. The other one lost both
+                                                                connections and the row of the open transaction, and answered a new
+                                                                connection 27.3 s after the order. No confirmed number is missing in either
+20:49  20:51  alike.sh, database.sh and bench.py with my        Ran through, 10 s for each of six runs. The numbers are of a virtual server and
+              build                                             are no price
+20:51  20:53  the same with virtax 0.1.19 of its makers         Ran through
+20:54  20:57  both databases once more, without a crash and     Without: both went on. With: BOTH AS SAID. The kept one was silent for 3.2 s at
+              with one, with the last change of beside.py       most, the other one answered a new connection after 27.1 s
+
+Three faults of my own programs came out here. All three were mended before this plan was public, and the runs from 20:44 on have the mended ones:
+
+1. Postgres's own checks said nothing and still ended with 0. `vx machine exec` hands no standard input to the machine without `--input`, so the
+   machine ran an empty file. database-checks.sh names the right command now, and beside.py wants its last line and not only its 0.
+2. After the crash the machine that is not kept refused every caller. At its first start the image writes the line that lets callers in, into
+   pg_hba.conf, and does not sync it. The crash came before that line was on the disk. Now Postgres has to answer in both machines, and then
+   both write everything out (sync), before a round begins.
+3. database.sh passed a machine that could not be made in silence, because the shell does not end at a failure inside $(...) by itself. It
+   does now, and an empty name of a machine or of a port ends it too.

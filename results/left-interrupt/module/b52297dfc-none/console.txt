@@ -1,0 +1,10 @@
+[   84.504180] Kernel panic - not syncing: sysrq triggered crash
+raise-first: the local APIC (x2APIC, version 0x50014): no interrupt of the dead Linux was left in it
+[   57.955024] Kernel panic - not syncing: sysrq triggered crash
+raise-first: the local APIC (x2APIC, version 0x50014): no interrupt of the dead Linux was left in it
+[   63.067675] Kernel panic - not syncing: sysrq triggered crash
+raise-first: the local APIC (x2APIC, version 0x50014): no interrupt of the dead Linux was left in it
+[   51.140606] Kernel panic - not syncing: sysrq triggered crash
+raise-first: the local APIC (x2APIC, version 0x50014): no interrupt of the dead Linux was left in it
+[   71.356142] Kernel panic - not syncing: sysrq triggered crash
+raise-first: the local APIC (x2APIC, version 0x50014): no interrupt of the dead Linux was left in it

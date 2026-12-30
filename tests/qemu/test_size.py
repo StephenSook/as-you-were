@@ -1,5 +1,6 @@
 """The size of the second Linux (raise/install/size.sh), held against what one used in rounds with real machines."""
 import json
+import os
 import pathlib
 import re
 import shutil
@@ -47,22 +48,39 @@ def test_without_a_number_of_machines_it_is_what_the_region_holds():
 
 
 def test_the_sizes_that_the_installation_names_add_up():
-    rows = re.findall(
-        r"^\| (\d+) GiB, (\d+) processors \| (\d+) \| (\d+) \| ([\d,]+) MiB \| ([\d.]+) GiB \| ([\d.]+) \| (\d+) of (\d+) GiB ",
-        (HERE.parents[1] / "docs" / "INSTALL.md").read_text(encoding="utf-8"), re.MULTILINE)
+    rows = re.findall(r"^\| (\d+) GiB, (\d+) processors \| (\d+) \| (\d+) \| ([\d,]+) MiB \| ([\d.]+) GiB \| (\d+) <",
+                      (HERE.parents[1] / "docs" / "INSTALL.md").read_text(encoding="utf-8"), re.MULTILINE)
     assert len(rows) >= 5
     for row in rows:
-        server, processors, region, keep, second, left, times, given, whole = (float(word.replace(",", "")) for word in row)
-        assert size(int(region), int(keep), int(region) * 4, int(processors))[0] == second
+        server, processors, region, keep, second, left, machines = (float(word.replace(",", "")) for word in row)
+        assert machines == region * 4, "what size.sh takes without a number of machines"
+        assert size(int(region), int(keep), int(machines), int(processors))[0] == second
         # Our real server of 64 GiB shows 60.4 of them.
         assert left == pytest.approx(server * 60.42 / 64 - region - keep - second / 1024, abs=0.06)
-        assert times == int(region / left * 10) / 10 >= 1
-        assert given == int(times * left) <= whole == region
+        # What preflight.sh reckons with: 800 MiB without a machine, 256 to spare, 8 for each GiB and 64 for each machine.
+        assert (left * 1024 - 800 - 256 - region * 8) / 64 >= machines
 
 
 @pytest.mark.parametrize("wrong", [[], ["1"], ["1", "x"], ["1", "1", "-1"], ["1", "08"], ["1", "1", "1", "1", "1"]])
 def test_a_wrong_number_is_refused(wrong):
     assert subprocess.run(["bash", str(SIZE), *wrong], capture_output=True).returncode == 2
+
+
+@pytest.fixture
+def silent(tmp_path, monkeypatch):
+    """A server on which nproc fails."""
+    (tmp_path / "programs").mkdir()
+    (tmp_path / "programs/nproc").write_text("#!/bin/sh\nexit 1\n")
+    (tmp_path / "programs/nproc").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}/programs:{os.environ['PATH']}")
+    return tmp_path
+
+
+def test_a_number_of_processors_that_is_not_known_is_not_none(silent):
+    asked = subprocess.run(["bash", str(SIZE), "1", "1", "4"], capture_output=True, text=True)
+    assert asked.returncode != 0 and asked.stdout == ""
+    asked = check(silent, 999999)
+    assert asked.returncode == 1 and asked.stdout.startswith("NOT PROTECTED: ") and "nproc" in asked.stdout
 
 
 def check(server, mib):

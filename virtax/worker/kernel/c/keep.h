@@ -199,7 +199,22 @@ struct virtax_keep_region {
 #define VIRTAX_KEEP_LAYERS_AT 0
 #define VIRTAX_KEEP_REGIONS_AT (VIRTAX_KEEP_LAYERS_AT + VIRTAX_KEEP_LAYERS * 2ULL * VIRTAX_KEEP_LAYER_SIZE)
 #define VIRTAX_KEEP_PATHS_AT (VIRTAX_KEEP_REGIONS_AT + VIRTAX_KEEP_REGIONS * 2ULL * VIRTAX_KEEP_REGION_SIZE)
+#define VIRTAX_KEEP_BROKEN_AT (VIRTAX_KEEP_PATHS_AT + VIRTAX_KEEP_PATHS * (u64)VIRTAX_KEEP_PATH_SIZE)
 #define VIRTAX_KEEP_TABLES (12ULL << 20)
+
+/*
+ * The last part of the tables names the pages that the hardware gave up on, one
+ * u64 for each: the page's place in the region in the low half, and in the high
+ * one the crc32c of the region's address and that place. An entry is written
+ * whole and not taken back. It says enough by itself: whoever lays the region
+ * out anew leaves these entries, since a new start does not mend the memory.
+ *
+ * It is a list, and no mark in the notes, for a kernel whose module does not
+ * know of it: such a mark would make a lost page of an idle one, while of these
+ * entries it sees nothing and does what it did before there were any. So they
+ * are no change of VIRTAX_KEEP_VERSION.
+ */
+#define VIRTAX_KEEP_BROKEN ((VIRTAX_KEEP_TABLES - VIRTAX_KEEP_BROKEN_AT) / sizeof(u64))
 
 enum { VIRTAX_KEEP_TABLE_LAYERS = 0, VIRTAX_KEEP_TABLE_REGIONS = 1 };
 

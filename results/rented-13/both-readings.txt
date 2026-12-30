@@ -1,0 +1,84 @@
+hundred/hundred-1                OTHER    NOT KNOWN asks machine's clock behind at the end, listens machine's clock behind at the end   before: HELD through 100
+hundred/hundred-1-control-network the same LOST panic 1, listens ConnectionError, listens disk disagreement, listens TCP endpoints changed
+hundred/hundred-1-control-second the same LOST panic 1, asks ConnectionResetError, listens ConnectionError, disk restart, disk Linux changed, disk program changed, asks TCP reset
+hundred/hundred-1-trial          the same NOT KNOWN no recorded panic
+rented-6/first-look              the same HELD through 2
+rented-7/control                 the same LOST panic 2, asks ConnectionError, listens ConnectionError, disk restart, disk Linux changed, disk program changed
+rented-7/row                     the same HELD through 6
+rented-8/control                 the same LOST panic 2, asks ConnectionError, listens ConnectionError, disk restart, disk Linux changed, disk program changed
+rented-8/row                     the same HELD through 8
+rented-9/cause/1                 the same LOST panic 2, disk restart, disk Linux changed, disk program changed
+rented-9/cause/2                 the same HELD through 8
+rented-9/plain-1                 the same LOST before panic 1, disk restart, disk Linux changed, disk program changed, asks disk disagreement, listens disk disagreement
+rented-9/plain-2                 the same LOST before panic 1, disk restart, disk Linux changed, disk program changed, asks disk disagreement, listens disk disagreement
+rented-9/plain-3                 the same LOST before panic 1, disk restart, disk Linux changed, disk program changed, asks disk disagreement, listens disk disagreement
+rented-9/row                     the same LOST panic 2, disk restart, disk Linux changed, disk program changed
+rented-9-trials/cause            the same LOST panic 2, asks ConnectionError, listens ConnectionError
+rented-9-trials/round-1          the same HELD through 2
+rented-9-trials/round-2          the same HELD through 2
+rented-9-trials/round-3          the same NOT KNOWN bad listens.pcap, listens packet/line byte totals differ, listens control length differs
+rented-9-trials/round-4          the same HELD through 2
+rented-9-trials/round-5          the same HELD through 2
+rented-9-trials/round-6          the same LOST panic 1, disk restart, disk Linux changed, disk program changed
+rented-9-trials/word-only        the same LOST panic 2, asks ConnectionError, listens ConnectionError, disk restart, disk Linux changed, disk program changed
+rented-10/irq-1                  the same HELD through 1
+rented-10/irq-2                  the same HELD through 1
+rented-10/irq-3                  the same HELD through 1
+rented-10/irq-4                  the same HELD through 1
+rented-10/irq-5                  the same HELD through 1
+rented-10/lockup-1               the same HELD through 1
+rented-10/lockup-2               the same HELD through 1
+rented-10/lockup-3               the same HELD through 1
+rented-10/lockup-4               the same HELD through 1
+rented-10/lockup-5               the same HELD through 1
+rented-10/oops-1                 the same HELD through 1
+rented-10/oops-2                 the same HELD through 1
+rented-10/oops-3                 the same HELD through 1
+rented-10/oops-4                 the same HELD through 1
+rented-10/oops-5                 the same HELD through 1
+rented-10/vcpu-1                 the same HELD through 1
+rented-10/vcpu-2                 the same HELD through 1
+rented-10/vcpu-3                 the same HELD through 1
+rented-10/vcpu-4                 the same HELD through 1
+rented-10/vcpu-5                 the same HELD through 1
+rented-10/write-1                the same NOT KNOWN bad numbers.txt.gz, no disk start, disk asks empty, asks unmatched suffix, disk listens empty, listens unmatched suffix
+rented-10/write-2                the same HELD through 1
+rented-10/write-3                the same HELD through 1
+rented-10/write-4                the same HELD through 1
+rented-10/write-5                the same HELD through 1
+rented-11/round-1                the same HELD through 2
+rented-11/round-2                the same HELD through 2
+rented-11/round-3                the same HELD through 2
+rented-11/round-4                the same HELD through 2
+rented-11/round-5                the same HELD through 2
+rented-11/round-6                the same HELD through 2
+rented-11/round-7                the same HELD through 2
+rented-11/round-8                the same HELD through 2
+rented-11/round-9                the same HELD through 2
+rented-11/round-10               the same HELD through 2
+rented-12/irq-1                  the same HELD through 1
+rented-12/irq-2                  the same HELD through 1
+rented-12/irq-3                  the same HELD through 1
+rented-12/irq-4                  the same HELD through 1
+rented-12/irq-5                  the same HELD through 1
+rented-12/lockup-1               the same HELD through 1
+rented-12/lockup-2               OTHER    HELD through 1   before: NOT KNOWN listens unexplained uptime jump
+rented-12/lockup-3               OTHER    HELD through 1   before: NOT KNOWN listens unexplained uptime jump
+rented-12/lockup-4               the same HELD through 1
+rented-12/lockup-5               the same HELD through 1
+rented-12/oops-1                 the same HELD through 1
+rented-12/oops-2                 the same HELD through 1
+rented-12/oops-3                 the same HELD through 1
+rented-12/oops-4                 the same HELD through 1
+rented-12/oops-5                 the same HELD through 1
+rented-12/vcpu-1                 the same HELD through 1
+rented-12/vcpu-2                 the same HELD through 1
+rented-12/vcpu-3                 the same HELD through 1
+rented-12/vcpu-4                 the same HELD through 1
+rented-12/vcpu-5                 the same HELD through 1
+rented-12/write-1                the same HELD through 1
+rented-12/write-2                the same HELD through 1
+rented-12/write-3                the same HELD through 1
+rented-12/write-4                the same HELD through 1
+rented-12/write-5                the same HELD through 1
+83 rounds, 80 the same, 3 other

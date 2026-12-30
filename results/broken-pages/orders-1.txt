@@ -1,0 +1,50 @@
+How the runs of these folders were ordered, in which the hardware of server 3 calls a page of a machine broken. 27 December 2026, times in UTC,
+by the clock of the computer that ran them. Uncounted: a run whose end is not the expected one stays here as it came out.
+In read and read-panic the error is reported again, once a second, until the machine with the page has ended, at most 5 times. A broken place does that by itself.
+On a server of ours virtax is told before the first three of each round to promise the memory that is kept for machines 4 times (overcommit = 4.0 in
+server 3's /etc/virtax/worker.toml), and at the end that is taken back. Promised once, a third of it would stay with no machine, and the page may lie there.
+QEMU reports the error, and the memory below is good. So the runs show what is written down of a broken page, and no read of a broken place.
+
+The list, written at 05:35:36.270 with the tests of commit fdbff6b6cbe11548c6e9b3ebefb6c2f711d6f60e, before its first run began.
+ours is the release of commit 305660564f171b7e54ece55b94c999b2de14f8e0, whose release.txt has the SHA-256 ecf4fca9630140d5170019d527d13d1bd5e04776b4c1dfd50b4bde6bbafc992d.
+All servers have their disks on the second drive of this computer, of the same kind as the first (KIOXIA KCD8XPUG1T92, xfs), from the first run to the last.
+plain is virtax v0.1.19 alone. With -words, server 3's Linux has setcpuid=succor,overflow_recov on its command line. The other four machines, on server 2, are expected to go on in every run.
+
+  ours-words/read-1            page NEW read         release expected: the machine with the page ends, the others go on. The module puts the page on its list, and no new machine gets it
+  ours-words/read-panic-1      page NEW read-panic   release expected: the same, and after the panic our second Linux goes on, has the page on its list too, and no new machine gets it
+  ours-words/found-panic-1     page NEW found-panic  release expected: no machine ends. The page is on the list before and after the panic. Its machine keeps it until it is stopped, and then nobody gets it
+  ours-words/kernel-1          page NEW kernel       release expected: its Linux panics before it tells the module of the page. Our second Linux lets nothing go on and says why. The server starts again, and its machines start anew
+  plain-words/read-1           page NEW read                 expected: the machine with the page ends, the others go on. Linux marks the page, and no machine gets it
+  plain/read-1                 page NEW read                 expected: its Linux panics, as it cannot recover. The server starts again, and its machines start anew
+  ours-words/read-2            page NEW read         release expected: the machine with the page ends, the others go on. The module puts the page on its list, and no new machine gets it
+  ours-words/read-panic-2      page NEW read-panic   release expected: the same, and after the panic our second Linux goes on, has the page on its list too, and no new machine gets it
+  ours-words/found-panic-2     page NEW found-panic  release expected: no machine ends. The page is on the list before and after the panic. Its machine keeps it until it is stopped, and then nobody gets it
+  ours-words/kernel-2          page NEW kernel       release expected: its Linux panics before it tells the module of the page. Our second Linux lets nothing go on and says why. The server starts again, and its machines start anew
+  plain-words/read-2           page NEW read                 expected: the machine with the page ends, the others go on. Linux marks the page, and no machine gets it
+  plain/read-2                 page NEW read                 expected: its Linux panics, as it cannot recover. The server starts again, and its machines start anew
+
+  05:35:36 ours-words/read-1 begins, load 13.52 9.38 9.22, 34 GB of memory free, builds beside it: 1
+  05:41:14 ours-words/read-1 ended with 0
+  05:41:14 ours-words/read-panic-1 begins, load 5.42 6.74 8.16, 43 GB of memory free, builds beside it: 2
+  05:47:05 ours-words/read-panic-1 ended with 0
+  05:47:05 ours-words/found-panic-1 begins, load 16.56 10.15 8.95, 35 GB of memory free, builds beside it: 2
+  05:51:51 ours-words/found-panic-1 ended with 0
+  05:51:51 ours-words/kernel-1 begins, load 3.77 7.89 8.50, 44 GB of memory free, builds beside it: 1
+  05:55:16 ours-words/kernel-1 ended with 0
+  05:55:16 plain-words/read-1 begins, load 4.96 6.37 7.76, 45 GB of memory free, builds beside it: 1
+  06:00:41 plain-words/read-1 ended with 0
+  06:00:41 plain/read-1 begins, load 3.08 4.42 6.52, 43 GB of memory free, builds beside it: 1
+  06:03:46 plain/read-1 ended with 0
+  06:03:46 ours-words/read-2 begins, load 3.17 3.87 5.91, 42 GB of memory free, builds beside it: 1
+  06:09:11 ours-words/read-2 ended with 0
+  06:09:11 ours-words/read-panic-2 begins, load 2.00 3.10 4.98, 43 GB of memory free, builds beside it: 1
+  06:12:22 ours-words/read-panic-2 ended with 1
+  06:28:43 ours-words/found-panic-2 begins, load 0.94 1.29 2.40, 47 GB of memory free, builds beside it: 0
+  06:33:28 ours-words/found-panic-2 ended with 0
+  06:33:28 ours-words/kernel-2 begins, load 6.19 4.27 3.35, 40 GB of memory free, builds beside it: 1
+  06:36:52 ours-words/kernel-2 ended with 0
+  06:36:52 plain-words/read-2 begins, load 3.57 4.50 3.67, 42 GB of memory free, builds beside it: 1
+  06:42:19 plain-words/read-2 ended with 0
+  06:42:19 plain/read-2 begins, load 4.80 4.42 3.84, 46 GB of memory free, builds beside it: 1
+  06:45:25 plain/read-2 ended with 0
+the list is over at 06:45:25

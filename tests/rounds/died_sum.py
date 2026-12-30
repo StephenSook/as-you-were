@@ -10,6 +10,9 @@ A list that was written before the runs began has to be there (orders.txt, see o
 list says why it is not. The test was repaired between some of them. So the numbers of one way to die are those of the runs
 with the newest tests of that way, however they ended, and every other run is shown above them.
 
+A run counts and is packed only when its files were searched for the keys of its servers and none is in them (key-scan.json, which
+died.py writes). searched-before.txt names the runs that were played before that search was there.
+
 How long nobody answered is counted from one good answer to the next one."""
 import json
 from pathlib import Path
@@ -21,6 +24,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent / "qemu")]
 import cluster_sum
 from cluster_sum import name_of, plain, runs, spread, with_numbers
 import died
+from key_search import why_not
 import ordered
 
 SEC, HIT = 10**9, "worker-3"
@@ -43,8 +47,8 @@ def owners(control, root):
     return mine
 
 
-def machine(root, i, before, after):
-    """What became of one machine, from what its caller wrote down."""
+def machine(root, i, before, after, since):
+    """What became of one machine, from what its caller wrote down. Its silence is counted from that time on."""
     looks = rows(root / f"{i}.jsonl")
     good = [look for look in looks if look["boot"]]
     if not good:
@@ -59,9 +63,16 @@ def machine(root, i, before, after):
     old = json.loads((root / str(i) / "verdict.json").read_text())
     return dict(machine=i, on=before[1], then_on=after[1], phase=after[2], starts=len(starts),
                 went_on=len(starts) == 1 and old["verdict"] == "PASS", old_connections=old["reason"],
-                marker=looks[-1]["disk"] == good[0]["disk"], silent_s=max(b - a for a, b in zip(ends, ends[1:])) / SEC,
+                marker=looks[-1]["disk"] == good[0]["disk"], silent_s=max(b - a for a, b in zip(ends, ends[1:]) if b > since) / SEC,
                 looks=len(looks), answered=len(good), boots=starts,
                 gone_s=(looks[-1]["at_ns"] - ends[-1]) / SEC if looks[-1] is not good[-1] else None)
+
+
+def no_key(root):
+    """Refuses a run that was not searched for the keys of its servers, or holds one, however it ended. One from before that search is
+    known by what its control nodes said, each with its time."""
+    if why := why_not(root, MARK):
+        raise ValueError(f"{root}: {why}")
 
 
 def judge(root):
@@ -69,7 +80,8 @@ def judge(root):
     told, control = json.loads((root / "way.json").read_text()), rows(root / "control.jsonl")
     servers = {row["server"]: row for row in rows(root / "servers.jsonl")}
     before, after = (owners(row, root) for row in (control[0], control[-1]))
-    machines = [machine(root, i, before[i], after[i]) for i in range(died.MACHINES)]
+    since = told["asked_ns"] if told["way"] == "twice" else 0  # The second of its two crashes.
+    machines = [machine(root, i, before[i], after[i], since) for i in range(died.MACHINES)]
     found = dict(told, machines=machines)
     if [{k: m[k] for k in ("machine", "on", "then_on", "phase", "starts", "went_on", "marker", "old_connections")} for m in machines] \
             != [{k: m[k] for k in ("machine", "on", "then_on", "phase", "starts", "went_on", "marker", "old_connections")}
@@ -81,6 +93,13 @@ def judge(root):
         raise ValueError(f"{root}: a server is not the one that it is meant to be")
     if len({boot for m in machines for boot in m["boots"]}) != sum(m["starts"] for m in machines):
         raise ValueError(f"{root}: two machines have one start")
+    if told["way"] in died.SAYS and (told["planted"], told["named"]) != died.of_the_fault(
+            told["way"], (root / "last-words.txt").read_text()):
+        raise ValueError(f"{root}: way.json says something else of the fault than the server's console")
+    if "looks" in told and told["looks"] != died.looked(*((root / name).read_text() for name in ("next-words.txt", "raise-status.txt"))):
+        raise ValueError(f"{root}: way.json says something else of what our second Linux saw than the server does")
+    if told["way"] == "twice" and died.of_the_fault("interrupt", (root / "first-words.txt").read_text()) != (True, True):
+        raise ValueError(f"{root}: the server's console does not show the first of the two crashes")
     return found
 
 
@@ -127,6 +146,8 @@ def summary(folder):
     if order is None:
         raise ValueError(f"{folder}: there is no list that was written before the runs")
     with runs(folder, MARK) as roots:
+        for root in roots:
+            no_key(root)
         done = [root for root in roots if "broke" not in order[root.name][1]]
         if odd := [root.name for root in roots if (root / "way.json").is_file() != (root in done)]:
             raise ValueError(f"{folder}: the list and the files do not agree on whether these broke off: {', '.join(odd)}")
@@ -153,8 +174,10 @@ def summary(folder):
 
 
 def pack(source, target):
-    target.mkdir(parents=True, exist_ok=True)
     with runs(source, MARK) as found:
+        for run in found:
+            no_key(run)
+        target.mkdir(parents=True, exist_ok=True)
         for run in found:
             with tarfile.open(target / (run.name + ".tar.xz"), "x:xz") as tar:
                 tar.add(run, run.name, filter=plain)

@@ -1,0 +1,50 @@
+vx 0.1.25, built from b04059eb6d59dd6b3a74f2d1f6763a46e4064843.
+worker ea89e864f95cc374
+== asks without a wake
+ask 1: sockets: used 5
+ask 2: sockets: used 5
+ask 3: sockets: used 5
+ask 4: sockets: used 5
+ask 5: sockets: used 5
+ask 6: sockets: used 5
+== 5 wakes
+wake 1: sockets: used 7
+wake 2: sockets: used 9
+wake 3: sockets: used 11
+wake 4: sockets: used 13
+wake 5: sockets: used 14
+70 s later: sockets: used 10
+== the limit, from 06:09:41
+wake 50 06:10:38: sockets: used 78; the program wrote 0 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.57
+wake 100 06:11:41: sockets: used 128; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.33
+wake 150 06:12:43: sockets: used 178; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.78
+wake 200 06:13:45: sockets: used 228; the program wrote 0 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 1.29
+wake 250 06:14:47: sockets: used 278; the program wrote 0 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.77
+wake 300 06:15:50: sockets: used 328; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.70
+wake 350 06:16:52: sockets: used 378; the program wrote 0 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.69
+wake 400 06:17:54: sockets: used 428; the program wrote 0 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.98
+wake 450 06:18:56: sockets: used 478; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.88
+wake 500 06:19:58: sockets: used 528; the program wrote 0 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 1.29
+wake 550 06:21:00: sockets: used 578; the program wrote 0 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 1.04
+wake 600 06:22:03: sockets: used 628; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 1.21
+wake 650 06:23:06: sockets: used 678; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 1.71
+wake 700 06:24:08: sockets: used 728; the program wrote 0 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 2.27
+wake 750 06:25:10: sockets: used 778; the program wrote 0 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 1.16
+wake 800 06:26:13: sockets: used 828; the program wrote 1 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.77
+wake 850 06:27:15: sockets: used 878; the program wrote 0 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.41
+wake 900 06:28:17: sockets: used 928; the program wrote 0 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.30
+wake 950 06:29:19: sockets: used 978; the program wrote 0 s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.50
+wake 1000 06:30:22: error: EMFILE: Too many open files; the program wrote error: EMFILE: Too many open files s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 3.90
+wake 1001 06:30:28: error: EMFILE: Too many open files; the program wrote error: EMFILE: Too many open files s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 3.59
+70 s later: error: EMFILE: Too many open files
+ended after 1001 wakes, 06:31:38
+wake 1001, 70 s later 06:32:53: error: EMFILE: Too many open files; the program wrote error: EMFILE: Too many open files s ago; its monitor took 0 ticks of 100 in 5 s; the server has load 0.37
+ID                        NAME  KIND  PHASE    CPUS  MEMORY   WORKER
+mch_9baad4ca89e19c209289        oci   running  1     128 MiB  worker-0
+== the worker's words
+Dec 29 06:30:26.302404 ayw94-2 virtax-worker[879]: 2026-12-29T06:30:26.302367Z  INFO virtax_worker::inside: init does not answer yet: code: 'Internal error', message: "Too many open files (os error 24)" machine=mch_9baad4ca89e19c209289 tries=7
+Dec 29 06:30:29.503850 ayw94-2 virtax-worker[879]: 2026-12-29T06:30:29.503808Z  INFO virtax_worker::inside: init does not answer yet: code: 'Internal error', message: "Too many open files (os error 24)" machine=mch_9baad4ca89e19c209289 tries=8
+Dec 29 06:30:35.906825 ayw94-2 virtax-worker[879]: 2026-12-29T06:30:35.906790Z  INFO virtax_worker::inside: init does not answer yet: code: 'Internal error', message: "Too many open files (os error 24)" machine=mch_9baad4ca89e19c209289 tries=9
+Dec 29 06:30:48.709748 ayw94-2 virtax-worker[879]: 2026-12-29T06:30:48.709673Z  INFO virtax_worker::inside: init does not answer yet: code: 'Internal error', message: "Too many open files (os error 24)" machine=mch_9baad4ca89e19c209289 tries=10
+Dec 29 06:31:14.312486 ayw94-2 virtax-worker[879]: 2026-12-29T06:31:14.312455Z  INFO virtax_worker::inside: init does not answer yet: code: 'Internal error', message: "Too many open files (os error 24)" machine=mch_9baad4ca89e19c209289 tries=11
+Dec 29 06:32:05.514432 ayw94-2 virtax-worker[879]: 2026-12-29T06:32:05.514400Z  INFO virtax_worker::inside: init does not answer yet: code: 'Internal error', message: "Too many open files (os error 24)" machine=mch_9baad4ca89e19c209289 tries=12

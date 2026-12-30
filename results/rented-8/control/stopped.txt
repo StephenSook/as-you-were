@@ -1,0 +1,1 @@
+LOST in round 2 at 14:46:58.597 UTC: the machine answers after the crash: not within 60 s (None)

@@ -1,0 +1,1 @@
+LOST in round 2 at 03:58:29.293 UTC: RuntimeError: vx on a server: exit 5: {"failure":"exhausted","reason":"no worker has room for the machine"}

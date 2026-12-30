@@ -1,0 +1,15 @@
+What we expect of the rounds of the closure, written before the first of them.
+
+The build has the repair and on it the closure: commit b43d04cb8, release.txt a51317bbd1594ca75fc59f0edc026c84b86b1c29586800db2971c2a195099c03. The control
+has the repair alone: commit 7aef95a28, release.txt a5d0f53bf4dbedeaee9a26e0575df27635cd1a8b9e28f9417fa9f87c19ce9e92. Three virtual servers,
+each round once, in this order (tests/rounds/missed_freeze.py --moved). A live move brings the machine to the server first.
+
+  1-control-programs   the storage server and the worker are killed and start again. The storage server calls the disk another server's, which is
+                       not true. What the machine does then, and whether its connection ends, is open. By our reading each confirmed line is
+                       there after a start from the disk, when that comes within a minute or two
+  2-programs           the same with the closure. The disk is this server's, the machine goes on with its connection, and each line is there. PASS
+  3-linux              Linux crashes, and the second one takes over. The machine goes on with its connection, and each line is there. PASS
+
+If the control's storage server does not call the disk another server's, these rounds do not show that the closure does anything, and we say so.
+They do not show the other two things that the closure does: the part that is not deleted while the disk waits, and the refusal when it is gone.
+Those have only tests of the storage server.

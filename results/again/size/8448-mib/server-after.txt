@@ -1,0 +1,147 @@
+36466ae8-179e-47ea-8996-39e311b2ad88
+loaded: /boot/vmlinuz-7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, as written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 0 now
+Linux 7.0.0-56-generic started 2026-12-27T00:31:35Z, as a second Linux after a crash
+since then it was 2.9 s without a second Linux
+comebacks written down: 2; the last crash 2026-12-27T00:31:35Z: it went on in a second Linux with 1 of 1 machines. It died of: Kernel panic - not syncing: sysrq triggered crash
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+note: 3 of 4 processors run: the one that this server started with (APIC id 0) stays out until the next start
+note: until the next start this server's drives and cards take fewer requests at a time, and 254 MiB of its memory stay away: raise grow says which
+No machines.
+NAME       KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control                10.255.255.251                                 f4b34be023851dd2  5-9
+ingress-0  ingress  x86-64        10.255.255.250  serving                alive   f4b34be023851dd2  5-9
+worker-0   worker   x86-64        10.255.255.249  serving     included   alive   f4b34be023851dd2  5-9
+{
+  "cpus": 3,
+  "memory_kb": 2728272,
+  "micros": 2309627,
+  "from_kb": 1941840,
+  "dead_kb": 3106111,
+  "place": [
+    7650410496,
+    2147483648
+  ],
+  "low": [
+    1744830464,
+    268435456
+  ],
+  "holes": [
+    0,
+    0
+  ],
+  "left": [
+    {
+      "at": 0,
+      "bytes": 133169152,
+      "why": "this Linux woke in a part of it",
+      "by": "e9882e17-4615-4d9d-ae58-7fcbcab2a651",
+      "free": [
+        [
+          1048576,
+          133169152
+        ]
+      ]
+    },
+    {
+      "at": 2013265920,
+      "bytes": 16621568,
+      "why": "this Linux woke in a part of it",
+      "by": "e9882e17-4615-4d9d-ae58-7fcbcab2a651",
+      "free": [
+        [
+          2130706432,
+          16621568
+        ]
+      ]
+    },
+    {
+      "at": 2013265920,
+      "bytes": 117440512,
+      "why": "Reserved is in it",
+      "by": "36466ae8-179e-47ea-8996-39e311b2ad88",
+      "free": [
+        [
+          2013265920,
+          117440512
+        ]
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "what": "looked",
+      "micros": 683633
+    },
+    {
+      "what": "marked",
+      "micros": 683818
+    },
+    {
+      "what": "place",
+      "micros": 788654
+    },
+    {
+      "what": "enough",
+      "micros": 788717
+    },
+    {
+      "what": "loaded",
+      "micros": 2025431
+    },
+    {
+      "what": "memory",
+      "micros": 2049063
+    },
+    {
+      "what": "checked",
+      "micros": 2309627
+    }
+  ],
+  "reasons": []
+}
+[{"at":0,"bytes":133169152,"why":"this Linux woke in a part of it","by":"e9882e17-4615-4d9d-ae58-7fcbcab2a651","free":[[1048576,133169152]]},{"at":2013265920,"bytes":16621568,"why":"this Linux woke in a part of it","by":"e9882e17-4615-4d9d-ae58-7fcbcab2a651","free":[[2130706432,16621568]]},{"at":2013265920,"bytes":117440512,"why":"Reserved is in it","by":"36466ae8-179e-47ea-8996-39e311b2ad88","free":[[2013265920,117440512]]}]
+{"utc":1798331423,"boot":"f10e4e2b-0f97-40ab-bf59-b12f0c9e7629","machine":null}
+{"utc":1798331495,"boot":"e9882e17-4615-4d9d-ae58-7fcbcab2a651","machine":null}
+   572 ms the worker is told of 1 machines
+   573 ms this program's place among those that are ended when memory runs out: -999
+   668 ms the server's own drives are there
+   678 ms the storage server is started
+   943 ms the network is there
+   970 ms machine mch_16f50c207f46fbe74b52 goes on
+   971 ms of this crash no machine is known to be the cause
+   971 ms 3 of 4 processors run: the one that this server started with (APIC id 0) stays out until the next start
+   972 ms what the dead Linux died of is kept
+  3285 ms card 0000:00:1f.2 (8086:2922) offers no reset: it has its driver now, ahci
+  3286 ms card 0000:00:1f.3 (8086:2930) has no driver here and never had the bus in the dead Linux: nothing to forget
+  3286 ms loaded: Linux 7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, 5 cards that can write
+  3287 ms line: memmap=2048M$0x100000000 memmap=1024M!0x180000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=79fbb96ec2ca8983@0x101200000 raise.boot=36466ae8-179e-47ea-8996-39e311b2ad88
+  3288 ms note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+  3288 ms note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+  3289 ms this Linux has 2664 MiB and 3 processors, before it had 1896 MiB; the dead one had 3033 more
+  3290 ms 0 pieces with 0 bytes stay away because they are in use
+  3291 ms 127 MiB at 0x0 stay away since an earlier crash: this Linux woke in a part of it
+  3291 ms 15 MiB at 0x78000000 stay away since an earlier crash: this Linux woke in a part of it
+  3292 ms 112 MiB at 0x78000000 stay away: Reserved is in it
+  3292 ms 683 ms: looked
+  3293 ms 683 ms: marked
+  3294 ms 788 ms: place
+  3295 ms 788 ms: enough
+  3295 ms 2025 ms: loaded
+  3296 ms 2049 ms: memory
+  3297 ms 2309 ms: checked
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+[    5.130261] systemd[1]: raise-arm.service - A second Linux waits for a crash of this one was skipped because of an unmet condition check (ConditionKernelCommandLine=!elfcorehdr).
+[   11.938277] raise[1787]: virtax is asked where this KVM keeps a machine
+[   11.953518] raise[1787]: virtax has not made all of its network yet
+[   11.978966] raise[1787]: its image is made
+[   14.596645] raise[1787]: it is loaded
+[   15.822582] raise[1787]: loaded: Linux 7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, 5 cards that can write
+[   15.822582] raise[1787]: line: memmap=2048M$0x100000000 memmap=1024M!0x180000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=79fbb96ec2ca8983@0x101200000 raise.boot=36466ae8-179e-47ea-8996-39e311b2ad88
+[   15.822582] raise[1787]: note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+[   15.822582] raise[1787]: note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed

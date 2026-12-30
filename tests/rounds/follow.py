@@ -18,7 +18,7 @@ LOCK = "/keep/raise/net.lock"
 PROGRAM = "/usr/lib/raise/raise-net"
 SIGN = "/run/raise/followed"
 OTHER = "/root/another/net.json"
-CHECKS = 21
+CHECKS = 22
 checks = []
 
 
@@ -56,6 +56,22 @@ def ports():
 
 def nets():
     return {tap["name"] for tap in read()["taps"]}
+
+
+def positions(path):
+    """The position in the cluster's state that each net has in this list, and the list without them."""
+    with open(path) as file:
+        known = json.load(file)
+    found, known["number"] = {}, 0
+    for whose in ("worker", "ingress"):
+        for table in (known[whose] or {"tables": []})["tables"]:
+            if table["name"] != "VIRTAX_NETS":
+                continue
+            for at, entry in enumerate(table["entries"]):
+                key, value = entry.split()
+                found[whose, key] = int.from_bytes(bytes.fromhex(value)[8:16], "little")
+                table["entries"][at] = key + value[:16] + value[32:]
+    return found, known
 
 
 def taps():
@@ -165,7 +181,16 @@ def used():
 number, before = read()["number"], used()
 time.sleep(30)
 lists, share = read()["number"] - number, round((used() - before) / 30e7, 2)
-check("30 s without a change", lists <= 4, f"{lists} lists, {share} % of a processor")
+check("30 s without a change", lists == 0, f"{lists} lists, {share} % of a processor")
+# So the list is behind by positions, and by nothing else.
+asked = run(PROGRAM, "take", OTHER)
+if asked.returncode:
+    raise SystemExit(f"a list of now: {asked.stderr.strip()}")
+(listed, rest), (now, all_else) = positions(LIST), positions(OTHER)
+shutil.rmtree(os.path.dirname(OTHER))
+behind = sum(now.get(net, -1) > at for net, at in listed.items())
+check("a list that is behind by a position alone is right", behind > 0 and rest == all_else and status()[0] == 0,
+      f"{behind} of {len(listed)} nets have a later position now, all else is the same: {rest == all_else}, {status()}")
 fact("network-list-idle", share, "% of one processor while nothing changes", 1, share)
 
 mode = oct(os.stat(SIGN).st_mode & 0o777)

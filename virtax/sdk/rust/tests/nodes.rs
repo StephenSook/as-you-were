@@ -88,6 +88,7 @@ async fn each_node_call_sends_the_node_it_names_and_is_one_call() {
         "Cluster.Node",
         &api::NodeAnswer {
             node: Some(api::node_answer::Node::Control(control())),
+            protection: None,
         },
     );
     let node = client.node("worker-1");
@@ -250,6 +251,7 @@ async fn a_worker_an_ingress_node_and_a_control_node_read_back_whole() {
                 placement: None,
                 ..a_worker(cluster::Membership::Serving)
             })),
+            protection: None,
         },
     );
     let Node::Member(Member::Worker(worker)) = client.node("worker-1").get().await.unwrap() else {
@@ -262,7 +264,7 @@ async fn a_worker_an_ingress_node_and_a_control_node_read_back_whole() {
         "included unless said"
     );
 
-    fake.answer("Cluster.Node", &api::NodeAnswer { node: None });
+    fake.answer("Cluster.Node", &api::NodeAnswer::default());
     let error = client.node("worker-1").get().await.unwrap_err();
     assert!(
         matches!(error, Error::Transport(Transport::Broken { .. })),
@@ -367,6 +369,7 @@ async fn a_drain_waited_on_ends_when_the_worker_is_drained() {
             node: Some(api::node_answer::Node::Member(a_worker(
                 cluster::Membership::Draining,
             ))),
+            protection: None,
         },
     );
     let waiting = tokio::spawn({
@@ -392,6 +395,7 @@ async fn a_drain_waited_on_ends_when_the_worker_is_drained() {
             node: Some(api::node_answer::Node::Member(a_worker(
                 cluster::Membership::Drained,
             ))),
+            protection: None,
         },
     );
     fake.state

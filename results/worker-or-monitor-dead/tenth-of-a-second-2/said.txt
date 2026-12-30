@@ -1,0 +1,17 @@
+04:43:41 server 6 is ready and keeps machines
+04:44:01.749 the other machine mch_84ea77294c795f6d3b3c, its monitor: ['3313', 'vmm.18f59fe1d93f1a2c.log', 'vmm.18f59fe1d93f1a2c.sock', 'vmm.18f59fe1daa910ce.log', 'vmm.18f59fe1daa910ce.sock', 'vmm.18f59fe363eff9ae.log', 'vmm.18f59fe363eff9ae.sock', 'vmm.18f59fe58bf1fc57.log', 'vmm.18f59fe58bf1fc57.sock']
+04:44:02.507 raise status before: protected against a crash of this server's Linux: yes | this server keeps machines: 2 now | code 0
+04:44:03.315 raise loaded before the crash: yes
+  1  panic 04:44:03.969 on processor 0 of 4, silent 3,333 and 3,348 ms, protected again after 9.4 s, 4 processors, 3,715 MiB, 352 MiB stays away, lines to 528 and 276, up 33 s
+04:44:19.258 the judged machine and both connections went on
+04:44:30.026 raise status after: protected against a crash of this server's Linux: yes | this server keeps machines: 2 now | comebacks written down: 1; the last crash 2026-12-29T04:44:04Z: it went on in a second Linux with 1 of 2 machines; mch_84ea77294c795f6d3b3c did not go on: the crash wrote nothing down about machine 0xff109cb69ba315dd. It died of: Kernel panic - not syncing: sysrq triggered crash | code 0
+04:44:30.210 monitors left when the panic was ordered (3 with it dead, 4 with it alive): 3
+04:44:30.777 the other machine: phase running, monitors on the server: 3, its uptime inside: error: no such machine
+  machine: mch_84ea77294c795f6d3b3c
+04:44:33.502 a new machine was made and runs
+asks: HELD: 801 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+listens: HELD: 417 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+1 of 1 rounds, ended as planned
+S464 monitor-100ms: the judged machine HELD
+04:44:36 ended with 0, faults 0
+04:44:36 down

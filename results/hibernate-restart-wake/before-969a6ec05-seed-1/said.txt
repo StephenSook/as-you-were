@@ -1,0 +1,14 @@
+02:55:38 server 6 is ready and keeps machines
+  1  panic 02:56:39.909 on processor 0 of 4, silent 3,236 and 3,213 ms, protected again after 10.4 s, 4 processors, 3,715 MiB, 352 MiB stays away, lines to 1,311 and 669, up 73 s
+02:56:55.678 after the comeback: 4 processors, 3,715 MiB; the machine has 1,314 lines, up 73 s
+02:56:57.250 hibernate: 0 after 1.4 s; phase hibernated
+02:57:08.863 restarted in the usual way after 11.4 s: 4 processors, 4,092 MiB, protected: yes; phase hibernated
+02:57:10.048 wake: 0 after 0.9 s; phase running
+02:57:18.837 new connections: same start of the machine and of its program, count 1,318 before and 1,319 after, up 73 s before and 82 s now, no wrong page
+02:57:48.837 the old connection that asks: did not go on: open, and silent, lines 1,318 and 1,318
+02:57:48.837 the old connection that listens: did not go on: open, and silent, lines 673 and 673
+LOST at 02:57:48.838: Loss: the connection that asks: the machine's count 1558 came after its count 1556: a line is missing
+no fault of the computer under it
+S503: NOT HELD
+02:57:56 ended with 1, faults 0
+02:57:56 down

@@ -72,6 +72,11 @@ pack hpwdt
 pack i6300esb
 pack iTCO_wdt lpc_ich
 pack sp5100_tco
+# For the registers of the local APIC, on a server where they are reached by numbers. Not where it is a part of the kernel,
+# and a kernel without it does for every other server.
+# ignored: that is what modprobe says of such a kernel, and then nothing is packed.
+msr=$(modprobe --set-version "$release" --show-depends --ignore-install msr 2> /dev/null || true)
+if grep -q '^insmod ' <<< "$msr"; then pack msr; fi
 for driver in "${drivers[@]}"; do
   [ -e "$tree/modules/$driver" ] || pack "$driver"
 done

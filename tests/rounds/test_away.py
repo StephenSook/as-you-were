@@ -3,6 +3,7 @@
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import zlib
@@ -11,6 +12,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import away  # noqa: E402
+import cluster_sum  # noqa: E402
 
 M, S = "mch_0123abcd", 1_000_000_000
 # In seconds: the crash (or, without one, the moment at which it would come), and the steps after it.
@@ -205,6 +207,37 @@ def quiet_at_the_end(files):
     files["old"] = [row for row in files["old"] if row["ns"] < (HOME + 3) * S]
 
 
+def early(files, n):
+    """This answer of after the crash is put 20 ms after the order, where the Linux that is about to end still answers."""
+    late = [row for row in files["old"] if "answer" in row and row["ns"] > BEGUN * S]
+    late[n].update(ns=int(999.82 * S), asked=int(999.81 * S))
+
+
+def first_back_early(files):
+    """The next answer after it comes later, so only the one before it shows that its time goes back."""
+    early(files, 0)
+
+
+def last_early(files):
+    early(files, -1)
+
+
+def look_in_the_crash(files):
+    at(files, "back")["ns"] = int(999.82 * S)
+
+
+def look_before_the_move(files):
+    at(files, "away")["ns"] = (AWAY + 3) * S
+
+
+def look_after_the_next_step(files):
+    at(files, "restarted")["ns"] = (HOME + 1) * S
+
+
+def look_from_before_the_restart(files):
+    at(files, "home")["ns"] = (HOME + 2) * S
+
+
 def stops(files):
     files["stopped"] = "virtax refused to move the machine away: no\n"
     for name in ("moves", "reads", "started", "blob", "lines-running", "lines-started"):
@@ -217,7 +250,10 @@ def stops(files):
     (elsewhere_by_word, "wrong_place"), (two_of_it, "not_once"), (nowhere, "not_once"), (folder_left, "left_behind"), (usual_start, "wrong_linux"),
     (not_restarted, "wrong_linux"), (unprotected, "not_ready"), (code_of_status, "not_ready"), (says_too_much, "not_ready"),
     (own_ended_early, "own_connection"), (own_twice, "own_connection"), (lost, "confirmed_lost"), (lost_from_disk, "confirmed_lost"),
-    (torn, "disk_damaged"), (file_changed, "disk_damaged"), (quiet_at_the_end, "silent"), (stops, "stopped")])
+    (torn, "disk_damaged"), (file_changed, "disk_damaged"), (quiet_at_the_end, "silent"), (stops, "stopped"),
+    (first_back_early, "times_go_back"), (last_early, "times_go_back"), (look_in_the_crash, "look_out_of_time"),
+    (look_before_the_move, "look_out_of_time"), (look_after_the_next_step, "look_out_of_time"),
+    (look_from_before_the_restart, "look_out_of_time")])
 def test_one_thing_wrong_has_its_name(change, fault):
     files = good()
     change(files)
@@ -270,6 +306,7 @@ def written(folder, files):
             had = files[stem]
             (folder / name).write_text(had if kind == "txt" else json.dumps(had) if kind == "json" else "".join(json.dumps(row) + "\n" for row in had))
     (folder / "faults.txt").write_text("")
+    (folder / "key-scan.json").write_text('{"key_scan": "checked"}')
     sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in sorted(folder.iterdir()))
     (folder / "SHA256SUMS").write_text(sums)
     return folder
@@ -300,3 +337,35 @@ def test_a_seed_gives_the_same_times_again_and_another_one_others(tmp_path):
         return one.age, one.rest
     assert times(7) == times(7) != times(8)
     assert all(low <= value <= high for seed in range(50) for value, (low, high) in zip(times(seed), (away.AGE, away.REST)))
+
+
+COUNTED = Path(__file__).resolve().parents[2] / "results/away/ours-59704e324"
+
+
+@pytest.mark.parametrize("name", ["ours-1", "ours-2", "ours-3"])
+def test_an_answer_of_the_dying_linux_in_a_counted_round_is_refused(tmp_path, name):
+    """In copies of the counted rounds. The round itself passes, and no copy does."""
+    root = cluster_sum.unpack(COUNTED / f"{name}.tar.xz", tmp_path / "out", "meta.json")
+    order = int(json.loads((root / "crash.json").read_text())["asked_ns"])
+    then = order + S // 50
+
+    def said(**files):
+        copy = Path(shutil.copytree(root, tmp_path / "copy"))
+        (copy / "key-scan.json").write_text('{"key_scan": "checked"}')
+        for stem, rows in files.items():
+            (copy / f"{stem}.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+        listed = [line.split("  ")[1] for line in (copy / "SHA256SUMS").read_text().splitlines()]
+        (copy / "SHA256SUMS").write_text("".join(f"{hashlib.sha256((copy / file).read_bytes()).hexdigest()}  {file}\n" for file in listed))
+        code, found, *_ = away.look(copy)
+        shutil.rmtree(copy)
+        return code, found
+
+    old, stages = ([json.loads(line) for line in (root / f"{stem}.jsonl").read_text().splitlines()] for stem in ("old", "stages"))
+    late = [n for n, row in enumerate(old) if row["ns"] > then]
+    assert said() == (0, [])
+    for n in late[1], late[len(late) // 2], late[-1]:
+        assert said(old=[dict(row, ns=then) if i == n else row for i, row in enumerate(old)]) == (1, ["times_go_back"])
+    for look in (row for row in stages if row["ns"] > order):
+        assert said(stages=[dict(row, ns=then) if row is look else row for row in stages]) == (1, ["look_out_of_time"])
+    code, found = said(old=[dict(row, ns=then) if i == late[0] else row for i, row in enumerate(old[:late[0] + 1])])
+    assert code == 1 and "silent" in found

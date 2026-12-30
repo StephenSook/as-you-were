@@ -1,5 +1,6 @@
 // What a small Kubernetes saw when the server under it crashed: both counts, and the picture that docs/pictures has of one round of each kind.
 import { linesOf } from '../data/link.ts'
+import { buildIn } from '../data/release.ts'
 import type { Counted, Watched } from '../data/run.ts'
 import { buildOf, plainOf, shown } from '../stage/render.ts'
 import { faceOf, type Pictures } from './moving.ts'
@@ -15,7 +16,7 @@ export function kubernetesHtml(watched: Watched, svg: Pictures, repo: string): s
   const [wide, narrow] = [faceOf(svg.wide), faceOf(svg.narrow)]
   return `<section id="${id}" data-tally="${id}">
 <h2>A small Kubernetes in the machines</h2>
-<p>K3s ran in two machines of one virtual server, and I crashed the Linux of that server. With my change (${buildOf(watched)}) Kubernetes saw no change of a node or a pod in ${link(watched.unchanged, watched.of)} crashes, and the open sessions of its users went on in ${link(watched.went_on, watched.of)}.</p>
+<p>K3s ran in two machines of one virtual server, and I crashed the Linux of that server. With my change (${watched.sample ? buildOf(watched) : `an earlier build, ${buildIn(watched)}`}) Kubernetes saw no change of a node or a pod in ${link(watched.unchanged, watched.of)} crashes, and the open sessions of its users went on in ${link(watched.went_on, watched.of)}.</p>
 <p>${plainOf(plain)}: ${link(plain.unchanged, plain.of)}, and ${link(plain.went_on, plain.of)}. There Kubernetes got well by itself, but every container was started again.</p>
 ${watched.sample ? '' : `<figure class="drawn">
 <picture>

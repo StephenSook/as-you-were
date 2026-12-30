@@ -18,15 +18,25 @@ import stock_judge
 import test_away_crash_sum
 import test_away_sum
 import test_below
+import test_broken_pages
 import test_cluster_sum
 import test_died_sum
+import test_dozens
 import test_elsewhere_sum
+import test_hardware_refusal
+import test_images
+import test_kernels
 import test_late_stop
 import test_machine_check
+import test_missed_freeze
 import test_move_crash
+import test_node_line
+import test_nudge
 import test_outbound_reset
+import test_planted_faults
 import test_points_sum
 import test_processors
+import test_registers
 import test_started_sum
 import test_two_builds
 from virtax import TODAY
@@ -241,9 +251,12 @@ def of_a_run(run):
 
 
 def of_a_loop(run):
-    """Crashes one after the other have no case and no judge of a single round. Their counter says the same again."""
-    again = subprocess.run([sys.executable, "-I", str(COUNTER), str(run)], capture_output=True, text=True)
-    assert again.stdout and again.stdout == (run / "second-count.txt").read_text(encoding="utf-8"), run
+    """Crashes one after the other have no case and no judge of a single round. Their counter says the same again. In a series that
+    dies in other ways it looks for the first line of that death, and as_way.py of the series tells it which one."""
+    way = run.parent / "programs/as_way.py"
+    counter = [str(way), run.name.rsplit("-", 1)[0], "count"] if way.exists() else [str(COUNTER)]
+    again = subprocess.run([sys.executable, "-I", *counter, str(run)], capture_output=True, text=True, cwd=ROOT)
+    assert again.stdout + again.stderr == (run / "second-count.txt").read_text(encoding="utf-8") != "", run
     return COUNTER.name
 
 
@@ -295,12 +308,16 @@ def test_every_archive_is_of_a_series_that_is_judged_again():
     results = ROOT / "results"
     packed = {p.parent for p in results.rglob("*.tar*") if "superseded" not in p.relative_to(results).parts}
     known = {*test_away_sum.RECORDED, *test_away_crash_sum.RECORDED, *test_cluster_sum.RECORDED, test_two_builds.RECORDED,
-             test_outbound_reset.RECORDED,
+             test_outbound_reset.RECORDED, test_nudge.RECORDED,
              *(test_died_sum.RECORDED / name for name in test_died_sum.SERIES),
              *(test_elsewhere_sum.RECORDED / name for name in test_elsewhere_sum.SERIES),
              test_below.RECORDED / "after-a-crash", test_below.RECORDED / "at-once", test_processors.RECORDED,
-             *test_points_sum.RECORDED, test_started_sum.RECORDED, test_late_stop.KEPT, test_machine_check.RECORDED, test_move_crash.RECORDED,
-             results / "stock", results / "k3s"}
+             *(test_planted_faults.RECORDED / name for name in test_planted_faults.SERIES),
+             *test_points_sum.RECORDED, test_started_sum.RECORDED, test_late_stop.KEPT, test_machine_check.RECORDED, test_hardware_refusal.RECORDED,
+             test_broken_pages.RECORDED,
+             test_move_crash.RECORDED, test_move_crash.HELD, test_missed_freeze.RECORDED, test_node_line.RECORDED, test_kernels.RECORDED,
+             test_dozens.RECORDED, test_images.RECORDED,
+             test_registers.PAGES["registers"], results / "stock", results / "k3s"}
     # The rounds of a folder with its own raw.py: tests/facts.py check asks their judges again.
     known |= {folder for folder in packed if judged_by_its_raw(results, folder)}
     assert packed and not packed - known
@@ -457,6 +474,94 @@ def test_no_program_of_a_stranger_runs(earlier, tmp_path):
     # Taken in, it is one of ours. A clone in which another branch is checked out has it in origin/main.
     git("update-ref", "refs/remotes/origin/main", "stranger")
     assert len(record.then(raw, repo)[1]) == 2 and ran.exists()
+
+
+def commits_page(repo, *rows, private=()):
+    """docs/COMMITS.md as it is written: a row for each commit that has another id here, and those that are not here."""
+    (repo / "docs").mkdir(exist_ok=True)
+    text = ["| Named in the pages | In this repository | The files |", "|---|---|---|"]
+    text += [f"| `{first[:12]}` | `{here[:12]}` | {files} |" for first, here, files in rows]
+    if private:
+        text += ["", "The pages also name these. They are lab commits, kept in my private repository: "
+                 + ", ".join(f"`{one[:12]}`" for one in private) + "."]
+    (repo / "docs/COMMITS.md").write_text("\n".join(text) + "\n")
+
+
+def names_commit(raw, commit):
+    change(raw, "meta.json", lambda rows: rows[0]["provenance"].update(commit=commit))
+
+
+def test_a_commit_with_another_id_here_is_found_by_the_page(earlier, capsys):
+    """The round names the id from before the history was published. The page has its id here, and one line says which was asked."""
+    repo, raw, git = earlier
+    here, first = git("rev-parse", "HEAD"), "a1" * 20
+    names_commit(raw, first)
+    with pytest.raises(ValueError, match="not in the history"):
+        record.then(raw, repo)
+    commits_page(repo, ("b2" * 20, "c3" * 20, "same files"), (first, here, "same files, tree `0123456789ab`"))
+    commit, answers = record.then(raw, repo)
+    assert commit == here and [a["reasons"] for a in answers] == [["no_crash_continuous"]] * 2
+    said = capsys.readouterr().err.splitlines()
+    assert len(said) == 1 and first[:12] in said[0] and here[:12] in said[0] and "same files" in said[0] and "docs/COMMITS.md" in said[0]
+    # The sums decide here too: with another program than the round names, nothing is asked.
+    change(raw, "meta.json", lambda rows: rows[0]["provenance"]["source_sha256"].update({"recheck.go": "0" * 64}))
+    with pytest.raises(ValueError, match="recheck.go"):
+        record.then(raw, repo)
+
+
+def test_the_page_cannot_bring_a_program_of_a_stranger(earlier, tmp_path):
+    """Also the id that the page gives has to be in our own history."""
+    repo, raw, git = earlier
+    ours, ran = git("rev-parse", "HEAD"), tmp_path / "ran"
+    git("checkout", "-q", "-b", "stranger")
+    with (repo / "tests/rounds/record.py").open("a") as f:
+        f.write(f"\nPath({str(ran)!r}).touch()\n")
+    git("commit", "-q", "-a", "-m", "not ours")
+    theirs = git("rev-parse", "HEAD")
+    change(raw, "meta.json", lambda rows: rows[0]["provenance"].update(
+        commit="a1" * 20, source_sha256=run.sources(repo / "tests/rounds")))
+    git("checkout", "-q", ours)
+    commits_page(repo, ("a1" * 20, theirs, "same files"))
+    with pytest.raises(ValueError, match="not in the history"):
+        record.then(raw, repo)
+    assert not ran.exists()
+
+
+def test_a_commit_that_is_kept_in_private_is_called_so(earlier):
+    """No fetch brings it, so nobody is told to try one."""
+    repo, raw, git = earlier
+    names_commit(raw, "d4" * 20)
+    commits_page(repo, ("a1" * 20, git("rev-parse", "HEAD"), "same files"), private=["e5" * 20, "d4" * 20])
+    with pytest.raises(ValueError, match="lab commit, kept in my private repository") as said:
+        record.then(raw, repo)
+    assert "d4" * 6 in str(said.value) and "unshallow" not in str(said.value)
+
+
+def test_only_a_shallow_clone_is_told_to_get_the_rest(earlier, tmp_path):
+    repo, raw, git = earlier
+    git("commit", "-q", "--allow-empty", "-m", "one more")
+    clone = tmp_path / "clone"
+    subprocess.run(["git", "clone", "-q", "--depth", "1", repo.as_uri(), clone], check=True, capture_output=True)
+    first = git("rev-parse", "HEAD~1")
+    for named, page in ((first, []), ("a1" * 20, [("a1" * 20, first, "same files")])):
+        names_commit(raw, named)
+        commits_page(clone, *page)
+        with pytest.raises(ValueError, match="not in the history.*git fetch --unshallow"):
+            record.then(raw, clone)
+    names_commit(raw, "f6" * 20)
+    with pytest.raises(ValueError, match="not in the history") as said:
+        record.then(raw, repo)
+    assert "unshallow" not in str(said.value)
+
+
+def test_the_page_of_this_repository_is_read_whole():
+    """Each row of docs/COMMITS.md, and each commit that it calls private."""
+    page = (ROOT / "docs/COMMITS.md").read_text(encoding="utf-8")
+    rows = [line.split("`") for line in page.splitlines() if line.startswith("| `")]
+    assert len(rows) >= 40 and all(record.elsewhere(row[1] + "0" * 28, ROOT)[0] == row[3] for row in rows)
+    private = page.rsplit("kept in my private repository: ", 1)[1].split("`")[1::2]
+    assert len(private) >= 10 and all(record.elsewhere(one + "0" * 28, ROOT) == (None, "private") for one in private)
+    assert record.elsewhere("0" * 40, ROOT) == (None, None)
 
 
 @pytest.mark.parametrize("named", [{}, None, "judge.py", "recheck.go", "witness.py", "cases.json", "bars.json"])

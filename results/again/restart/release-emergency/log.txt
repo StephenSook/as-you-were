@@ -1,0 +1,67 @@
+ 20:52:34 up 3 days, 18:31, 45 users,  load average: 14.01, 10.97, 11.02
+Mem:              60          24          14           0          22          35
+room on the drive before: 1387 GB
+20:52:34 a new server of 8448 MiB
+server 4: starting
+server 4: it is up at 192.168.99.14, virtax: virtax-ours-dff93f59b415
+tar: ./programs/virtax-control: time stamp 2026-12-26 20:52:43 is 0.673922335 s in the future
+tar: ./programs/virtax-host-dkms_0.1.19+ayw.3658ac0a0e87_all.deb: time stamp 2026-12-26 20:52:43 is 0.673510611 s in the future
+tar: ./programs/virtax-ingress: time stamp 2026-12-26 20:52:43 is 0.565444979 s in the future
+tar: ./programs/virtax-install: time stamp 2026-12-26 20:52:43 is 0.526095083 s in the future
+tar: ./programs/virtax-vmm: time stamp 2026-12-26 20:52:43 is 0.322911931 s in the future
+ok    keeps         machines
+ok    kernel        7.0.0-56-generic (wanted: 7.0.0-*-generic of Ubuntu)
+ok    options       missing: none
+ok    lockdown      [none] (wanted: none, kept memory is read by its address)
+ok    secure boot   not there (wanted: 0 or not there, it locks kept memory)
+ok    crash path    crash_kexec_post_notifiers is N (wanted: N, nothing may run before the second Linux)
+ok    /dev/kvm      there
+ok    processor     AMD EPYC 4345P 8-Core Processor
+ok    encryption    not switched on (wanted: off, the second Linux has another key)
+ok    virtax        0.1.19+ayw.dff93f59b415 (wanted: 0.1.19, or our build of it)
+ok    one build     virtax and these programs were made together
+ok    crash dumps   as it has to be
+ok    interrupts    as it has to be
+ok    own system    its drive can be brought back after a crash
+ok    boot menu     GRUB with /etc/default/grub.d, and python3
+ok    way back      GRUB notes on ext2 that a start failed
+ok    memory        wants 2 GiB for the kept areas, 1824 MiB for the second Linux and 2 GiB for this one; has 7 GiB
+ok    kernel line   areas of others on it: none
+ok    second Linux  1824 MiB (at least 1824 MiB: 576 for the tables of virtax's network + 768 for Linux, its own programs and virtax's + 64 for 4 processors + 16 for a kept disk of 1 GiB + 4 for a region of 1 GiB + 128 for 4 machines + 256 to spare)
+failures: 0
+/etc/modprobe.d/zz-raise-kvm.conf switches it off. It counts from the next load of KVM on, at the latest after a restart.
+At the next start 1 GiB at 0x100000000 and 1 GiB at 0x140000000 are kept, and 1824 MiB are set aside for the second Linux.
+Restart this server now. The kept disk is made then.
+If that start does not come up, press reset once: the start after it is as before the installation.
+starts without room for the second Linux: 0
+20:52:58 the server gets its second Linux ready by itself
+loaded: /boot/vmlinuz-7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, as written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 0 now
+Linux 7.0.0-56-generic started 2026-12-26T20:52:50Z, in the usual way
+since then it was 13.0 s without a second Linux
+no crash is written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+20:53:06 server 4 is ready and keeps machines
+20:53:06 firmware: UEFI
+20:53:56 round 1, crash 1 on processor 1 of 4: goes on, protected again: not asked, second Linux: yes, memory 1924 MiB
+20:53:56 round 1: the machine is the same start
+20:53:56 round 1: the word on this Linux's own line: none
+20:54:31 round 1: restarted, back after 34 s, second Linux: no, the word there: none
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+20:55:23 round 2, crash 1 on processor 2 of 4: goes on, protected again: not asked, second Linux: yes, memory 1924 MiB
+20:55:23 round 2: the machine is the same start
+20:55:24 round 2: the word on this Linux's own line: none
+20:55:58 round 2: restarted, back after 34 s, second Linux: no, the word there: none
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+20:56:03 back from 2 of 2 usual restarts (a restart that look.py had to help stands in look.txt)
+ 20:56:04 up 3 days, 18:35, 49 users,  load average: 16.63, 13.56, 12.03
+room on the drive after: 1386 GB
+20:56:04 ended with 0, faults 0
+20:56:04 down

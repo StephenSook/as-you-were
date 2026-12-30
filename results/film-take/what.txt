@@ -1,0 +1,11 @@
+# The release, and the program raise that is installed from it
+sha256 6753a167ad973368ebf44bce71a041a737b3e9f2afb799915011596063cecbe8 release.txt
+sha256 a662793cd9b7f4f875c83c2e54f6d018cf9c6513018cdc6f367b29214650b03c raise
+# The programs in this folder
+sha256 e2fa02311ee8769d80f2cbb6d8c0afeede974d9e711485731a856cb275dbc316 programs/take.py
+sha256 962d89b0fa242bfacca69fe437b9e2b16b32c35f9fa858a3596d56412482e194 programs/record.sh
+# The list of the orders that gate.py lets through for these takes: the crash, and a mark on the console before it
+sha256 6b4425d0f284adcb81c586665caeb52565ed3681286fa70c19285488025819d0 gate.json
+# gate.py is the one of results/rented-9
+# The image of Postgres
+docker.io/library/postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93

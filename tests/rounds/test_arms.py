@@ -26,14 +26,14 @@ def copy(folder, release="0.1.18"):
         shutil.copy(ROOT / "tests/rounds" / name, folder / "tests/rounds")
     for name in ("plain-1", "plain-calm"):
         shutil.copytree(ROOT / "results" / name, folder / "results" / name)
-    shutil.copy(ROOT / "README.md", folder)
     (folder / "docs").mkdir()
-    shutil.copy(ROOT / "docs/NUMBERS.md", folder / "docs")
+    for name in ("EARLIER-BUILDS.md", "NUMBERS.md"):
+        shutil.copy(ROOT / "docs" / name, folder / "docs")
     return folder
 
 
 def made(page):
-    """What arms.py wrote into a page. The front page has places of other programs too."""
+    """What arms.py wrote into a page. That of the earlier builds has places of other programs too."""
     return page.read_text(encoding="utf-8").split(program.MARKS[0])[1].split(program.MARKS[1])[0]
 
 
@@ -46,17 +46,17 @@ def test_another_set_of_rounds_makes_another_table(tmp_path):
     root = copy(tmp_path)
     assert "something else than the raw files" in arms(root, "readme", "--check").stderr
     assert arms(root, "readme").returncode == 0
-    said = (root / "README.md").read_text(encoding="utf-8")
+    said = (root / "docs/EARLIER-BUILDS.md").read_text(encoding="utf-8")
     assert re.search(r"\| Rounds counted +\| 1 ", said), "the calm round is none, and there is one more"
     assert arms(root, "readme", "--check").returncode == 0
-    (root / "README.md").write_text(said.replace("| reset ", "| kept  "), encoding="utf-8")
+    (root / "docs/EARLIER-BUILDS.md").write_text(said.replace("| reset ", "| kept  "), encoding="utf-8")
     assert arms(root, "readme", "--check").returncode == 1
 
 
 def test_rounds_with_an_earlier_release_of_virtax_are_not_in_the_table(tmp_path):
     root = copy(tmp_path, "0.1.19")
     assert arms(root, "readme").returncode == 0
-    said = made(root / "README.md")
+    said = made(root / "docs/EARLIER-BUILDS.md")
     assert "with virtax v0.1.19 alone" in said and said.count("| not recorded yet ") == 6
     assert "v0.1.18" not in said, "a release that came before stands in the page of the numbers"
     said = made(root / "docs/NUMBERS.md")
@@ -177,7 +177,7 @@ def test_the_table_is_of_the_build_that_crashed_last_and_no_crash_before_is_left
     root = judged(copy(tmp_path, "0.1.19"), *newer("h-2", "h-4"))
     run = arms(root, "readme")
     assert run.returncode == 0, run.stderr
-    said = made(root / "README.md")
+    said = made(root / "docs/EARLIER-BUILDS.md")
     assert cells(said.splitlines(), 3) == ["with As You Were, build aaaaaaaaaaaa", "kept", "goes on", "kept", "1,040 of 1,040 <!-- fact: control-plain-confirmed-before-on-disk, vx-confirmed-before-on-disk-qemu-aaaaaaaa-aaaaaaaa -->", "2.2 to 2.5", "2.1 to 2.2", "2"]
     assert ("With my build 00354d0e3820, which came before and is not counted above: the machine went on after 3 of 3 crashes of a virtual "
             "server; longest silence on the open connection, in seconds: 1.9 to 2.6.\n") in said
@@ -194,7 +194,7 @@ def test_what_is_said_about_the_right_column_is_so_in_its_rounds():
 def test_the_column_with_our_build_has_what_both_judges_say(tmp_path):
     root = judged(copy(tmp_path, "0.1.19"))
     assert arms(root, "readme").returncode == 0
-    said = made(root / "README.md")
+    said = made(root / "docs/EARLIER-BUILDS.md")
     assert cells(said.splitlines(), 3) == ["with As You Were, build 00354d0e3820", "kept", "goes on", "kept", "188 of 188 <!-- fact: control-plain-confirmed-before-on-disk, vx-confirmed-before-on-disk-qemu-00354d0e-00354d0e -->",
                      "1.9 to 2.6", "-", "5"]
     row, = [line for line in said.splitlines() if line.startswith("| Writes ")]
@@ -208,7 +208,7 @@ def test_the_writes_of_virtax_alone_are_of_the_release_in_the_table(tmp_path):
     facts["control-plain-confirmed-before-on-disk"]["virtax"] = "0.1.18"
     (root / "results/facts.json").write_text(json.dumps(facts))
     assert arms(root, "readme").returncode == 0
-    row, = [line for line in (root / "README.md").read_text(encoding="utf-8").splitlines() if line.startswith("| Writes confirmed before the crash and")]
+    row, = [line for line in (root / "docs/EARLIER-BUILDS.md").read_text(encoding="utf-8").splitlines() if line.startswith("| Writes confirmed before the crash and")]
     assert [*cells([row], 2), *cells([row], 3)] == ["not recorded yet", "188 of 188 <!-- fact: vx-confirmed-before-on-disk-qemu-00354d0e-00354d0e -->"]
 
 
@@ -225,7 +225,7 @@ def stock(root, build="00354d0e3820", release="0.1.19", ours=(3, 3)):
 def test_the_sessions_of_psql_redis_cli_and_curl_have_a_row(tmp_path):
     root = stock(judged(copy(tmp_path, "0.1.19")), ours=(2, 3))
     assert arms(root, "readme").returncode == 0
-    text = made(root / "README.md")
+    text = made(root / "docs/EARLIER-BUILDS.md")
     row, = [line for line in text.splitlines() if "psql" in line]
     assert [" ".join(cell.split()) for cell in row.split("|")[2:4]] == [
         "0 of 3", "2 of 3 <!-- fact: stock-went-on-plain, stock-went-on-ours -->"]
@@ -237,7 +237,7 @@ def test_the_sessions_of_psql_redis_cli_and_curl_have_a_row(tmp_path):
 def test_the_sessions_with_another_build_are_a_line_below(tmp_path):
     root = stock(judged(copy(tmp_path, "0.1.19")), build="aaaaaaaaaaaa")
     assert arms(root, "readme").returncode == 0
-    text = made(root / "README.md")
+    text = made(root / "docs/EARLIER-BUILDS.md")
     line, = [line for line in text.splitlines() if "psql" in line]
     assert line.startswith("With my build aaaaaaaaaaaa the open sessions of psql, redis-cli and curl went on after 3 of 3 crashes")
     assert "after 0 of 3. <!-- fact: stock-went-on-plain, stock-went-on-ours -->" in line
@@ -253,7 +253,7 @@ def test_a_disk_that_was_not_read_is_named_in_the_table(tmp_path):
     root = judged(copy(tmp_path, "0.1.19"), facts=lambda text: text.replace('"value": 188, "unit": "writes"', '"value": 139, "unit": "writes, the disk was read after 4 of 5 crashes"').replace(
         '"n": 188', '"n": 139'))
     assert arms(root, "readme").returncode == 0
-    assert "| 139 of 139, the disk was read after 4 of 5 crashes <!--" in (root / "README.md").read_text(encoding="utf-8")
+    assert "| 139 of 139, the disk was read after 4 of 5 crashes <!--" in (root / "docs/EARLIER-BUILDS.md").read_text(encoding="utf-8")
 
 
 def test_a_crash_after_which_the_machine_did_not_go_on_is_in_the_column(tmp_path):
@@ -263,7 +263,7 @@ def test_a_crash_after_which_the_machine_did_not_go_on_is_in_the_column(tmp_path
 
     root = judged(copy(tmp_path, "0.1.19"), facts=lost)
     assert arms(root, "readme").returncode == 0
-    said = (root / "README.md").read_text(encoding="utf-8")
+    said = (root / "docs/EARLIER-BUILDS.md").read_text(encoding="utf-8")
     assert "| kept in 4 of 5 " in said and "| goes on in 4 of 5 " in said and "| 1.9 to 2.5, no end counted " in said
 
 
@@ -279,9 +279,9 @@ def test_a_crash_after_which_the_machine_did_not_go_on_is_in_the_column(tmp_path
 ])
 def test_one_column_is_for_one_build_and_for_nothing_that_is_missing(tmp_path, change, facts, words):
     root = judged(copy(tmp_path, "0.1.19"), change or (lambda *_: None), facts or (lambda text: text))
-    before = (root / "README.md").read_bytes()
+    before = (root / "docs/EARLIER-BUILDS.md").read_bytes()
     run = arms(root, "readme")
-    assert run.returncode == 1 and words in run.stderr and (root / "README.md").read_bytes() == before, run.stderr
+    assert run.returncode == 1 and words in run.stderr and (root / "docs/EARLIER-BUILDS.md").read_bytes() == before, run.stderr
 
 
 def test_a_real_server_has_a_column_of_its_own(tmp_path):
@@ -297,7 +297,7 @@ def test_a_real_server_has_a_column_of_its_own(tmp_path):
     root = stock(judged(copy(tmp_path, "0.1.19"), there, facts))
     run = arms(root, "readme")
     assert run.returncode == 0, run.stderr
-    said = (root / "README.md").read_text(encoding="utf-8")
+    said = (root / "docs/EARLIER-BUILDS.md").read_text(encoding="utf-8")
     assert "| with As You Were, build 00354d0e3820, on a real server |" in said and re.search(r"(?m)^\| Rounds counted .*\| 4 +\| 1 +\|$", said), said
     assert re.search(r"(?m)^\| Crashes after which .*\| 0 of 3 +\| 3 of 3 +\| - +<!-- fact", said), "psql and the others were on virtual servers"
 

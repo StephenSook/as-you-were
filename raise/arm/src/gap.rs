@@ -106,9 +106,11 @@ fn alone(lock: &Path) -> Option<File> {
     None
 }
 
+/// Beside what is lacking stands whether only a restart of the server makes it ready again.
 fn leave(file: &Path, lacks: &[String]) -> Result<(), String> {
-    let text = serde_json::json!({ "boot": load::boot()?, "at_ms": now(), "lacks": lacks }).to_string();
-    load::write(file, text.as_bytes()).map_err(|error| format!("{}: {error}", file.display()))
+    let restart = !lacks.is_empty() && crate::is_stuck();
+    let text = serde_json::json!({ "boot": load::boot()?, "at_ms": now(), "lacks": lacks, "restart": restart });
+    load::write(file, text.to_string().as_bytes()).map_err(|error| format!("{}: {error}", file.display()))
 }
 
 fn read_told(file: &Path) -> Option<Told> {
@@ -165,6 +167,9 @@ mod tests {
         assert!(second.0 > first.0 && second.1.is_empty());
         // Somebody finds a reason after the second one was read.
         leave(&file, &["gone".to_owned()]).expect("a reason");
+        // A Linux of an ordinary start gets what it lacks without another one.
+        let text = fs::read_to_string(&file).expect("the answer");
+        assert!(text.contains(r#""restart":false"#), "{text}");
         assert_eq!(renew_at(&file, &lock, &second), Ok(false));
         let third = read_told(&file).expect("it reads");
         assert_eq!(third.1, ["gone"]);

@@ -1,0 +1,3 @@
+68000000-77ffffff : Crash kernel
+230000000-2afffffff : Crash kernel
+firmware: no UEFI, SeaBIOS

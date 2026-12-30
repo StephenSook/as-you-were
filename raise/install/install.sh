@@ -48,7 +48,13 @@ for file in "${files[@]}"; do
   [ -f "$file" ] || { echo "$file is missing: call install.sh in a whole copy of this repository. Nothing was changed."; exit 1; }
 done
 # A list from another day would say that all is right, or that nothing is. It has the module too, which is no file here.
-if [ -n "$programs" ] && ! (cd "$programs" && sha256sum --check --quiet --ignore-missing release > /dev/null 2>&1); then
+# And one without a program of ours could not say that it is gone from the drive.
+listed() {
+  local program
+  (cd "$programs" && sha256sum --check --quiet --ignore-missing release > /dev/null 2>&1) || return 1
+  for program in "${ours[@]}"; do grep -q "  $program\$" "$programs/release" || return 1; done
+}
+if [ -n "$programs" ] && ! listed; then
   echo "$programs/release is not the list of what is in that folder (list.sh). Nothing was changed."
   exit 1
 fi
@@ -121,21 +127,23 @@ if [ ! -d "$state/before" ]; then
   systemctl list-unit-files --no-legend --no-pager | sort > "$part/units"
   cut -d' ' -f1 /proc/modules | sort > "$part/modules"
   systemctl list-units --failed --plain --no-legend --no-pager | cut -d' ' -f1 > "$part/failed"
+  # What the running kernel does on its own errors without us, for remove.sh. A server may have no counter for hangs.
+  sysctl -e kernel.panic_on_oops kernel.hardlockup_panic kernel.panic > "$part/panics"
   sync -f "$part"
   mv -T "$part" "$state/before"
 fi
 
 changed=0
-write() { # write <file> <mode>: from standard input, and only when it differs
+write() { # write <file> <mode>: from standard input, and only when it or its mode differs
   local new
   new=$(mktemp "$state/new.XXXXXX")
   cat > "$new"
   # The program before the pipe can have failed, and nobody hears of that.
   [ -s "$new" ] || { rm "$new"; echo "nothing was made for $1, so it stays as it is"; exit 1; }
-  if cmp -s "$new" "$1"; then rm "$new"; else
+  if cmp -s "$new" "$1" && [ "$(stat -c %a "$1")" = "$2" ]; then rm "$new"; else
     chmod "$2" "$new"
     sync "$new"
-    mv "$new" "$1"
+    mv -T "$new" "$1" # not into it, when somebody has made a folder there
     changed=1
   fi
 }
@@ -151,15 +159,25 @@ if [ -e "$lib/came-up" ] && [ ! -s "$lib/came-up" ]; then write "$lib/came-up" 6
 good=''
 [ ! -e "$lib/came-up" ] || good=$(cat "$lib/came-up")
 write "$lib/line" 644 <<< "$line"
-for script in apic arm boot came-up dumps keep kept names processor restart role size start watchdog; do write "$lib/$script.sh" 755 < "$here/$script.sh"; done
+for script in apic arm boot came-up dumps generator keep kept names processor restart role size start watchdog; do write "$lib/$script.sh" 755 < "$here/$script.sh"; done
 mkdir -p /etc/udev/rules.d
 write /etc/udev/rules.d/61-raise-names.rules 644 < "$here/names.rules"
 # The Linux that runs has taken the memory of the kept disk for itself when it does not know of it.
 [ -e "$state/used" ] || bash "$lib/keep.sh" used
 [ "$keeps" != machines ] ||
   write /etc/modprobe.d/raise.conf 644 <<< "options virtax_host keep_at=$REGION_AT keep_size=$REGION_SIZE"
-# What the running kernel does without us, for remove.sh. A server may have no counter for hangs, hence -e.
-[ -e "$panics" ] || sysctl -e kernel.panic_on_oops kernel.hardlockup_panic kernel.panic > "$state/panics"
+# What the running kernel did without us, for remove.sh: from `before`, which is whole on the drive before anything here
+# changed. A copy of its own, written beside our file and not synced, was empty after a crash in the second after it, and a
+# further run took our file for proof that it was there.
+if [ ! -s "$state/panics" ]; then
+  if [ -s "$state/before/panics" ]; then
+    write "$state/panics" 644 < "$state/before/panics"
+  elif [ ! -e "$panics" ]; then
+    write "$state/panics" 644 < <(sysctl -e kernel.panic_on_oops kernel.hardlockup_panic kernel.panic)
+  else
+    echo "note: what this kernel did on its own errors before the installation is not written down here, so a removal leaves that as it is now"
+  fi
+fi
 write "$panics" 644 < "$here/panic.conf"
 # At every start systemd does this.
 sysctl -q -p "$panics"

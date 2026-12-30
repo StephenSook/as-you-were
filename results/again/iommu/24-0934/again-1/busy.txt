@@ -1,0 +1,8 @@
+busy: 60 s, drive 1899 MiB, network 124 MiB there and back, 0 pieces wrong
+kernel: 0 lines about a refused access, a drive or a card
+held: table of devices: pages 512, changed 0, written over 0, given 0
+held: ring of commands: pages 2, changed 2, written over 0, given 0
+held: log of events: pages 2, changed 0, written over 0, given 0
+held: page tables: pages 13, changed 0, written over 0, given 0
+held: kept region: pages 262144, changed 0, written over 0, given 0
+held: kept keep: pages 262144, changed 0, written over 0, given 0

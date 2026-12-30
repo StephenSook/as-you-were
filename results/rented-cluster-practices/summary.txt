@@ -1,0 +1,44 @@
+rented-cluster-practices: 2 runs, vx 0.1.19+ayw.16489dd1d84f, built from 16489dd1d84fb7ed09f0051b56c1d65605829d38. Tests at ac50e5d06e117f63561af9fd5366bfe422582fae: 1 INCOMPLETE, 1 PASS
+No list written before these runs says how many there would be
+
+run practice, NOT as planned
+It broke off at 1-live TimeoutError, 2-live TimeoutError, 3-live TimeoutError, 4-live TimeoutError, 5-live TimeoutError, 6-live TimeoutError, 7-live TimeoutError, 8-live TimeoutError. It is in no number below.
+INCOMPLETE: not shown: not_well_before, missing_one_of_each, missing_one_story, not_one_crash, missing_every_server, unknown_second_linux, missing_control_plane, missing_once, new_machine_not_asked_for
+
+run practice-2, as planned
+machine 1 on worker-2, moved there from worker-3, 97.6 s old: PASS crash_survived; confirmed 336 (184 before the order to crash, 198 until the panic was seen), on its disk 336; marker True; silent for 2.0 s
+machine 2 on worker-2, 99.9 s old: PASS crash_survived; confirmed 255 (132 before the order to crash, 142 until the panic was seen), on its disk 255; marker True; silent for 1.6 s
+machine 3 on worker-3, 99.8 s old: PASS crash_survived; confirmed 351 (186 before the order to crash, 200 until the panic was seen), on its disk 351; marker True; silent for 1.8 s
+machine 4 on worker-3, 100.2 s old: PASS crash_survived; confirmed 261 (138 before the order to crash, 149 until the panic was seen), on its disk 261; marker True; silent for 1.9 s
+machine 5 on worker-2, 92.0 s old: PASS crash_survived; confirmed 329 (179 before the order to crash, 193 until the panic was seen), on its disk 329; marker True; silent for 2.1 s
+machine 6 on worker-2, made from a point, 80.9 s old: PASS crash_survived; confirmed 255 (132 before the order to crash, 142 until the panic was seen), on its disk 255; marker True; silent for 1.5 s
+machine 7 on worker-3, 91.6 s old: PASS crash_survived; confirmed 340 (184 before the order to crash, 197 until the panic was seen), on its disk 340; marker True; silent for 2.0 s
+machine 8 on worker-3, 89.5 s old: PASS crash_survived; confirmed 261 (138 before the order to crash, 148 until the panic was seen), on its disk 261; marker True; silent for 1.8 s
+one more machine on worker-2: it ran 8.2 s after the order, and it answered
+planned: server 1 stays up, and the other two crash at once
+server 2: crashed after 228.4 s, came back by second_linux
+server 3: crashed after 224.6 s, came back by second_linux
+last panic 0.62 s, leader 2.36 s, server 2 login 7.07 s, server 2 virtax 7.64 s, server 3 login 7.06 s, server 3 virtax 7.63 s
+the crash met 6 requests and 2 lines of a guest
+virtax called no server dead
+leader: ctl-1 before, ctl-1 after
+PASS: 8 of 8 machines went on
+
+FACT {"id": "rented-cluster-practices-runs", "value": 1, "unit": "runs", "n": 2, "worst": null, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster-practices"}
+FACT {"id": "rented-cluster-practices-went-on", "value": 8, "unit": "machines", "n": 8, "worst": 8, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster-practices"}
+FACT {"id": "rented-cluster-practices-marker-kept", "value": 8, "unit": "machines", "n": 8, "worst": null, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster-practices"}
+FACT {"id": "rented-cluster-practices-disks-read", "value": 8, "unit": "machines", "n": 8, "worst": null, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster-practices"}
+FACT {"id": "rented-cluster-practices-confirmed-on-disk", "value": 2388, "unit": "writes", "n": 2388, "worst": null, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster-practices"}
+FACT {"id": "rented-cluster-practices-confirmed-before-on-disk", "value": 1369, "unit": "writes", "n": 1369, "worst": null, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster-practices"}
+FACT {"id": "rented-cluster-practices-confirmed-before-order-on-disk", "value": 1273, "unit": "writes", "n": 1273, "worst": null, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster-practices"}
+FACT {"id": "rented-cluster-practices-met-request", "value": 6, "unit": "machines", "n": 8, "worst": null, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster-practices"}
+FACT {"id": "rented-cluster-practices-met-guest-line", "value": 2, "unit": "machines", "n": 8, "worst": null, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster-practices"}
+FACT {"id": "rented-cluster-practices-new-answered", "value": 1, "unit": "machines", "n": 1, "worst": null, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster-practices"}
+FACT {"id": "rented-cluster-practices-new-ready-s", "value": 8.2, "unit": "seconds", "n": 1, "worst": 8.2, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster-practices"}
+FACT {"id": "rented-cluster-practices-silent-s", "value": 1.9, "unit": "seconds", "n": 8, "worst": 2.1, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster-practices"}
+FACT {"id": "rented-cluster-practices-wrote-s", "value": 11.1, "unit": "seconds", "n": 8, "worst": 11.3, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster-practices"}
+FACT {"id": "rented-cluster-practices-last-panic-s", "value": 0.6, "unit": "seconds", "n": 1, "worst": 0.6, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster-practices"}
+FACT {"id": "rented-cluster-practices-leader-s", "value": 2.4, "unit": "seconds", "n": 1, "worst": 2.4, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster-practices"}
+FACT {"id": "rented-cluster-practices-machine-age-s", "value": 94.8, "unit": "seconds", "n": 8, "worst": 100.2, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster-practices"}
+FACT {"id": "rented-cluster-practices-server-up-s", "value": 226.5, "unit": "seconds", "n": 2, "worst": 228.4, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster-practices"}
+FACT {"id": "rented-cluster-practices-load-before", "value": 1.24, "unit": "load", "n": 1, "worst": 1.24, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster-practices"}

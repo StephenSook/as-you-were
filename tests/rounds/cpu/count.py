@@ -9,8 +9,12 @@ however late an older line may arrive.
 
 RIGHT    all of it went on          WRONG        something did not, or came back changed
 INVALID  the test server was sick   INCOMPLETE   something was not measured
+The machine of a kind with -odd has no Linux and holds an unusual value in every register. It says itself which of them
+came back changed, and in which turn it stood still (cpu/odd/odd.c).
+
 A CONTROL-<kind> has to be WRONG, and for its own reason. In a kind with -late the machine must not go on, and the reason
-has to name the processor of the server that stopped too late.
+has to name the processor of the server that stopped too late. In one with -unlisted it must not go on either, and the reason
+has to name a register that the server's KVM does not take back.
 """
 import json
 import pathlib
@@ -24,6 +28,7 @@ CONTROLS = {
     "CONTROL-panicked": "registers: ",
     "CONTROL-clock": "the machine's date is -",
     "CONTROL-notes": " stands still",
+    "CONTROL-odd": "registers: all ",
     "CONTROL-address": "the connection says nothing that was made after the crash",
 }
 TROUBLE = re.compile(r"BUG:|Oops|WARNING:|rcu: INFO|rcu_sched|soft lockup|clocksource: .*(unstable|skew)|"
@@ -40,6 +45,8 @@ STANDS = 1.5e9
 # nothing for the machine: it is never RIGHT. Chosen after 1.98 s had been seen on a virtual test server of Intel, so it is
 # for the rounds after that, and older ones keep their verdicts.
 CAP = 3e9
+# While the processor notes its last branches, the machine of odd.c does not compare these.
+BRANCHES = {"BRANCH_FROM", "BRANCH_TO", "EXCEPTION_FROM", "EXCEPTION_TO"}
 
 
 def values(line):
@@ -105,6 +112,7 @@ class Round:
         self.about = json.loads(about.read_text()) if self.ended else {"kind": self.folder.name.rpartition("-")[0]}
         # Where a processor of the machine stood still at the crash (cpu/places).
         self.at = self.about["kind"].partition("-at-")[2]
+        self.odd = "odd" in self.about["kind"].split("-")
 
     def text(self, name):
         path = self.folder / name
@@ -126,9 +134,12 @@ class Round:
     def judge(self):
         if not self.ended:
             return "INCOMPLETE", ["the round was broken off, and nothing of it was judged"]
-        about, console, far = self.about, self.text("console.txt"), self.text("far.txt")
+        about, console = self.about, self.text("console.txt")
+        far = "" if self.odd else self.text("far.txt")
         if about["faults"]:
             return "INVALID", ["programs of the test server died of the computer under it"]
+        if about["kind"].endswith("-installed"):
+            return self.with_a_release(console)
         # Rounds from before this was written down have no such file.
         tap = self.folder / "tap.txt"
         self.facts["tap"] = tap.read_text().strip() if tap.exists() else "not recorded"
@@ -150,13 +161,12 @@ class Round:
         if console and not re.search(r"^raise-first: ", console, re.M):
             self.wrong.append("no second Linux woke up")
         else:
-            wakes = [json.loads(line) for line in self.text("wake.jsonl").splitlines()]
-            if len(wakes) != 1:
-                self.missing.append(f"{len(wakes)} second Linuxes woke up")
-            elif not wakes[0]["went_on"]:
-                self.wrong.append(f"the second Linux did not go on: {wakes[0]['reasons']}")
+            self.woke()
         self.stopped(console)
         if about["kind"].endswith("-late") and self.refused(console, far):
+            return self.verdict()
+        if about["kind"].endswith("-unlisted"):
+            self.not_taken_back(console)
             return self.verdict()
         # What a card of the dead Linux had still under way comes to the second one, which has no use for it.
         late = re.compile(r"No irq handler for 0\.(\d+)")
@@ -170,10 +180,10 @@ class Round:
                 self.wrong.append(line)
         stop = re.search(r"^round: stop (.*)$", console, re.M)
         went = re.search(r"^round: +(\d+) ms went on$", console, re.M)
-        if not stop or not went:
+        if not (stop or self.odd) or not went:
             self.wrong.append("the machine was not started again")
         runs = re.search(r"^round: +(\d+) ms still runs$", console, re.M)
-        if stop and went and not runs:
+        if (stop or self.odd) and went and not runs:
             self.wrong.append("the machine did not run to the end of the round")
         if about["kind"].startswith("CONTROL-") and not re.search(r"^round: planted by this test: ", console, re.M):
             self.missing.append("nothing was planted")
@@ -193,14 +203,53 @@ class Round:
         if self.missing:
             # Such a round was not the one that was asked for, so nothing in it speaks against the machine either.
             return "INCOMPLETE", self.missing + self.wrong
-        if stop:
-            # For so long the second Linux watched the machine, whatever that said.
-            watched = int(runs[1]) - int(went[1]) if runs and went else None
+        # For so long the second Linux watched the machine, whatever that said.
+        watched = int(runs[1]) - int(went[1]) if runs and went else None
+        if self.odd:
+            self.registers(console, watched)
+        elif stop:
             self.after(json.loads(stop[1]), console, far, int(stopped[-1]) + int(went[1]) if went else 0, watched)
         # Then what was taken away was of no use to the machine any more, or it was: only a wrong one says which.
         if not self.wrong and re.search(r"^round: planted by this test: .*, while the machine's kernel ran$", console, re.M):
             self.missing.append("the machine's kernel ran, and its program may have put its registers away before")
         return self.verdict()
+
+    def woke(self):
+        wakes = [json.loads(line) for line in self.text("wake.jsonl").splitlines()]
+        if len(wakes) != 1:
+            self.missing.append(f"{len(wakes)} second Linuxes woke up")
+        elif not wakes[0]["went_on"]:
+            self.wrong.append(f"the second Linux did not go on: {wakes[0]['reasons']}")
+
+    def with_a_release(self, console):
+        """A server on which a release is installed (installed.sh). Its own second Linux has brought the machine back, and
+        none of the words of this test's program are there. The machine's console is heard later than it began, so it says
+        everything again, and here that counts once."""
+        if self.about["notifiers"] != "N":
+            self.missing.append(f"crash_kexec_post_notifiers was {self.about['notifiers']}")
+        status = self.text("status.txt")
+        if not re.search(r"^raise status ends with 0$", status, re.M) or "keeps machines: 1 now" not in status:
+            self.missing.append("the server did not say that it keeps this one machine")
+        # The list of the release has the sums of its programs, and what runs after the crash is asked for its own.
+        released = re.findall(r"^([0-9a-f]{64})  virtax-vmm$", self.text("where.txt"), re.M)
+        runs = set(re.findall(r"^([0-9a-f]{64})  -$", self.text("monitors.txt"), re.M))
+        if len(released) != 1 or runs != set(released):
+            self.missing.append("the monitors that run after the crash are not those of the release")
+        if console and not re.search(r"^raise-first: ", console, re.M):
+            self.wrong.append("no second Linux woke up")
+        else:
+            self.woke()
+        before, after = (self.said_again(self.text(name)) for name in ("before.txt", "after.txt"))
+        if self.missing:
+            return "INCOMPLETE", self.missing + self.wrong
+        # What it had said before the crash lies in its memory, and it says that again too.
+        self.registers(console, self.about["watched_ms"], "\n".join(before), "\n".join(line for line in after if line not in before))
+        return self.verdict()
+
+    @staticmethod
+    def said_again(text):
+        """Each line once, and without the first and the last one, which may be parts."""
+        return list(dict.fromkeys(line.replace("odd: again: ", "odd: ", 1) for line in text.splitlines()[1:-1]))
 
     def stopped(self, console):
         """How long before the copying began the last of the server's processors had stopped."""
@@ -223,7 +272,23 @@ class Round:
         self.wrong.append(f"processor {fell[0]} of the server stopped only during the copying, and nothing says so")
         return False
 
-    def after(self, stop, console, far, stood, watched):
+    def not_taken_back(self, console):
+        """Whether the machine without a Linux stays away because it has a value in a register that this KVM does not list."""
+        before, after = self.text("start.txt"), console.partition("\nraise-first: ")[2]
+        held = set(re.findall(r"^odd: holds (\S+)", before, re.M))
+        if not {"DEBUGCTL"} | BRANCHES <= held or not re.search(r"^odd: turn=(\d+) right=\1 wrong=0$", before, re.M):
+            self.missing.append("the machine did not hold the last branches before the crash")
+        why = re.search(r"^round: FAILED refused: (processor 0: it has a value in the register 0x1d[9b-e], "
+                        r"and this kernel's KVM does not take it back)$", console, re.M)
+        if why:
+            self.facts["refused"] = why[1]
+        else:
+            self.wrong.append("the machine has values that this KVM does not take back, and nothing says so")
+        self.wrong += [f"it has to be refused, and goes on: {how}" for how in goes_on_after_all(console, "")]
+        if re.search(r"^odd: ", after, re.M):
+            self.wrong.append("it has to be refused, and goes on: its console says so")
+
+    def exits(self, console):
         # Of each processor: why it had last left the guest, whether that was still to be answered, and whether it was
         # inside KVM_RUN.
         exits = re.search(r"^round: exits (.*)$", console, re.M)
@@ -233,6 +298,63 @@ class Round:
                            "inside": sum(exit[2] for exit in exits)}
         if self.at:
             self.facts["at"] = self.at
+
+    def registers(self, console, watched, before=None, after=None):
+        """The machine without a Linux. It was held to its values before the crash, stood still while it held them, and
+        has compared each one since."""
+        self.exits(console)
+        if before is None:
+            before, after = self.text("start.txt"), console.partition("\nraise-first: ")[2]
+        held = re.findall(r"^odd: holds (\S+)", before, re.M)
+        self.facts |= {"registers": len(held), "not_there": re.findall(r"^odd: has no (\S+)$", before, re.M)}
+        if re.findall(r"^odd: BEGIN seed=(\d+) ", before, re.M) != [str(self.about["seed"])]:
+            self.missing.append("the machine did not begin once with the seed of this round")
+        done = [int(turn) for turn in re.findall(r"^odd: turn=(\d+) right=\1 wrong=0$", before, re.M)]
+        if not held or not done:
+            self.missing.append("the machine had not compared its registers before the crash")
+        self.missing += [f"before the crash: {line}" for line in re.findall(r"^odd: (?:WRONG|FAULT) .*", before, re.M)]
+        self.wrong += re.findall(r"^odd: FAULT .*", after, re.M)
+        if re.search(r"^odd: BEGIN ", after, re.M) or self.started_again(console) is not None:
+            self.wrong.append("the machine started again after the comeback")
+        for line in without_the_planted_panic(console, self.about["kind"]):
+            if TROUBLE.search(line):
+                self.wrong.append(line.strip()[:200])
+        # It runs in the second Linux from the very place at which it stood, so its first word of a pause is of this one.
+        pause = re.search(r"^odd: (STOOD|BETWEEN) turn=(\d+) cycles=(\d+)(?: held=(\d+))?$", after, re.M)
+        changed = {}
+        for turn, name in re.findall(r"^odd: WRONG turn=(\d+) (\S+)", after, re.M):
+            changed.setdefault(int(turn), []).append(name)
+        turns = [tuple(map(int, line)) for line in re.findall(r"^odd: turn=(\d+) right=(\d+) wrong=(\d+)$", after, re.M)]
+        if not pause:
+            self.wrong.append("the machine does not say that it stood still")
+        else:
+            stood = int(pause[2])
+            self.facts |= {"stood_in_turn": stood, "cycles": int(pause[3])}
+            if done and stood < max(done):
+                self.wrong.append(f"the machine began again: it stood in turn {stood}, and had done {max(done)} before the crash")
+            if pause[1] == "BETWEEN":
+                self.missing.append("the server crashed while the machine did not hold all of its registers")
+            else:
+                compared = [name for name in held if int(pause[4]) == len(held) or name not in BRANCHES]
+                self.facts["compared"] = len(compared)
+                if len(compared) != int(pause[4]):
+                    self.missing.append(f"the machine compared {pause[4]} registers, and not those that it had named")
+                if compared and set(changed.get(stood, [])) == set(compared):
+                    self.wrong.append(f"registers: all {len(compared)} that it held came back changed")
+            if not turns or turns[-1][0] < stood + 100:
+                self.wrong.append(f"the machine has done {turns[-1][0] - stood if turns else 0} turns since, and not 100")
+        for turn, names in changed.items():
+            self.wrong.append(f"registers: {len(names)} changed in turn {turn}: {', '.join(names)}")
+        if turns:
+            turn, right, _ = turns[-1]
+            self.facts["turns_since"] = turn - int(pause[2]) if pause else None
+            if turn - right != len(changed):
+                self.wrong.append(f"the machine counts {turn - right} turns that were not right, and has named {len(changed)}")
+        if watched is not None and watched < 5000:
+            self.missing.append(f"the machine was watched for only {watched / 1e3:.1f} s")
+
+    def after(self, stop, console, far, stood, watched):
+        self.exits(console)
         lines = []
         for line in far.splitlines():
             came, _, rest = line.partition(" ")
@@ -461,6 +583,8 @@ def main():
         print(f"{kind}: " + ", ".join(f"{count} {name}" for name, count in tally.items()))
     # Beside the verdicts, as a standstill after the comeback says little where there are such ones without a crash.
     for kind, rounds in stood.items():
+        if "odd" in kind.split("-"):
+            continue
         pieces = [pieces for _, pieces, _ in rounds if pieces]
         before, first, end = (sum(piece[at] > STANDS for piece in pieces) for at in range(3))
         out = [f"{name} ({reasons[0] if reasons else 'nothing to compare'})" for name, piece, reasons in rounds if not piece]
