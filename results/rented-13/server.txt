@@ -16,7 +16,7 @@ What it means for the plan, said before anything is measured or played:
   one of those has to come onto it in part 1. Each command for that which no page told me is a gap.
 - The system lies on one drive. The other drive is empty, and there is no RAID. In rented-cost-1 the server had both drives as
   a mirror. So the times of the writes in part 2 are those of one drive, with mine and with the makers' virtax alike.
-- It stands in Dallas, and the server that asks in Atlanta. 20 pings took 16.7 ms there and back. In part 2 each machine is
+- It and the server that asks stand in different cities. 20 pings took 16.7 ms there and back. In part 2 each machine is
   asked 750 questions in each turn, over this way. In rented-cost-1 the two servers stood in one place, and most answers took
   less than 0.2 ms. So the row "one question and its answer" cannot show some microseconds more or less here, whatever comes
   out, and one measurement takes about an hour and not five minutes. The counts stay as the plan has them.
