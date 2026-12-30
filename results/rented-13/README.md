@@ -11,7 +11,7 @@ This is what came of [the plan](before.md) that was public before anything on th
 | 4. The same crash, with and without the keeping | **Three of three as said:** the kept Postgres went on with its open transaction, and the other one started anew |
 
 - **Programs were changed after the plan was public,** before part 3 and part 4 began. [What and why](#what-differs-between-the-plan-and-what-was-done).
-- **This server is silent for longer after a first crash than the second one was:** 8 seconds, and mostly 14 for a client that asks. There it was 2 to 4. The second Linux waits 5 seconds for a USB controller, and that controller is lost until the next usual start. [Why](#why-the-first-silence-is-longer-here).
+- **This server is silent for longer after a first crash than the second one was:** 8 seconds, and mostly 14 for a client that asks. There it was 2 to 4. The second Linux waits 5 seconds for a USB controller, and that controller is away until Linux starts again. [Why](#why-the-first-silence-is-longer-here).
 - **It is a third server and a second kind,** and a close one: an AMD EPYC 4345P with 16 processors. The two before had an EPYC 4245P with 12. It has one system drive and no mirror ([`server.txt`](server.txt)). The kernel is 7.0.0-44. Nearly all my crashes before were on 7.0.0-56.
 
 ## Part 1: installed, with gaps
@@ -101,7 +101,8 @@ One round is a usual start of the server, a crash on a drawn processor under loa
 
 **After the series I counted everything once more** on another computer, from the raw files. All counters gave the same files, byte for byte, in 50 of 50. Then I searched the kernel's logs after all 100 crashes for words like "error", "fail" and "timeout" ([`counted-again.txt`](counted-again.txt)). There is no error of a drive, of the network card, of the memory or of a file system. Four things are there, or in the files beside them, that the page has to name:
 
-- **One of the server's USB controllers is lost from the first crash on,** in 50 of 50 rounds. It is the one that the second Linux waits for (below). It stays without a driver until the next usual start.
+- **One of the server's USB controllers is away after the first crash,** in 50 of 50 rounds. It is the one that the second Linux waits for (below), and it has no driver then. After the second crash it had its driver again and worked, in 50 of 50, with no usual start between ([`round-1/after-devices.txt`](round-1/after-devices.txt) and the kernel's log beside it). By that log `raise-first` had taken it off the bus and reset it in between, about 9 seconds after the first crash. That may be what brings it back. I read that, and it is not shown.
+  **Corrected on 30 December 2026, 17:34 UTC:** until then this page said here and at its top that the controller is lost "until the next usual start". That was wrong. No number of this page changes by it.
 - **One processor did not wake at the first call** ("Device or resource busy"), after 31 of the 100 crashes. When the round looked some seconds later, it ran in all of them. On the second server that line is in none of 69 logs, and I do not know why it is here.
 - **In 5 rounds the load's first try for its connection was refused** (14, 18, 31, 32 and 39, `load/said.txt`). That was before the crash: its machine did not listen yet. The program tries again only as long as it never had a connection, and from then on it was one connection to the end, as in the other 45.
 - **journald loses its last lines.** After each crash it says that its own file was "corrupted or uncleanly shut down" and begins a new one.
