@@ -184,6 +184,8 @@ git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./
 
 It needs x86-64 Linux with KVM, 9.4 GB of free memory and 11 GB of free disk. <!-- not a result: what ./try asks for, as docs/NUMBERS.md says --> It runs virtax alone first, then [the build that I hand in](https://github.com/StephenSook/as-you-were/releases/tag/build-969a6ec05115). That half needs an AMD processor. On Intel only the first one runs. [What it does](docs/NUMBERS.md#try-it) | [Install it on your server](docs/INSTALL.md)
 
+**Without such a computer:** fork this repository, enable **Actions**, choose [**try**](https://github.com/StephenSook/as-you-were/actions/workflows/try.yml) there, then **Run workflow**. GitHub's computers do the same test. GitHub picks the processor, and without a fitting AMD one only virtax alone runs. [What it played so far](docs/NUMBERS.md#try-it)
+
 ### Count its crashes again
 
 Without a server, count the crashes of the build that I hand in again, from their raw files, with Python 3.12. First the ten rounds of its trial, with one of my three counting programs. `python3 results/rented-11/counted.py` does that too and adds the words of the two others. This one takes about two seconds and ends with `HELD`: <!-- not a result: the time of one PC -->

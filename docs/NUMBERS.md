@@ -234,7 +234,7 @@ For virtax alone, run `./try plain` instead. It asks for 5 GB of memory and 8 GB
 
 `./try forget` removes the servers and lists [what stays](NUMBERS.md#what-try-forget-leaves).
 
-In a fork, enable **Actions**, choose **try**, then **Run workflow**. It uses no secrets. I ran it this way on this repository ([run 52361907869](https://github.com/StephenSook/as-you-were/actions/runs/52361907869)), not from a fork.
+In a fork, enable **Actions**, choose **try**, then **Run workflow**. It uses no secrets. I ran it this way on this repository ([run 52361907869](https://github.com/StephenSook/as-you-were/actions/runs/52361907869)), not from a fork. That run played virtax alone: GitHub gave it an Intel processor, and my build was not published yet. My build runs there only on an AMD processor that it was tried on. On an AMD EPYC 7763 the workflow leaves it out, because a machine of it is often not there in time ([why](LIMITS.md#what-try-does-and-does-not-show)). The rounds of an earlier build of mine on such computers, the lost one too, are in [`results/github-ours`](../results/github-ours/README.md). <!-- not a result: what a log of GitHub says -->
 
 ## Count the crashes again
 
