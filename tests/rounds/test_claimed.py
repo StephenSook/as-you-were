@@ -245,6 +245,29 @@ def test_the_page_of_the_costs_names_what_the_rule_calls_slower_and_what_not():
             "and counting on one processor.") in even
 
 
+def planted(folder, to, *names):
+    """The series as it is, with links to its files, and these rounds as copies that a test may change."""
+    for path in (RESULTS / folder).iterdir():
+        if path.name in names:
+            shutil.copytree(path, to / path.name)
+        else:
+            (to / path.name).symlink_to(path)
+    return to
+
+
+def test_a_round_that_the_third_counter_does_not_know_is_not_held_in_the_first_series_of_five_ways(tmp_path):
+    """before.md of rented-10: when one of the counters says NOT COUNTED or NOT KNOWN, the round was not held. counted.py did not read the third one."""
+    folder = planted("rented-10", tmp_path, "oops-3")
+    (folder / "oops-3/third-count.txt.xz").write_bytes(lzma.compress(b"Run oops-3\nNOT KNOWN listens unexplained uptime jump\n"))
+    said_ = said(ROOT / "results/rented-10/counted.py", folder).splitlines()
+    assert [line.split()[2:5] for line in said_ if " oops-3 " in line] == [["oops-3", "not", "held,"]]
+    held = {fact["id"]: (fact["value"], fact["n"]) for fact in (json.loads(line[5:]) for line in said_ if line.startswith("FACT ")) if fact["id"].endswith("-held")}
+    assert held == {"rented-10-oops-held": (4, 5), "rented-10-irq-held": (5, 5), "rented-10-vcpu-held": (5, 5), "rented-10-lockup-held": (5, 5), "rented-10-write-held": (4, 5)}
+    page = (RESULTS / "rented-10/README.md").read_text(encoding="utf-8")
+    third = [lzma.open(path, "rt", encoding="utf-8").read().splitlines()[-1] for path in sorted((RESULTS / "rented-10").glob("*/third-count.txt.xz")) if path.parent.name != "write-1"]
+    assert third == ["HELD through 1"] * 24 and 'the third one says "HELD through 1" in all 24.' in page
+
+
 def two_rounds(folder):
     """Two rounds of the trial as if its plan had two: the first, and the ninth as the second."""
     for name, of in (("round-1", "round-1"), ("round-2", "round-9")):

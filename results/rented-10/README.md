@@ -87,7 +87,7 @@ All times are UTC on 29 December 2026.
 | 24 | `oops-5` | 03:44:32 | held | 2,026 and 1,794 ms | 9.3 s | - |
 | 25 | `vcpu-5` | 03:49:29 | held | 2,013 and 1,904 ms | 8.8 s | - |
 
-Three programs count each round: the loop that asks, `tests/hundred/count.py`, which reads only the raw files, and a third one that was written without sight of the other two. They agree in all 24 held rounds. For round 7 the second one says NOT COUNTED and the third one NOT KNOWN, because the loop had stopped before it wrote all files.
+Three programs count each round: the loop that asks, `tests/hundred/count.py`, which reads only the raw files, and a third one that was written without sight of the other two. They agree in all 24 held rounds. For round 7 the second one says NOT COUNTED and the third one NOT KNOWN, because the loop had stopped before it wrote all files. **Changed on 30 December 2026, 23:25 UTC:** until then [`counted.py`](counted.py) did not read what the third one says, and [the plan](before.md#what-counts-as-held) asks for all of them. Now it does. No number changed by it, because the third one says "HELD through 1" in all 24.
 
 ## The files
 

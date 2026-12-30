@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The numbers of this folder that a text may name, one FACT line for each, and a line for each round. counted.py [<this folder>]
 
-A round is held when its word.txt says so, tests/hundred/count.py says HELD of its raw files once more, and way-word.txt says that the
-server died in the way of its series. The times are those that the loop wrote into rounds.jsonl. For `lockup` the time of the hang comes
+A round is held when its word.txt says so, tests/hundred/count.py says HELD of its raw files once more, and the last line of third-count.txt is
+"HELD through 1", as before.md has it. way-word.txt says whether the server died in the way of its series. The times are those that the loop wrote
+into rounds.jsonl. For `lockup` the time of the hang comes
 from the kernel's own clock on the console: from the module's line to the panic. How many rounds there have to be is read from before.md, the plan, 
 nd when one is not here, nothing is counted and the exit code is 2."""
 import json
@@ -47,9 +48,10 @@ def of(folder, name):
     this_way = (folder / "way-word.txt").exists() and (folder / "way-word.txt").read_text(encoding="utf-8").startswith(f"THIS WAY: {way}")
     if word.startswith(("NOT PLAYED", "NOT CRASHED")):
         return dict(name=name, way=way, came=word.split(",")[0], held=None)
-    held = word == "HELD, THIS WAY" or word.startswith("HELD, ")
-    if held and (one is None or second(folder, way) != "HELD"):
+    first = word.startswith("HELD, ")
+    if first and (one is None or second(folder, way) != "HELD"):
         sys.exit(f"{name}: its word says held, and the raw files do not")
+    held = first and read(folder / "third-count.txt").strip().endswith("\nHELD through 1")
     return dict(name=name, way=way, came="held" if held else "not held", held=held, this_way=this_way, one=one, hang=hang(folder) if way == "lockup" else None)
 
 
