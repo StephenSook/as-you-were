@@ -48,7 +48,7 @@ class Played(Room):
         self.freeze()
         environ = dict(LIVE=str(self.live), PROGRAMS=str(self.programs), AYW_STATE=str(self.state), READY=self.ready.as_posix())
         for one in (mock.patch.dict(os.environ, environ), mock.patch.object(slot, "clock", lambda: self.at), mock.patch.object(slot, "sleep", self.sleep), mock.patch.object(slot, "BASH", BASH),
-                    mock.patch.object(slot, "FROZEN", self.room / "frozen.txt"), mock.patch.object(slot, "print", lambda *words, **more: None, create=True)):
+                    mock.patch.object(slot, "loop", self.loop), mock.patch.object(slot, "FROZEN", self.room / "frozen.txt"), mock.patch.object(slot, "print", lambda *words, **more: None, create=True)):
             one.start()
             self.addCleanup(one.stop)
 
@@ -59,6 +59,15 @@ class Played(Room):
         if self.signing:
             (self.live / "signer").touch()
             os.utime(self.live / "signer", (self.at, self.at))
+
+    def loop(self, *words):
+        """The program of the round goes by the real clock, and these tests by one of their own. So while it runs my computer signs by the real one."""
+        if self.signing:
+            os.utime(self.live / "signer")
+        try:
+            return slot_loop(*words)
+        finally:
+            self.sign()
 
     def sleep(self, seconds):
         self.assertGreater(seconds, 0)
@@ -106,7 +115,7 @@ class One(Played):
         out = self.live / "rounds/round-1"
         for name in ("said.txt", "panics.txt", "second-count.txt", "whole.txt", "third-count.txt", "third-count-repaired.txt", "draw.txt", "console-A.txt", "word.txt", "entry.json"):
             self.assertGreater((out / name).stat().st_size, 0, name)
-        self.assertEqual((out / "whole.txt").read_text().strip(), "after 1 crashes")
+        self.assertEqual((out / "whole.txt").read_text().strip(), "whole again after 1 of 1 crashes in a row")
         self.assertEqual(sorted(one.name for one in (self.live / "rounds").iterdir()), ["round-1", "round-1.begun", "round-1.ready.txt"])
 
     def test_a_lost_round_is_told(self):
@@ -136,6 +145,7 @@ class One(Played):
         made.says(self.programs, third_rc=1)
         self.assertEqual(self.play(), 1)
         self.assertEqual(self.entry()["result"], "NOT HELD")
+        self.assertEqual((self.live / "safety.txt").read_text(encoding="utf-8").strip(), "broke")
 
     def test_a_loss_is_not_hidden_when_something_breaks_after_the_round(self):
         self.makes(its_load=made.load(rows=2929))
@@ -159,7 +169,7 @@ class One(Played):
     def test_without_the_loops_own_copy_the_console_is_read_from_where_the_round_began(self):
         (self.programs / "made/console-A.txt").unlink()
         text = "\r\n".join(made.CONSOLE) + "\r\n"
-        with mock.patch.object(slot, "loop", side_effect=lambda *words: ((self.state / "metal-2/console.txt").open("a", newline="").write(text), slot_loop(*words))[1]):
+        with mock.patch.object(slot, "loop", side_effect=lambda *words: ((self.state / "metal-2/console.txt").open("a", newline="").write(text), self.loop(*words))[1]):
             self.assertEqual(self.play(), 0)
         self.assertNotIn("before", (self.live / "rounds/round-1/console-A.txt").read_text())
         self.assertEqual(self.entry()["console"], made.SHOWN)
@@ -254,19 +264,47 @@ class After(Played):
     def test_a_program_that_a_signal_ended(self):
         for code in (-9, -15, -11, 124):
             with self.subTest(code):
-                with mock.patch.object(slot, "loop", lambda *words: (slot_loop(*words), code)[1]):
+                with mock.patch.object(slot, "loop", lambda *words: (self.loop(*words), code)[1]):
                     self.play()
                 self.stopped("port")
                 self.anew()
 
+    def test_a_counter_that_broke_off_or_took_too_long(self):
+        for more in (dict(third_rc=-9), dict(third="a line that is no end"), dict(count=[1, "Traceback"]), dict(count=[-15, "HELD"]), dict(count=[0, ""]), dict(its=-9), dict(its=7)):
+            with self.subTest(more):
+                made.says(self.programs, **more)
+                self.play()
+                self.assertNotEqual(self.entry()["result"], "HELD")
+                self.stopped("broke")
+                self.anew()
+                made.says(self.programs)
+
+    def test_a_counter_that_does_not_know_is_no_reason(self):
+        made.says(self.programs, count=[2, "NOT COUNTED: FileNotFoundError: x"], third="NOT KNOWN bad asks.txt", its=1)
+        self.play()
+        self.assertEqual(self.entry()["result"], "NOT HELD")
+        self.assertFalse((self.live / "safety.txt").exists())
+
+    def test_a_server_that_was_not_protected_when_the_round_asked_again(self):
+        for why, name in (("the server is not protected before crash 1", "protected"), ("no crash 1: another build runs there", "programs")):
+            made.says(self.programs, rc=2, said=f"NOT BEGUN in round 1 at 12:00:00.000 UTC: {why}\n0 of 1 rounds, stopped")
+            self.play()
+            self.stopped(name)
+            self.anew()
+
+    def test_the_words_that_are_looked_for_are_those_of_the_program(self):
+        text = (HERE.parents[1] / "results/rented-9/programs/real.py").read_text(encoding="utf-8")
+        for words, _ in slot.UNSAFE:
+            self.assertIn(words, text)
+
     def test_a_round_that_somebody_else_told_to_end(self):
-        with mock.patch.object(slot, "loop", lambda *words: (slot_loop(*words), 5)[1]):
+        with mock.patch.object(slot, "loop", lambda *words: (self.loop(*words), 5)[1]):
             self.play()
         self.stopped("broke")
 
     def test_a_look_at_the_console_that_ended_while_the_round_ran(self):
         made.says(self.programs, looks_for=0.3)
-        with mock.patch.object(slot, "loop", lambda *words: (time.sleep(2), slot_loop(*words))[1]):
+        with mock.patch.object(slot, "loop", lambda *words: (time.sleep(2), self.loop(*words))[1]):
             self.play()
         self.stopped("broke")
 
@@ -486,15 +524,80 @@ class Before(Played):
 class RightBefore(Played):
     def test_a_stop_after_the_round_has_begun_still_comes_before_the_order(self):
         made.says(self.programs, panics="")
-        with mock.patch.object(slot, "loop", lambda *words: (now.unsafe(self.live, "private"), slot_loop(*words))[1]):
+        with mock.patch.object(slot, "loop", lambda *words: (now.unsafe(self.live, "private"), self.loop(*words))[1]):
             self.assertEqual(self.play(), 3)
         self.assertFalse((self.programs / "fallen.txt").exists())
         self.assertEqual(self.entry(), news.bare("NOT BEGUN", 1, SLOTS[0]))
         self.assertIn("a safety check failed", self.word())
 
-    def test_without_a_stop_the_order_comes(self):
+    def test_without_a_stop_the_order_comes_and_it_is_written_down_first(self):
         self.play()
         self.assertEqual((self.programs / "fallen.txt").read_text().split(), ["2", "5"])
+        self.assertTrue((self.live / "rounds/round-1/ordered.txt").exists())
+
+    def no_order(self, what):
+        """This happens when the program of the round runs already."""
+        made.says(self.programs, panics="")
+        with mock.patch.object(slot, "loop", lambda *words: (self.sign(), os.utime(self.live / "signer"), what(), slot_loop(*words))[-1]):
+            try:
+                self.play()
+            except private.NoList:
+                pass
+        self.assertFalse((self.programs / "fallen.txt").exists())
+        self.assertFalse((self.live / "rounds/round-1/ordered.txt").exists())
+
+    def test_when_my_computer_does_not_sign_any_more_no_order_comes(self):
+        self.no_order(lambda: os.utime(self.live / "signer", (time.time() - now.SIGNS - 5,) * 2))
+        self.assertEqual(self.entry()["result"], "NOT BEGUN")
+
+    def test_when_the_list_of_the_private_words_is_gone_no_order_comes(self):
+        self.no_order(lambda: self.list(None))
+
+    @unittest.skipUnless(hasattr(os, "pidfd_open"), "this system does not tell so of a program")
+    def test_when_slot_py_or_the_look_at_the_console_is_gone_no_order_comes(self):
+        made.says(self.programs)
+        (self.live / "signer").touch()
+        os.utime(self.live / "signer")
+        env = os.environ | dict(SERVER_JSON=str(self.programs / "server.json"), ORDERS=str(self.live / "orders.txt"), ORDER="7", CRASH_AT="0")
+        for n, gone in enumerate((None, 0, 1, "nothing is said")):
+            two = [subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"]) for _ in range(2)]
+            fds = [os.pidfd_open(one.pid) for one in two]
+            if gone in (0, 1):
+                two[gone].kill()  # And nobody asks for its end, as for one whose parent is gone too.
+                time.sleep(0.5)
+            its = env if gone == "nothing is said" else env | dict(ALIVE=",".join(map(str, fds)))
+            done = subprocess.run([sys.executable, "-B", str(HERE / "one.py"), "row", str(self.room / f"out-{n}"), "--crashes", "1"], env=its, pass_fds=fds, capture_output=True, text=True)
+            self.assertEqual((self.room / f"out-{n}/ordered.txt").exists(), gone is None, done.stdout + done.stderr)
+            self.assertEqual("NOT BEGUN" in done.stdout, gone is not None)
+            for one, fd in zip(two, fds):
+                one.kill()
+                one.wait()
+                os.close(fd)
+        self.assertEqual(len((self.programs / "fallen.txt").read_text().splitlines()), 1)
+
+
+@unittest.skipUnless(os.name == "posix", "the real programs of a round are for a Linux")
+class Real(Room):
+    def test_what_one_py_changes_is_there_in_the_real_programs_and_is_what_they_call(self):
+        root, there = HERE.parents[1], self.room / "programs"
+        there.mkdir()
+        for name in ("rented-13/programs/round.py", "rented-11/programs/trial.py", "rented-9/programs/real.py"):
+            shutil.copy(root / "results" / name, there)
+        for name in ("chain", "hundred", "rounds", "metal"):
+            (there / "tests").mkdir(exist_ok=True)
+            (there / "tests" / name).symlink_to(root / "tests" / name)
+        its = dict(processors=16, card_driver="ice", card_ports=["0000:01:00.0"], card_names=["eno1"], last_begin=1, last_order=2, most_crashes=33, filled_in="a day", graphics=None, usb=None)
+        (there / "server.json").write_text(json.dumps(its), encoding="utf-8")
+        asks = """import one, inspect
+real = one.real.Real
+assert (real.moment, real.port, real.falls, one.trial.real_crash) == (one.moment, one.port, one.falls, one.ordered)
+assert "trial_crash(self, n, processor)" in inspect.getsource(real.crash) and one.mine.trial_crash is one.trial.crash
+assert "real_crash(self, n, processor)" in inspect.getsource(one.trial.crash) and "self.crash(n, processor)" in inspect.getsource(one.real.hundred.Loop.falls)
+assert issubclass(one.real.Incomplete, Exception) and one.page.SIGNS == 120
+print("all there")"""
+        env = os.environ | dict(PROGRAMS=str(there), SERVER_JSON=str(there / "server.json"), ORDERS=str(self.room / "orders.txt"), ORDER="7", CRASH_AT="0", LIVE=str(self.room), PYTHONPATH=str(HERE))
+        done = subprocess.run([sys.executable, "-B", "-c", asks], env=env, cwd=there, capture_output=True, text=True)
+        self.assertEqual(done.stdout.strip(), "all there", done.stderr[-1500:])
 
 
 class Alone(Played):
@@ -678,9 +781,17 @@ class Bounds(unittest.TestCase):
 class Moment(Played):
     """one.py, which stands between round.py and the slot."""
 
+    def by_itself(self, at):
+        """What slot.py gives it: my computer signs, and the two programs that have to be there are this one."""
+        os.utime(self.live / "signer")
+        files = [os.pidfd_open(os.getpid()) for _ in range(2)] if hasattr(os, "pidfd_open") else []
+        for file in files:
+            self.addCleanup(os.close, file)
+        env = os.environ | dict(SERVER_JSON=str(self.programs / "server.json"), ORDERS=str(self.live / "orders.txt"), ORDER="7", CRASH_AT=str(at), ALIVE=",".join(map(str, files)))
+        return dict(env=env) | (dict(pass_fds=files) if files else {})
+
     def ask(self, at):
-        env = os.environ | dict(SERVER_JSON=str(self.programs / "server.json"), ORDERS=str(self.live / "orders.txt"), ORDER="7", CRASH_AT=str(at))
-        subprocess.run([sys.executable, "-B", str(HERE / "one.py"), "row", str(self.room / f"out-{at}"), "--crashes", "1"], env=env, check=True, capture_output=True)
+        subprocess.run([sys.executable, "-B", str(HERE / "one.py"), "row", str(self.room / f"out-{at}"), "--crashes", "1"], check=True, capture_output=True, **self.by_itself(at))
         return self.rounds()[-1]
 
     def test_the_crash_waits_for_its_moment_and_never_comes_before_five_seconds(self):
@@ -693,8 +804,7 @@ class Moment(Played):
     @unittest.skipUnless(os.name == "posix", "on Windows a program cannot be asked to end")
     def test_told_to_end_it_has_a_code_of_its_own(self):
         made.says(self.programs, breaks="hangs")
-        env = os.environ | dict(SERVER_JSON=str(self.programs / "server.json"), ORDERS=str(self.live / "orders.txt"), ORDER="7", CRASH_AT="0")
-        program = subprocess.Popen([sys.executable, "-B", str(HERE / "one.py"), "row", str(self.room / "out"), "--crashes", "1"], env=env, stdout=subprocess.PIPE, text=True, start_new_session=True)
+        program = subprocess.Popen([sys.executable, "-B", str(HERE / "one.py"), "row", str(self.room / "out"), "--crashes", "1"], **self.by_itself(0), stdout=subprocess.PIPE, text=True, start_new_session=True)
         self.addCleanup(lambda: os.killpg(program.pid, signal.SIGKILL))
         for _ in range(100):
             if (self.programs / "child.txt").exists():

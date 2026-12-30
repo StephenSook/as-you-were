@@ -77,9 +77,12 @@ class Entry(Room):
                 folder = made.crashed(self.room / str(number) / "round", console=[*made.CONSOLE, line + more])
                 self.assertEqual(news.entry(folder, 1, SLOT)["console"], made.SHOWN)
 
-    def test_a_private_word_on_the_console_is_told_and_one_in_a_line_that_is_never_shown_is_not(self):
-        for number, (line, its) in enumerate((("[ 1.0] Kernel panic - not syncing: at Secret-Host", True), ("secret-host login: ", False), ("[ 1.0] Kernel panic - not syncing: x", False))):
-            self.assertEqual(news.leaked(made.crashed(self.room / str(number), console=[*made.CONSOLE, line])), its, line)
+    def test_a_private_word_anywhere_on_the_console_is_told_but_not_where_a_server_always_says_its_own_name(self):
+        usual = "[    0.000000] Command line: BOOT_IMAGE=/boot/vmlinuz root=/dev/md0"
+        for number, (lines, its) in enumerate(((["[ 1.0] Kernel panic - not syncing: at Secret-Host"], True), (["raise-next:   3672 ms a card of secret-host"], True), (["[ 1.0] x: sec\x1b[1mret-host"], True),
+                                               (["secret-host login: "], False), (["Ubuntu 24.04.5 LTS secret-host ttyS1"], False), (["[ 1.0] Kernel panic - not syncing: x"], False),
+                                               ([usual, "[ 4.6] systemd[1]: Hostname set to <secret-host>."], False), (["a secret-host", usual], True), (["secret-host login: root at secret-host"], True))):
+            self.assertEqual(news.leaked(made.crashed(self.room / str(number), console=[*made.CONSOLE, *lines])), its, lines)
 
     def test_held_beside_files_that_say_something_else_is_refused(self):
         for number, more in enumerate((dict(asks=made.rows(0, RESET)), dict(its_load=made.load(rows=2929)), dict(its_load=made.load(direct=0)), dict(console=made.HIDDEN), dict(panics=2), dict(panics=0))):
@@ -108,6 +111,22 @@ class Entry(Room):
                     told = news.outcome(folder, word)
                     self.assertTrue(told.startswith("LOST: ") and told.endswith(word), told)
                 self.assertEqual(news.outcome(folder, "NOT BEGUN: x"), "NOT BEGUN: x")
+
+    def test_without_a_crash_nothing_is_lost_by_one(self):
+        for number, (more, crash) in enumerate((({}, False), ({"ordered.txt": "12:00\n"}, True), ({"panics.txt": "1 2 A\n"}, True), ({"console-A.txt": "[ 1.0] Kernel panic - not syncing: x\n"}, True),
+                                                ({"console-A.txt": "[ 1.0] ---[ end Kernel panic - not syncing: x ]---\n"}, False), ({"../7.panics": "1 2 A\n"}, True))):
+            folder = made.crashed(self.room / ("7" if "../7.panics" in more else str(number)), asks=made.rows(0, RESET), panics=0, console=[])
+            for name, text in more.items():
+                (folder / name).write_text(text, encoding="utf-8")
+            self.assertEqual(news.outcome(folder, "NOT HELD: x").startswith("LOST: "), crash, more)
+
+    def test_a_recording_with_a_row_that_was_cut_or_is_none_breaks_nothing(self):
+        good = made.rows(2024)
+        for number, (text, loss) in enumerate(((good[:-30], None), (good + "123 456", None), (good + "123 456\n", None), ("x\n" + good, None), (good + "\n", None), (made.rows(0, RESET) + "12", RESET))):
+            folder = made.crashed(self.room / str(number), asks=text)
+            self.assertEqual(bool(news.loss(folder)), bool(loss), repr(text[-40:]))
+            if not loss:
+                self.assertIsNone(news.measured(folder)["connections_open"])
 
     def test_without_a_loss_in_the_files_the_word_stays(self):
         folder = made.crashed(self.room / "round", its_load=made.load(direct=0))

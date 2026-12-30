@@ -179,6 +179,12 @@ class States(Live):
         self.assertEqual([one["result"] for one in its["rounds"]], ["LOST", "NOT HELD"])
         self.assertEqual(its["stopped"], f"{now.FAILED}: {now.SAFETY['broke']}")
 
+    def test_a_round_that_ended_before_any_order_is_not_lost(self):
+        folder = made.crashed(self.live / "rounds/round-1", asks="1 2 1 ConnectionResetError: [Errno 104] Connection reset by peer\n", panics=0, console=[])
+        (folder / "word.txt").unlink()
+        (self.live / "rounds/round-1.begun").touch()
+        self.assertEqual(self.build(AT[0] + now.OVER)["rounds"][0]["result"], "NOT HELD")
+
     def test_what_was_told_of_such_a_round_stays_when_something_comes_later(self):
         made.crashed(self.live / "rounds/round-1", word="")
         (self.live / "rounds/round-1.begun").touch()

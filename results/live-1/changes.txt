@@ -10,3 +10,13 @@ The plan, before.md, stays as it is, byte for byte. Its SHA-256 is 63df9d00466f2
   crash come 20 minutes late, and a round is over some minutes after it. After 30 minutes I cannot say that it is still played.
 
   What a round is called does not change: the words HELD, LOST, NOT HELD and NOT BEGUN are those of the plan.
+
+2026-12-30 06:11 UTC, before any crash of the plan was played:
+
+  The plan stops all later crashes when "a word that may not go out was on the console or in the file for the page".
+  Added: on the console two places do not count, because a server always says its own name there. One is the prompt for a login
+  (it is on the console in 59 of the 60 rounds of results/rented-10 to rented-12). The other is all that a usual start of the server
+  says, from its command line on.
+
+  Why: with the server's name on my list the first crash would end all the others, also when it is held. No line with such a name
+  is ever shown, and the file for the page is looked through whole, as the plan says.

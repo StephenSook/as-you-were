@@ -49,7 +49,7 @@ class Plan(unittest.TestCase):
 
     def test_the_public_plan_stays_byte_for_byte(self):
         # It is public since 30 December 2026. What was added afterwards stands in changes.txt beside it, with its date.
-        text = (HERE.parents[1] / "results/live-1/before.md").read_bytes().replace(b"\r\n", b"\n")
+        text = (HERE.parents[1] / "results/live-1/before.md").read_bytes()
         self.assertEqual(hashlib.sha256(text).hexdigest(), "63df9d00466f208b642341c9bf6927ce6fda005a73cd2bd2eb149438f6b9c116")
 
     def test_the_text_names_the_same_moments_and_rounds(self):

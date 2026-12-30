@@ -24,7 +24,7 @@ No private word lies on a rented server, only the hashes of them. On my own comp
 
     python3 tests/live/private.py make <list> <folder>/private-hashes.txt
 
-It refuses a word that every clean `now.json` has in it, and names the line and not the word. Only the file with the hashes goes to the server, with mode 600, and `$PRIVATE_HASHES` names it there. `console.py` stays the first wall: a line that it does not know is never shown. A line with a colour or a control character in it is not shown either. Behind it, a private word on the console or anywhere in `now.json` is not sent and ends all later crashes. Without the file, with an empty one, or with one that others can read, nothing is sent and nothing is crashed.
+It refuses a word that every clean `now.json` has in it, and names the line and not the word. Only the file with the hashes goes to the server, with mode 600, and `$PRIVATE_HASHES` names it there. `console.py` stays the first wall: a line that it does not know is never shown. A line with a colour or a control character in it is not shown either. Behind it, a private word anywhere in `now.json` is not sent, and it ends all later crashes. So does one on the console, but not in the prompt for a login and in a usual start, where a server always says its own name ([`changes.txt`](../../results/live-1/changes.txt)). Without the file, with an empty one, or with one that others can read, nothing is sent and nothing is crashed.
 
 A word is found wherever it stands, also inside a longer one. For that the file says how long each word is.
 A hash is no lock: who has the file can try words until one fits. So it is kept like the key: this repository takes no file of that name, and it goes with the server.

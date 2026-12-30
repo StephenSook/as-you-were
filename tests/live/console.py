@@ -8,22 +8,30 @@ MACHINE = r"mch_[0-9a-f]+"
 SHOWN = (r"sysrq: Trigger a crash", r"Kernel panic - not syncing: (?:sysrq triggered crash|Fatal exception|Hard LOCKUP|NMI: Not continuing)",
          r"raise-first: all \d+ processors of the dead Linux stopped, \d+ ms ago; processor \d+ had crashed",
          rf"raise-next: +\d+ ms machine {MACHINE} goes on", r"raise-first: it went on in a second Linux with \d+ of \d+ machines")
-# These begin as one of them and end in another way. They are not shown, and news.py looks for the private words in them.
-NEAR = (r"sysrq: .*", r"Kernel panic - not syncing: .*", r"raise-first: all \d+ processors of the dead Linux stopped.*", r"raise-first: it went on in a second Linux.*")
+# Where a server always says its own name: the prompt for a login, which is on the console in 59 of the 60 rounds of results/rented-10 to rented-12, and
+# all that a usual start says.
+LOGIN = (r"Ubuntu \S+ (?:LTS )?\S+ tty\w+", r"\S+ login:")
+USUAL = "Command line: BOOT_IMAGE="
 STAMP = r"(?:\[ *\d+\.\d+\] )?"
 # An address of a server has no place on a public page. None of these lines has one, and one that does is left out: an address with four
 # numbers, with dots or with hyphens, the hardware address of a card in its three forms, and an address with colons, wherever it stands.
 ADDRESS = re.compile(r"\d+\.\d+\.\d+\.\d+|(?<!\d)\d{1,3}(?:[-_]\d{1,3}){3}(?!\d)|(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}|(?:[0-9a-f]{4}\.){2}[0-9a-f]{4}|::|(?:[0-9a-f]{1,4}:){7}[0-9a-f]", re.I)
 
 
-def lines(console, kinds):
-    every = [line.rstrip() for line in console.replace("\r", "").replace("\0", "").split("\n")]
-    return [line for line in every if any(re.fullmatch(STAMP + one, line) for one in kinds)]
+def lines(console):
+    return [line.rstrip() for line in console.replace("\r", "").replace("\0", "").split("\n")]
 
 
 def shown(console):
-    return [line for line in lines(console, SHOWN) if not ADDRESS.search(line)]
+    return [line for line in lines(console) if any(re.fullmatch(STAMP + one, line) for one in SHOWN) and not ADDRESS.search(line)]
 
 
-def near(console):
-    return lines(console, (*SHOWN, *NEAR))
+def unasked(console):
+    """All that the console said but where a server always says its own name. news.py looks for the private words in it. None of it is shown for that."""
+    before = []
+    for line in lines(console):
+        if USUAL in line:
+            break
+        if not any(re.fullmatch(one, line) for one in LOGIN):
+            before.append(line)
+    return "\n".join(before)

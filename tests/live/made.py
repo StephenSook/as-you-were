@@ -72,8 +72,8 @@ class Incomplete(Exception):
 class Real:
     folder = None
     def falls(self, n, processor):
-        with (HERE / "fallen.txt").open("a") as file:
-            file.write(f"{n} {processor}\\n")
+        import trial
+        trial.crash(self, n, processor)
     def port(self, machine):
         if json.loads((HERE / "says.json").read_text())["breaks"] == "port":
             raise RuntimeError("vx on a server: no answer")
@@ -82,6 +82,11 @@ class Real:
 TRIAL = '''import os
 import real
 ORDER = [int(one) for one in os.environ["ORDER"].split(",")]
+def real_crash(self, n, processor):
+    with (real.HERE / "fallen.txt").open("a") as file:
+        file.write(f"{n} {processor}\\n")
+def crash(self, n, processor):
+    return real_crash(self, n, processor)
 '''
 ROUND = '''import json, os, shutil, signal, subprocess, sys, time
 from pathlib import Path
@@ -131,7 +136,7 @@ SMALL = {"real.py": REAL, "trial.py": TRIAL, "round.py": ROUND,
                      'if says["beacon"]:\n    print(f"# round {sys.argv[1]}, signature ab, seed 1, 16 processors\\n 1 5 0\\n 2 9 0")\nelse:\n    sys.exit("no answer")\n',
          "tests/hundred/panics.py": 'import json, sys, time\nfrom pathlib import Path\nsays = json.loads(Path("says.json").read_text())\nPath(sys.argv[1]).write_text(says["panics"])\ntime.sleep(says["looks_for"])\n',
          "tests/hundred/count.py": 'import json, sys\nfrom pathlib import Path\ncode, text = json.loads(Path("says.json").read_text())["count"]\nprint(text)\nsys.exit(code)\n',
-         "tests/rounds/next/whole.py": 'import json, sys\nfrom pathlib import Path\nassert sys.argv[1] == "judge" and sys.argv[2].endswith("looks")\nprint(f"after {sys.argv[3]} crashes")\nsys.exit(json.loads(Path("says.json").read_text())["its"])\n',
+         "tests/rounds/next/whole.py": 'import json, sys\nfrom pathlib import Path\nassert sys.argv[1] == "judge" and sys.argv[2].endswith("looks")\ncode = json.loads(Path("says.json").read_text())["its"]\nprint(f"whole again after {1 - code} of {sys.argv[3]} crashes in a row" if code in (0, 1) else "it broke")\nsys.exit(code)\n',
          "third.py": 'import json, sys\nfrom pathlib import Path\nsays = json.loads(Path("says.json").read_text())\nprint("a line\\n" + says["third"])\nsys.exit(says["third_rc"])\n',
          "third-repaired.py": 'print("HELD through 1")\n',
          "tests/metal/server.sh": '#!/usr/bin/env bash\ncase $1 in show) echo "listener_address=192.0.2.1" ;; ssh) echo "$2 $3" >> given.txt; cat status.txt ;; *) exit 9 ;; esac\n[ ! -e code.txt ] || exit "$(cat code.txt)"\n'}

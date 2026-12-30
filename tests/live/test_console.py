@@ -37,9 +37,10 @@ class Shown(unittest.TestCase):
         for end in ("sysrq triggered crash", "Fatal exception", "Hard LOCKUP", "NMI: Not continuing"):
             self.assertEqual(len(console.shown(f"[ 1.0] Kernel panic - not syncing: {end}")), 1, end)
 
-    def test_a_line_that_was_nearly_shown_is_named_for_the_look_at_the_private_words(self):
-        line = "[ 1.0] Kernel panic - not syncing: no root at server-a"
-        self.assertEqual(console.near("\r\n".join([*made.CONSOLE, line])), [*made.SHOWN, line])
+    def test_the_look_at_the_private_words_gets_all_but_the_login_and_a_usual_start(self):
+        said = ["[ 1.0] Kernel panic - not syncing: no root at server-a", "raise-next: a card", "server-a login: root"]
+        text = "\r\n".join([*said, "Ubuntu 24.04.5 LTS server-a ttyS1", "server-a login: ", "[    0.000000] Command line: BOOT_IMAGE=/boot/x", "Hostname set to <server-a>."])
+        self.assertEqual(console.unasked(text).split("\n"), said)
 
 
 if __name__ == "__main__":

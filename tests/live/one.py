@@ -10,14 +10,17 @@
     this is not known (PORT). So it stays there when anything breaks in between.
  4. When it is told to end (SIGTERM), that is a loss like any other one, and the loop puts away what it can. The second time does nothing. Its code
     is TOLD then, whoever told it, so that slot.py does not take it for a round that came to its end.
- 5. Right before the order, when the machines are ready and the moment has come, it looks once more whether a safety check has failed since the round
-    began ($LIVE/safety.txt). Then no crash is ordered, and the round did not begin. That my computer still sees the console is asked right before
-    that by real.py itself: a new mark has to be heard on it.
+ 5. Right before the order, when the machines are ready and the moment has come, `why_not` asks once more what slot.py asked before the round: whether a
+    safety check has failed since, whether my computer still signs, and whether the hashes of the private words are there. It also asks whether
+    slot.py and the look at the console are still there ($ALIVE). Without them nobody would write down what came of the crash. When one of these is
+    not so, no crash is ordered, and the round did not begin.
+ 6. Right before the order it writes ordered.txt into the round's folder. Without that file no crash was ordered.
 
 That there is one crash and not two is said to round.py with --crashes 1, and the settings of the server come from $SERVER_JSON, as it wants
 them. $PROGRAMS is the folder of round.py."""
 import os
 from pathlib import Path
+import select
 import signal
 import sys
 import time
@@ -25,11 +28,15 @@ import time
 sys.path[0] = os.environ["PROGRAMS"]
 import round as mine  # noqa: E402
 
+sys.path.append(str(Path(__file__).resolve().parent))
+import now as page  # noqa: E402  (with a name of its own: real.py has a `now` too)
+import private  # noqa: E402
+
 real, trial = mine.real, mine.trial
 AT = int(os.environ["CRASH_AT"])
 PORT = "port-not-known.txt"
 TOLD, told = 5, []
-real_port, real_falls = real.Real.port, real.Real.falls
+real_port, real_falls, real_crash = real.Real.port, real.Real.falls, trial.real_crash
 
 
 def moment(self, number, before):
@@ -50,13 +57,43 @@ def told_to_end(*_):
     raise real.Loss("it was told to end, because it took too long or because slot.py ended")
 
 
+def alive():
+    """Whether slot.py and the look at the console are both there. $ALIVE has a file for each, which the system makes readable when that program has ended,
+    also when it was killed. Without them the answer is no, but on a system that has no such files. The tests alone run there."""
+    files = [int(one) for one in os.environ.get("ALIVE", "").split(",") if one]
+    if not hasattr(os, "pidfd_open"):
+        return True
+    return len(files) == 2 and not select.select(files, [], [], 0)[0]
+
+
+def why_not():
+    live = Path(os.environ["LIVE"])
+    if why := page.stopped([], live):
+        return why
+    if not page.signs(live, time.time()):
+        return "my computer does not sign the logins on the console any more"
+    try:
+        private.hashes()
+    except private.NoList as no:
+        return str(no)
+    return None if alive() else "slot.py or its look at the console is not there any more"
+
+
 def falls(self, n, processor):
-    if os.path.lexists(Path(os.environ["LIVE"]) / "safety.txt"):
-        raise real.Incomplete("no crash is ordered: a safety check failed after the round had begun")
+    if why := why_not():
+        raise real.Incomplete(f"no crash is ordered: {why}")
     return real_falls(self, n, processor)
 
 
-real.Real.moment, real.Real.port, real.Real.falls, real.ORDERS = moment, port, falls, Path(os.environ["ORDERS"])
+def ordered(self, n, processor):
+    with (Path(self.folder) / "ordered.txt").open("a", encoding="utf-8") as file:
+        file.write(time.strftime("%FT%TZ\n", time.gmtime()))
+        file.flush()
+        os.fsync(file.fileno())
+    return real_crash(self, n, processor)
+
+
+real.Real.moment, real.Real.port, real.Real.falls, trial.real_crash, real.ORDERS = moment, port, falls, ordered, Path(os.environ["ORDERS"])
 if __name__ == "__main__":
     signal.signal(signal.SIGTERM, told_to_end)
     try:

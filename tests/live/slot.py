@@ -24,11 +24,13 @@ Before a crash is ordered all of this has to be so. If not, nothing is crashed:
   - The programs have the sums of frozen.txt, and the server says that it is protected. When one of these two is not so, that is a safety check
     that failed, and no slot after it is played either.
 From the first look to the order it can take 40 minutes. So the stop rules, my computer and the hashes are asked again (`still`) when the round is
-ready and right before its program starts, and one.py looks for a failed safety check right before the order.
+ready and right before its program starts, and one.py asks them once more right before the order. It orders nothing either when this program or its
+look at the console has ended by then.
 
 As soon as the round's program has ended, and before anything else, `another` asks whether there may ever be another crash. Every doubt says no:
 errors of the hardware, a port that was open to others or of which that is not known, a program that a signal ended or that took too long, and
-one that ended without its own last line or was told to end, and a look at the console that ended before the round. So does all that breaks here after the round began, and a private word on the console. Then no slot is played any more, and now.json says
+one that ended without its own last line or was told to end, a look at the console that ended before the round, a counter that broke off or took too
+long, and a server that was not protected or had another build when the round asked again. So does all that breaks here after the round began, and a private word on the console. Then no slot is played any more, and now.json says
 why. Nothing takes that back but a person.
 
 Then all three counters count, and `word` gives the word by the rules of word.sh of results/rented-13, with one crash in the place of two. There a
@@ -70,7 +72,11 @@ LEAD, LATEST, BEGIN, LATE = 1200, 600, 150, 1200
 START, YES_IN, LONGEST, GRACE, COUNTS = 900, 240, 720, 300, 120
 LOCK = None  # The file with the lock, as long as this program plays.
 PORT = "port-not-known.txt"  # one.py has it in the folder of the round as long as it is not known for whom a port is open.
-PANIC = re.compile(r"(?<!end )Kernel panic - not syncing")
+UNSAFE = (("the server is not protected before crash", "protected"), ("another build runs there", "programs"))  # real.py says so and orders nothing.
+# How each counter ends: its last line for each of its codes. With another one it broke off.
+THIRD = {0: r"HELD through \d+|LOST .*|NOT KNOWN .*"}
+ENDS = {"second-count.txt": {0: "HELD", 1: "LOST", 2: "NOT COUNTED: .*"}, "whole.txt": {0: "whole again after .*", 1: "whole again after .*|NOTHING SHOWN: .*"},
+        "third-count.txt": THIRD, "third-count-repaired.txt": THIRD}
 LAST_LINE = re.compile(r"^\d+ of 1 rounds, ", re.M)  # The loop says it at its end, whatever the end was.
 STATUS, YES = 'raise status 2>&1; echo "status $?"', "protected against a crash of this server's Linux: yes"
 
@@ -100,9 +106,26 @@ def alone(live):
             LOCK = None
 
 
-def kept():
-    """What a program gets with which it keeps the lock."""
-    return dict(pass_fds=(LOCK.fileno(),)) if LOCK else {}
+def kept(*more):
+    """What a program gets with which it keeps the lock, and these files too."""
+    files = (*((LOCK.fileno(),) if LOCK else ()), *more)
+    return dict(pass_fds=files) if files else {}
+
+
+@contextlib.contextmanager
+def ends_of(looks):
+    """Two files that become readable when this program or its look at the console ends, however that comes. one.py asks them right before the order."""
+    if not hasattr(os, "pidfd_open"):  # Windows has none, as with the lock.
+        yield ()
+        return
+    files = []
+    try:
+        for number in (os.getpid(), looks.pid):
+            files.append(os.pidfd_open(number))
+        yield tuple(files)
+    finally:
+        for file in files:
+            os.close(file)
 
 
 class Paused(No):
@@ -249,10 +272,11 @@ def left(slot):
     return plan.seconds(slot) + LATE + LONGEST - clock()
 
 
-def loop(out, slot, caller, env, programs):
+def loop(out, slot, caller, env, programs, ends=()):
     """The program that crashes the server. Its code, and what it said is in said.txt."""
+    env = env | dict(ALIVE=",".join(map(str, ends)))
     return run([sys.executable, "-B", HERE / "one.py", "row", out, "--server", "2", "--caller", caller, "--last", plan.seconds(slot) + LATE, "--beacon", f"{out}.beacon", "--crashes", "1"],
-               programs, left(slot), Path(f"{out}.said"), GRACE, env=env, **kept())[0]
+               programs, left(slot), Path(f"{out}.said"), GRACE, env=env, **kept(*ends))[0]
 
 
 def another(live, out, code):
@@ -266,7 +290,7 @@ def another(live, out, code):
         elif code == 3:  # The loop ends so when the console has errors of the hardware.
             why = "hardware"
         elif code in (0, 1, 2) and LAST_LINE.search(said):
-            why = None
+            why = next((name for words, name in UNSAFE if words in said), None)
     finally:
         if why:
             now.unsafe(live, why)
@@ -300,7 +324,8 @@ def crash(out, slot, first, live, programs, its_plan):
             raise NotBegun("the look at the console ended before the round")
         code = None
         try:
-            code = loop(out, slot, caller[1], env, programs)
+            with ends_of(looks) as ends:
+                code = loop(out, slot, caller[1], env, programs, ends)
         finally:
             another(live, out, code)
             if looks.poll() is not None:  # Then a panic may be missing in what it wrote.
@@ -324,7 +349,12 @@ def crash(out, slot, first, live, programs, its_plan):
 def counted(out, code, programs):
     """Each counter counts, and its words are kept with the round."""
     def count(name, *words):
-        return run([sys.executable, "-I", *words], programs, COUNTS, out / name)[0]
+        code = run([sys.executable, "-I", *words], programs, COUNTS, out / name)[0]
+        last = (out / name).read_text(encoding="utf-8", errors="replace").splitlines()[-1:]
+        if code not in ENDS[name] or not last or not re.fullmatch(ENDS[name][code], last[0]):
+            now.unsafe(out.parents[1], "broke")
+            return code or -1  # A 0 without the last line that belongs to it is none.
+        return code
     panics = len((out / "panics.txt").read_text(encoding="utf-8").splitlines())
     second = count("second-count.txt", "tests/hundred/count.py", out)
     its = count("whole.txt", "tests/rounds/next/whole.py", "judge", out / "looks", panics)
@@ -337,16 +367,16 @@ def counted(out, code, programs):
 
 def word(out, code, second, its, load, third, third_code):
     """word.sh of results/rented-13, for a round of one crash. The first that fits, from above. Two things are asked more strictly: a counter that said
-    HELD has to end with 0, and NOT BEGUN needs a console without a panic beside the list of the panics without one."""
+    HELD has to end with 0, and whether anything crashed is said by all that news.crashed asks."""
     each = f"the loop {code}, the second counter {second}, the third counter {third_code}: {third}, the server {its}, the load {load}"
-    ordered = (out / "panics.txt").read_text(encoding="utf-8").strip() or PANIC.search(news.console_of(out))
+    ordered = news.crashed(out)
     ended = (out / "stopped.txt").read_text(encoding="utf-8").splitlines()[:1] if (out / "stopped.txt").exists() else []
     said = (out / "second-count.txt").read_text(encoding="utf-8", errors="replace").splitlines()
     if (code, second, its, third_code, load, third) == (0, 0, 0, 0, "HELD", "HELD through 1"):
         return "HELD"
     if not ordered and ended and ended[0].startswith("NOT BEGUN "):
         return f"NOT BEGUN: {ended[0].removeprefix('NOT BEGUN ')}"
-    if third.startswith("LOST") or load == "LOST" or any(line.startswith("LOST") for line in said):
+    if ordered and (third.startswith("LOST") or load == "LOST" or any(line.startswith("LOST") for line in said)):
         return f"LOST: {each}"
     return f"NOT HELD: {each}"
 
