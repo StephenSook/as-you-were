@@ -3,6 +3,7 @@
 
 The good series is a real one: machine.py answers the loop's own two callers over this computer's loopback, and packets.py writes
 the packets down when the test runs as root. Without that right they are made here from the same lines."""
+import errno
 import gzip
 import os
 from pathlib import Path
@@ -12,6 +13,7 @@ import socket
 import struct
 import subprocess
 import sys
+import tempfile
 import time
 
 import pytest
@@ -31,15 +33,149 @@ def free_port():
 
 
 def machine(folder, *more):
-    port = free_port()
-    child = subprocess.Popen([sys.executable, "-I", "-c", (HERE / "machine.py").read_text(), str(folder / "numbers.txt"), str(port), *more])
-    for _ in range(100):
+    """machine.py, unchanged, on a free port, once it listens. The port can be taken between the look and the program's own bind; then
+    the program ends with EADDRINUSE and starts again on another port, three times at most. Any other end is told at once, with the
+    program's code and what it wrote. A program that lives but does not listen is given 100 tries of 0.1 s, as before. Before its bind
+    machine.py calls os.sync() for the whole computer, and that waits for every disk of the computer, not for the program: a look
+    that finds it in sync is not counted as a try, for 120 s at most, so a test never waits without end."""
+    numbers = folder / "numbers.txt"
+    for launch in range(3):
+        port = free_port()
+        with tempfile.TemporaryFile(dir=folder) as said:
+            child = subprocess.Popen([sys.executable, "-I", "-c", (HERE / "machine.py").read_text(), str(numbers), str(port), *more], stderr=said)
+            tries, end = 0, time.monotonic() + 120
+            while tries < 100:
+                if child.poll() is not None:
+                    break
+                try:
+                    socket.create_connection(("127.0.0.1", port), 1).close()
+                except OSError:
+                    if not (in_sync(child) and time.monotonic() < end):
+                        tries += 1
+                    time.sleep(0.1)
+                    continue
+                if child.poll() is None:
+                    return child, port
+                break
+            else:
+                where = waits(child, numbers)
+                child.kill()
+                child.wait()
+                raise AssertionError(f"the machine's program does not listen on port {port}; {where}")
+            child.wait()
+            said.seek(0)
+            words = said.read().decode(errors="replace")
+        if f"[Errno {errno.EADDRINUSE}]" not in words or launch == 2:
+            raise AssertionError(f"the machine's program ended with code {child.returncode} on port {port}: {words}")
+        # machine.py writes its start before its bind; only the start of the program that listens may stand there.
+        numbers.unlink(missing_ok=True)
+
+
+def in_sync(child):
+    """Whether a thread of the program is in sync, the system call of os.sync() (162 on x86_64), as /proc says."""
+    try:
+        return any((task / "syscall").read_text().split()[0] == "162" for task in Path(f"/proc/{child.pid}/task").iterdir())
+    except OSError:
+        return False
+
+
+def waits(child, numbers):
+    """Where a program that lives but does not listen waits: whether it wrote its start, and for each of its threads its state and the
+    system call it is in. machine.py calls fsync and then os.sync() for the whole computer between its start and its bind, so a slow
+    disk anywhere on the computer shows here as sync."""
+    started = numbers.exists() and f" {child.pid}\n" in numbers.read_text()
+    names = {"0": "read", "1": "write", "7": "poll", "23": "select", "34": "pause", "35": "nanosleep", "74": "fsync", "75": "fdatasync",
+             "162": "sync", "202": "futex", "230": "clock_nanosleep", "running": "running"}
+    threads = []
+    try:
+        for task in sorted(Path(f"/proc/{child.pid}/task").iterdir()):
+            state = (task / "stat").read_text().rsplit(")", 1)[1].split()[0]
+            try:
+                call = (task / "syscall").read_text().split()[0]
+            except OSError:
+                call = "unknown"
+            threads.append(f"{task.name} {state} {names.get(call, call)}")
+    except OSError as error:
+        threads.append(f"not readable ({error})")
+    return f"it wrote its start: {'yes' if started else 'no'}; its threads: {', '.join(threads)}"
+
+
+def test_a_program_that_lives_but_does_not_listen_says_where_it_waits(tmp_path, monkeypatch):
+    popen, children, sleeps, pause = subprocess.Popen, [], [], time.sleep
+
+    def waits_for_nothing(args, **more):
+        children.append(popen([*args[:3], "import signal; signal.pause()"], **more))
+        called = Path(f"/proc/{children[-1].pid}/syscall")
+        for _ in range(100):  # Until it sits in pause, so that the looks without their sleep find it there.
+            if called.read_text().split()[0] == "34":
+                break
+            pause(0.05)
+        return children[-1]
+
+    monkeypatch.setattr(subprocess, "Popen", waits_for_nothing)
+    monkeypatch.setattr(time, "sleep", sleeps.append)
+    with pytest.raises(AssertionError, match=r"does not listen on port [0-9]+; it wrote its start: no; its threads: [0-9]+ S pause"):
+        machine(tmp_path)
+    child, = children
+    assert sleeps == [0.1] * 100 and child.returncode is not None
+
+
+def test_looks_that_find_the_program_in_sync_are_not_tries_for_120_s_at_most(tmp_path, monkeypatch):
+    popen, children, sleeps, now = subprocess.Popen, [], [], [0.0]
+    monkeypatch.setattr(subprocess, "Popen", lambda args, **more: children.append(popen([*args[:3], "import signal; signal.pause()"], **more)) or children[-1])
+    monkeypatch.setattr(time, "sleep", lambda s: (sleeps.append(s), now.__setitem__(0, now[0] + s)))
+    monkeypatch.setattr(time, "monotonic", lambda: now[0])
+    monkeypatch.setitem(globals(), "in_sync", lambda child: True)
+    with pytest.raises(AssertionError, match="does not listen"):
+        machine(tmp_path)
+    # About 1200 looks of 0.1 s in sync until the 120 s are over (one more or less as the sum of 0.1 s rounds), then the 100 tries.
+    assert 1299 <= len(sleeps) <= 1301 and children[0].returncode is not None
+
+
+def taken_port():
+    """A port that a socket here holds without listening: machine.py's bind on it ends with EADDRINUSE."""
+    held = socket.socket()
+    held.bind(("0.0.0.0", 0))
+    return held, held.getsockname()[1]
+
+
+def test_a_port_taken_before_the_machine_binds_is_left_for_another(tmp_path, monkeypatch):
+    held, busy = taken_port()
+    with held:
+        ports = [busy]
+        own = free_port
+        monkeypatch.setitem(globals(), "free_port", lambda: ports.pop() if ports else own())
+        child, port = machine(tmp_path)
         try:
-            socket.create_connection(("127.0.0.1", port), 1).close()
-            return child, port
-        except OSError:
-            time.sleep(0.1)
-    raise AssertionError("the machine's program does not listen")
+            assert port != busy and child.poll() is None
+            start, = (tmp_path / "numbers.txt").read_text().splitlines()
+            assert start.startswith("start ") and start.endswith(f" {child.pid}")
+        finally:
+            child.kill()
+            child.wait()
+
+
+def test_three_taken_ports_are_told_with_what_the_program_said(tmp_path, monkeypatch):
+    held, busy = taken_port()
+    with held:
+        monkeypatch.setitem(globals(), "free_port", lambda: busy)
+        with pytest.raises(AssertionError, match=rf"(?s)ended with code 1 on port {busy}.*\[Errno {errno.EADDRINUSE}\]"):
+            machine(tmp_path)
+
+
+def test_a_program_that_ends_at_once_is_told_at_once(tmp_path, monkeypatch):
+    popen, sleeps = subprocess.Popen, []
+
+    def ends_at_once(args, **more):
+        child = popen([*args[:3], "import sys; sys.stderr.write('planted'); sys.exit(17)"], **more)
+        child.wait()  # Ended before the first look, however fast the looks come without their sleep.
+        return child
+
+    monkeypatch.setattr(subprocess, "Popen", ends_at_once)
+    monkeypatch.setattr(time, "sleep", sleeps.append)
+    with pytest.raises(AssertionError, match="ended with code 17 on port [0-9]+: planted"):
+        machine(tmp_path)
+    assert len(sleeps) < 10
 
 
 def callers(folder, port):
