@@ -164,14 +164,24 @@
     --type-number-size: 21;
   }
 
+  /* The lowest stage is as much higher as the servers need for the words of the panic. */
   :root:has(.handed) {
     --line: 36px;
+    --stage-h: max(100svh, 665px);
   }
 
   :root:has(.stage[data-servers='1']) {
     --round: 32;
     --front: calc(var(--h) * 0.56 + var(--u) * 12.4 + var(--line) * 0.374);
     --type-number-size: 22;
+  }
+}
+
+/* The letters are smaller here, so the line under the headline needs less, and the button is to stay on the lowest screen. */
+@media (max-width: 340px) and (max-height: 740px) {
+  :root:has(.handed) {
+    --line: 20px;
+    --stage-h: max(100svh, 650px);
   }
 }
 

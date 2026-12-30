@@ -238,7 +238,7 @@ for (const [path, servers] of [['/', 1], ['/?run=three', 3]] as const)
 
 test('the words of the panic stay on their server on the lowest screens too', async ({ page }) => {
   test.slow()
-  await panicStays(page, ['/', '/?run=one', '/?run=three'], [[1440, 900], [844, 390], [667, 375], [390, 844], [375, 667], [360, 740], [320, 568]])
+  await panicStays(page, ['/', '/?run=one', '/?run=three'], [[1440, 900], [844, 390], [667, 375], [390, 844], [375, 667], [360, 740], [360, 640], [320, 568]])
 })
 
 test('what the number is can be read between the servers and the button on every screen', async ({ page }) => {
@@ -246,7 +246,7 @@ test('what the number is can be read between the servers and the button on every
     await page.goto(path)
     await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
     // The last ones are phones on their side, where the servers stand low.
-    for (const [width, height] of [...screens, [844, 390], [715, 560], [667, 375]] as const) {
+    for (const [width, height] of [...screens, [844, 390], [715, 560], [667, 375], [360, 640]] as const) {
       await page.setViewportSize({ width, height })
       const { words, rows, feet, button, foot, size } = await page.evaluate(() => {
         const text = document.createRange()

@@ -105,7 +105,7 @@ test('a screen without that room has them in two lines, the first ones under the
 test('a phone names the build that I hand in on its first screen, under the headline and clear of all else, and a wide screen does not say it twice', async ({ page, run }) => {
   test.setTimeout(150_000)
   for (const path of ['/', '/?run=three'])
-    for (const [width, height] of [[768, 1024], [640, 900], [430, 932], [414, 896], [390, 844], [390, 660], [375, 667], [360, 740], [320, 568]] as const) {
+    for (const [width, height] of [[768, 1024], [640, 900], [430, 932], [414, 896], [390, 844], [390, 660], [375, 667], [360, 740], [360, 640], [320, 568]] as const) {
       await page.setViewportSize({ width, height })
       await page.goto(path)
       await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
