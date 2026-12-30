@@ -4,7 +4,7 @@
 7	README.md	| [8 of 8](x) | None | 3,392 ms	the build is the earlier one now, and the table has other columns
 8	README.md	| 1,082 of 1,083 | [**Lost** after 12 h 41 min](x)	the build is the earlier one now, and the table has other columns
 9	README.md	the machine went on after [100 of 100](x), and all 75,860 writes	that build is an older one now, and its row is no headline
-10	README.md	| virtax v0.1.19 alone, beside the earlier build | That rented server, one crash in each of three runs | - | [**Lost** in 3 of 3](x)	the control beside the last two builds took its place
+10	README.md	| virtax v0.1.19 alone, beside the earlier build | The second rented server, one crash in each of three runs | - | [**Lost** in 3 of 3](x)	the control beside the last two builds took its place
 43	README.md	| What was hard? | [The hard parts](x) |	the ways are a table of questions now
 45	README.md	- **A second crash with no restart in between can be lost, on a real server.**	the line is two now, one for each way in which it failed
 49	docs/README.md	| a minute | The lines at the top of [the front page](x), and [its limits](x) |	the table stands on another page now

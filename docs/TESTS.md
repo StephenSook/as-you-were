@@ -4,7 +4,7 @@
 
 ## The rented server
 
-I rented a server and made its Linux panic, while a caller on another server talked to a machine on it.
+I rented a server and made its Linux panic, and later a second and a third one, while a caller on another server talked to a machine on it.
 
 I published the [plan](../results/rented-2/before.md) before I ordered any crash. I used the same three seeds for my build and for virtax alone. The judges followed one machine. They checked its memory, its open connections and the writes confirmed before the panic. <!-- not a result: test setup -->
 
@@ -12,6 +12,8 @@ I published the [plan](../results/rented-2/before.md) before I ordered any crash
 | --- | --- | --- |
 | [The build that I hand in, a crash and then a second one with no restart in between](../results/rented-11/README.md) | 20 of 20, in 10 of 10 rounds <!-- fact: rented-11-crashes-held, rented-11-rounds-held --> | A trial and no counted series. Two machines, under load. |
 | [The build that I hand in, dying in five other ways](../results/rented-12/README.md) | 23 of 25 <!-- not a result: counted on its own page --> | The two others are hangs. The machines went on, but one of my three counters could not tell. |
+| [The build that I hand in on a third server, a crash and then a second one, fifty times](../results/rented-13/README.md) | 100 of 100, in 50 of 50 rounds <!-- fact: rented-13-crashes-held, rented-13-rounds-held --> | Callers waited for longer after a first crash: up to 14,692 ms, because of a USB controller. <!-- fact: rented-13-first-asks --> No stuck interrupt came, so it shows nothing about that repair. |
+| [The same crash of that server for a machine that is kept, and for one beside it that is not](../results/rented-13/README.md#part-4-the-same-crash-with-and-without-the-keeping) | The kept one in 3 of 3, the other one in none <!-- fact: rented-13-both-kept, rented-13-both-plain --> | A Postgres in each. The kept one went on with its open transaction, silent for 14.3 to 14.4 s. The other one started anew from its disk, and a new connection was answered after 29.4 to 29.5 s. <!-- fact: rented-13-both-kept-silent, rented-13-both-plain-new --> |
 | [The build before it, eight crashes in a row](../results/rented-8/README.md) | 8 of 8 <!-- fact: rented-8-row-held --> | No restart in between. |
 | [The same build, 100 in a row under load](../results/rented-9/README.md) | **LOST** at the second <!-- not a result: counted on its own page --> | The next second Linux stopped in its own start. |
 | [The same build, dying in five other ways](../results/rented-10/README.md) | 24 of 25 <!-- not a result: counted on its own page --> | My own test stopped one round too early. |
@@ -251,7 +253,7 @@ In the 100-round build, `de53afe1b208`, 5,239 were unchanged and 31 changed. Cou
 
 ## Tests that fail now and then on GitHub's runners
 
-On 30 December 2026 these eight tests failed in public CI runs. Each passed when the failed job was run once more, on the same commit. I changed no bound for them. "virtax's own" means that the test is word for word the one of [the import](VIRTAX-IMPORT.md) of v0.1.19, commit `34a012b4f`. <!-- not a result: read in the logs of the runs that are linked -->
+On 30 December 2026 these nine tests failed in public CI runs. Each passed when the failed job was run once more, on the same commit. I changed no bound for them. "virtax's own" means that the test is word for word the one of [the import](VIRTAX-IMPORT.md) of v0.1.19, commit `34a012b4f`. <!-- not a result: read in the logs of the runs that are linked -->
 
 | Test | Whose | What failed | First attempt of the run |
 |---|---|---|---|
@@ -263,8 +265,9 @@ On 30 December 2026 these eight tests failed in public CI runs. Each passed when
 | `a_follower_that_stops_answering_while_the_leader_waits_is_brought_up_to_date_once_back`, [tests/answering.rs:528](../virtax/cluster/tests/answering.rs#L528) | virtax's own, and nothing in `virtax/cluster` is changed | "the leader counted how far behind the node was": it had counted nothing | [run](https://github.com/StephenSook/as-you-were/actions/runs/52688287317/attempts/1) |
 | `a_monitor_is_ready_when_somebody_listens_and_not_when_its_socket_has_a_name`, [src/machines.rs:606](../raise/next/src/machines.rs#L606) | Mine | The socket without a listener was gone, or something answered there | [run](https://github.com/StephenSook/as-you-were/actions/runs/52659688718/attempts/1) |
 | `only_a_monitor_that_is_surely_gone_does_not_count`, [src/monitors.rs:57](../raise/first/src/monitors.rs#L57) | Mine | With no time given it wants both monitors counted, because no answer can be there yet. Another thread asks, and here it already had the refusal of the one that was gone. So one was counted, and that is true too <!-- not a result: read in the code --> | [run](https://github.com/StephenSook/as-you-were/actions/runs/52784475156/attempts/1) |
+| `test_interrupt_each_step`, [tests/qemu/test_cleanup.py:29](../tests/qemu/test_cleanup.py#L29) | Mine | The third of its four cases: "cleanup incomplete: child". It stops a program right after it was started, and the cleanup knows its own program by a word in that one's environment. As I read it, that word cannot be read for a moment while the program takes the place of the one that started it, so the cleanup left it alone and said so. That is not shown <!-- not a result: read in the code --> | [run](https://github.com/StephenSook/as-you-were/actions/runs/52798004928/attempts/1) |
 
-I read the code of the first one, and it fits a slow disk. That is not measured. The last one races two threads, and it stays as it is, because it stands in a file of the build that I hand in. Why the others failed is not known. Two more tests of mine failed on that day and are repaired since: the start of `tests/hundred` ([run](https://github.com/StephenSook/as-you-were/actions/runs/52712654609/attempts/1)) and one of the live page ([run](https://github.com/StephenSook/as-you-were/actions/runs/52702735573/attempts/1)).
+I read the code of the first one, and it fits a slow disk. That is not measured. `only_a_monitor_that_is_surely_gone_does_not_count` races two threads, and it stays as it is, because it stands in a file of the build that I hand in. Why the others failed is not known. The first and the fifth run alone since commit [`1a1ced66a`](https://github.com/StephenSook/as-you-were/commit/1a1ced66a) ([tests/ci/alone.txt](../tests/ci/alone.txt)), as virtax tests of their kind already do. Both tests are unchanged. <!-- not a result: what the list of CI says --> Two more tests of mine failed on that day and are repaired since: the start of `tests/hundred` ([run](https://github.com/StephenSook/as-you-were/actions/runs/52712654609/attempts/1)) and one of the live page ([run](https://github.com/StephenSook/as-you-were/actions/runs/52702735573/attempts/1)).
 
 ## What N of N shows
 

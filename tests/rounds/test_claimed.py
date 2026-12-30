@@ -151,6 +151,36 @@ def test_the_build_that_i_hand_in_held_ten_rounds_of_two_crashes():
     assert [line.split()[0] for line in rounds if "an interrupt was left and ended" in line] == ["round-9"]
 
 
+def test_the_build_that_i_hand_in_held_fifty_rounds_on_a_third_server(tmp_path):
+    """counted.py asks the second counter of the raw files again. The pages name what is worse there beside the 50, and a lost round turns the count."""
+    folder = RESULTS / "rented-13"
+    assert said(folder / "counted.py") == (folder / "counted.txt").read_text(encoding="utf-8")
+    rounds = [line for line in lines(folder / "counted.txt") if line.startswith("round-")]
+    assert len(rounds) == 50 and all(re.match(r"round-\d+ +held: crash \S+ on processor \d+ of 16, .*, waited for a USB controller, .* on processor 0 of 15, ", line) for line in rounds)
+    facts = {fact["id"].removeprefix("rented-13-"): fact for fact in (json.loads(line[5:]) for line in lines(folder / "counted.txt") if line.startswith("FACT "))}
+    assert (facts["first-away"]["value"], facts["second-back"]["value"], facts["stale"]["value"], facts["asleep"]["value"]) == (50, 50, 0, 31)
+    front, limits = ((ROOT / name).read_text(encoding="utf-8") for name in ("README.md", "docs/LIMITS.md"))
+    # Who reads that all were held reads right there how long the callers waited, and that nothing is shown about the repair.
+    held, = (line for line in front.splitlines() if "[50 of 50](results/rented-13/README.md) rounds" in line)
+    beside, = (line for line in front.splitlines() if line.startswith("**On the third server the 50 rounds, 100 crashes, are all held, and the callers waited longer.**"))
+    assert f"| None | {facts['first-asks']['value']:,} ms after a first crash, and {facts['second-asks']['value']:,} ms after a second" in held
+    assert f"{facts['first-asks-half-s']['value']} s in the middle" in beside and "nothing about that repair" in beside
+    first, second = (facts[f"{name}-protected"] for name in ("first", "second"))
+    window = f"{first['worst']} to {first['value']} s after "
+    assert window + "a first crash [on the third server]" in front and f"{second['worst']} to {second['value']} s after a second one there" in front
+    asks, listens = ([facts[f"{name}-{who}-s"] for name in ("first", "second")] for who in ("asks", "listens"))
+    waits = [f"{min(one['worst'], other['worst'])} to {max(one['value'], other['value'])}" for one, other in zip(asks, listens)]
+    assert f"callers waited {waits[0]} seconds after the first crash of a round, and {waits[1]} after the second" in front and f"After the second crash of a round it was {waits[1]} s." in limits
+    assert window + "the first crash of a round" in limits and f"takes the machines for up to {first['value']} s after one" in limits
+    lost = tmp_path / "rented-13"
+    for name in ("round-1", "round-2", "pgbench", "both-1", "both-2", "both-3"):
+        shutil.copytree(folder / name, lost / name)
+    (lost / "round-2/third-count.txt").write_text("NOT KNOWN\n", encoding="utf-8")
+    again = said(folder / "counted.py", lost).splitlines()
+    assert again[0].startswith("round-1  held: ") and again[1].startswith("round-2  not held: ")
+    assert [json.loads(line[5:])["value"] for line in again if '"rented-13-rounds-held"' in line] == [1]
+
+
 def test_the_planted_interrupts_are_counted_from_their_files(tmp_path):
     """Fifteen crashes with the repair, five without. A console on which one of them was not ended has to take its whole row out."""
     folder = RESULTS / "left-interrupt"
@@ -260,6 +290,14 @@ def test_the_card_was_started_both_ports_at_once_82_times():
     assert faults == ["rented-9-trials/round-6/console-A.txt", "rented-cluster/real-1-server-3-console.txt"]
     limits, front = ((ROOT / name).read_text(encoding="utf-8") for name in ("docs/LIMITS.md", "README.md"))
     assert "in 2 of 82 comebacks of earlier builds" in front and "2 of 82 such comebacks" in limits
+    # The build that is handed in starts the ports in turn: 20 crashes of its trial, 25 in five other ways and 100 on the third server.
+    in_turn = {}
+    for folder, rounds in (("rented-11", "round-*"), ("rented-12", "*"), ("rented-13", "round-*")):
+        texts = [path.read_text(encoding="utf-8", errors="replace") for path in (RESULTS / folder).glob(f"{rounds}/console-A.txt")]
+        in_turn[folder] = sum(len(first.findall(text)) for text in texts)
+        assert not any("ice_flow_rem_entry" in text for text in texts), folder
+    assert in_turn == {"rented-11": 20, "rented-12": 25, "rented-13": 100}
+    assert f"In its {sum(in_turn.values())} crashes at the top that did not happen" in front and f"0 of {sum(in_turn.values())} with the build that I hand in, 20 in " in limits
     told = limits.split("The 82 are ")[1].split(". The builds")[0]
     assert [int(number) for number in re.findall(r"(\d+) in ", told)] == list(starts.values())
 
@@ -267,11 +305,12 @@ def test_the_card_was_started_both_ports_at_once_82_times():
 def test_the_loaded_machine_wrote_as_much_as_the_front_page_says():
     """25 MiB a second is a setting of loads.py. What was written is the machine's own count, once a second, without the waits at a crash."""
     rates = []
-    for path in [RESULTS / "rented-9/row/load/rows.jsonl", *(path for name in ("rented-10", "rented-11", "rented-12") for path in (RESULTS / name).glob("*/load/rows.jsonl"))]:
+    for path in [RESULTS / "rented-9/row/load/rows.jsonl", *(path for name in ("rented-10", "rented-11", "rented-12") for path in (RESULTS / name).glob("*/load/rows.jsonl")),
+                 *(RESULTS / "rented-13").glob("round-*/load/rows.jsonl")]:
         rows = [json.loads(line) for line in lines(path)]
         steps = [(after["mib"] - before["mib"], after["at"] - before["at"]) for before, after in zip(rows, rows[1:]) if after["at"] - before["at"] < 1.5]
         rates.append(sum(mib for mib, _ in steps) / sum(seconds for _, seconds in steps))
-    assert len(rates) == 61
+    assert len(rates) == 111
     front = (ROOT / "README.md").read_text(encoding="utf-8")
     assert f"wrote about 25 MiB a second to its disk: [a setting](results/rented-9/programs/loads.py#L36), and {min(rates):.1f} to {max(rates):.1f} by its own count between the silences." in front
     assert (RESULTS / "rented-9/programs/loads.py").read_text(encoding="utf-8").splitlines()[35].startswith("RATE, RING = 25, ")

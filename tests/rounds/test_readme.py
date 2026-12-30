@@ -118,14 +118,16 @@ def test_the_commands_that_count_say_which_crashes_they_count():
     section = (ROOT / "docs/NUMBERS.md").read_text(encoding="utf-8").split("## Count the crashes again")[1].split("\n## ")[0]
     told = commands(section)
     trial, ways = "python3 tests/hundred/rounds.py results/rented-11", "python3 results/rented-12/counted.py"
+    third = "python3 tests/hundred/rounds.py results/rented-13"
     before = "python3 tests/hundred/count.py results/rented-8/row"
     hundred, eight = "python3 results/rented-4/count.py", "python3 tests/second-count/count.py --table"
-    assert list(told) == [trial, ways, before, hundred, eight]
+    assert list(told) == [trial, ways, third, before, hundred, eight]
     ran = {command: subprocess.run([sys.executable, "-B", *command.split()[1:]], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
            for command in told}
-    assert [run.returncode for run in ran.values()] == [0] * 5
+    assert [run.returncode for run in ran.values()] == [0] * 6
     # The front page counts the build that is handed in, and each command ends or answers as the words before it say.
-    assert list(front) == [trial, ways] and "the build that I hand in" in front[trial] and "ends with `HELD`" in front[trial]
+    assert list(front) == [trial, ways, third] and "the build that I hand in" in front[trial] and "ends with `HELD`" in front[trial]
+    assert "50 rounds" in front[third] and "50 rounds" in told[third] and ran[third].stdout.splitlines()[-1] == "50 of 50 rounds: HELD"
     assert "the ten rounds of its trial" in told[trial] and ran[trial].stdout.splitlines()[-1] == "10 of 10 rounds: HELD"
     rounds = [line for line in ran[ways].stdout.splitlines() if line.startswith("round ")]
     lost = [line.split()[2] for line in rounds if " not held (" in line]

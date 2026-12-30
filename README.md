@@ -4,7 +4,9 @@ I made a rented virtax server's own Linux panic, the one under all its machines.
 
 **Without my build,** in virtax's own words on [a worker that fails](https://docs.virtax.dev/setup/worker-failure): "Its machines can't be started on another worker, so you bring the worker back, and it starts its machines again."
 
-**The price without a crash:** a synced write of 4096 bytes, one at a time, takes 1.8 times as long as with virtax alone, <!-- fact: rented-cost-1-write-bytes, rented-cost-1-write-ratio --> and 13,120 MiB of 32 GiB are set aside at boot: 8 GiB that the kept machines run in, 2 GiB for their records in `/keep`, and 2,880 MiB for the second Linux. That was measured with an older build, `59704e324c85`, not with the one that I hand in. With [a later one](results/rented-cost-2/README.md) it was 1.7 times. <!-- not a result: server settings in server.txt, and a rounded ratio that docs/NUMBERS.md has in full --> One time out of the machine and in again (`cpuid`) is slower too: 1.06 times as long with each of the two. <!-- fact: rented-cost-1-exit-ratio, rented-cost-2-exit-keep-stock -->
+virtax's makers also name this gap as one reason to pick [VMware vSphere](https://virtax.dev/blog/virtax-vs-vmware/#when-vmware-vsphere-is-the-better-fit) instead: "Fault Tolerance survives a host failure without dropping a connection". My build closes one part of it: when the server's Linux crashes, its machines and their connections go on, on the same server and without a second one. It does not help when the power fails or the server never comes back. Fault Tolerance does, because it keeps a second copy of the machine in step on another host.
+
+**The price without a crash:** a synced write of 4096 bytes, one at a time, takes 1.8 times as long as with virtax alone, <!-- fact: rented-cost-1-write-bytes, rented-cost-1-write-ratio --> and 13,120 MiB of 32 GiB are set aside at boot: 8 GiB that the kept machines run in, 2 GiB for their records in `/keep`, and 2,880 MiB for the second Linux. That was measured with an older build, `59704e324c85`, not with the one that I hand in. With [a later one](results/rented-cost-2/README.md) it was 1.7 times. <!-- not a result: server settings in server.txt, and a rounded ratio that docs/NUMBERS.md has in full --> One time out of the machine and in again (`cpuid`) is slower too: 1.06 times as long with each of the two. <!-- fact: rented-cost-1-exit-ratio, rented-cost-2-exit-keep-stock --> With the build that I hand in, a database notices it: `pgbench` with 8 clients did [1.72 times the transactions](results/rented-13/README.md#pgbench-beside-it) with virtax alone, and with one client no difference was seen. <!-- fact: rented-13-pgbench-8-ratio --> The two do not promise the same: with mine a synced write is on the server's own drive before it is answered. What a synced write costs with this build is **not measured yet** ([the plan](results/rented-14/before.md)).
 
 **Judging this? One minute:** the table below, and [one crash of an older build, replayed](https://stephensook.github.io/as-you-were/). **Three more:** [the limits](#limits), [the code, step by step](docs/DESIGN.md#how-a-comeback-goes), and [one command](#count-its-crashes-again) that counts the crashes of this build again.
 
@@ -16,13 +18,16 @@ I made a rented virtax server's own Linux panic, the one under all its machines.
 
 | Build | What was crashed | Held | Lost, or did not pass | Longest silence of a caller |
 | --- | --- | --- | --- | --- |
-| **The one that I hand in**, [`fb0fea232ff3`](https://github.com/StephenSook/as-you-were/commit/fb0fea232ff3f43ffaa124975815978608cbe777) | A rented server, twice in a row under load, ten times | [10 of 10](results/rented-11/README.md) rounds of a trial | None | 3,972 ms <!-- not a result: counted on its own page --> |
+| **The one that I hand in**, [`fb0fea232ff3`](https://github.com/StephenSook/as-you-were/commit/fb0fea232ff3f43ffaa124975815978608cbe777) | The second rented server, twice in a row under load, ten times | [10 of 10](results/rented-11/README.md) rounds of a trial | None | 3,972 ms <!-- not a result: counted on its own page --> |
 | The same, its counted series | That server, dying in five other ways, five times each | [23 of 25](results/rented-12/README.md) | 2 [**did not pass**](results/rented-12/README.md#what-was-not-held), both hangs: one of my three counting programs could not tell | 3,982 ms, and 61,962 ms with a hang <!-- not a result: counted on its own page --> |
-| virtax v0.1.19 alone, beside the earlier build | That rented server, one crash in each of three runs | - | [**Lost** in 3 of 3](results/rented-9/README.md#the-control-that-has-to-fail) | For good <!-- not a result: counted on its own page --> |
+| The same, its longest series | A third rented server, of another kind, twice in a row under load, fifty times | [50 of 50](results/rented-13/README.md) rounds | None | 14,692 ms after a first crash, and 3,686 ms after a second <!-- fact: rented-13-rounds-held, rented-13-first-asks, rented-13-second-asks --> |
+| virtax v0.1.19 alone, beside the earlier build | The second rented server, one crash in each of three runs | - | [**Lost** in 3 of 3](results/rented-9/README.md#the-control-that-has-to-fail) | For good <!-- not a result: counted on its own page --> |
 
 **In the first two rows the build that I hand in met 45 crashes, and both machines went on in each.** For the machine that is asked, all three of my counting programs say so in 43, and two of them in the other 2. The third could not tell, so those two rounds are not held. For the loaded machine [one check](results/rented-9/programs/loads.py) says so in all 45, and the three do not look at it. In round 5 of the trial I logged in once by hand, against its plan, and only read. <!-- not a result: counted by tests/rounds/test_readme.py -->
 
 [One square for each of these 45 crashes](docs/pictures/squares.svg) of the build that I hand in, coloured by the longer silence of the two callers. The two with an outline are the hangs that are not held. <!-- not a result: drawn from the files of each round by tests/pictures/squares.py -->
+
+**On the third server the 50 rounds, 100 crashes, are all held, and the callers waited longer.** After the first crash of a round the one who asks heard nothing for 14.4 s in the middle, and the one who only listens for 7.9 s. <!-- fact: rented-13-rounds-held, rented-13-crashes-held, rented-13-first-asks-half-s, rented-13-first-listens-half-s --> [The second Linux waits 5 s there](results/rented-13/README.md#why-the-first-silence-is-longer-here) for a USB controller that no longer answers, and until Linux starts again that controller is away. <!-- not a result: what its kernel says --> No stuck interrupt came, so these rounds show nothing about that repair. <!-- not a result: the fact rented-13-stale is 0 -->
 
 **Raw lines of its trial,** round 9: [the second panic](results/rented-11/round-9/console-A.txt#L98), [the interrupt that was left, and ended](results/rented-11/round-9/console-A.txt#L142), [both machines went on](results/rented-11/round-9/console-A.txt#L190), and [the count of the caller that asks](results/rented-11/round-9/own-count.txt#L1).
 
@@ -56,7 +61,7 @@ virtax can ["Move a running VM to another server; its IP addresses and open conn
 </picture>
 </a>
 
-The picture shows [an older build](docs/EARLIER-BUILDS.md), `59704e324c85`: its caller waited 1,931 ms. With the build that I hand in the one who asks waited 1,988 to 3,972 ms in [the trial](results/rented-11/README.md#the-rounds). <!-- not a result: read from the files of both, held by tests/pictures/moving.py and tests/rounds/test_readme.py -->
+The picture shows [an older build](docs/EARLIER-BUILDS.md), `59704e324c85`: its caller waited 1,931 ms. With the build that I hand in the one who asks waited 1,988 to 3,972 ms in [the trial](results/rented-11/README.md#the-rounds) on the second server, and longer on the third. <!-- not a result: read from the files of both, held by tests/pictures/moving.py and tests/rounds/test_readme.py -->
 
 [The website](https://stephensook.github.io/as-you-were/) replays one such crash at real speed, from its recording.
 
@@ -79,13 +84,13 @@ The picture shows [an older build](docs/EARLIER-BUILDS.md), `59704e324c85`: its 
 
 ## Limits
 
-- **A second crash with no restart in between can be lost, on a real server.** Two of four runs of the earlier build lost the machines [there](results/rented-9/README.md). This build has a fix for one cause that I showed: [an interrupt that waited when Linux died, and that the next Linux took and never ended](results/left-interrupt/README.md). Two planted: 0 of 5 without the fix, 15 of 15 with it, on virtual servers whose SATA drive has its driver in a module. One alone did no harm. On the real server the fix was needed once, in [the trial](results/rented-11/README.md), and the machines went on. Whether such an interrupt cost the earlier build its row of a hundred [I do not know](results/rented-11/README.md#the-crash-with-the-stuck-interrupt). <!-- fact: left-interrupt-planted-went-on, left-interrupt-planted-without-went-on -->
-- **The network card's driver can end the second Linux.** It did in 2 of 82 comebacks of earlier builds that started both ports of an Intel E800 card at once ([the fault](docs/LIMITS.md#a-fault-in-the-driver-ice)). This build starts them in turn. In its 45 crashes at the top that did not happen, and that proves nothing. <!-- not a result: a count over several folders, held by tests/rounds/test_claimed.py -->
+- **A second crash with no restart in between can be lost, on a real server.** Two of four runs of the earlier build lost the machines [there](results/rented-9/README.md). This build has a fix for one cause that I showed: [an interrupt that waited when Linux died, and that the next Linux took and never ended](results/left-interrupt/README.md). Two planted: 0 of 5 without the fix, 15 of 15 with it, on virtual servers whose SATA drive has its driver in a module. One alone did no harm. On the real server the fix was needed once, in [the trial](results/rented-11/README.md), and the machines went on. On the third server it was not needed in any crash. Whether such an interrupt cost the earlier build its row of a hundred [I do not know](results/rented-11/README.md#the-crash-with-the-stuck-interrupt). <!-- fact: left-interrupt-planted-went-on, left-interrupt-planted-without-went-on -->
+- **The network card's driver can end the second Linux.** It did in 2 of 82 comebacks of earlier builds that started both ports of an Intel E800 card at once ([the fault](docs/LIMITS.md#a-fault-in-the-driver-ice)). This build starts them in turn. In its 145 crashes at the top that did not happen, and that proves nothing. <!-- not a result: a count over several folders, held by tests/rounds/test_claimed.py -->
 - **So restart a server soon after a crash.** Without losing the machines: `vx machine hibernate`, restart as usual, `vx machine wake`. On virtual servers with one small machine each, [4 of 5 rounds](results/hibernate-restart-wake/README.md) were held: the machine kept its memory, and the next crash was held too. In the first one my own program stopped before that crash. Two of the four were with the earlier build. In those four new connections worked. Of the old ones, the one that asks went on in three and was reset in one, and the one that only listens heard nothing more in any. So callers may have to connect again. Not tried on a real server. <!-- not a result: uncounted rounds, their files are in that folder -->
 - **A machine's own pages are not checked.** They have no checksum. If the dying kernel wrote into them, the machine goes on with that.
 - **I triggered every crash myself.** On real servers with `echo c > /proc/sysrq-trigger`, the cleanest kind, but for 50 that died in five other ways, [25 with this build](results/rented-12/README.md) and [25 with the earlier one](results/rented-10/README.md). <!-- not a result: how the crashes were made -->
 - **Nothing goes on after a fatal hardware error,** lost power or a hard reset: the machines start from their disks.
-- **The caller waits.** In the trial callers waited 1.9 to 4.0 seconds: the one who asks 1,988 to 3,972 ms, the one who only listens 1,930 to 2,399 ms. A processor that hangs costs more, because Linux's watchdog needs about half a minute to see it: [in five hangs](results/rented-12/README.md#what-a-client-felt) the longest wait was 37.5 to 62.0 seconds. A client with a shorter time limit gives up before. <!-- not a result: the shortest and the longest of 20 crashes and of 5, counted on their own pages -->
+- **The caller waits.** In the trial, on the second server, callers waited 1.9 to 4.0 seconds: the one who asks 1,988 to 3,972 ms, the one who only listens 1,930 to 2,399 ms. A processor that hangs costs more, because Linux's watchdog needs about half a minute to see it: [in five hangs](results/rented-12/README.md#what-a-client-felt) the longest wait was 37.5 to 62.0 seconds. On the third server callers waited 7.8 to 14.7 seconds after the first crash of a round, and 2.4 to 3.7 after the second ([why](results/rented-13/README.md#why-the-first-silence-is-longer-here)). A client with a shorter time limit gives up before. <!-- not a result: the shortest and the longest of 20 crashes and of 5, counted on their own pages -->
 - **A machine can run twice** just after `vx machine back --silent`, until its server hears from the cluster.
 - **Only AMD, and three kernel builds** of Ubuntu 24.04. Secure Boot, encrypted machines, crash dump tools and AVIC have to be off. virtax's installer switches AVIC on. What that costs I have not measured. <!-- not a result: what raise status asks for -->
 - **The memory for kept machines has a fixed size,** set at the installation, which takes a restart. When it is full, a machine that needs one more page stands still, and [is shown as running](docs/LIMITS.md#what-to-know-first).
@@ -93,7 +98,7 @@ The picture shows [an older build](docs/EARLIER-BUILDS.md), `59704e324c85`: its 
 
 **After a comeback, and on a larger server**
 
-- **For some seconds the server is not protected.** The first yes of `raise status` came 16.1 to 17.5 s after a crash [in the trial](results/rented-11/README.md#the-rounds), 9.0 to 10.2 s [in the five other ways](results/rented-12/README.md), and after a hang up to 32.9 s from when I heard of the panic. That one was [about 37 s after the panic, and about 66 s after the hang began](results/rented-12/held-back.txt). My tests ask other things first, so it may be earlier. [A second crash before that](docs/LIMITS.md#what-to-know-first) takes the machines. <!-- not a result: counted on their own pages -->
+- **For some seconds the server is not protected.** The first yes of `raise status` came 16.1 to 17.5 s after a crash [in the trial](results/rented-11/README.md#the-rounds), 9.0 to 10.2 s [in the five other ways](results/rented-12/README.md), 20.4 to 25.2 s after a first crash [on the third server](results/rented-13/README.md#part-3-50-rounds-of-two-crashes) and 14.8 to 16.1 s after a second one there, and after a hang up to 32.9 s from when I heard of the panic. That one was [about 37 s after the panic, and about 66 s after the hang began](results/rented-12/held-back.txt). My tests ask other things first, so it may be earlier. [A second crash before that](docs/LIMITS.md#what-to-know-first) takes the machines. <!-- not a result: counted on their own pages -->
 - **The fix for that interrupt can [come too late](docs/LIMITS.md#the-crash-and-the-second-linux)** where the driver of the server's drive is built into the kernel. A first form of it did, in the one try, with `virtio_blk`. This build was not tried there, and a built-in NVMe driver was not tried at all. Ubuntu has those of NVMe and SATA as modules.
 - **On real servers I ran one to nine small machines at a time.** [Dozens](docs/LIMITS.md#in-short-and-where-i-tested) were not tried there. <!-- not a result: how the tests were made -->
 - **A card can still write** where the dead Linux had told it to, until the second Linux takes the bus from it. [One that no IOMMU holds back](docs/LIMITS.md#cards-in-the-second-linux) can write to all memory.
@@ -140,7 +145,7 @@ virtax's engineers confirmed all ten. I've seen them only in tests. On this one 
 
 The plans were public before their runs. A series that fails or is broken off keeps its row.
 
-The new build was put to the setup in which the earlier one was lost. Then it died in the five other ways, by [a plan](results/rented-12/before.md) that was public before the first crash. In the two hangs that are not held, both machines and their connections went on, by two of my three counting programs. Each of the 25 was a first crash after a usual start, so they say nothing of the fix. [All plans and outcomes](docs/EARLIER-BUILDS.md#the-build-right-before-the-one-that-i-hand-in)
+The new build was put to the setup in which the earlier one was lost. Then it died in the five other ways, by [a plan](results/rented-12/before.md) that was public before the first crash. In the two hangs that are not held, both machines and their connections went on, by two of my three counting programs. Each of the 25 was a first crash after a usual start, so they say nothing of the fix. Last it came onto a third server, from the public pages alone and with two gaps in them, and 50 of 50 rounds were held there, by [a plan](results/rented-13/before.md) that was public before anything on that server was changed. <!-- fact: rented-13-rounds-held --> [All plans and outcomes](docs/EARLIER-BUILDS.md#the-build-right-before-the-one-that-i-hand-in)
 
 ## More tests
 
@@ -152,7 +157,7 @@ An older build, `de53afe1b208`, on another rented server, with a restart before 
 
 ## History: the earlier builds
 
-The rented server is the one in the table at the top. The first row is an earlier form of the build that I hand in.
+The rented server is the second one of the table at the top. The first row is an earlier form of the build that I hand in.
 
 | Build | What was crashed | Held | Lost, or did not pass | Longest silence of a caller |
 | --- | --- | --- | --- | --- |
@@ -199,6 +204,12 @@ Then its 25 crashes in five other ways. One of my three counting programs counts
 
 ```sh
 python3 results/rented-12/counted.py
+```
+
+And the 50 rounds on the third server, with the same program as the first ones. It takes some seconds and ends with `HELD` too: <!-- not a result: what the command counts -->
+
+```sh
+python3 tests/hundred/rounds.py results/rented-13
 ```
 
 **Plant a mistake.** Copy round 9 of the trial, and take one line out of what the caller wrote down. The count of the round ends with `HELD`, that of the copy with `LOST`: <!-- not a result: what the commands say, held by tests/rounds/test_readme.py -->
