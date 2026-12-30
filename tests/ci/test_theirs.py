@@ -96,7 +96,7 @@ class Page(unittest.TestCase):
         self.assertIn(f'commit `{first[:9]}`', section)
         old, now = theirs.every(theirs.ROOT, first), theirs.every(theirs.ROOT, 'HEAD')
         rows = theirs.re.findall(r"^\| `(\w+)`, \[([\w/.]+):(\d+)\]\(\.\./([^)#]+)#L(\d+)\) \| (virtax's own|Mine)\b.* \|$", section, theirs.re.M)
-        self.assertEqual(len(rows), 10)
+        self.assertEqual(len(rows), 11)
         for name, shown, line, path, link, whose in rows:
             self.assertTrue(path.endswith(shown) and line == link, path)
             lines = (theirs.ROOT / path).read_text(encoding='utf-8').splitlines()
