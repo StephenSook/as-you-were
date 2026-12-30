@@ -1,0 +1,8 @@
+== pg_amcheck --all --heapallindexed --parent-check
+ended with 0
+== pg_basebackup, every page's checksum
+NOTICE:  WAL archiving is not enabled; you must ensure that all required WAL segments are copied through other means to complete the backup
+ended with 0
+== pages with a wrong checksum that Postgres has counted, and whether it has checksums at all
+0 on
+THE DATABASE'S OWN CHECKS FIND NOTHING

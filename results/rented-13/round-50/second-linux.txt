@@ -1,0 +1,180 @@
+---- round 1, server A, after its comeback
+Mem:           14803        2163       10599          86        2405       12640
+  RSS ELAPSED COMMAND
+561316     82 /usr/local/bin/virtax-worker storage --config /etc/virtax/storage.toml --blocks /run/virtax/storage/blocks
+334792     86 /usr/local/bin/virtax-vmm --orders /run/virtax/vmm/raised-mch_f90706bcbb7b10307aac.sock --storage /run/vir
+127516     86 /usr/local/bin/virtax-vmm --orders /run/virtax/vmm/raised-mch_e830e14eaac515e16181.sock --storage /run/vir
+119872     81 /usr/local/bin/virtax-worker --config /etc/virtax/worker.toml --pools /etc/virtax/storage.toml --link /run
+102384     82 /usr/local/bin/virtax-control --config /etc/virtax/control.toml
+102252     82 /usr/local/bin/virtax-ingress --config /etc/virtax/ingress.toml --edge vx-ing0 --pins /sys/fs/bpf/virtax-i
+27296      83 /sbin/multipathd -d -s
+23432      82 /usr/bin/python3 /usr/share/unattended-upgrades/unattended-upgrade-shutdown --wait-for-signal
+15048      83 /usr/lib/systemd/systemd-journald
+14936      82 /usr/local/bin/virtax-console --listen 10.255.255.251:7480 --control 10.255.255.251 --config /etc/virtax/c
+13908      82 /usr/libexec/udisks2/udisksd
+3301852	/var/lib KiB on the drive
+3024464	/var/lib/virtax KiB on the drive
+852168	/var/lib/virtax/storage KiB on the drive
+772536	/var/log KiB on the drive
+651204	/var/log/journal KiB on the drive
+634808	/var/log/journal/(id) KiB on the drive
+217548	/var/lib/apt KiB on the drive
+217484	/var/lib/apt/lists KiB on the drive
+215432	/boot KiB on the drive
+173244	/var/cache KiB on the drive
+117476	/var/cache/apt KiB on the drive
+96504	/usr/lib/raise KiB on the drive
+39572	/var/lib/dpkg KiB on the drive
+37560	/var/lib/dpkg/info KiB on the drive
+105 files of the journal
+9294774 us systemd-journal-flush.service
+10689128 us ssh.service
+10703022 us virtax-storage.service
+11863258 us virtax-worker.service
+11863696 us raise-net.service
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 2 now
+Linux 7.0.0-44-generic started 2026-12-30T15:25:53Z, as a second Linux after a crash
+since then it was 8.4 s without a second Linux
+whole looks of raise-watch since then: 1, the last one because it was the first time since the start
+comebacks written down: 99; the last crash 2026-12-30T15:25:58Z: it went on in a second Linux with 2 of 2 machines. It died of: Kernel panic - not syncing: sysrq triggered crash
+note: card 0000:07:00.0 (1002:13c0, no driver) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+note: this server has no picture of its own until it is restarted: card 0000:07:00.0 (1002:13c0) could not be reset after the crash, so it is kept off the bus and gets no driver
+note: 15 of 16 processors run: the one that this server started with (APIC id 0) stays out until the next start
+note: until the next start this server's drives and cards take fewer requests at a time, and 547 MiB of its memory stay away: raise grow says which
+/run/raise/steps.txt:  6417 ms the worker is told of 2 machines
+/run/raise/steps.txt:  6417 ms this program's place among those that are ended when memory runs out: -999
+/run/raise/steps.txt:  6596 ms the server's own drives are there
+/run/raise/steps.txt:  6607 ms the storage server is started
+/run/raise/steps.txt:  7777 ms the network is there
+/run/raise/steps.txt:  7802 ms machine mch_e830e14eaac515e16181 runs, and waits for its disks: boot
+/run/raise/steps.txt:  7802 ms machine mch_f90706bcbb7b10307aac runs, and waits for its disks: boot
+/run/raise/steps.txt:  7806 ms machine mch_e830e14eaac515e16181 goes on
+/run/raise/steps.txt:  7806 ms machine mch_f90706bcbb7b10307aac goes on
+/run/raise/steps.txt:  7806 ms of this crash no machine is known to be the cause
+/run/raise/steps.txt:  7806 ms processor 3 does not wake: Device or resource busy (os error 16)
+/run/raise/steps.txt:  7806 ms 14 of 16 processors run: the one that this server started with (APIC id 0) stays out until the next start
+/run/raise/steps.txt:  7807 ms what the dead Linux died of is kept
+/run/raise/steps.txt:  9249 ms card 0000:00:14.0 (1022:790b) has no driver here and never had the bus in the dead Linux: nothing to forget
+/run/raise/steps.txt:  9249 ms card 0000:06:00.0 (1a03:2000) has no driver here and never had the bus in the dead Linux: nothing to forget
+/run/raise/steps.txt:  9249 ms card 0000:07:00.0 (1002:13c0) cannot be reset: Not a tty (os error 25): it only shows a picture, so it stays off the bus and without a driver until the server is restarted
+/run/raise/steps.txt:  9250 ms card 0000:07:00.2 (1022:1649) offers no reset: it has its driver now, ccp
+/run/raise/steps.txt:  9250 ms card 0000:07:00.3 (1022:15b6) has no driver here: off the bus, reset, still off
+/run/raise/steps.txt:  9250 ms card 0000:08:00.0 (1022:14de) has no driver here and never had the bus in the dead Linux: nothing to forget
+/run/raise/steps.txt:  9250 ms loaded: Linux 7.0.0-44-generic and /usr/lib/raise/second-7.0.0-44-generic.img, 8 cards that can write
+/run/raise/steps.txt:  9250 ms line: memmap=32768M$0x100000000 memmap=8192M!0x900000000 console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0 maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 no_timer_check reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792858 setcpuid=tsc_known_freq raise.still=689a009c9f7b07b3@0x104e00000 raise.boot=0c8459e5-d8a3-4528-8088-43e38ba93d7a
+/run/raise/steps.txt:  9250 ms note: card 0000:07:00.0 (1002:13c0, no driver) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+/run/raise/steps.txt:  9250 ms note: this server has no picture of its own until it is restarted: card 0000:07:00.0 (1002:13c0) could not be reset after the crash, so it is kept off the bus and gets no driver
+/run/raise/steps.txt:  9250 ms this Linux has 14803 MiB and 15 processors, before it had 6227 MiB; the dead one had 15709 more
+/run/raise/steps.txt:  9250 ms 22 pieces with 110592 bytes stay away because they are in use
+/run/raise/steps.txt:  9250 ms 121 MiB at 0x0 stay away: this Linux woke in a part of it
+/run/raise/steps.txt:  9250 ms 112 MiB at 0x8000000 stay away: Reserved is in it
+/run/raise/steps.txt:  9250 ms 64 MiB at 0x58000000 stay away: this Linux woke in a part of it
+/run/raise/steps.txt:  9250 ms 61 MiB at 0x68000000 stay away: this Linux woke in a part of it
+/run/raise/steps.txt:  9251 ms 127 MiB at 0x80000000 stay away: Reserved is in it
+/run/raise/steps.txt:  9251 ms 3 MiB at 0x88000000 stay away: Reserved is in it
+/run/raise/steps.txt:  9251 ms 25 MiB at 0x98000000 stay away: Reserved is in it
+/run/raise/steps.txt:  9251 ms 16 MiB at 0xe58000000 stay away: this Linux woke in a part of it
+/run/raise/steps.txt:  9251 ms 14 MiB at 0xfd8000000 stay away: this Linux woke in a part of it
+/run/raise/steps.txt:  9251 ms 361 ms: looked
+/run/raise/steps.txt:  9251 ms 361 ms: marked
+/run/raise/steps.txt:  9251 ms 456 ms: place
+/run/raise/steps.txt:  9251 ms 456 ms: enough
+/run/raise/steps.txt:  9252 ms 1054 ms: loaded
+/run/raise/steps.txt:  9252 ms 1216 ms: memory
+/run/raise/steps.txt:  9252 ms 1440 ms: checked
+/run/raise/steps.txt:  9252 ms this start's list of the network is written
+/run/raise/net.txt:raise-net: 40 keys of virtax' tables are as they were, 0 of the list were gone, and 0 wait for virtax (0 because the list and the crashed Linux do not say the same, 0 because what the crashed Linux had cannot be read)
+/run/raise/net.txt:{"keys":{"different":0,"gone":0,"same":40,"unread":0,"why":null},"led":[{"away":0,"broken":0,"kept":4,"lost":null,"map":"worker: VIRTAX_FLOWS","no_room":0,"over":0,"unfit":0,"why":null},{"away":0,"broken":0,"kept":0,"lost":null,"map":"worker: VIRTAX_ANSWERS","no_room":0,"over":0,"unfit":0,"why":null},{"away":0,"broken":0,"kept":0,"lost":null,"map":"worker: VIRTAX_OPENED","no_room":0,"over":0,"unfit":0,"why":null},{"away":0,"broken":0,"kept":0,"lost":null,"map":"worker: VIRTAX_LEFT","no_room":0,"over":0,"unfit":0,"why":null},{"away":0,"broken":0,"kept":4,"lost":null,"map":"ingress: VIRTAX_ENTERED","no_room":0,"over":0,"unfit":0,"why":null},{"away":0,"broken":0,"kept":0,"lost":null,"map":"ingress: VIRTAX_FLOWS","no_room":0,"over":0,"unfit":0,"why":null}],"number":10,"opened":{"away":0,"broken":0,"not_a_machines":88,"other_kinds":0,"over":0,"put":0,"refused":0,"unfit":0,"why":null},"put":"/keep/raise/net.json","settings_refused":[],"steps_us":[["a Linux without a network of virtax",8],["the right list",29],["tables of the end",5776],["modules",1018073],["module udp_tunnel",606],["module ip6_udp_tunnel",309],["module geneve",506],["module dummy",310],["module veth",505],["module nfnetlink",346],["module nf_tables",2864],["module nf_defrag_ipv4",273],["module nf_defrag_ipv6",372],["module nf_conntrack",1455],["module nf_conntrack_netlink",530],["module nf_nat",578],["module nft_chain_nat",264],["module x_tables",728],["module nft_compat",338],["module nft_limit",299],["module nft_masq",281],["module sch_fq",559],["module libie_fwlog",331],["module libeth",293],["module libie_adminq",235],["module libie",213],["module gnss",476],["module libeth_xdp",457],["module ice",1004847],["settings of every device",385],["room for connections",134],["connections of machines to the outside",849],["connections of callers read",6460],["cards named",1901],["silence",1115],["settings",536],["waited for the machines' programs",99930],["host and namespace",31359],["taps, programs and tables",173689],["cards up",7531],["silence ended",7257],["worker: opened",109796],["worker: taps",203081],["worker: waited for the cards",0],["worker: connections",24],["worker: routes, and closed",568],["worker: tables",1357],["ingress: opened",142374],["ingress: taps",0],["ingress: connections",22],["ingress: routes, and closed",629],["ingress: tables",32]],"taps":2,"us":1355335}
+/run/raise/net.txt:{"boot":"0c8459e5-d8a3-4528-8088-43e38ba93d7a","number":1,"server":"by itself","taken":"/keep/raise/net.json","taps":2,"us":172909}
+
+---- round 2, server A, after its comeback
+Mem:           14741        2114       10200          86        2796       12626
+  RSS ELAPSED COMMAND
+547648     82 /usr/local/bin/virtax-worker storage --config /etc/virtax/storage.toml --blocks /run/virtax/storage/blocks
+336684     86 /usr/local/bin/virtax-vmm --orders /run/virtax/vmm/raised-mch_f90706bcbb7b10307aac.sock --storage /run/vir
+128180     86 /usr/local/bin/virtax-vmm --orders /run/virtax/vmm/raised-mch_e830e14eaac515e16181.sock --storage /run/vir
+121924     81 /usr/local/bin/virtax-worker --config /etc/virtax/worker.toml --pools /etc/virtax/storage.toml --link /run
+103112     82 /usr/local/bin/virtax-control --config /etc/virtax/control.toml
+102584     82 /usr/local/bin/virtax-ingress --config /etc/virtax/ingress.toml --edge vx-ing0 --pins /sys/fs/bpf/virtax-i
+27296      83 /sbin/multipathd -d -s
+23364      82 /usr/bin/python3 /usr/share/unattended-upgrades/unattended-upgrade-shutdown --wait-for-signal
+15040      83 /usr/lib/systemd/systemd-journald
+14892      82 /usr/local/bin/virtax-console --listen 10.255.255.251:7480 --control 10.255.255.251 --config /etc/virtax/c
+13856      82 /usr/libexec/udisks2/udisksd
+3237088	/var/lib KiB on the drive
+2959696	/var/lib/virtax KiB on the drive
+786888	/var/lib/virtax/storage KiB on the drive
+773184	/var/log KiB on the drive
+651208	/var/log/journal KiB on the drive
+634812	/var/log/journal/(id) KiB on the drive
+217548	/var/lib/apt KiB on the drive
+217484	/var/lib/apt/lists KiB on the drive
+215432	/boot KiB on the drive
+173244	/var/cache KiB on the drive
+117476	/var/cache/apt KiB on the drive
+96504	/usr/lib/raise KiB on the drive
+39572	/var/lib/dpkg KiB on the drive
+37560	/var/lib/dpkg/info KiB on the drive
+105 files of the journal
+3884249 us systemd-journal-flush.service
+5306321 us ssh.service
+5317159 us virtax-storage.service
+6486036 us virtax-worker.service
+6486665 us raise-net.service
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 2 now
+Linux 7.0.0-44-generic started 2026-12-30T15:27:38Z, as a second Linux after a crash
+since then it was 3.0 s without a second Linux
+whole looks of raise-watch since then: 1, the last one because it was the first time since the start
+comebacks written down: 100; the last crash 2026-12-30T15:27:38Z: it went on in a second Linux with 2 of 2 machines. It died of: Kernel panic - not syncing: sysrq triggered crash
+note: card 0000:07:00.0 (1002:13c0, no driver) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+note: this server has no picture of its own until it is restarted: card 0000:07:00.0 (1002:13c0) could not be reset after the crash, so it is kept off the bus and gets no driver
+note: 15 of 16 processors run: the one that this server started with (APIC id 0) stays out until the next start
+note: until the next start this server's drives and cards take fewer requests at a time, and 611 MiB of its memory stay away: raise grow says which
+/run/raise/steps.txt:  1060 ms the worker is told of 2 machines
+/run/raise/steps.txt:  1060 ms this program's place among those that are ended when memory runs out: -999
+/run/raise/steps.txt:  1257 ms the server's own drives are there
+/run/raise/steps.txt:  1269 ms the storage server is started
+/run/raise/steps.txt:  2378 ms the network is there
+/run/raise/steps.txt:  2404 ms machine mch_f90706bcbb7b10307aac runs, and waits for its disks: boot
+/run/raise/steps.txt:  2404 ms machine mch_e830e14eaac515e16181 runs, and waits for its disks: boot
+/run/raise/steps.txt:  2408 ms machine mch_f90706bcbb7b10307aac goes on
+/run/raise/steps.txt:  2408 ms machine mch_e830e14eaac515e16181 goes on
+/run/raise/steps.txt:  2408 ms of this crash no machine is known to be the cause
+/run/raise/steps.txt:  2409 ms 15 of 16 processors run: the one that this server started with (APIC id 0) stays out until the next start
+/run/raise/steps.txt:  2409 ms what the dead Linux died of is kept
+/run/raise/steps.txt:  3829 ms card 0000:00:14.0 (1022:790b) has no driver here and never had the bus in the dead Linux: nothing to forget
+/run/raise/steps.txt:  3830 ms card 0000:06:00.0 (1a03:2000) has no driver here and never had the bus in the dead Linux: nothing to forget
+/run/raise/steps.txt:  3830 ms card 0000:07:00.0 (1002:13c0) cannot be reset: Not a tty (os error 25): it only shows a picture, so it stays off the bus and without a driver until the server is restarted
+/run/raise/steps.txt:  3830 ms card 0000:07:00.2 (1022:1649) offers no reset: it has its driver now, ccp
+/run/raise/steps.txt:  3830 ms card 0000:08:00.0 (1022:14de) has no driver here and never had the bus in the dead Linux: nothing to forget
+/run/raise/steps.txt:  3830 ms loaded: Linux 7.0.0-44-generic and /usr/lib/raise/second-7.0.0-44-generic.img, 8 cards that can write
+/run/raise/steps.txt:  3830 ms line: memmap=32768M$0x100000000 memmap=8192M!0x900000000 console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0 maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 no_timer_check reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792858 setcpuid=tsc_known_freq raise.still=cfac52048420d529@0x104e00000 raise.boot=b17cb63c-c955-489f-9588-cd5809ac8329
+/run/raise/steps.txt:  3830 ms note: card 0000:07:00.0 (1002:13c0, no driver) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+/run/raise/steps.txt:  3830 ms note: this server has no picture of its own until it is restarted: card 0000:07:00.0 (1002:13c0) could not be reset after the crash, so it is kept off the bus and gets no driver
+/run/raise/steps.txt:  3830 ms this Linux has 14741 MiB and 15 processors, before it had 6293 MiB; the dead one had 15097 more
+/run/raise/steps.txt:  3830 ms 19 pieces with 90112 bytes stay away because they are in use
+/run/raise/steps.txt:  3830 ms 121 MiB at 0x0 stay away since an earlier crash: this Linux woke in a part of it
+/run/raise/steps.txt:  3830 ms 112 MiB at 0x8000000 stay away since an earlier crash: Reserved is in it
+/run/raise/steps.txt:  3830 ms 61 MiB at 0x68000000 stay away since an earlier crash: this Linux woke in a part of it
+/run/raise/steps.txt:  3830 ms 127 MiB at 0x80000000 stay away since an earlier crash: Reserved is in it
+/run/raise/steps.txt:  3830 ms 3 MiB at 0x88000000 stay away since an earlier crash: Reserved is in it
+/run/raise/steps.txt:  3830 ms 25 MiB at 0x98000000 stay away since an earlier crash: Reserved is in it
+/run/raise/steps.txt:  3830 ms 14 MiB at 0xfd8000000 stay away since an earlier crash: this Linux woke in a part of it
+/run/raise/steps.txt:  3830 ms 64 MiB at 0x68000000 stay away: Reserved is in it
+/run/raise/steps.txt:  3830 ms 80 MiB at 0xfd8000000 stay away: Reserved is in it
+/run/raise/steps.txt:  3830 ms 352 ms: looked
+/run/raise/steps.txt:  3831 ms 352 ms: marked
+/run/raise/steps.txt:  3831 ms 444 ms: place
+/run/raise/steps.txt:  3831 ms 444 ms: enough
+/run/raise/steps.txt:  3831 ms 1013 ms: loaded
+/run/raise/steps.txt:  3831 ms 1173 ms: memory
+/run/raise/steps.txt:  3831 ms 1417 ms: checked
+/run/raise/steps.txt:  3831 ms this start's list of the network is written
+/run/raise/net.txt:raise-net: 40 keys of virtax' tables are as they were, 0 of the list were gone, and 0 wait for virtax (0 because the list and the crashed Linux do not say the same, 0 because what the crashed Linux had cannot be read)
+/run/raise/net.txt:{"keys":{"different":0,"gone":0,"same":40,"unread":0,"why":null},"led":[{"away":0,"broken":0,"kept":4,"lost":null,"map":"worker: VIRTAX_FLOWS","no_room":0,"over":0,"unfit":0,"why":null},{"away":0,"broken":0,"kept":0,"lost":null,"map":"worker: VIRTAX_ANSWERS","no_room":0,"over":0,"unfit":0,"why":null},{"away":0,"broken":0,"kept":0,"lost":null,"map":"worker: VIRTAX_OPENED","no_room":0,"over":0,"unfit":0,"why":null},{"away":0,"broken":0,"kept":0,"lost":null,"map":"worker: VIRTAX_LEFT","no_room":0,"over":0,"unfit":0,"why":null},{"away":0,"broken":0,"kept":4,"lost":null,"map":"ingress: VIRTAX_ENTERED","no_room":0,"over":0,"unfit":0,"why":null},{"away":0,"broken":0,"kept":0,"lost":null,"map":"ingress: VIRTAX_FLOWS","no_room":0,"over":0,"unfit":0,"why":null}],"number":1,"opened":{"away":0,"broken":0,"not_a_machines":46,"other_kinds":0,"over":0,"put":0,"refused":0,"unfit":0,"why":null},"put":"/keep/raise/net.json","settings_refused":[],"steps_us":[["a Linux without a network of virtax",6],["the right list",26],["tables of the end",5922],["modules",974242],["module udp_tunnel",583],["module ip6_udp_tunnel",312],["module geneve",549],["module dummy",314],["module veth",510],["module nfnetlink",348],["module nf_tables",2874],["module nf_defrag_ipv4",275],["module nf_defrag_ipv6",428],["module nf_conntrack",1654],["module nf_conntrack_netlink",530],["module nf_nat",586],["module nft_chain_nat",277],["module x_tables",586],["module nft_compat",343],["module nft_limit",306],["module nft_masq",322],["module sch_fq",468],["module libie_fwlog",332],["module libeth",298],["module libie_adminq",380],["module libie",216],["module gnss",364],["module libeth_xdp",1719],["module ice",959547],["settings of every device",390],["room for connections",131],["connections of machines to the outside",725],["connections of callers read",6189],["cards named",8270],["silence",1120],["settings",522],["waited for the machines' programs",92721],["host and namespace",24326],["taps, programs and tables",184468],["cards up",5689],["silence ended",8392],["worker: opened",108550],["worker: taps",207183],["worker: waited for the cards",0],["worker: connections",15],["worker: routes, and closed",533],["worker: tables",1040],["ingress: opened",140447],["ingress: taps",0],["ingress: connections",17],["ingress: routes, and closed",585],["ingress: tables",30]],"taps":2,"us":1313457}
+/run/raise/net.txt:{"boot":"b17cb63c-c955-489f-9588-cd5809ac8329","number":1,"server":"by itself","taken":"/keep/raise/net.json","taps":2,"us":170418}
+

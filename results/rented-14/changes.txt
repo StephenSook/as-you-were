@@ -16,3 +16,6 @@ results/rented-cost-1, which reads and changes nothing. So:
   without addresses.
 
 The times of both changes are written below when they are made.
+
+Written on 30 December 2026, 16:17 UTC: the first change was made at 2026-12-30T16:13:31Z. Tried right after it: the numbers can be read, and an order
+for something else gives nothing. The measurements began after it, with the try of one turn.

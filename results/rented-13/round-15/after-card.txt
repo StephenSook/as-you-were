@@ -1,0 +1,74 @@
+== after crash 1
+[    0.208565] pci 0000:01:00.0: [8086:159b] type 00 class 0x020000 PCIe Endpoint
+[    0.208589] pci 0000:01:00.0: BAR 0 [mem 0xf2000000-0xf3ffffff 64bit pref]
+[    0.208591] pci 0000:01:00.0: BAR 3 [mem 0xf4210000-0xf421ffff 64bit pref]
+[    0.208593] pci 0000:01:00.0: ROM [mem 0xf4100000-0xf41fffff pref]
+[    0.208682] pci 0000:01:00.0: VF BAR 0 [mem 0xfcf1000000-0xfcf101ffff 64bit pref]
+[    0.208683] pci 0000:01:00.0: VF BAR 0 [mem 0xfcf1000000-0xfcf1ffffff 64bit pref]: contains BAR 0 for 128 VFs
+[    0.208686] pci 0000:01:00.0: VF BAR 3 [mem 0xfcf2200000-0xfcf2203fff 64bit pref]
+[    0.208686] pci 0000:01:00.0: VF BAR 3 [mem 0xfcf2200000-0xfcf23fffff 64bit pref]: contains BAR 3 for 128 VFs
+[    0.209014] pci 0000:01:00.1: [8086:159b] type 00 class 0x020000 PCIe Endpoint
+[    0.209037] pci 0000:01:00.1: BAR 0 [mem 0xf0000000-0xf1ffffff 64bit pref]
+[    0.209040] pci 0000:01:00.1: BAR 3 [mem 0xf4200000-0xf420ffff 64bit pref]
+[    0.209041] pci 0000:01:00.1: ROM [mem 0xf4000000-0xf40fffff pref]
+[    0.209118] pci 0000:01:00.1: VF BAR 0 [mem 0xfcf0000000-0xfcf001ffff 64bit pref]
+[    0.209118] pci 0000:01:00.1: VF BAR 0 [mem 0xfcf0000000-0xfcf0ffffff 64bit pref]: contains BAR 0 for 128 VFs
+[    0.209120] pci 0000:01:00.1: VF BAR 3 [mem 0xfcf2000000-0xfcf2003fff 64bit pref]
+[    0.209121] pci 0000:01:00.1: VF BAR 3 [mem 0xfcf2000000-0xfcf21fffff 64bit pref]: contains BAR 3 for 128 VFs
+[    5.588722] pci 0000:01:00.0: Adding to iommu group 13
+[    5.588728] pci 0000:01:00.1: Adding to iommu group 14
+[    6.117181] ice: Intel(R) Ethernet Connection E800 Series Linux Driver
+[    6.117182] ice: Copyright (c) 2018, Intel Corporation.
+[    6.370824] ice 0000:01:00.0: DDP package already present on device: ICE OS Default Package version (address)
+[    6.450602] ice 0000:01:00.0: 126.024 Gb/s available PCIe bandwidth (16.0 GT/s PCIe x8 link)
+[    6.451444] ice 0000:01:00.0: PTP init successful
+[    6.510273] ice 0000:01:00.0: DCB is enabled in the hardware, max number of TCs supported on this port are 8
+[    6.510274] ice 0000:01:00.0: FW LLDP is disabled, DCBx/LLDP in SW mode.
+[    6.510306] ice 0000:01:00.0: Commit DCB Configuration to the hardware
+[    6.933642] ice 0000:01:00.1: DDP package already present on device: ICE OS Default Package version (address)
+[    7.029585] ice 0000:01:00.1: 126.024 Gb/s available PCIe bandwidth (16.0 GT/s PCIe x8 link)
+[    7.029879] ice 0000:01:00.1: PTP init successful
+[    7.072131] ice 0000:01:00.1: DCB is enabled in the hardware, max number of TCs supported on this port are 8
+[    7.072133] ice 0000:01:00.1: FW LLDP is disabled, DCBx/LLDP in SW mode.
+[    7.072164] ice 0000:01:00.1: Commit DCB Configuration to the hardware
+[    7.090574] ice 0000:01:00.0 raise0: renamed from eth0
+[    7.090739] ice 0000:01:00.0 enp1s0f0np0: renamed from raise0
+[    7.416290] ice 0000:01:00.0 enp1s0f0np0: NIC Link is up 25 Gbps Full Duplex, Requested FEC: RS-FEC, Negotiated FEC: FC-FEC/BASE-R, Autoneg Advertised: On, Autoneg Negotiated: False, Flow Control: None
+[    9.353789] ice 0000:01:00.1 enp1s0f1np1: renamed from eth1
+== after crash 2
+[    0.207554] pci 0000:01:00.0: [8086:159b] type 00 class 0x020000 PCIe Endpoint
+[    0.207578] pci 0000:01:00.0: BAR 0 [mem 0xf2000000-0xf3ffffff 64bit pref]
+[    0.207580] pci 0000:01:00.0: BAR 3 [mem 0xf4210000-0xf421ffff 64bit pref]
+[    0.207582] pci 0000:01:00.0: ROM [mem 0xf4100000-0xf41fffff pref]
+[    0.208154] pci 0000:01:00.0: VF BAR 0 [mem 0xfcf1000000-0xfcf101ffff 64bit pref]
+[    0.208155] pci 0000:01:00.0: VF BAR 0 [mem 0xfcf1000000-0xfcf1ffffff 64bit pref]: contains BAR 0 for 128 VFs
+[    0.208157] pci 0000:01:00.0: VF BAR 3 [mem 0xfcf2200000-0xfcf2203fff 64bit pref]
+[    0.208158] pci 0000:01:00.0: VF BAR 3 [mem 0xfcf2200000-0xfcf23fffff 64bit pref]: contains BAR 3 for 128 VFs
+[    0.208482] pci 0000:01:00.1: [8086:159b] type 00 class 0x020000 PCIe Endpoint
+[    0.208505] pci 0000:01:00.1: BAR 0 [mem 0xf0000000-0xf1ffffff 64bit pref]
+[    0.208508] pci 0000:01:00.1: BAR 3 [mem 0xf4200000-0xf420ffff 64bit pref]
+[    0.208509] pci 0000:01:00.1: ROM [mem 0xf4000000-0xf40fffff pref]
+[    0.208586] pci 0000:01:00.1: VF BAR 0 [mem 0xfcf0000000-0xfcf001ffff 64bit pref]
+[    0.208586] pci 0000:01:00.1: VF BAR 0 [mem 0xfcf0000000-0xfcf0ffffff 64bit pref]: contains BAR 0 for 128 VFs
+[    0.208588] pci 0000:01:00.1: VF BAR 3 [mem 0xfcf2000000-0xfcf2003fff 64bit pref]
+[    0.208589] pci 0000:01:00.1: VF BAR 3 [mem 0xfcf2000000-0xfcf21fffff 64bit pref]: contains BAR 3 for 128 VFs
+[    0.248815] pci 0000:01:00.0: Adding to iommu group 13
+[    0.248821] pci 0000:01:00.1: Adding to iommu group 14
+[    0.659092] ice: Intel(R) Ethernet Connection E800 Series Linux Driver
+[    0.659093] ice: Copyright (c) 2018, Intel Corporation.
+[    0.892164] ice 0000:01:00.0: DDP package already present on device: ICE OS Default Package version (address)
+[    0.989295] ice 0000:01:00.0: 126.024 Gb/s available PCIe bandwidth (16.0 GT/s PCIe x8 link)
+[    0.990161] ice 0000:01:00.0: PTP init successful
+[    1.048105] ice 0000:01:00.0: DCB is enabled in the hardware, max number of TCs supported on this port are 8
+[    1.048106] ice 0000:01:00.0: FW LLDP is disabled, DCBx/LLDP in SW mode.
+[    1.048140] ice 0000:01:00.0: Commit DCB Configuration to the hardware
+[    1.430600] ice 0000:01:00.1: DDP package already present on device: ICE OS Default Package version (address)
+[    1.511979] ice 0000:01:00.1: 126.024 Gb/s available PCIe bandwidth (16.0 GT/s PCIe x8 link)
+[    1.512273] ice 0000:01:00.1: PTP init successful
+[    1.588158] ice 0000:01:00.1: DCB is enabled in the hardware, max number of TCs supported on this port are 8
+[    1.588159] ice 0000:01:00.1: FW LLDP is disabled, DCBx/LLDP in SW mode.
+[    1.588190] ice 0000:01:00.1: Commit DCB Configuration to the hardware
+[    1.608777] ice 0000:01:00.0 raise0: renamed from eth0
+[    1.608950] ice 0000:01:00.0 enp1s0f0np0: renamed from raise0
+[    1.914399] ice 0000:01:00.0 enp1s0f0np0: NIC Link is up 25 Gbps Full Duplex, Requested FEC: RS-FEC, Negotiated FEC: FC-FEC/BASE-R, Autoneg Advertised: On, Autoneg Negotiated: False, Flow Control: None
+[    3.853185] ice 0000:01:00.1 enp1s0f1np1: renamed from eth1

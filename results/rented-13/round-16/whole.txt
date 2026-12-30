@@ -1,0 +1,4 @@
+before: 22116 MiB with the place of the second Linux, 16 processors
+crash 1: whole again; 420 MiB less than at the start, 98.1 % are there, 15 processors; 277 MiB: this Linux woke in a part of it; 142 MiB: Reserved is in it; enp1s0f0np0 had [4] and has [1]; enp1s0f1np1 had [16] and has [15]; nvme0c0n1 had [16, 1023] and has [15, 64]; nvme1c1n1 had [16, 1023] and has [15, 64]
+crash 2: whole again; 484 MiB less than at the start, 97.8 % are there, 15 processors; 197 MiB: this Linux woke in a part of it; 286 MiB: Reserved is in it; enp1s0f0np0 had [4] and has [1]; enp1s0f1np1 had [16] and has [10]; nvme0c0n1 had [16, 1023] and has [15, 64]; nvme1c1n1 had [16, 1023] and has [15, 64]
+whole again after 2 of 2 crashes in a row

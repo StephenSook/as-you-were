@@ -7,8 +7,8 @@ start   part                 written                begins at the earliest   end
 4       part 2, c-ours-2     2026-12-30T06:26:05Z   2026-12-30T06:27:00Z     2026-12-30T07:40:33Z   whole: 1,680 rows, and six runs of pgbench
 5       part 3, the trial    2026-12-30T07:45:05Z   2026-12-30T07:46:00Z     2026-12-30T07:53:05Z   THE TRIAL WENT THROUGH, on its first try
         Written 2026-12-30T07:54:53Z: round 35271429 of the beacon draws the processors of the 50 rounds. It is due at 2026-12-30T08:00:51Z
-6       part 3, 50 rounds    2026-12-30T07:55:10Z   2026-12-30T08:02:00Z
-7       part 4, no crash     2026-12-30T15:31:16Z   2026-12-30T15:32:00Z
-8       part 4, crash 1      2026-12-30T15:40:33Z   2026-12-30T15:41:00Z
-9       part 4, crash 2      2026-12-30T15:50:50Z   2026-12-30T15:51:00Z
-10      part 4, crash 3      2026-12-30T15:58:17Z   2026-12-30T15:59:00Z
+6       part 3, 50 rounds    2026-12-30T07:55:10Z   2026-12-30T08:02:00Z     2026-12-30T15:29:13Z   50 of 50 rounds HELD, none started twice
+7       part 4, no crash     2026-12-30T15:31:16Z   2026-12-30T15:32:00Z     2026-12-30T15:38:26Z   BOTH WENT ON, NOTHING WAS CRASHED
+8       part 4, crash 1      2026-12-30T15:40:33Z   2026-12-30T15:41:00Z     2026-12-30T15:47:48Z   BOTH AS SAID
+9       part 4, crash 2      2026-12-30T15:50:50Z   2026-12-30T15:51:00Z     2026-12-30T15:58:13Z   BOTH AS SAID
+10      part 4, crash 3      2026-12-30T15:58:17Z   2026-12-30T15:59:00Z     2026-12-30T16:05:30Z   BOTH AS SAID

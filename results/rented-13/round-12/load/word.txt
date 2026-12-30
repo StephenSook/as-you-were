@@ -1,0 +1,1 @@
+HELD 8,758 numbers confirmed over one connection by one start of the program, all on the disk and none wrong, beside 5,096 MiB written

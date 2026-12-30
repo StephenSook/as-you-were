@@ -1,0 +1,2 @@
+asks: HELD: 3,067 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+listens: HELD: 2,081 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page

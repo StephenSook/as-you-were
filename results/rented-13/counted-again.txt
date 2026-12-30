@@ -1,0 +1,57 @@
+The 50 rounds of part 3, counted once more after the series on another computer, and looked through for what no counter asks. 30 December 2026
+
+== every counter once more, from the raw files: the second counter, whole.py, the third counter and the repaired one, and word.sh over them
+     50 HELD
+50 rounds with every file the same, 0 not
+
+== what stands in the files, in how many of the 50 rounds
+  50 the processors are the drawn ones, and then 0
+  50 no reason against the next crash, the next kernel loaded
+  50 the first yes within 240 s
+  50 two panics on the console, both the ordered ones
+  50 two panics counted beside it
+  50 8 GiB of the server's memory looked at, 0 pieces wrong
+  50 raise status says yes in its first line
+  50 checks-116.sh ended with 0 twice
+  50 no login with another key
+  50 the watchdog was stopped
+  50 faults.txt is empty
+  50 the tree of the programs: 4db86fce816f
+processors that ran after each crash: 16 of 16 before the first one, 15 from then on, in 50 of 50
+
+lines of the kernel's log with any of these words: error, fail, unable, cannot, not ready, bug, timeout, invalid, refused, dropped, lost, stall, hang,
+dead, unexpected, warning, taint, corrupt, abort, reset, does not wake, panic, oops, call trace. Each number is written as #. In how many rounds:
+
+  crash 1  crash 2
+       50       50  !!! setcpuid=/clearcpuid= in use, this is for TESTING ONLY, may break things horribly. Tainting kernel.
+       50       50  ACPI: Unable to map lapic to logical cpu number
+       50       50  PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+       50       50  RAS: Correctable Errors collector initialized.
+       50       50  Setting dangerous option force_avic - tainting kernel
+       50       50  ast #:#:#.#: [drm] Registered # planes with drm panic
+       50       50  ccp #:#:#.#: tee: ring init command failed with busy status, retrying
+       50       50  nd_pmem namespace#.#: unable to guarantee persistence of writes
+       50       50  raise-first: # ms card #:#:#.# (#:#) offers no reset: it has its driver now, ccp
+       50       50  raise-first: # ms card #:#:#.# (#:#b) has no driver here and never had the bus in the dead Linux: nothing to forget
+       50       50  raise-first: # ms card #:#:#.# (#:#c#) cannot be reset: Not a tty (os error #): it only shows a picture, so it stays off the bus and without a driver 
+       50       50  raise-first: # ms card #:#:#.# (#:#de) has no driver here and never had the bus in the dead Linux: nothing to forget
+       50       50  raise-first: # ms card #:#:#.# (#a#:#) has no driver here and never had the bus in the dead Linux: nothing to forget
+       50       50  raise-first: # ms note: this server has no picture of its own until it is restarted: card #:#:#.# (#:#c#) could not be reset after the crash, so it is
+       50       50  raise-first: # ms this Linux has # MiB and # processors, before it had # MiB; the dead one had # more
+       50       50  raise-first: # ms what the dead Linux died of is kept
+       50       50  simple-framebuffer simple-framebuffer.#: [drm] Registered # planes with drm panic
+       50       50  systemd-journald[#]: File /var/log/journal/#/system.journal corrupted or uncleanly shut down, renaming and replacing.
+       50       50  virtax_host: found # regions, # layers and # pages of the kernel that crashed again in # us; # regions are refused, # pages were in no layer any more
+       50       50  virtax_host: loading out-of-tree module taints kernel.
+       50       50  virtax_host: module verification failed: signature and/or required key missing - tainting kernel
+       50       50  x#/split lock detection: #DB: warning on user-space bus_locks
+       26       26  raise-first: the local APIC of processors #-#,#-# (xAPIC, version #): no interrupt of the dead Linux was left in it
+        0       50  pci #:#:#.#: ROM [mem #-# pref]: can't claim; address conflict with #:#:#.# [mem #-# #bit]
+       50        0  pci #:#:#.#: xHCI HW not ready after # sec (HC bug?) status = #
+       50        0  raise-first: # ms card #:#:#.# (#:#b#) has no driver here: off the bus, reset, still off
+       50        0  xhci_hcd #:#:#.#: can't setup: -#
+       50        0  xhci_hcd #:#:#.#: init #:#:#.# fail, -#
+       24       24  raise-first: the local APIC of processor # (xAPIC, version #): no interrupt of the dead Linux was left in it
+       15       16  raise-first: # ms processor # does not wake: Device or resource busy (os error #)
+
+nothing that the rounds want is other than it has to be
