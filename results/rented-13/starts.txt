@@ -5,3 +5,4 @@ start   part                 written                begins at the earliest   end
 2       part 2, c-ours-1     2026-12-30T04:48:44Z   2026-12-30T04:50:00Z
 3       part 2, c-makers     2026-12-30T06:08:29Z   2026-12-30T06:09:00Z
 4       part 2, c-ours-2     2026-12-30T06:26:05Z   2026-12-30T06:27:00Z
+5       part 3, the trial    2026-12-30T07:45:05Z   2026-12-30T07:46:00Z
