@@ -52,3 +52,34 @@ The plan, before.md, stays as it is, byte for byte. Its SHA-256 is 63df9d00466f2
 
   Between this trial and the first crash of the plan the system of the server is installed anew, by its provider, and my build comes onto
   it from the public install pages alone. results/rented-15/before.md says why. The programs of the live page stay the same.
+
+2026-12-31 00:38 UTC, before any crash of the plan was played:
+
+  The system of the server is new since 30 December, 22:17 UTC, and my build came onto it from the public install pages alone. After that
+  it was crashed ten times in five rounds, and all five were held (results/rented-15/README.md).
+
+  What is another one for the live page because of it: the server's host key, the name of its installation that my programs look at before
+  they restart it, and the folder on the server that asks. The list of the private words has the new ones too. All programs of the live
+  page and of the round are the same, with the sums of frozen.txt.
+
+  Without a crash I went once through what comes before each round: the server that asks wanted a usual start, my own computer made it
+  and signed the login on the console, and the server that asks saw the new Linux itself, 5 minutes and 23 seconds later.
+
+  The data file is public since 00:29 UTC on 31 December, a day and a half before the first crash. Until then it has no round, and the
+  page shows the schedule. So a fault of the way it is sent can show itself before it counts.
+
+2026-12-31 00:58 UTC, before any crash of the plan was played:
+
+  Crash 18 of the plan stands on the live page and in its data file only, like the crashes after it. It starts at 22:00 UTC on
+  2 January 2027. The plan says of crashes 1 to 18: "What came out of them by then is in this folder." For crash 18 that no longer holds.
+  Crashes 1 to 17 come into this folder as the plan says.
+
+  Why: the last commit that is judged is the one of 22:59 UTC. Between the word of crash 18 and that moment there is less than an hour,
+  and each change of this repository first goes through all its tests, once before it comes to main and once more on main. I looked at the
+  last 20 runs of these tests on main that were over. 9 of them were not green at the first try, and the longest one took 59 minutes with
+  its second try. So a commit with crash 18 could stand there red or half tested at the moment that counts.
+
+  What I do for it: the words of crashes 1 to 12 come in on 2 January after crash 12, and those of 1 to 17 after crash 17. The last change
+  of main is due at 21:45 UTC. When the second one is not green by then, the first one stands, and the live page has the rest.
+
+  The raw files of crash 18 come into this folder after the judging, like all the others.
