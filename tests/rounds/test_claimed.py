@@ -216,6 +216,31 @@ def test_the_build_that_i_hand_in_held_fifty_rounds_on_a_third_server(tmp_path):
     assert [json.loads(line[5:])["value"] for line in said(folder / "counted.py", lost).splitlines() if '"rented-13-picture-off"' in line] == [1]
 
 
+def test_the_corrected_pages_were_followed_as_written_and_who_may_read_what(tmp_path):
+    """counted.py of rented-15 reads the record of the steps, the list of the rights and the five rounds. The pages say its numbers with what they do not show."""
+    folder = RESULTS / "rented-15"
+    assert said(folder / "counted.py") == (folder / "counted.txt").read_text(encoding="utf-8")
+    facts = lambda text: {fact["id"].removeprefix("rented-15-"): (fact["value"], fact["n"]) for fact in (json.loads(line[5:]) for line in text.splitlines() if line.startswith("FACT "))}
+    here = facts((folder / "counted.txt").read_text(encoding="utf-8"))
+    assert here == {"rounds-held": (5, 5), "crashes-held": (10, 10), "install-s": (12 * 60 + 3, 1), "install-untold": (0, 20), "keep-opens": (0, 18), "etc-opens": (0, 8), "disk-opens": (224, 400), "run-opens": (5, 5)}
+    assert (folder / "rights.txt").read_text(encoding="utf-8").endswith("== /var/lib/virtax/put-away\nis not there\n")
+    front, install, limits = ((ROOT / name).read_text(encoding="utf-8") for name in ("README.md", "docs/INSTALL.md", "docs/LIMITS.md"))
+    assert all("12 minutes and 3 seconds" in page and "same hardware" in page for page in (front, install)) and "the true share can still be 48 of 100" in install
+    assert "`/root/cluster/install.txt`" in install and "install.txt" in (ROOT / "tests/metal/virtax.sh").read_text(encoding="utf-8")
+    assert "a user who is not root opened 224 of 400 files in `/var/lib/virtax` and 5 of 5 in `/run/virtax`." in limits
+    # A step that no page told, and a file of /keep that opens, change the numbers. Without a round nothing is counted.
+    series = planted("rented-15", tmp_path, "install")
+    steps = series / "install/steps.tsv"
+    steps.write_text(steps.read_text(encoding="utf-8").replace("SAID:preflight.sh", "NOT FROM THE PAGES:preflight.sh"), encoding="utf-8")
+    rights = (series / "rights.txt").read_text(encoding="utf-8")
+    (series / "rights.txt").unlink()
+    (series / "rights.txt").write_text(rights.replace("files that open: 0", "files that open: 1", 1), encoding="utf-8")
+    other = facts(said(folder / "counted.py", series))
+    assert (other.pop("install-untold"), other.pop("keep-opens")) == ((1, 20), (1, 18)) and other == {name: value for name, value in here.items() if name in other}
+    (series / "round-3").unlink()
+    assert "4 of the 5 that are named are here. Nothing is counted. Not here: round-3." in said(folder / "counted.py", series, code=2)
+
+
 def test_the_planted_interrupts_are_counted_from_their_files(tmp_path):
     """Fifteen crashes with the repair, five without. A console on which one of them was not ended has to take its whole row out."""
     folder = RESULTS / "left-interrupt"
@@ -590,6 +615,10 @@ def test_the_card_was_started_both_ports_at_once_82_times():
         in_turn[folder] = sum(len(first.findall(text)) for text in texts)
         assert not any("ice_flow_rem_entry" in text for text in texts), folder
     assert in_turn == {"rented-11": 20, "rented-12": 25, "rented-13": 100}
+    # The ten of rented-15 are named apart, and not in the 145.
+    texts = [path.read_text(encoding="utf-8", errors="replace") for path in (RESULTS / "rented-15").glob("round-*/console-A.txt")]
+    assert len(texts) == 5 and sum(len(first.findall(text)) for text in texts) == 10 and not any("ice_flow_rem_entry" in text for text in texts)
+    assert "are not among these, and none of them ended so." in limits and "It is on none of the five consoles of [ten more crashes](../results/rented-15/README.md)" in limits
     assert f"In its {sum(in_turn.values())} crashes at the top that did not happen" in front and f"0 of {sum(in_turn.values())} with the build that I hand in, 20 in " in limits
     told = limits.split("The 82 are ")[1].split(". The builds")[0]
     assert [int(number) for number in re.findall(r"(\d+) in ", told)] == list(starts.values())

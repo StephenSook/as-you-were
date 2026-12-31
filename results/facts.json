@@ -9190,6 +9190,86 @@
     "value": 1.521,
     "worst": 1.553
   },
+  "rented-15-crashes-held": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 10,
+    "run": "python3 results/rented-15/counted.py",
+    "source_line": "results/rented-15/counted.txt:7",
+    "source_sha256": "b54225ff6e01cc93da5c193337fd9fc2fa715728f7db78344ce9034297b42be1",
+    "unit": "crashes of the third rented server, with a new system that the public pages alone had set up, in those rounds after which both machines and their three connections went on",
+    "value": 10,
+    "worst": null
+  },
+  "rented-15-disk-opens": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 400,
+    "run": "python3 results/rented-15/counted.py",
+    "source_line": "results/rented-15/counted.txt:12",
+    "source_sha256": "b54225ff6e01cc93da5c193337fd9fc2fa715728f7db78344ce9034297b42be1",
+    "unit": "of the files in /var/lib/virtax, what virtax keeps on the server's own disk, those that open for a user who is not root",
+    "value": 224,
+    "worst": null
+  },
+  "rented-15-etc-opens": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 8,
+    "run": "python3 results/rented-15/counted.py",
+    "source_line": "results/rented-15/counted.txt:11",
+    "source_sha256": "b54225ff6e01cc93da5c193337fd9fc2fa715728f7db78344ce9034297b42be1",
+    "unit": "of the files in /etc/virtax, those that open for a user who is not root",
+    "value": 0,
+    "worst": null
+  },
+  "rented-15-install-s": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 1,
+    "run": "python3 results/rented-15/counted.py",
+    "source_line": "results/rented-15/counted.txt:8",
+    "source_sha256": "b54225ff6e01cc93da5c193337fd9fc2fa715728f7db78344ce9034297b42be1",
+    "unit": "s from the first command on the new system to the yes of raise status",
+    "value": 723,
+    "worst": null
+  },
+  "rented-15-install-untold": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 20,
+    "run": "python3 results/rented-15/counted.py",
+    "source_line": "results/rented-15/counted.txt:9",
+    "source_sha256": "b54225ff6e01cc93da5c193337fd9fc2fa715728f7db78344ce9034297b42be1",
+    "unit": "of the steps from the first command to that yes, those that no page told",
+    "value": 0,
+    "worst": null
+  },
+  "rented-15-keep-opens": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 18,
+    "run": "python3 results/rented-15/counted.py",
+    "source_line": "results/rented-15/counted.txt:10",
+    "source_sha256": "b54225ff6e01cc93da5c193337fd9fc2fa715728f7db78344ce9034297b42be1",
+    "unit": "of the files in /keep, where my build keeps the machines, those that open for a user who is not root",
+    "value": 0,
+    "worst": null
+  },
+  "rented-15-rounds-held": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 5,
+    "run": "python3 results/rented-15/counted.py",
+    "source_line": "results/rented-15/counted.txt:6",
+    "source_sha256": "b54225ff6e01cc93da5c193337fd9fc2fa715728f7db78344ce9034297b42be1",
+    "unit": "rounds of two crashes of the third rented server, with a new system that the public pages alone had set up, that are held by all three counters: both machines and their three connections went on",
+    "value": 5,
+    "worst": null
+  },
+  "rented-15-run-opens": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 5,
+    "run": "python3 results/rented-15/counted.py",
+    "source_line": "results/rented-15/counted.txt:13",
+    "source_sha256": "b54225ff6e01cc93da5c193337fd9fc2fa715728f7db78344ce9034297b42be1",
+    "unit": "of the files in /run/virtax, those that open for a user who is not root",
+    "value": 5,
+    "worst": null
+  },
   "rented-2-b-1-within-answer": {
     "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
     "n": 1,
