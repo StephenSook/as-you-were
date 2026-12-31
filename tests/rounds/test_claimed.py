@@ -450,6 +450,20 @@ def test_each_plan_says_its_numbers_in_a_way_that_is_read():
     assert {name: rounds.planned(RESULTS / name) for name in ("rented-10", "rented-11", "rented-12", "rented-13")} == {"rented-10": [25], "rented-11": [10], "rented-12": [25], "rented-13": [50]}
 
 
+@pytest.mark.parametrize("folder, name, gone, words", [
+    ("rented-10", "write-1", "third-count.txt.xz", None), ("rented-12", "lockup-1", "third-count.txt", "lockup-1: without third-count.txt, so nothing is counted"),
+    ("rented-10", "lockup-1", "way.txt", "lockup-1: without way.txt, so nothing is counted")])
+def test_a_file_that_is_not_here_is_no_traceback_where_the_word_is_not_held_either(tmp_path, folder, name, gone, words):
+    round_ = planted(folder, tmp_path, name) / name
+    (round_ / "word.txt").write_text("NOT HELD, planted\n", encoding="utf-8")
+    (round_ / gone).unlink()
+    if words:
+        assert said(RESULTS / folder / "counted.py", tmp_path, code=2).strip() == words
+    else:
+        # The word of write-1 is NOT HELD, and then nothing asks the third counter.
+        assert f"{name}   not held" in said(RESULTS / folder / "counted.py", tmp_path)
+
+
 @pytest.mark.parametrize("panics, word", [(2, "HELD"), (1, "LOST: 1 panic in its files, and the plan has 2"), (3, "LOST: 3 panics in its files, and the plan has 2")])
 def test_a_round_with_another_number_of_panics_than_its_plan_is_not_held(tmp_path, panics, word):
     """count.py holds each panic against a silence of its own, so a round with one crash was held where the plan has two."""
