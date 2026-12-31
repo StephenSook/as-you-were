@@ -105,13 +105,14 @@ The computer may explain the difference. On the same computer the older build wa
 
 | What `./try` ran | Judged crashes | Rounds without a verdict |
 | --- | --- | --- |
+| [The build that I hand in, 969a6ec05115](../results/github-long/README.md). Each first caller was asked for at least 600 s after the crash <!-- not a result: what the plan of the series says --> | Machine and that connection went on after 64 of 64, and it was answered until then <!-- fact: github-long-went-on --> | 54, among them all 46 on an AMD EPYC 7763 <!-- fact: github-long-no-verdict, github-long-7763-judged --> |
 | [My earlier build 9f075e0ac7ff](../results/github-ours/README.md) | Machine and open connection went on after 21 of 22 <!-- fact: ours-public-carried-on --> | 11 <!-- fact: ours-public-not-judged --> |
 | [virtax v0.1.21 alone](../results/github-plain-0.1.21/README.md) | Machine started again and lost its memory and connection in 4 of 4 <!-- fact: plain-0.1.21-lost --> | 1 <!-- fact: plain-0.1.21-not-judged --> |
 | [virtax v0.1.24 alone](../results/github-plain-0.1.24/README.md), the newest of 27 December 2026 | Machine started again and lost its memory and connection in 4 of 4 <!-- fact: plain-0.1.24-lost --> | 0 <!-- fact: plain-0.1.24-not-judged --> |
 
-In the lost round the machine went on. Its old connection gave its last answer 19.7 s after the crash. I do not know why it stopped. <!-- fact: ours-public-lost, ours-public-lost-silent-after -->
+In the lost round of the earlier build the machine went on. Its old connection gave its last answer 19.7 s after the crash. I do not know why it stopped. <!-- fact: ours-public-lost, ours-public-lost-silent-after --> That was on an AMD EPYC 7763. Of the rounds with the build that I hand in 0 of 46 on that processor were judged, so they say nothing about it. <!-- fact: github-long-7763-judged -->
 
-In the rounds that passed, the latest answer I recorded was 20.8 s after the crash. A later loss would not have shown. [How long I watched](NUMBERS.md#the-crashes-with-my-build-on-computers-of-github). <!-- fact: ours-public-last-answer-longest -->
+In the rounds of the earlier build that passed, the latest answer I recorded was 20.8 s after the crash. A later loss would not have shown. [How long I watched](NUMBERS.md#the-crashes-with-my-build-on-computers-of-github). <!-- fact: ours-public-last-answer-longest -->
 
 [Tests on the 100-round build before I used it](../results/release-gates/README.md) and [the program that checks the figures](../tests/facts.py).
 
