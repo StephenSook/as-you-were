@@ -198,7 +198,7 @@ test('the page begins with what is proved, and leads to the counts, the limits a
   await expect(sign).toBeVisible()
   expect(front).toContain(`d="${await sign.locator('path').getAttribute('d')}"`)
   const ways = page.locator('header nav a')
-  await expect(ways).toHaveText(['How it works', 'Counts', 'Limits', 'Changes', 'Count a test on virtual servers', 'Code'])
+  await expect(ways).toHaveText(['How it works', 'Counts', 'Limits', 'Changes', 'Count a test on virtual servers', 'Live', 'Code'])
   for (const name of ['Counts', 'Limits', 'Changes']) {
     const way = ways.filter({ hasText: name })
     await way.click()

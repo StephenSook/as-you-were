@@ -287,7 +287,8 @@ export function hundredHtml(long: Long, handed: HandedIn | null = null): string 
 export const replay = ({ sample }: Pick<Run, 'sample'>): string => (sample ? 'A replay of a made-up sample, not a run.' : 'A replay of a recorded run, not a live machine.')
 
 // The answers of both rounds as bars, one under the other, with the crashes at one place. Where a bar is empty no answer came.
-// Without scripts they are a picture. With them a slider lies over them, and moves the run.
+// Without scripts they are a picture. With them a slider lies over them, and moves the run. Who wants a live machine finds the way to one
+// here. It stands after the button for the keyboard, and has room on every screen.
 function tapeHtml(run: Run): string {
   const { lead, to } = span(run)
   // The bar ends where the caller waited for an answer. Where it only took its time before it asked again, no answer was missing.
@@ -306,7 +307,7 @@ function tapeHtml(run: Run): string {
   }
   const said = `Answers around the crash. With my change they come again after ${shown(run.pause_ms)} ms. With virtax alone no other one comes in this time.`
   return `<div class="tape">
-<p class="replay">${replay(run)}</p>
+<p class="replay">${replay(run).replace('live machine', '<a href="live/">$&</a>')}</p>
 <p class="key" aria-hidden="true"><span>answers</span> <span>crash</span></p>
 <div class="sides" role="img" aria-label="${said}" style="--at:${((panicOf(run) - lead) / (to - lead)).toFixed(5)}"><span>My change</span>${bar(run, run.silences)}<span>virtax alone</span>${bar(run.plain, [])}<i></i></div>
 <input type="range" min="${lead}" max="${to}" step="1" value="${to}" aria-label="Moment of the run" disabled>
