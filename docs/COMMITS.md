@@ -54,6 +54,7 @@ These ids changed when I prepared this history for publishing, because some word
 | `982526c3ecb5` | `eea441091241` | same files, tree `b97bfc9e4cbf` |
 | `16489dd1d84f` | `4f9ad36f5f32` | same files, tree `4db86fce816f` |
 | `969a6ec05115` | `fb0fea232ff3` | same files, tree `92ec98fa6e14` |
+| `0eca1af5444e` | `1e70cd4f9733` | the same but for words in three pages. It is a side build and not the one that I hand in, and it is on the branch `side/patch-day` alone, not in the history of `main` |
 
 ## Where this tree is not the build that I hand in
 
@@ -67,4 +68,4 @@ These ids changed when I prepared this history for publishing, because some word
 
 ## Commits that are not here
 
-The pages also name these. They are lab commits, kept in my private repository: `0e7856e9cb80`, `34a659318243`, `36b201882492`, `3ab04ec26798`, `408a4359f532`, `4da4afcd46aa`, `5bbd5e8cdafc`, `715996087c4f`, `7ebfe7feb296`, `83b699b963e2`, `ae8c32e9dd61`, `b424c7bf20a6`, `b43d04cb8220`, `b52297dfcc85`, `b7be05f6d0e3`, `c4fbc6947656`, `d496c7166b8f`, `e3ee651fca6a`, `e713605ff50c`.
+The pages also name these. They are lab commits, kept in my private repository: `0e7856e9cb80`, `1bd42116b4d2`, `34a659318243`, `36b201882492`, `3ab04ec26798`, `408a4359f532`, `4da4afcd46aa`, `5bbd5e8cdafc`, `715996087c4f`, `7ebfe7feb296`, `83b699b963e2`, `857f46525182`, `9e711e748481`, `ae8c32e9dd61`, `b424c7bf20a6`, `b43d04cb8220`, `b52297dfcc85`, `b7be05f6d0e3`, `c4fbc6947656`, `d496c7166b8f`, `e3ee651fca6a`, `e713605ff50c`.

@@ -1,0 +1,43 @@
+change-again: a server gets another Linux while its machine runs, release of commit 0eca1af5444effce1a4f11d12a8657031a9d2650
+
+again-change-1, 7.0.0-44-generic after it: as the plan says
+  change: PASS change_survived, seed 363377757, silent for 3291 ms, 846 numbers confirmed and 846 on the disk
+again-change-2, 7.0.0-56-generic after it: as the plan says
+  change: PASS change_survived, seed 176223391, silent for 1272 ms, 711 numbers confirmed and 711 on the disk
+again-change-3, 7.0.0-44-generic after it: as the plan says
+  change: PASS change_survived, seed 52007173, silent for 1411 ms, 638 numbers confirmed and 638 on the disk
+again-change-4, 7.0.0-56-generic after it: as the plan says
+  change: PASS change_survived, seed 1825282983, silent for 1267 ms, 539 numbers confirmed and 539 on the disk
+again-change-5, 7.0.0-44-generic after it: as the plan says
+  change: PASS change_survived, seed 1968876800, silent for 1209 ms, 255 numbers confirmed and 255 on the disk
+again-change-6, 7.0.0-56-generic after it: as the plan says
+  change: PASS change_survived, seed 1538395004, silent for 1044 ms, 261 numbers confirmed and 261 on the disk
+again-change-7, 7.0.0-44-generic after it: as the plan says
+  change: PASS change_survived, seed 1894435843, silent for 1169 ms, 598 numbers confirmed and 598 on the disk
+again-change-8, 7.0.0-56-generic after it: as the plan says
+  change: PASS change_survived, seed 641841362, silent for 1267 ms, 235 numbers confirmed and 235 on the disk
+again-change-9, 7.0.0-44-generic after it: as the plan says
+  change: PASS change_survived, seed 19424085, silent for 1764 ms, 511 numbers confirmed and 511 on the disk
+again-change-10, 7.0.0-56-generic after it: as the plan says
+  change: PASS change_survived, seed 2115411101, silent for 1209 ms, 618 numbers confirmed and 618 on the disk
+again-fresh-1, 7.0.0-56-generic after it: as the plan says
+  change: PASS change_survived, seed 861016838, silent for 1135 ms, 215 numbers confirmed and 215 on the disk
+odd-1, 7.0.0-44-generic after it: as the plan says
+  all of it went on: yes
+again-odd-2, 7.0.0-56-generic after it: as the plan says
+  change: PASS change_survived, seed 1013611583, silent for 1156 ms, 523 numbers confirmed and 523 on the disk
+again-refused-1, 7.0.0-56-generic after it: as the plan says
+  live: PASS no_crash_continuous, seed 218047052
+again-second-1, 7.0.0-44-generic after it: as the plan says
+  change: PASS change_survived, seed 1998985688, silent for 1294 ms, 269 numbers confirmed and 269 on the disk
+again-after-1, 7.0.0-44-generic after it: as the plan says
+  live: PASS no_crash_continuous, seed 1216164337
+  panic: PASS crash_survived, seed 1216164337, silent for 1083 ms, 247 numbers confirmed and 247 on the disk
+  restart: FAIL guest_restarted, seed 1216164337, 2 numbers confirmed and 2 on the disk
+again-lying-1, 7.0.0-56-generic after it: as the plan says
+  change: FAIL guest_restarted, seed 715005821, silent for 6871 ms, 206 numbers confirmed and 207 on the disk
+
+17 of 17 runs are as the plan says
+
+FACT {"id": "change-again-went-on", "value": 14, "unit": "changes of the server's Linux", "n": 14, "worst": null, "commit": "0eca1af5444effce1a4f11d12a8657031a9d2650", "run": "change-again"}
+FACT {"id": "change-again-silence-ms", "value": 1267, "unit": "ms", "n": 13, "worst": 3291, "commit": "0eca1af5444effce1a4f11d12a8657031a9d2650", "run": "change-again"}

@@ -1,0 +1,11 @@
+change-eight: a server gets another Linux while its machine runs, release of commit 0eca1af5444effce1a4f11d12a8657031a9d2650
+
+eight-1, 7.0.0-44-generic after it: as the plan says
+  change: PASS change_survived, seed 1342429739, silent for 3712 ms, 794 numbers confirmed and 794 on the disk
+eight-2, 7.0.0-56-generic after it: as the plan says
+  change: PASS change_survived, seed 955326266, silent for 1580 ms, 333 numbers confirmed and 333 on the disk
+
+2 of 2 runs are as the plan says
+
+FACT {"id": "change-eight-went-on", "value": 2, "unit": "changes of the server's Linux", "n": 2, "worst": null, "commit": "0eca1af5444effce1a4f11d12a8657031a9d2650", "run": "change-eight"}
+FACT {"id": "change-eight-silence-ms", "value": 2646.0, "unit": "ms", "n": 2, "worst": 3712, "commit": "0eca1af5444effce1a4f11d12a8657031a9d2650", "run": "change-eight"}

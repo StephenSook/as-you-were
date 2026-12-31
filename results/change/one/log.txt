@@ -1,0 +1,42 @@
+memory free at the start: 44 GB
+Sun Dec 27 10:36:45 PM UTC 2026
+Mem:           61870       16671       17121        1251       30010       45198
+b5976b631ab9d8b32932746ef4bd9f7a4d2fea928322a0bf7339672b799e2c1c  rig/results/change/PLAN.md
+ayw185-3.session
+key
+key.pub
+Sun Dec 27 10:37:33 PM UTC 2026
+ 22:37:33 up 4 days, 20:16, 27 users,  load average: 2.69, 2.08, 5.18
+tests 1bd42116b4d27a1fe94fa9917b4957496de210c5
+# Made by tests/qemu/release.sh. <SHA-256> <length> <file>
+commit 0eca1af5444effce1a4f11d12a8657031a9d2650
+virtax 6226ff96e8fa4dfbe06563b6c9ca5d72b15f990b
+glibc 2.39-0ubuntu8.14
+from https://github.com/StephenSook/as-you-were/releases/download/build-0eca1af5444e
+file 0d4a756b966ce9715f9c240f28d48a9ab3ce134d214a7fc39e240562677c40d3 46614972 as-you-were-0eca1af5444e-x86_64.tar.xz
+file bd13f2793745c2ef8be773191ea369ed1f05031a4e05678d81a13889901f3b54 114669007 as-you-were-0eca1af5444e-source.tar.gz
+file 278390fa557eca32a931dadf6aa7831444d96d36829c1c38989d6e768b2213c7 19066880 as-you-were-0eca1af5444e-glibc-2.39-0ubuntu8.14-source.tar
+/dev/nvme0n1    1.8T  794G  994G  45% /pool
+Mem:              60          15          10           1          35          44
+22:37:33 a new server 1
+22:39:19 change-1: 1-change PASS change_survived silent for 3555 ms, met a request hits 1; code 0; Linux 7.0.0-44-generic, module made from 513695451d14d2f0795
+22:39:45 change-2: 1-change PASS change_survived silent for 1645 ms, met a request hits 1; code 0; Linux 7.0.0-56-generic, module made from 513695451d14d2f0795
+22:40:09 change-3: 1-change PASS change_survived silent for 1379 ms, met a guest_line hits 1; code 0; Linux 7.0.0-44-generic, module made from 513695451d14d2f0795
+22:40:35 change-4: 1-change PASS change_survived silent for 1243 ms, met a request hits 1; code 0; Linux 7.0.0-56-generic, module made from 513695451d14d2f0795
+22:40:59 change-5: 1-change PASS change_survived silent for 1285 ms, met a request hits 1; code 0; Linux 7.0.0-44-generic, module made from 513695451d14d2f0795
+22:41:23 change-6: 1-change PASS change_survived silent for 1225 ms, met a request hits 1; code 0; Linux 7.0.0-56-generic, module made from 513695451d14d2f0795
+22:41:45 change-7: 1-change PASS change_survived silent for 1047 ms, met a guest_line hits 1; code 0; Linux 7.0.0-44-generic, module made from 513695451d14d2f0795
+22:42:09 change-8: 1-change PASS change_survived silent for 1161 ms, met a request hits 1; code 0; Linux 7.0.0-56-generic, module made from 513695451d14d2f0795
+22:42:32 change-9: 1-change PASS change_survived silent for 1196 ms, met a guest_line hits 1; code 0; Linux 7.0.0-44-generic, module made from 513695451d14d2f0795
+22:42:56 change-10: 1-change PASS change_survived silent for 1276 ms, met a request hits 1; code 0; Linux 7.0.0-56-generic, module made from 513695451d14d2f0795
+22:43:20 fresh-1: 1-change PASS change_survived silent for 1204 ms, met a request hits 1; code 0; Linux 7.0.0-56-generic, module made from 513695451d14d2f0795
+22:43:54 odd-1: RIGHT      odd-1: all of it went on
+22:44:18 odd-2: 1-change PASS change_survived silent for 1173 ms, met a request hits 1; code 0; Linux 7.0.0-56-generic, module made from 513695451d14d2f0795
+for 7.0.0-44-generic: made from 68dc6f93c0614b40b51d9aad65fdaaa42d80e916d5912b5ca22c07874b65c01e, format 005 064
+running: made from 513695451d14d2f079532e631dd41fdd30df0f8a657dfea3762a7ebb37286ec3, format 004 064
+22:44:43 refused-1: 1-live PASS no_crash_continuous  hits 1; code 0; Linux 7.0.0-56-generic, module made from 513695451d14d2f0795
+for 7.0.0-44-generic: made from 4cb9824ce0c0554f29a6ea3c304e690f7db1125be3a9fee9f220cc8d92037730, format 004 064
+running: made from 513695451d14d2f079532e631dd41fdd30df0f8a657dfea3762a7ebb37286ec3, format 004 064
+22:45:13 second-1: 1-change PASS change_survived silent for 1164 ms, met a request hits 1; code 0; Linux 7.0.0-44-generic, module made from 4cb9824ce0c0554f29a
+22:45:41 after-1: 1-live PASS no_crash_continuous  hits 1;1-restart FAIL guest_restarted  hits 1;1-panic PASS crash_survived silent for 1090 ms, met a request hits 1; code 0; Linux 7.0.0-44-generic, module made from 4cb9824ce0c0554f29a
+22:45:42 STOPPED: the module of /pool/ayw/patch/variants/0eca1af54/lying
