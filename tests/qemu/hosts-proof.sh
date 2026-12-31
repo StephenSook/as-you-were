@@ -76,7 +76,7 @@ FILE
 # Which programs run there is asked of the processes, once a machine is there too. Their script takes all of it away at its end.
 running() {
   local end=$((SECONDS + 900))
-  # By the file that a process runs and not by its name: by that the one of the ingress node was not found.
+  # That is before the ingress node is there, so its program is not among them.
   # shellcheck disable=SC2016 # the server puts these in
   until server ssh 'pgrep -x virtax-vmm > /dev/null || exit 1
       for process in /proc/[0-9]*; do
