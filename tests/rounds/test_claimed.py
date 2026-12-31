@@ -268,7 +268,7 @@ def test_a_round_that_the_third_counter_does_not_know_is_not_held_in_the_first_s
     assert third == ["HELD through 1"] * 24 and 'the third one says "HELD through 1" in all 24.' in page
 
 
-@pytest.mark.parametrize("ms, held", [(240000, True), (241000, False)])
+@pytest.mark.parametrize("ms, held", [(240000, True), (241000, False), (-1, False), (False, False)])
 def test_a_first_yes_later_than_the_plan_allows_is_not_held(tmp_path, ms, held):
     """The loop left no reason in the row for that: round.py says it apart, in the word of the round. So the count asks for the time itself."""
     assert "**`raise status` has to say yes within 240 seconds after the panic.** A later yes is not held" in (RESULTS / "rented-13/before.md").read_text(encoding="utf-8")
