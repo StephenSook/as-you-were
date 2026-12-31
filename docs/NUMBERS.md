@@ -84,6 +84,18 @@ Four more are not in the table, because they were measured in other ways:
 
 For four other things the rule saw no difference in any of the three measurements: a question and its answer, the start of a small program, the same start later in the turn, and counting on one processor. That does not mean that they cost nothing. How large a difference could still be is in the tables of [the first](../results/rented-cost-1/README.md), [the second](../results/rented-cost-2/README.md) and [the third](../results/rented-14/README.md#the-times). A CPUID exit of a machine that is not kept took 1.014 times as long, and the rule does not call that slower. <!-- fact: rented-cost-2-exit-sync-stock -->
 
+### AVIC in the price
+
+With AVIC the processor runs a machine's interrupt controller itself. virtax's installer switches it on, and mine switches it off. So the numbers above have that in them too. What each measurement had:
+
+| Measurement | With virtax alone | With my build | Where it stands |
+| --- | --- | --- | --- |
+| [The first](../results/rented-cost-1/README.md) | on | off | `server.txt` of each start. The [change to virtax alone](../results/rented-controls-2/turn-1-plain.txt) has it by its name: `N` with mine, and `Y` after mine was taken off |
+| [The second](../results/rented-cost-2/README.md) | on, in both starts | off, in both starts | `server.txt` of each start |
+| [The third](../results/rented-14/README.md) | not recorded | off | My build keeps no machine while AVIC is on, and it kept all six in both starts (`made.txt`) |
+
+Those `server.txt` have three values without their names. They are `avic`, `npt` and `nested` of `kvm_amd`, in this order: `Y`, `Y` and `1` with virtax alone, and `N`, `Y` and `1` with mine. The files do not say so: the command that wrote them read those three in that order, and it is not in this repository. The change in the first row's linked file, which names `avic`, agrees. In the third I expect that it was on with virtax alone, because taking my build off takes my setting back, as [seen on the first server](../results/metal/avic/switch.txt). How much of the difference comes from AVIC I have not measured. <!-- not a result: settings, read in the files that the table names -->
+
 ## What is in the two seconds of silence
 
 In the three counted crashes of the rented server with 59704e324c85 (`results/rented-2`) the caller heard nothing for 1,931, 2,029 and 2,019 ms. `tests/rounds/two_seconds.py` takes them apart from the files of the rounds. Each line begins where the one above it ends. <!-- not a result: what the table shows -->

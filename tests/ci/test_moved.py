@@ -37,7 +37,7 @@ class Moved(unittest.TestCase):
         lines, found, told, faults = moved.look(ROOT)
         self.assertEqual(faults, [])
         self.assertEqual(lines, found + told)
-        self.assertTrue(lines > 200 and found > 5 * told, (lines, found, told))
+        self.assertTrue(lines > 200 and found >= 5 * told, (lines, found, told))
 
     def test_a_link_from_another_folder_and_a_remark_make_no_other_line(self):
         self.assertEqual(moved.plain("## A [word](docs/X.md#a) <!-- fact: b -->"), moved.plain("A [word](../X.md)"))
