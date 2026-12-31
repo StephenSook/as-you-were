@@ -523,7 +523,7 @@ It ended the second Linux of a real server twice, about a second after it began:
 - Every machine that I crashed could send everything out, as virtax lets a new machine: no test of mine sets a limit. So it is
   not shown that virtax's rules for outgoing traffic are there again after a crash. Their table is on the list of what `raise-net`
   puts back ([`STATE`](../raise/net/src/known.rs#L45)), and a machine without an entry in it can send nothing
-  ([`allows`](../virtax/worker/ebpf/src/egress.rs#L25)): by the code, a rule that gets lost closes the way and does not open it. <!-- not a result: read in the code and in the test programs -->
+  ([`allows`](../virtax/worker/ebpf/src/egress.rs#L25-L27)): by the code, a rule that gets lost closes the way and does not open it. <!-- not a result: read in the code and in the test programs -->
 - Where the dead kernel's table of connections is damaged, the connections behind that place in the same row are lost and
   counted (`broken` in the answer of `raise-net put`). An entry is left out and counted too (`unfit`) unless both its
   directions stand in the row to which the kernel's own hash leads for their addresses and ports, its answers go to an
