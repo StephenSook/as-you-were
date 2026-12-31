@@ -27,6 +27,7 @@ case $arm in plain) n=1 which=release ;; ours) n=2 which=ours ;; *) usage ;; esa
 mkdir "$out"
 state=${AYW_STATE:?} net=${AYW_NET:-88}
 theirs=$here/../../virtax/installer/try/hosts-proof
+most=2700 # seconds for their script. Two of its waits have no end of their own
 work=$(mktemp -d)
 server() { bash "$here/server.sh" "$1" "$n" "${@:2}"; }
 
@@ -75,10 +76,12 @@ FILE
 # Which programs run there is asked of the processes, once a machine is there too. Their script takes all of it away at its end.
 running() {
   local end=$((SECONDS + 900))
+  # By the file that a process runs and not by its name: by that the one of the ingress node was not found.
   # shellcheck disable=SC2016 # the server puts these in
   until server ssh 'pgrep -x virtax-vmm > /dev/null || exit 1
-      for name in virtax-control virtax-console virtax-ingress virtax-worker virtax-vmm; do
-        for pid in $(pgrep -x "$name"); do echo "$name $(sha256sum < "/proc/$pid/exe" | cut -d" " -f1)"; done
+      for process in /proc/[0-9]*; do
+        file=$(readlink "$process/exe") || continue
+        case $file in /usr/local/bin/virtax-*) echo "${file##*/} $(sha256sum < "$process/exe" | cut -d" " -f1)" ;; esac
       done | sort -u' > "$work/running" 2> /dev/null < /dev/null; do
     [ "$SECONDS" -lt "$end" ] || return 0
     sleep 3
@@ -88,7 +91,8 @@ running() {
 running &
 asks=$!
 code=0 began=$SECONDS
-timeout --foreground 2700 bash "$theirs" single "$work/proof.env" 2>&1 < /dev/null | tee "$out/printed.txt" || code=$?
+# At the end of its time all that it started has to go with it: the web server that it left behind once held the port of the next arm.
+timeout --kill-after=30 "$most" bash "$theirs" single "$work/proof.env" 2>&1 < /dev/null | tee "$out/printed.txt" || code=$?
 took=$((SECONDS - began))
 kill "$asks" 2> /dev/null || true # ignored: it has ended when it found them
 wait "$asks" || true # ignored: whether it found them is looked at next
