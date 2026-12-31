@@ -4,10 +4,10 @@ This page says of each folder here whether its server was a real one or a virtua
 
 | Where | Folders |
 | --- | ---: |
-| [A real server](#a-real-server) | 27 |
+| [A real server](#a-real-server) | 28 |
 | [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 21 |
 | [Virtual servers on test computers](#virtual-servers-on-test-computers) | 137 |
-| [No server at all](#no-server-at-all) | 13 |
+| [No server at all](#no-server-at-all) | 12 |
 | [The files do not say](#the-files-do-not-say) | 10 |
 
 A virtual server can show whether a machine and its open connections [survive a Linux panic](hundred/README.md).
@@ -38,6 +38,7 @@ The last column gives exact text to find in each linked file.
 | [`rented-13`](rented-13/) | The build on a third rented server: the installation, 50 rounds of two crashes, and the same crash with and without the keeping. | [README.md](rented-13/README.md) | `A third rented server: 50 of 50 rounds of two crashes held` |
 | [`rented-14`](rented-14/) | What the build costs beside virtax alone, on the third rented server. | [README.md](rented-14/README.md) | `on the third rented server` |
 | [`rented-15`](rented-15/) | The third rented server crashed ten times, after its system was new and the public pages alone had set it up. | [README.md](rented-15/README.md) | `It is the same server as in` |
+| [`live-1`](live-1/) | The third rented server crashed once, as a trial before the first crash of the plan. No crash of the plan is here yet. | [changes.txt](live-1/changes.txt)<br>[rounds.txt](live-1/trial/rounds.txt) | `One round is played as a trial before the first crash of the plan`<br>`panic 22:00:05.366 on processor 5 of 16` |
 | [`rented-cluster`](rented-cluster/) | The plan names two rented servers, and they crashed at once. | [plan.txt](rented-cluster/plan.txt)<br>[meta.json](rented-cluster/real-1/1-live/meta.json) | `two rented servers of one cluster`<br>`"rig":"metal"` |
 | [`rented-cluster-practices`](rented-cluster-practices/) | The practice rounds ran on the same rented servers. | [README.md](rented-cluster-practices/README.md) | `same rented servers` |
 | [`rented-commit-1`](rented-commit-1/) | The rented server's Linux panicked during a database session. | [README.md](rented-commit-1/README.md) | `on the rented server` |
@@ -228,7 +229,6 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`disk-takeover-waits-for-word`](disk-takeover-waits-for-word/) | The control used two processes and a test program. | [handover.txt](disk-takeover-waits-for-word/handover.txt) | `Both servers are processes` |
 | [`disk-write-time`](disk-write-time/) | The write timer used a folder in local Linux memory. | [latency.txt](disk-write-time/latency.txt) | `tmpfs` |
 | [`keep-calls-1`](keep-calls-1/) | The test compared monitor calls to the kernel. | [rounds.txt](keep-calls-1/rounds.txt) | `calls to vhost` |
-| [`live-1`](live-1/) | Only the plan is here. No server was crashed for it yet. | [before.md](live-1/before.md) | `This page is a plan` |
 | [`silent-monitor-1`](silent-monitor-1/) | One process ran the worker, cluster and storage code. | [README.txt](silent-monitor-1/README.txt) | `one test process` |
 | [`silent-monitor-2`](silent-monitor-2/) | The guest was a test program and only the worker restarted. | [README.md](silent-monitor-2/README.md) | `no virtual machine` |
 | [`state-1`](state-1/) | The test compared saved clock data on an EPYC 4345P. | [compared.txt](state-1/compared.txt)<br>[where.txt](state-1/where.txt) | `clock.host_tsc`<br>`EPYC 4345P` |

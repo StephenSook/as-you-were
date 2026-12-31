@@ -36,8 +36,8 @@ def clock(text):
 
 
 def in_time(ms):
-    """Whether this is a time, and one that the plan allows for the first yes."""
-    return isinstance(ms, (int, float)) and not isinstance(ms, bool) and 0 <= ms <= PROTECTED * 1000
+    """Whether this is a time, which the loop writes in whole ms, and one that the plan allows for the first yes."""
+    return type(ms) is int and 0 <= ms <= PROTECTED * 1000
 
 
 def of(folder, many):

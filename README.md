@@ -2,6 +2,8 @@
 
 I made a rented virtax server's own Linux panic, the one under all its machines. **The virtual machine on it kept its memory, and a caller on another server got its next answer on the same TCP connection.** The server's own Ubuntu kernel, loaded a second time with `kexec`, took over and let the machine go on. There is no kernel patch: my code in the kernel is in virtax's own module. The rest is [mostly in virtax's worker](docs/HOOKS.md#what-i-changed-in-it) and in my programs in [`raise/`](raise/). It is for KVM on AMD, and installing it takes a restart.
 
+**See it run:** from 1 January 2027, 12:00 UTC, until 4 January I crash a rented server every two hours, and [the live page](https://stephensook.github.io/as-you-were/live/) shows each time what became of the machines on it. It is the third server of the table below. The 33 crashes were [planned in public](results/live-1/before.md) before the first one, and each comes after a usual start. What came of crashes 1 to 17 comes into [`results/live-1`](results/live-1/) too, before the hand-in. From crash 18 on it stands on the live page only until the judging is over ([why](results/live-1/changes.txt)). <!-- not a result: a plan with its dates -->
+
 **Without my build,** in virtax's own words on [a worker that fails](https://docs.virtax.dev/setup/worker-failure): "Its machines can't be started on another worker, so you bring the worker back, and it starts its machines again."
 
 virtax's makers also name this gap as one reason to pick [VMware vSphere](https://virtax.dev/blog/virtax-vs-vmware/#when-vmware-vsphere-is-the-better-fit) instead: "Fault Tolerance survives a host failure without dropping a connection". My build closes one part of it: when the server's Linux crashes, its machines and their connections go on, but for the cases in the table "After the crash" below, on the same server and without a second one. It does not help when the power fails or the server never comes back. Fault Tolerance does, because it keeps a second copy of the machine in step on another host.
@@ -221,6 +223,8 @@ python3 tests/hundred/count.py results/rented-11/round-9
 python3 tests/hundred/count.py /tmp/planted
 ```
 
+`count.py` alone says `HELD` of a round without a crash too. So read its line `The servers panicked 2 times` as well. `rounds.py` asks for the crashes itself. <!-- not a result: what the commands say, held by tests/rounds/test_readme.py -->
+
 [Those of the earlier builds too, and a third count](docs/NUMBERS.md#count-the-crashes-again)
 
 ## How I built it
@@ -228,5 +232,7 @@ python3 tests/hundred/count.py /tmp/planted
 During the hackathon, from 21 December 2026 on, with AI coding agents under my direction. Changes had to pass tests, many written to fail first, and a second AI model reviewed the riskier ones. My work is what lies outside `virtax/`, and [my changes](docs/VIRTAX-IMPORT.md) in it. Not mine are virtax v0.1.19 by boxd in `virtax/`, three fonts, and lines of virtax that some files quote (`REUSE.toml`). [Licences](LICENSE)
 
 ## What is new
+
+New here are the parts that carry a running virtax machine over a crash of its server's Linux: what virtax's kernel module writes down at the panic, the programs in [`raise/`](raise/) that check the dead Linux and let the machine go on over the same pages in the second one, the record of each device from which a new monitor goes on, and what virtax's storage server, network and worker hand on.
 
 The idea is older than this project: Otherworld (2010) restarted a crashed kernel and ReHype (2011) a crashed hypervisor, each keeping what ran on it. [Earlier work](docs/DESIGN.md#earlier-work) says what each did and what I added for virtax. A US patent of Microsoft describes a recovery of this kind: ["In-place recovery of fatal system errors at virtualization hosts"](https://patents.google.com/patent/US12277040B2/en), US 12,277,040 B2, filed on 7 June 2023 and granted on 15 April 2025.

@@ -167,7 +167,7 @@ The browser compares the hashes only over HTTPS or on the computer itself. Elsew
 
 ## The live page
 
-`live/` shows [33 planned crashes](../results/live-1/before.md) of a rented server. What was added to that plan after it was public is in [`changes.txt`](../results/live-1/changes.txt). No other page of the site links to `live/` yet.
+`live/` shows [33 planned crashes](../results/live-1/before.md) of a rented server. What was added to that plan after it was public is in [`changes.txt`](../results/live-1/changes.txt). The first page, the evidence page and the front page of the repository link to it.
 Its rows come from `live-plan.json`, which `tests/live/plan.py` makes and the build writes into the page. So a crash has its row before its time, and without scripts too.
 What came of them is in one file, `now.json`, which [`tests/live/now.py`](../tests/live/README.md) makes. It is the only thing that a page of this site asks from another address. The page asks for it again every minute until the plan is over, and then for an hour at most, until the last news are there.
 

@@ -49,12 +49,12 @@ def of(folder, name, many):
     if word.startswith(("NOT PLAYED", "NOT CRASHED")):
         return dict(name=name, way=way, came=word.split(",")[0], held=None)
     first = word.startswith("HELD, ")
-    if first:
-        need(folder, "rounds.jsonl", "third-count.txt", "way-word.txt", *RAW, *(["way.txt"] if way == "lockup" else []))
+    # The third count decides only where the word is HELD. A hang is timed in each round of its way.
+    need(folder, *(["rounds.jsonl", "third-count.txt", "way-word.txt", *RAW] if first else []), *(["way.txt"] if way == "lockup" else []))
     again = second(folder, way, many) if first else "HELD"
     if first and (one is None or again.startswith("no word")):
         sys.exit(f"{name}: its word says held, and the raw files say {'no crash' if one is None else again}")
-    third = (read(folder / "third-count.txt").strip().splitlines() or ["nothing"])[-1]
+    third = (read(folder / "third-count.txt").strip().splitlines() or ["nothing"])[-1] if first else "not asked"
     held = first and (again, third) == ("HELD", "HELD through 1")
     came = "held" if held else "not held" + ("" if again == "HELD" else f", the second counter says {again}")
     return dict(name=name, way=way, came=came, held=held, this_way=this_way, one=one, hang=hang(folder) if way == "lockup" else None)

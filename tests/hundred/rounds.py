@@ -17,10 +17,12 @@ import sys
 COUNT = Path(__file__).resolve().with_name("count.py")
 # What count.py reads of a round.
 RAW = ("console-*.txt", "asks.txt", "listens.txt", "asks.pcap", "listens.pcap", "numbers.txt", "panics.txt")
-# Where the plans of results/rented-10 to rented-13 say how many rounds they have. A plan can say it more than once, and then it has to say the same.
-PLAN = re.compile(r"^(?:# Plan of (\w+) (?:more )?(?:rounds|crashes)\b|\*\*The number is (\w+), fixed here,\*\*|#.*?\b(\w+) rounds of \w+ crashes\b)", re.M)
+# Where the plans of results/rented-10 to rented-15 say how many rounds they have: in a heading, or in bold as a number that is fixed. A plan can say it
+# more than once, and then it has to say the same. Each of them takes all that stands where the number has to be, so that none that cannot be read is left out.
+HEADING = re.compile(r"^#+ (?:Plan of ([^,:]*?)(?: more)? (?:rounds|crashes)\b|(?:.*[,:] (?:and )?)?([^,:]*?) rounds of [^,:]*? crashes\b)")
+FIXED = re.compile(r"(?:The number is (.*?)|(.*?) rounds)(?:,? fixed here)?[,.]?", re.I)
 # And how many crashes a round has.
-CRASHES = re.compile(r"^(?:#.*?\b\w+ rounds of (\w+) crashes\b|- Each round has (\w+) crash\b)", re.M)
+CRASHES = re.compile(r"^(?:#+ .*? rounds of ([^,:]*?) crashes\b|- Each round has (.*?) crash(?:es)?\b)")
 WORDS = "one two three four five six seven eight nine ten".split()
 
 
@@ -34,10 +36,29 @@ def refuse(why):
     sys.exit(2)
 
 
+def lines_of(plan):
+    """The lines of a plan, each with one space between its words."""
+    return [" ".join(line.split()) for line in plan.read_text(encoding="utf-8").splitlines()]
+
+
+def declared(plan):
+    """What stands in each place of the plan that says how many rounds there have to be: a number, or words that are none."""
+    lines = lines_of(plan)
+    said = [found[1] or found[2] or found[0] for found in map(HEADING.match, lines) if found]
+    for part in "\n".join(lines).split("\n\n"):
+        part = part.replace("\n", " ")
+        for bold in map(str.strip, re.findall(r"\*\*(.+?)\*\*", part)):
+            if re.match(r"the number (?:is|of)\b", bold, re.I) or re.search(r"\bfixed here\b", bold, re.I):
+                found = FIXED.fullmatch(bold)
+                said.append(found and (found[1] or found[2]) or bold)
+        said += re.findall(r"(?i)[^.]*\bfixed here\b", re.sub(r"\*\*.+?\*\*", "", part))
+    return {words.strip() for words in said}
+
+
 def planned(folder):
     """How many rounds the folder's own plan has, by each place that says so: one number, more when they differ, or none."""
     plan = Path(folder) / "before.md"
-    said = {next(filter(None, words)) for words in PLAN.findall(plan.read_text(encoding="utf-8"))} if plan.is_file() else set()
+    said = declared(plan) if plan.is_file() else set()
     if unread := sorted(word for word in said if number(word) is None):
         refuse(f"{folder}: the plan (before.md) says {' and '.join(unread)} where a number of rounds has to be, so nothing is counted")
     return sorted(set(map(number, said)))
@@ -45,7 +66,7 @@ def planned(folder):
 
 def crashes_of(folder):
     """How many crashes each round has by the folder's own plan. Ends the program with 2 when it does not say one number."""
-    said = {number(next(filter(None, words))) for words in CRASHES.findall((Path(folder) / "before.md").read_text(encoding="utf-8"))}
+    said = {number(found[1] or found[2] or "") for found in map(CRASHES.match, lines_of(Path(folder) / "before.md")) if found}
     if len(said) != 1 or None in said:
         refuse(f"{folder}: the plan (before.md) does not say in one number how many crashes a round has, so nothing is counted")
     return said.pop()
