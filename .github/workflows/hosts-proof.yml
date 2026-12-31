@@ -2,11 +2,8 @@ name: hosts-proof
 
 # The proof that virtax's makers run for a release, played with virtax alone and with our build, on one computer after the other.
 # results/hosts-proof/PLAN.md says what is played and what counts, written before the first run. It says nothing about a change, so no
-# merge waits for it. It is started by hand. A push that changes it on the branch where it was made plays one trial.
+# merge waits for it. It is started by hand.
 on:
-  push:
-    branches: ['try/hosts-proof']
-    paths: ['.github/workflows/hosts-proof.yml', 'tests/qemu/hosts-proof.sh']
   workflow_dispatch:
     inputs:
       computers:
@@ -16,8 +13,8 @@ on:
       ping:
         description: What answers the two pings of a machine to 1.1.1.1 (see the plan)
         type: choice
-        options: ['as it is', 'here']
-        default: 'as it is'
+        options: ['here where none gets out', 'as it is']
+        default: 'here where none gets out'
 
 permissions:
   contents: read
@@ -29,7 +26,7 @@ jobs:
       fail-fast: false
       max-parallel: 5
       matrix:
-        computer: ${{ fromJSON(inputs.computers || '[1]') }}
+        computer: ${{ fromJSON(inputs.computers) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     defaults:
@@ -70,6 +67,11 @@ jobs:
           PING: ${{ inputs.ping }}
           COMPUTER: ${{ matrix.computer }}
         run: |
+          # Some of GitHub's computers let a ping out and some do not. Where it gets out, nothing is put in its way.
+          if [ "$PING" = 'here where none gets out' ]; then
+            if [ "$(tail -n 1 "$RUNNER_TEMP/new/raw/ping.txt")" = 'ping ended with 0' ]; then PING='as it is'; else PING=here; fi
+          fi
+          echo "pings: $PING" | tee -a "$RUNNER_TEMP/new/raw/computer.txt" | tee -a "$GITHUB_STEP_SUMMARY"
           arms=(plain ours)
           if [ $((COMPUTER % 2)) = 0 ]; then arms=(ours plain); fi
           bad=0

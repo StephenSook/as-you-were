@@ -3,7 +3,9 @@
 # made for it. results/hosts-proof/PLAN.md says what is played with it and what counts.
 #   hosts-proof.sh plain|ours <folder>     plain is virtax as its makers publish it, ours the same with our build in its place
 # <folder> must not be there. It gets what their script printed (printed.txt), what it left without its keys, and arm.json with the counts.
-# Exit code: 0 their script said PASS, 1 it said FAIL, 2 it said neither, so there is no result.
+# Two readings of ours are beside it and decide nothing: programs.txt, the sums of the programs that ran, taken from the processes, and
+# stop.txt, what the server's own log says of the end of virtax's storage server.
+# Exit code: 0 their script said PASS, 1 it said FAIL, 2 there is no result: it said neither, or other programs ran than this release has.
 #
 # PING=here  the computer that this runs on answers a ping to 1.1.1.1 itself. For a network that lets no ping out.
 # It lets the server out through the firewall of the computer that it runs on, and leaves that open. So it runs only on a computer that is
@@ -70,9 +72,39 @@ PROOF_RELEASE=$from/releases/$version
 PROOF_HOST_SINGLE="$address $address -"
 PROOF_DIR=$work/runs
 FILE
+# Which programs run there is asked of the processes, once a machine is there too. Their script takes all of it away at its end.
+running() {
+  local end=$((SECONDS + 900))
+  # shellcheck disable=SC2016 # the server puts these in
+  until server ssh 'pgrep -x virtax-vmm > /dev/null || exit 1
+      for name in virtax-control virtax-console virtax-ingress virtax-worker virtax-vmm; do
+        for pid in $(pgrep -x "$name"); do echo "$name $(sha256sum < "/proc/$pid/exe" | cut -d" " -f1)"; done
+      done | sort -u' > "$work/running" 2> /dev/null < /dev/null; do
+    [ "$SECONDS" -lt "$end" ] || return 0
+    sleep 3
+  done
+  mv "$work/running" "$work/ran"
+}
+running &
+asks=$!
 code=0 began=$SECONDS
 timeout --foreground 2700 bash "$theirs" single "$work/proof.env" 2>&1 < /dev/null | tee "$out/printed.txt" || code=$?
 took=$((SECONDS - began))
+kill "$asks" 2> /dev/null || true # ignored: it has ended when it found them
+wait "$asks" || true # ignored: whether it found them is looked at next
+
+# The sums of the same programs in the file of the release, beside those that ran.
+mkdir "$work/release"
+tar -xzf "$from/releases/$version/virtax-server-linux-x86_64.tar.gz" -C "$work/release"
+others=''
+if [ -s "$work/ran" ]; then
+  while read -r name sum; do
+    has=$(sha256sum < "$work/release/bin/$name" | cut -d' ' -f1)
+    if [ "$sum" = "$has" ]; then echo "$name $sum as in the release"; else echo "$name $sum NOT as in the release, which has $has"; others+=" $name"; fi
+  done < "$work/ran" > "$out/programs.txt"
+else
+  echo 'not read' > "$out/programs.txt"
+fi
 
 # What it left, but for its programs and for what lets somebody in. Its own words for a run name the folder.
 run=$(find "$work/runs" -mindepth 1 -maxdepth 1 -type d -name 'single-*')
@@ -84,7 +116,8 @@ mkdir -m 700 "$state/keys-$arm"
 for left in ca-key.pem api-key; do
   [ ! -e "$run/.virtax-state/$left" ] || cp "$run/.virtax-state/$left" "$state/keys-$arm/"
 done
-server ssh 'journalctl --no-pager -o short-iso' > "$out/journal.txt" || say 'its journal could not be read'
+server ssh 'journalctl --no-pager -o short-iso-precise' | sed 's/\x1b\[[0-9;]*m//g' > "$out/journal.txt" || say 'its journal could not be read'
+sed -nE '/(Stopping|Stopped) virtax-(control|storage)\.service|stopping with layers not yet in the pool|everything written is in the pool|what was written when the stop was told/p' "$out/journal.txt" > "$out/stop.txt"
 server console > "$out/console.txt"
 server forget
 
@@ -97,7 +130,8 @@ jq -n --arg arm "$arm" --arg version "$version" --arg last "$last" --arg ping "$
   --argjson code "$code" --argjson ok "$(count 'ok: ')" --argjson failed "$(count 'FAILED: ')" --argjson out "$(count 'known: .* is left out$')" \
   --argjson seconds "$took" \
   '{arm: $arm, version: $version, manifest_sha256: $manifest, script_sha256: $script, ping: $ping, last: $last, code: $code, ok: $ok, failed: $failed, left_out: $out, seconds: $seconds}' > "$out/arm.json"
-cat "$out/arm.json"
+cat "$out/arm.json" "$out/programs.txt" "$out/stop.txt"
+[ -z "$others" ] || none "other programs ran than this release has:$others"
 case $code:$last in
   0:PASS) exit 0 ;;
   1:'FAIL ('*')') exit 1 ;;
