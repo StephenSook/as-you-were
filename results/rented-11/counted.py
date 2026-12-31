@@ -17,7 +17,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.append(str(HERE.parent.parent / "tests/hundred"))
 sys.dont_write_bytecode = True
-from rounds import RAW, crashes_of, last_word, own, whole  # noqa: E402
+from rounds import RAW, crashes_of, each, last_word, own, run, whole  # noqa: E402
 COMMIT = "969a6ec051156c0d8bfe14d3482b19eb4f185a34"
 
 
@@ -43,7 +43,7 @@ def main(folder):
 
     paths, plan = whole(folder, files=("word.txt", "third-count.txt", "rounds.jsonl", "checks.txt", *RAW))
     many = crashes_of(folder)
-    all_ = [of(path, many) for path in paths]
+    all_ = each(lambda path: of(path, many), paths)
     for path, one in zip(paths, all_):
         print(f"{path.name:8} {'held' if one['held'] else 'not held'}: " + ", ".join(
             f"crash {crash['panic_utc'][:8]} on processor {crash['processor']} of {crash['of']}, silent {crash['silent_ms']} and {crash['listener_silent_ms']} ms, "
@@ -65,4 +65,4 @@ def main(folder):
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]) if len(sys.argv) > 1 else HERE)
+    run(main, Path(sys.argv[1]) if len(sys.argv) > 1 else HERE)

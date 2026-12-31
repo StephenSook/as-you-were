@@ -23,7 +23,7 @@ sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
 import table  # noqa: E402
 sys.path.append(str(HERE.parent.parent / "tests/hundred"))
-from rounds import RAW, crashes_of, last_word, own, whole  # noqa: E402
+from rounds import RAW, crashes_of, each, last_word, own, run, whole  # noqa: E402
 
 COMMIT = "969a6ec051156c0d8bfe14d3482b19eb4f185a34"
 PROTECTED = 240  # s after a panic in which raise status has to say yes, by before.md. A later yes is not held.
@@ -70,7 +70,7 @@ def main(folder):
 
     paths, plan = whole(folder, files=("word.txt", "third-count.txt", "third-count-repaired.txt", "rounds.jsonl", "logins.txt", "after-kernel.txt", "after-devices.txt", "after-raise-status.txt", *RAW))
     many = crashes_of(folder)
-    rounds = [of(path, many) for path in paths]
+    rounds = each(lambda path: of(path, many), paths)
     for one in rounds:
         print(f"round-{one['number']:<2} {'held' if one['held'] else 'not held'}: " + ", ".join(
             f"crash {row['panic_utc'][:8]} on processor {row['processor']} of {row['of']}, silent {row['silent_ms']} and {row['listener_silent_ms']} ms, ready after {row['after_panic_ms']['protected'] / 1000:.1f} s"
@@ -128,4 +128,4 @@ def main(folder):
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]) if len(sys.argv) > 1 else HERE)
+    run(main, Path(sys.argv[1]) if len(sys.argv) > 1 else HERE)

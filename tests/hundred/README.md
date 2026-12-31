@@ -14,7 +14,7 @@ second Linux put back has it. The caller that asks is nearly always of the first
 | `machine.py` | the machine's program: it numbers its lines, and a line is on the machine's disk before it is sent |
 | `loop.py` | plays the rounds, holds the connections, counts each line as it comes, and stops at the first fault |
 | `count.py` | the second counter: it uses no line of the loop and reads only what was written down. Of a round without a panic it says `HELD` too, and `The servers panicked 0 times` |
-| `rounds.py` | asks `count.py` about each round of a folder, and holds a round only when it has the panics that the plan says, when its files are its own and no other round's (its machines, starts, silences and times), and when the record of the loaded machine says that all is there |
+| `rounds.py` | asks `count.py` about each round of a folder, and holds a round only when it has the panics that the plan says, when its files are its own and no other round's (its machines, starts, ports, silences and times, and when its series says that it was played), and when the record of the loaded machine says that all is there |
 | `against_packets.py` | holds the time of each line against the packet that brought it, also in rounds of `tests/rounds`. It was written after the series of 26 December 2026 and changes no count of it |
 | `panics.py` | looks at the servers' consoles for it, and writes down when each panic was |
 | `hundred.sh` | starts the four virtual servers, plays the two controls, a trial and the series, and lets both count |

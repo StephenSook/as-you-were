@@ -18,7 +18,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.append(str(HERE.parent.parent / "tests/hundred"))
 sys.dont_write_bytecode = True
-from rounds import LOAD, RAW, crashes_of, last_word, need, own, whole  # noqa: E402
+from rounds import LOAD, RAW, crashes_of, each, last_word, need, own, run, whole  # noqa: E402
 WAYS = ("oops", "irq", "vcpu", "lockup", "write")
 
 
@@ -72,7 +72,7 @@ def main(folder):
     order = [line.split()[1] for line in (folder / "order.txt").read_text(encoding="utf-8").splitlines() if re.match(r" *\d+ ", line)]
     paths, plan = whole(folder, order, WAYS, ("word.txt",))
     many = crashes_of(folder)
-    all_ = [of(path, path.name, many) for path in paths]
+    all_ = each(lambda path: of(path, path.name, many), paths)
     for number, one in enumerate(all_, 1):
         row = one.get("one")
         print(f"round {number:2} {one['name']:9} {one['came']}" + ("" if one["held"] is None else f" (its word: {one['word']}; the third counter: {one['third']})") + ("" if one["held"] is None or one["this_way"] else ", another way") +
@@ -94,4 +94,4 @@ def main(folder):
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]) if len(sys.argv) > 1 else HERE)
+    run(main, Path(sys.argv[1]) if len(sys.argv) > 1 else HERE)
