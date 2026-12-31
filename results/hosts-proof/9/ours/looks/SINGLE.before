@@ -1,0 +1,15 @@
+units 
+files 
+programs 
+module 
+links 
+netns 
+nft 
+bpf 
+tcx 0
+forward 0
+reserved 
+addresses enp0s1 192.168.88.12/24 enp0s2 10.0.2.15/24 
+listening 
+packages 706
+home 

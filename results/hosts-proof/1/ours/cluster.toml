@@ -1,0 +1,31 @@
+[release]
+url = "http://127.0.0.1:8099"
+version = "0.1.19+ayw.0d54466d345b"
+
+[cluster]
+ssh = "root@192.168.88.12"
+at = "192.168.88.12"
+name_servers = ["1.1.1.1", "8.8.8.8"]
+addresses = "10.64.0.0/10"
+
+[[cluster.ranges]]
+name = "ports"
+use = "ports"
+blocks = ["192.168.88.12/32"]
+only = [{ from = 30000, to = 32767 }]
+
+[cluster.worker]
+outside = "enp0s1"
+
+[[control]]
+name = "ctl-0"
+
+[[worker]]
+name = "worker-0"
+[worker.storage.pools.local]
+file = "/var/lib/virtax/pool.img"
+size = "64GiB"
+
+[[ingress]]
+name = "ingress-0"
+addresses = ["192.168.88.12"]

@@ -1,0 +1,15 @@
+# Every computer that was asked to play, in the order of its start. Five fields with a tab between them: its name here, its run and job on GitHub,
+# its processor and the kernel of the computer, what answered the two pings to 1.1.1.1 (see PLAN.md), and a note, or - for none.
+trial-1	53010444292/164138658061	Intel Xeon Platinum 8573C, Linux 7.0.0-1020-azure	as it is	-
+trial-2	53012429916/164145313477	Intel Xeon 6975P-C, Linux 7.0.0-1018-aws	here	-
+trial-3	53021021678/164174038412	AMD EPYC 7763, Linux 7.0.0-1020-azure	here	-
+1	53024640927/164186010546	AMD EPYC 7763, Linux 7.0.0-1020-azure	here	-
+2	53024640927/164186010295	AMD EPYC 7763, Linux 7.0.0-1020-azure	here	virtax alone was still waiting for a machine to run when my limit of 45 minutes ended it
+3	53024640927/164186010816	Intel Xeon Platinum 8573C, Linux 7.0.0-1020-azure	here	-
+4	53024640927/164186010571	Intel Xeon 6975P-C, Linux 7.0.0-1018-aws	as it is	-
+5	53024640927/164186010673	Intel Xeon 6975P-C, Linux 7.0.0-1018-aws	as it is	-
+6	53024640927/164186010610	Intel Xeon 6975P-C, Linux 7.0.0-1018-aws	as it is	-
+7	53024640927/164186010593	Intel Xeon Platinum 8573C, Linux 7.0.0-1020-azure	here	-
+8	53024640927/164186010608	Intel Xeon 6975P-C, Linux 7.0.0-1018-aws	as it is	-
+9	53024640927/164186010646	AMD EPYC 7763, Linux 7.0.0-1020-azure	here	virtax alone was still waiting for a machine to run when my limit of 45 minutes ended it, and my build never began: the web server that the ended script had left behind held its port, a fault of my wrapper
+10	53024640927/164186010776	Intel Xeon 6975P-C, Linux 7.0.0-1018-aws	as it is	-

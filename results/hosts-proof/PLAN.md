@@ -70,3 +70,26 @@ Everything above stands as it was before the first run. This is what the two tri
 **One thing that the script does not judge, and that differs.** At its end the script stops virtax's control plane first and its storage server after it. What the storage server has not yet brought to the pool then finds no room there, because the control plane gives it out, and virtax's own limit for this wait is 100 s (`push_before_stop_seconds`). In both trials the storage server of my build waited for about 100 s, and that of virtax alone ended in about a second. The script says `ok` to both. From here on the list says for each arm how long that took and whether something was left. It decides nothing about `PASS` or `FAIL`, and I tell it whatever it shows. Why it is so is not known.
 
 **What comes now:** one more trial, because the workflow was changed. When it needs no change, the ten computers of the count follow, on the same commit.
+
+## Added on 31 December 2026, 20:38 UTC, after the count and before a second series
+
+Everything above stands as it was. [Run 53021021678](https://github.com/StephenSook/as-you-were/actions/runs/53021021678) was the third trial and [run 53024640927](https://github.com/StephenSook/as-you-were/actions/runs/53024640927) the count, both on commit f1ddec077914. [`counted.txt`](counted.txt) has every line of it.
+
+**What came out of the count.** virtax alone: `PASS` in 6 of 8 runs with a verdict, 2 without one. My build: `PASS` in 6 of 9, 1 without one. Eight computers gave a verdict in both arms, so by the plan it ends here and nothing is played again. My expectation, `PASS` everywhere, was wrong. On the seven computers with an Intel processor it was 6 of 7 in both arms. On the three with an AMD EPYC 7763 no arm passed.
+
+**What I had thought after two trials was wrong as well.** The storage server of virtax alone waits for its 100 s too: in 2 of 8 runs, and that of my build in 3 of 9. The two trials looked like a difference between the builds, and the count shows none.
+
+**Three things about my own wrapper**, the program around the makers' script:
+
+- It ends their script after 45 minutes. This page did not say so before. On computers 2 and 9 virtax alone was still waiting for a machine to run by then.
+- On computer 9 the web server of the ended script went on and held its port, so the second arm, my build, never began. That is my fault and says nothing about either build. From here on all that the script started ends with it.
+- It read four of the five programs on the server while they ran. The one of the ingress node was not found by its name. From here on each is looked for by its file.
+
+**What the count leaves open.** All runs that passed were on Intel, and there my build keeps no machine: what it is for works on processors by AMD alone. The only AMD processor that came up is one on which a machine inside of two virtual computers often does not start in time, with virtax alone as well.
+
+**So there is a second series, with a question of its own:** does the virtax of my build pass on the two other AMD processors that GitHub has, the EPYC 9V45 and 9V74?
+
+- It is played like the count, with the same script, the same two arms on each computer, the same turns of odd and even numbers and the same rule, and with the 45 minutes. It is counted by itself and never added to the count above.
+- Twenty computers are asked for in one run. One with another processor plays nothing, and it is listed as not played. When fewer than five of the twenty played, twenty more are asked for, once. It ends by these numbers and never by what the verdicts say.
+- Before it there is one trial of the changed wrapper, on whatever processor comes. It is listed and not counted.
+- **What I expect:** I do not know. On an EPYC 9V74 a machine of my build needed 2.72 times as long to its first answer as one of virtax alone ([the limits](../../docs/LIMITS.md)), and the script gives some of its steps 15 s. So it can fail there where virtax alone passes, and then this page and the limits say that.
