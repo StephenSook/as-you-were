@@ -195,7 +195,7 @@ These five are public and not in this folder yet. Each has its page, its plan an
 | [`disk-replugged`](disk-replugged/) | A disk is plugged in again while virtax is still letting it go ([issue 2062](https://github.com/boxd-sh/virtax/issues/2062)), with virtax v0.1.20 and v0.1.21 alone and with a build of mine | f8ffffaf5 | not counted |
 | [`silent-monitor-1`](silent-monitor-1/) | virtax's worker is started again while the monitor of a running machine is slow to answer, and lets the machine's disk go ([issue 2164](https://github.com/boxd-sh/virtax/issues/2164)) | virtax v0.1.19 alone | not counted |
 | [`silent-monitor-2`](silent-monitor-2/) | The same test before and after virtax's own repair of it: the disk was let go in 5 of 5 turns before, and in none of 5 after | virtax's main branch alone | counted |
-| [`reports-replayed`](reports-replayed/) | Nine of my ten reports to virtax that its makers confirmed, played again on newer releases, all but 2966: eight of the faults were not seen again, six on v0.1.25 and two on v0.1.26. In the ninth a connection is no longer reset, but a download still stops | virtax v0.1.19, v0.1.20, v0.1.21, v0.1.25 and v0.1.26 alone | not counted |
+| [`reports-replayed`](reports-replayed/) | Nine of my first ten reports to virtax that its makers confirmed, played again on newer releases, all but 2966: eight of the faults were not seen again, six on v0.1.25 and two on v0.1.26. In the ninth a connection is no longer reset, but a download still stops | virtax v0.1.19, v0.1.20, v0.1.21, v0.1.25 and v0.1.26 alone | not counted |
 
 In the next folders one thing of mine is broken on purpose, and the test has to see it. The names of the patches are in [`tests/rounds/disk-broken`](../tests/rounds/disk-broken/).
 

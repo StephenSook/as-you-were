@@ -144,6 +144,8 @@ virtax's engineers confirmed all ten. I've seen them only in tests. On this one 
 
 [All ten, with their repairs](docs/FAULTS.md). Nine are repaired in virtax's releases, and 2172 in part. The last one is ["After a server restart, a capture of one machine freezes and saves another machine's memory: region names start over and the worker keeps the old ones"](https://github.com/boxd-sh/virtax/issues/2966). It was repaired in [v0.1.27](https://github.com/boxd-sh/virtax/releases/tag/v0.1.27) of 30 December, the day after virtax's makers confirmed it, and [v0.1.28](https://github.com/boxd-sh/virtax/releases/tag/v0.1.28) closed a way that was left in v0.1.27. This tree has neither repair, and I did not test a capture after a restart with my build. I played the other nine again and [did not see eight again](results/reports-replayed/README.md), six on v0.1.25 and two on v0.1.26. With 2172 the connection is no longer reset, but a download still stops. The first seven were not played on v0.1.26, and none on v0.1.27 or a later one. <!-- not a result: uncounted runs, their files are in that folder -->
 
+An eleventh I found by reading virtax's code, and not in a test: on x86-64 a saved machine loses its shadow stack pointer ([3274](https://github.com/boxd-sh/virtax/issues/3274)). virtax's engineers [confirmed it](https://github.com/boxd-sh/virtax/issues/3274#issuecomment-8266893311) on 31 December 2026, and it is being mended. This tree has it too ([more](docs/FAULTS.md#an-eleventh-found-by-reading)).
+
 ## The final test: the build that I hand in
 
 The plans were public before their runs. A series that fails or is broken off keeps its row.
