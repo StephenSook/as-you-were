@@ -1,0 +1,364 @@
+odd: BEGIN seed=0 calls=0
+odd: holds rax
+odd: holds rbx
+odd: holds rdx
+odd: holds rsi
+odd: holds rdi
+odd: holds rbp
+odd: holds r8
+odd: holds r9
+odd: holds r10
+odd: holds r11
+odd: holds r12
+odd: holds r13
+odd: holds r14
+odd: holds r15
+odd: holds rsp
+odd: holds flags
+odd: holds CR0
+odd: holds CR2
+odd: holds CR3
+odd: holds CR4
+odd: holds CR8
+odd: holds XCR0
+odd: holds EFER
+odd: holds DR0
+odd: holds DR1
+odd: holds DR2
+odd: holds DR3
+odd: holds DR6
+odd: holds DR7
+odd: holds ds
+odd: holds es
+odd: holds fs
+odd: holds gs
+odd: holds ldtr
+odd: holds ldt
+odd: holds tr
+odd: holds gdt-limit
+odd: holds idt-limit
+odd: holds x87
+odd: holds MXCSR
+odd: holds st
+odd: holds xmm
+odd: holds ymm
+odd: holds k
+odd: holds zmm-high
+odd: holds zmm16-31
+odd: holds PKRU
+odd: holds TSC_AUX bits=ffffffff
+odd: holds STAR bits=ffffffffffffffff
+odd: holds LSTAR
+odd: holds CSTAR
+odd: holds SFMASK bits=ffffffff
+odd: holds FS_BASE
+odd: holds GS_BASE
+odd: holds KERNEL_GS_BASE
+odd: holds SYSENTER_CS bits=ffff
+odd: holds SYSENTER_ESP bits=ffffffff
+odd: holds SYSENTER_EIP bits=ffffffff
+odd: holds PAT
+odd: holds SPEC_CTRL bits=87
+odd: holds VIRT_SPEC_CTRL bits=4
+odd: has no XSS
+odd: has no U_CET
+odd: has no S_CET
+odd: has no PL0_SSP
+odd: has no PL1_SSP
+odd: has no PL2_SSP
+odd: has no PL3_SSP
+odd: has no ISST
+odd: holds HWCR bits=1040000
+odd: holds TSC_RATIO bits=ffffffffff
+odd: holds PERF_CTL0 bits=ff8300ff
+odd: holds PERF_CTR0 bits=ffffffffffff
+odd: holds PERF_CTL5 bits=ff8300ff
+odd: holds PERF_CTR5 bits=ffffffffffff
+odd: holds TSC_ADJUST bits=ffffff
+odd: holds MISC_ENABLE bits=fffbe77f
+odd: holds MISC_FEATURES bits=1
+odd: holds POLL_CONTROL bits=1
+odd: holds X2APIC_LVT_THERMAL bits=ff
+odd: holds X2APIC_LVT_COUNTERS bits=ff
+odd: holds X2APIC_LVT_ERROR bits=ff
+odd: holds X2APIC_DIVIDE bits=b
+odd: holds DEBUGCTL bits=1
+odd: holds BRANCH_FROM
+odd: holds BRANCH_TO
+odd: holds EXCEPTION_FROM
+odd: holds EXCEPTION_TO
+odd: spins 1002f6 1002f8 100404 100408
+odd: turn=1 right=1 wrong=0
+odd: turn=64 right=64 wrong=0
+odd: again: BEGIN seed=0 calls=0
+odd: again: holds rax
+odd: again: holds rbx
+odd: again: holds rdx
+odd: again: holds rsi
+odd: again: holds rdi
+odd: again: holds rbp
+odd: again: holds r8
+odd: again: holds r9
+odd: again: holds r10
+odd: again: holds r11
+odd: again: holds r12
+odd: again: holds r13
+odd: again: holds r14
+odd: again: holds r15
+odd: again: holds rsp
+odd: again: holds flags
+odd: again: holds CR0
+odd: again: holds CR2
+odd: again: holds CR3
+odd: again: holds CR4
+odd: again: holds CR8
+odd: again: holds XCR0
+odd: again: holds EFER
+odd: again: holds DR0
+odd: again: holds DR1
+odd: again: holds DR2
+odd: again: holds DR3
+odd: again: holds DR6
+odd: again: holds DR7
+odd: again: holds ds
+odd: again: holds es
+odd: again: holds fs
+odd: again: holds gs
+odd: again: holds ldtr
+odd: again: holds ldt
+odd: again: holds tr
+odd: again: holds gdt-limit
+odd: again: holds idt-limit
+odd: again: holds x87
+odd: again: holds MXCSR
+odd: again: holds st
+odd: again: holds xmm
+odd: again: holds ymm
+odd: again: holds k
+odd: again: holds zmm-high
+odd: again: holds zmm16-31
+odd: again: holds PKRU
+odd: again: holds TSC_AUX bits=ffffffff
+odd: again: holds STAR bits=ffffffffffffffff
+odd: again: holds LSTAR
+odd: again: holds CSTAR
+odd: again: holds SFMASK bits=ffffffff
+odd: again: holds FS_BASE
+odd: again: holds GS_BASE
+odd: again: holds KERNEL_GS_BASE
+odd: again: holds SYSENTER_CS bits=ffff
+odd: again: holds SYSENTER_ESP bits=ffffffff
+odd: again: holds SYSENTER_EIP bits=ffffffff
+odd: again: holds PAT
+odd: again: holds SPEC_CTRL bits=87
+odd: again: holds VIRT_SPEC_CTRL bits=4
+odd: again: has no XSS
+odd: again: has no U_CET
+odd: again: has no S_CET
+odd: again: has no PL0_SSP
+odd: again: has no PL1_SSP
+odd: again: has no PL2_SSP
+odd: again: has no PL3_SSP
+odd: again: has no ISST
+odd: again: holds HWCR bits=1040000
+odd: again: holds TSC_RATIO bits=ffffffffff
+odd: again: holds PERF_CTL0 bits=ff8300ff
+odd: again: holds PERF_CTR0 bits=ffffffffffff
+odd: again: holds PERF_CTL5 bits=ff8300ff
+odd: again: holds PERF_CTR5 bits=ffffffffffff
+odd: again: holds TSC_ADJUST bits=ffffff
+odd: again: holds MISC_ENABLE bits=fffbe77f
+odd: again: holds MISC_FEATURES bits=1
+odd: again: holds POLL_CONTROL bits=1
+odd: again: holds X2APIC_LVT_THERMAL bits=ff
+odd: again: holds X2APIC_LVT_COUNTERS bits=ff
+odd: again: holds X2APIC_LVT_ERROR bits=ff
+odd: again: holds X2APIC_DIVIDE bits=b
+odd: again: holds DEBUGCTL bits=1
+odd: again: holds BRANCH_FROM
+odd: again: holds BRANCH_TO
+odd: again: holds EXCEPTION_FROM
+odd: again: holds EXCEPTION_TO
+odd: again: spins 1002f6 1002f8 100404 100408
+odd: turn=128 right=128 wrong=0
+odd: again: BEGIN seed=0 calls=0
+odd: again: holds rax
+odd: again: holds rbx
+odd: again: holds rdx
+odd: again: holds rsi
+odd: again: holds rdi
+odd: again: holds rbp
+odd: again: holds r8
+odd: again: holds r9
+odd: again: holds r10
+odd: again: holds r11
+odd: again: holds r12
+odd: again: holds r13
+odd: again: holds r14
+odd: again: holds r15
+odd: again: holds rsp
+odd: again: holds flags
+odd: again: holds CR0
+odd: again: holds CR2
+odd: again: holds CR3
+odd: again: holds CR4
+odd: again: holds CR8
+odd: again: holds XCR0
+odd: again: holds EFER
+odd: again: holds DR0
+odd: again: holds DR1
+odd: again: holds DR2
+odd: again: holds DR3
+odd: again: holds DR6
+odd: again: holds DR7
+odd: again: holds ds
+odd: again: holds es
+odd: again: holds fs
+odd: again: holds gs
+odd: again: holds ldtr
+odd: again: holds ldt
+odd: again: holds tr
+odd: again: holds gdt-limit
+odd: again: holds idt-limit
+odd: again: holds x87
+odd: again: holds MXCSR
+odd: again: holds st
+odd: again: holds xmm
+odd: again: holds ymm
+odd: again: holds k
+odd: again: holds zmm-high
+odd: again: holds zmm16-31
+odd: again: holds PKRU
+odd: again: holds TSC_AUX bits=ffffffff
+odd: again: holds STAR bits=ffffffffffffffff
+odd: again: holds LSTAR
+odd: again: holds CSTAR
+odd: again: holds SFMASK bits=ffffffff
+odd: again: holds FS_BASE
+odd: again: holds GS_BASE
+odd: again: holds KERNEL_GS_BASE
+odd: again: holds SYSENTER_CS bits=ffff
+odd: again: holds SYSENTER_ESP bits=ffffffff
+odd: again: holds SYSENTER_EIP bits=ffffffff
+odd: again: holds PAT
+odd: again: holds SPEC_CTRL bits=87
+odd: again: holds VIRT_SPEC_CTRL bits=4
+odd: again: has no XSS
+odd: again: has no U_CET
+odd: again: has no S_CET
+odd: again: has no PL0_SSP
+odd: again: has no PL1_SSP
+odd: again: has no PL2_SSP
+odd: again: has no PL3_SSP
+odd: again: has no ISST
+odd: again: holds HWCR bits=1040000
+odd: again: holds TSC_RATIO bits=ffffffffff
+odd: again: holds PERF_CTL0 bits=ff8300ff
+odd: again: holds PERF_CTR0 bits=ffffffffffff
+odd: again: holds PERF_CTL5 bits=ff8300ff
+odd: again: holds PERF_CTR5 bits=ffffffffffff
+odd: again: holds TSC_ADJUST bits=ffffff
+odd: again: holds MISC_ENABLE bits=fffbe77f
+odd: again: holds MISC_FEATURES bits=1
+odd: again: holds POLL_CONTROL bits=1
+odd: again: holds X2APIC_LVT_THERMAL bits=ff
+odd: again: holds X2APIC_LVT_COUNTERS bits=ff
+odd: again: holds X2APIC_LVT_ERROR bits=ff
+odd: again: holds X2APIC_DIVIDE bits=b
+odd: again: holds DEBUGCTL bits=1
+odd: again: holds BRANCH_FROM
+odd: again: holds BRANCH_TO
+odd: again: holds EXCEPTION_FROM
+odd: again: holds EXCEPTION_TO
+odd: again: spins 1002f6 1002f8 100404 100408
+odd: turn=192 right=192 wrong=0
+odd: again: BEGIN seed=0 calls=0
+odd: again: holds rax
+odd: again: holds rbx
+odd: again: holds rdx
+odd: again: holds rsi
+odd: again: holds rdi
+odd: again: holds rbp
+odd: again: holds r8
+odd: again: holds r9
+odd: again: holds r10
+odd: again: holds r11
+odd: again: holds r12
+odd: again: holds r13
+odd: again: holds r14
+odd: again: holds r15
+odd: again: holds rsp
+odd: again: holds flags
+odd: again: holds CR0
+odd: again: holds CR2
+odd: again: holds CR3
+odd: again: holds CR4
+odd: again: holds CR8
+odd: again: holds XCR0
+odd: again: holds EFER
+odd: again: holds DR0
+odd: again: holds DR1
+odd: again: holds DR2
+odd: again: holds DR3
+odd: again: holds DR6
+odd: again: holds DR7
+odd: again: holds ds
+odd: again: holds es
+odd: again: holds fs
+odd: again: holds gs
+odd: again: holds ldtr
+odd: again: holds ldt
+odd: again: holds tr
+odd: again: holds gdt-limit
+odd: again: holds idt-limit
+odd: again: holds x87
+odd: again: holds MXCSR
+odd: again: holds st
+odd: again: holds xmm
+odd: again: holds ymm
+odd: again: holds k
+odd: again: holds zmm-high
+odd: again: holds zmm16-31
+odd: again: holds PKRU
+odd: again: holds TSC_AUX bits=ffffffff
+odd: again: holds STAR bits=ffffffffffffffff
+odd: again: holds LSTAR
+odd: again: holds CSTAR
+odd: again: holds SFMASK bits=ffffffff
+odd: again: holds FS_BASE
+odd: again: holds GS_BASE
+odd: again: holds KERNEL_GS_BASE
+odd: again: holds SYSENTER_CS bits=ffff
+odd: again: holds SYSENTER_ESP bits=ffffffff
+odd: again: holds SYSENTER_EIP bits=ffffffff
+odd: again: holds PAT
+odd: again: holds SPEC_CTRL bits=87
+odd: again: holds VIRT_SPEC_CTRL bits=4
+odd: again: has no XSS
+odd: again: has no U_CET
+odd: again: has no S_CET
+odd: again: has no PL0_SSP
+odd: again: has no PL1_SSP
+odd: again: has no PL2_SSP
+odd: again: has no PL3_SSP
+odd: again: has no ISST
+odd: again: holds HWCR bits=1040000
+odd: again: holds TSC_RATIO bits=ffffffffff
+odd: again: holds PERF_CTL0 bits=ff8300ff
+odd: again: holds PERF_CTR0 bits=ffffffffffff
+odd: again: holds PERF_CTL5 bits=ff8300ff
+odd: again: holds PERF_CTR5 bits=ffffffffffff
+odd: again: holds TSC_ADJUST bits=ffffff
+odd: again: holds MISC_ENABLE bits=fffbe77f
+odd: again: holds MISC_FEATURES bits=1
+odd: again: holds POLL_CONTROL bits=1
+odd: again: holds X2APIC_LVT_THERMAL bits=ff
+odd: again: holds X2APIC_LVT_COUNTERS bits=ff
+odd: again: holds X2APIC_LVT_ERROR bits=ff
+odd: again: holds X2APIC_DIVIDE bits=b
+odd: again: holds DEBUGCTL bits=1
+odd: again: holds BRANCH_FROM
+odd: again: holds BRANCH_TO
+odd: again: holds EXCEPTION_FROM
+odd: again: holds EXCEPTION_TO
+odd: again: spins 1002f6 1002f8 100404 100408

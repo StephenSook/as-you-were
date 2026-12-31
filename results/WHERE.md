@@ -6,7 +6,7 @@ This page says of each folder here whether its server was a real one or a virtua
 | --- | ---: |
 | [A real server](#a-real-server) | 28 |
 | [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 24 |
-| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 137 |
+| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 138 |
 | [No server at all](#no-server-at-all) | 12 |
 | [The files do not say](#the-files-do-not-say) | 9 |
 
@@ -93,6 +93,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`broken-pages`](broken-pages/) | QEMU reported the errors to one server of a virtual cluster. | [README.md](broken-pages/README.md) | `three virtual servers` |
 | [`callers-pauses`](callers-pauses/) | QEMU ran the server of each row. | [README.md](callers-pauses/README.md) | `virtual servers, 969a6ec05115` |
 | [`card-taken-away`](card-taken-away/) | The card belonged to a virtual server on an EPYC 4345P. | [README.md](card-taken-away/README.md) | `virtual server` |
+| [`change`](change/) | A virtual server was told to go over to another Linux. | [README.md](change/README.md) | `was told to a virtual server` |
 | [`cluster-ours`](cluster-ours/) | The cluster ran in QEMU on an EPYC 4245P. | [meta.json](cluster-ours/1/1-live/meta.json) | `"rig":"qemu"` |
 | [`cluster-ours-22907e04d`](cluster-ours-22907e04d/) | The crash log puts server 62 in QEMU. | [1.log](cluster-ours-22907e04d/1.log) | `planted crash on server 62, qemu` |
 | [`cluster-ours-one-normal`](cluster-ours-one-normal/) | The crash log puts server 61 in QEMU. | [1.log](cluster-ours-one-normal/1.log) | `planted crash on server 61, qemu` |

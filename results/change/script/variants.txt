@@ -1,0 +1,19 @@
+variants.sh, as it was played. It begins with the next line.
+#!/bin/bash
+# variants.sh <name>: three more packages of the module, for trials in a test server only. Into variants/<name>/{second,format5,lying}
+#   second   the same module from another source: one word more in its description
+#   format5  a module that makes and reads kept memory of format 5, and says so
+#   lying    the same, but it says that its format is 4: what a file says can be wrong
+. /pool/ayw/patch/env.sh; set -e
+at=$P/variants/$1; mkdir -p "$at"
+for one in second format5 lying; do
+  tree=$at/tree-$one; git clone -q --shared --no-checkout $P/rig "$tree"; git -C "$tree" checkout -q --detach "$(git -C $P/rig rev-parse HEAD)"
+  c=$tree/virtax/worker/kernel/c
+  case $one in
+    second) sed -i 's/in layers");/in layers, once more");/' $c/main.c ;;
+    format5) sed -i 's/^#define VIRTAX_KEEP_VERSION 4$/#define VIRTAX_KEEP_VERSION 5/' $c/keep.h ;;
+    lying) sed -i 's/^#define VIRTAX_KEEP_VERSION 4$/#define VIRTAX_KEEP_VERSION 5/' $c/keep.h; sed -i 's/VIRTAX_KEEP_DIGITS(VIRTAX_KEEP_VERSION)/VIRTAX_KEEP_DIGITS(4)/' $c/keep.c ;;
+  esac
+  git -C "$tree" diff | grep '^[-+][^-+]'; [ -n "$(git -C "$tree" diff --name-only)" ]
+  mkdir "$at/$one"; (cd "$tree" && bash tests/qemu/image.sh module "$at/$one" > /dev/null 2>&1); ls "$at/$one"
+done

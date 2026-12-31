@@ -1,0 +1,29 @@
+   577 ms the worker is told of 1 machines
+   578 ms this program's place among those that are ended when memory runs out: -999
+   584 ms 0 of the server's 4 processors ran one of a machine when they stopped
+   650 ms the server's own drives are there
+   703 ms the storage server is started
+   999 ms the network is there
+  1019 ms machine mch_4dbeb91f89377b652a04 runs, and waits for its disks: boot
+  1023 ms machine mch_4dbeb91f89377b652a04 goes on
+  1025 ms of this crash no machine is known to be the cause
+  1026 ms 4 processors run
+  1027 ms the dead Linux said nothing of a panic
+  2293 ms card 0000:00:1f.2 (8086:2922) offers no reset: it has its driver now, ahci
+  2294 ms card 0000:00:1f.3 (8086:2930) has no driver here and never had the bus in the dead Linux: nothing to forget
+  2296 ms loaded: Linux 7.0.0-44-generic and /usr/lib/raise/second-7.0.0-44-generic.img, 5 cards that can write
+  2297 ms line: memmap=2048M$0x100000000 memmap=1024M!0x180000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=01f85e8ab6a6ae74@0x101200000 raise.boot=974163d1-53ae-4091-8da0-be3273e97ed8
+  2302 ms note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+  2304 ms note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+  2306 ms this Linux has 3681 MiB and 4 processors, before it had 2145 MiB; the dead one had 3897 more
+  2307 ms 0 pieces with 0 bytes stay away because they are in use
+  2309 ms 127 MiB at 0x0 stay away since an earlier crash: this Linux woke in a part of it
+  2310 ms 15 MiB at 0x78000000 stay away since an earlier crash: this Linux woke in a part of it
+  2311 ms 112 MiB at 0x78000000 stay away since an earlier crash: Reserved is in it
+  2313 ms 327 ms: looked
+  2313 ms 327 ms: marked
+  2314 ms 411 ms: place
+  2315 ms 411 ms: enough
+  2315 ms 969 ms: loaded
+  2316 ms 1024 ms: memory
+  2317 ms 1263 ms: checked
