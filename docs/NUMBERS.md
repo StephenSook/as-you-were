@@ -94,7 +94,7 @@ With AVIC the processor runs a machine's interrupt controller itself. virtax's i
 | [The second](../results/rented-cost-2/README.md) | on, in both starts | off, in both starts | `server.txt` of each start |
 | [The third](../results/rented-14/README.md) | not recorded | off | My build keeps no machine while AVIC is on, and it kept all six in both starts (`made.txt`) |
 
-Those `server.txt` have three values without their names. They are `avic`, `npt` and `nested` of `kvm_amd`, in this order: `Y`, `Y` and `1` with virtax alone, and `N`, `Y` and `1` with mine. In the third I expect that it was on with virtax alone, because taking my build off takes my setting back, as [seen on the first server](../results/metal/avic/switch.txt). How much of the difference comes from AVIC I have not measured. <!-- not a result: settings, read in the files that the table names -->
+Those `server.txt` have three values without their names. They are `avic`, `npt` and `nested` of `kvm_amd`, in this order: `Y`, `Y` and `1` with virtax alone, and `N`, `Y` and `1` with mine. The files do not say so: the command that wrote them read those three in that order, and it is not in this repository. The change in the first row's linked file, which names `avic`, agrees. In the third I expect that it was on with virtax alone, because taking my build off takes my setting back, as [seen on the first server](../results/metal/avic/switch.txt). How much of the difference comes from AVIC I have not measured. <!-- not a result: settings, read in the files that the table names -->
 
 ## What is in the two seconds of silence
 
