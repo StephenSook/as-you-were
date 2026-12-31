@@ -1,0 +1,19 @@
+# The public release build-969a6ec05115, and the program raise that is installed from it
+sha256 6753a167ad973368ebf44bce71a041a737b3e9f2afb799915011596063cecbe8 release.txt
+sha256 a662793cd9b7f4f875c83c2e54f6d018cf9c6513018cdc6f367b29214650b03c raise
+# The programs in this folder. server.json is as it was filled in on 30 December 2026, on the fresh system. Before that it was 930e084243a5c55ebc8c62dc77e8f1254ac9faf4cfcff22d1bfff695cc477045
+sha256 5cd60c81af85260f7a5fbdc8dabeaf04e93b2af6016d97831ddbe510c37323f6 programs/rights.sh
+sha256 bc81145897298c354faa0d3c4aee8543232960085a0c889188043a0f88567988 programs/series.py
+sha256 2969c5cec79096d1b5126dc31c90a5304869b49fcfee9597494af7b93c28eaca programs/server.json
+sha256 acc06a48a5a369d3fe3618b9aa28528be3f7623c3f7ccae599348e91a6757074 programs/test_series.py
+# The list of the orders that gate.py lets through in part 3: that of results/rented-13
+sha256 ff735915b697e498c1b3453cae56ee945a9325bf222305eb9d27956d26e9e377 gate.json
+# The programs of results/rented-13 that play the rounds, as they are. On the asking server they lie in one folder with the ones above
+sha256 73fcde1e39b5aee45e3f1a59cfa70a31009dc95de09e33c26070879c2912fea6 ../rented-13/programs/pair.sh
+sha256 d71818e10f566dfd8b8e4dbe6e3b3f8a6da971bca5067a4307987e6dcf315673 ../rented-13/programs/round.py
+sha256 004913013971a5675cd2ec37ab1afbddfa6bc8b61ae00f9e37f993f99dbc7009 ../rented-13/programs/word.sh
+sha256 15abae7d5a4542b2201eb6321d37b5e12ed8f242fb62a3dacaaa652afbebb7ff ../rented-13/programs/logins.py
+sha256 0907bdb87927af94dbf8e8397e79147ab8d38ba9d99448323e8d7fd9f72938d0 ../rented-13/programs/order.py
+sha256 9d46889c60e09e09c527439f7b6e03b84062644ef2ab4913f50be826fbac1a26 ../rented-13/programs/look.py
+sha256 bbf606d57c27763ef76adcaa8be69e25257f05714d3015817272c3cee0fd50fa ../rented-13/programs/third-repaired.py
+# Those of earlier folders and of tests/ that these stand on, and the third counter, are the ones in results/rented-13/what.txt

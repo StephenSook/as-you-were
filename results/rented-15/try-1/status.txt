@@ -1,0 +1,13 @@
+---- after crash 0, 1.2 s after the panic, 22:56:03.820 UTC
+protected against a crash of this server's Linux: yes
+status 0
+---- all of it, after crash 0, 1.2 s after the panic
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 2 now
+Linux 7.0.0-44-generic started 2026-12-30T22:55:11Z, in the usual way
+since then it was 15.5 s without a second Linux
+whole looks of raise-watch since then: 1, the last one because it was the first time since the start
+no crash is written down
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+status 0
