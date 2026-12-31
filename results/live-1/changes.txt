@@ -52,3 +52,18 @@ The plan, before.md, stays as it is, byte for byte. Its SHA-256 is 63df9d00466f2
 
   Between this trial and the first crash of the plan the system of the server is installed anew, by its provider, and my build comes onto
   it from the public install pages alone. results/rented-15/before.md says why. The programs of the live page stay the same.
+
+2026-12-31 00:38 UTC, before any crash of the plan was played:
+
+  The system of the server is new since 30 December, 22:17 UTC, and my build came onto it from the public install pages alone. After that
+  it was crashed ten times in five rounds, and all five were held (results/rented-15/README.md).
+
+  What is another one for the live page because of it: the server's host key, the name of its installation that my programs look at before
+  they restart it, and the folder on the server that asks. The list of the private words has the new ones too. All programs of the live
+  page and of the round are the same, with the sums of frozen.txt.
+
+  Without a crash I went once through what comes before each round: the server that asks wanted a usual start, my own computer made it
+  and signed the login on the console, and the server that asks saw the new Linux itself, 5 minutes and 23 seconds later.
+
+  The data file is public since 00:29 UTC on 31 December, a day and a half before the first crash. Until then it has no round, and the
+  page shows the schedule. So a fault of the way it is sent can show itself before it counts.
