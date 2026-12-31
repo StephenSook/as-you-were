@@ -231,4 +231,6 @@ During the hackathon, from 21 December 2026 on, with AI coding agents under my d
 
 ## What is new
 
+New here are the parts that carry a running virtax machine over a crash of its server's Linux: what virtax's kernel module writes down at the panic, the programs in [`raise/`](raise/) that check the dead Linux and let the machine go on over the same pages in the second one, the record of each device from which a new monitor goes on, and what virtax's storage server, network and worker hand on.
+
 The idea is older than this project: Otherworld (2010) restarted a crashed kernel and ReHype (2011) a crashed hypervisor, each keeping what ran on it. [Earlier work](docs/DESIGN.md#earlier-work) says what each did and what I added for virtax. A US patent of Microsoft describes a recovery of this kind: ["In-place recovery of fatal system errors at virtualization hosts"](https://patents.google.com/patent/US12277040B2/en), US 12,277,040 B2, filed on 7 June 2023 and granted on 15 April 2025.
