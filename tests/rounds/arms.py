@@ -270,14 +270,15 @@ def check(folders, results=ROOT / "results"):
             print(f"Missing: {error.filename}")
             worst = max(worst, 1)
         worst = max(worst, on_the_real_server())
-        for name in ("rented-11", "rented-12", "rented-13"):
+        for name in ("rented-11", "rented-12", "rented-13", "rented-15"):
             worst = max(worst, on_rented_server(results / name))
     return worst
 
 
 # The oldest Python that runs each counted.py with the programs that it calls. All of them assign inside an expression (3.8), and that of rented-13
-# has zip(strict=True) (3.10). Each was run with 3.8, 3.9 and 3.10 on 30 December 2026.
-NEEDS = {"rented-11": (3, 8), "rented-12": (3, 8), "rented-13": (3, 10)}
+# has zip(strict=True) (3.10). Each was run with 3.8, 3.9 and 3.10 on 30 December 2026, but for that
+# of rented-15, which calls the one of rented-13.
+NEEDS = {"rented-11": (3, 8), "rented-12": (3, 8), "rented-13": (3, 10), "rented-15": (3, 10)}
 
 
 def on_rented_server(folder):
@@ -287,7 +288,7 @@ def on_rented_server(folder):
         print(f"{name}: not counted again here, Python {'.'.join(map(str, NEEDS[name]))} is needed")
         return 0
     try:
-        # tests/hundred/count.py reads the compressed raw files in all three series.
+        # tests/hundred/count.py reads the compressed raw files in all of these series.
         import gzip  # noqa: F401
         import lzma  # noqa: F401
     except ImportError as error:

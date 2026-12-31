@@ -296,7 +296,7 @@ python3 tests/second-count/count.py --table
 
 `./try plain` runs the half with virtax alone, and `./try ours` the one with my build. On a computer that cannot run it, `./try` prints how to rent one that can.
 
-`./try check` counts the rounds of the tables again from their raw files, also on a Mac or on Windows. For the right column of the table of virtual servers it needs Linux, Python 3.12 and Go, and where one of them is missing it says that those crashes were not counted again. <!-- not a result: what the program asks for -->
+`./try check` counts these again from their raw files, also on a Mac or on Windows: the rounds of `./try` that are kept in `results/`, the table of virtual servers, the eight crashes of the first rented server, and the series of the build that I hand in ([`rented-11`](../results/rented-11/README.md), [`-12`](../results/rented-12/README.md), [`-13`](../results/rented-13/README.md) and [`-15`](../results/rented-15/README.md)). The other rounds have a command on their own pages. For the right column of the table of virtual servers it needs Linux, Python 3.12 and Go, and where one of them is missing it says that those crashes were not counted again. <!-- not a result: what the program asks for -->
 
 ## What `./try forget` leaves
 

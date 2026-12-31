@@ -237,7 +237,7 @@ def test_the_45_crashes_of_the_build_that_is_handed_in_are_counted():
         all_three, two = all_three + crashes * third.startswith("HELD"), two + crashes * third.startswith("NOT KNOWN")
         loaded += crashes * (folder / "load/word.txt").read_text(encoding="utf-8").startswith("HELD ")
     assert f"met {all_three + two} crashes, and both machines went on in each.** For the machine that is asked, all three of my counting programs say so in {all_three}, and two of them in the other {two}." in (ROOT / "README.md").read_text(encoding="utf-8")
-    assert loaded == all_three + two and f"For the loaded machine [one check](results/rented-9/programs/loads.py) says so in all {loaded}, and the three do not look at it." in (ROOT / "README.md").read_text(encoding="utf-8")
+    assert loaded == all_three + two and f"For the loaded machine [one check](results/rented-9/programs/loads.py) says so in all {loaded}, and the three do not look at it. The program that counts each series reads its record again." in (ROOT / "README.md").read_text(encoding="utf-8")
 
 
 def test_the_hooks_that_the_front_page_counts_are_those_of_the_module():

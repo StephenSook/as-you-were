@@ -10,5 +10,6 @@ and there:
   git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./try
 
 Both halves ran on a boxd machine on 25 December 2026, the second one with our build f8ffffaf5d80. That build is not published.
-Until one is, ./try runs only the half with virtax alone. ./try plain always runs that half by itself.
+Now ./try loads the build that is, 969a6ec05115. Both halves ran with it on a computer of GitHub on 31 December 2026, and on no boxd
+machine yet. ./try plain runs the half with virtax alone.
 The machine deletes itself after five hours. What it costs: boxd machine usage as-you-were

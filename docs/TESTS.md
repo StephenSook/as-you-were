@@ -55,6 +55,8 @@ For just the eight crashes in this comparison, run `python3 tests/second-count/c
 
 Two judges, one in Python and one in Go, agreed on which machines resumed. So did a [third count](../tests/second-count/README.md), written without sight of either. It counts blocks for the whole round. The table counts writes confirmed before the panic. Both judges and the third count are programs of mine, so none of them is an outside check.
 
+**What the counts of [`rented-10`](../results/rented-10/README.md), [`-11`](../results/rented-11/README.md), [`-12`](../results/rented-12/README.md), [`-13`](../results/rented-13/README.md) and [`-15`](../results/rented-15/README.md) ask of a round's files, and what they cannot see.** A round is held only when its files fit one another: both connections by their ports, the start of the machine and of its program, the silences at each crash, the time between two crashes, the machines on the console, the times and counts of the loaded machine, and the time at which the series says that the round was played. No two rounds may have the same file. So a file of another round is seen. Somebody who writes all records of a round anew, so that they agree, is not seen: files alone cannot show that. What stands against it is the public history of this repository, where each later change of a file shows. <!-- not a result: what tests/hundred/rounds.py asks, held by tests/rounds/test_claimed.py -->
+
 ### What I timed
 
 The second Linux was running its startup program 785 to 813 ms after the order to stop the processors. The drives, network and machine came back in another 1,037 to 1,062 ms. [Where the time went in each run](NUMBERS.md#what-is-in-the-two-seconds-of-silence). <!-- fact: rented-2-within-linux, rented-2-within-back -->
