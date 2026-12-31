@@ -69,3 +69,13 @@ gh workflow run try.yml --ref try/release \
 ```
 
 Nothing else changes for it to start: the workflow and the judge are already in this build, each job reads its own processor, and the machine gets 900 s to start.
+
+## Changed before the first round
+
+Changed on 31 December 2026, 03:11 UTC, before any round: the series is now fixed for commit 969a6ec051156c0d8bfe14d3482b19eb4f185a34, whose build is published as the release `build-969a6ec05115`. The commit that the part above names, de53afe1b208, was never published as a release. So the series could not begin, and no round of it was played under the old text. Nothing above this heading was changed. Where it speaks of the release or its commit, this one is meant now.
+
+- **The branch.** `try/release` is at commit fead4a5fc5fd1b25ac151ae6fe4ef6c1b36f50f2. Its `tests/qemu/release.txt` names the release and the SHA-256 of its files. The branch is not moved until the series is over.
+- **The programs.** Those of that commit play the rounds and judge them. `try` and `tests/rounds/how_long.py` are the same as at de53afe1b208. `./try check` got a stricter rule since then for rounds with virtax alone, and none of these is played here. The workflow got a job for runs without `ask`, and it prints the words of the judge when a round went wrong. The scripts that make the server and install the build were changed too.
+- **What was known before.** In run 52880081522 of 31 December 2026, an ordinary `./try`, one round with this build on a computer of GitHub carried on. Its first caller was not asked for 600 s. It is not one of the computers here.
+- **A run that starts by itself.** A push of the branch starts an ordinary run of `./try` (`on: push` in the workflow). It is not the trial and not one of the 110 computers. It is listed apart, whatever comes out.
+- **The archive.** This series does not touch the release. So the files of the rounds that went on, with their logs, are one archive in this folder and not among the files of the release. If it is larger than 30 MB, this page says where it is instead. The log of a round is what its job printed.
