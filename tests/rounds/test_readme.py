@@ -1,6 +1,7 @@
 """What README.md and the pages behind it show of the real server is what the raw files say."""
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -210,6 +211,20 @@ def test_the_planted_mistake_of_the_front_page_is_found_and_the_round_itself_is_
     assert [done.returncode for done in ran] == [0, 0, 0, 1], [done.stderr for done in ran]
     assert ran[2].stdout.splitlines()[-1] == "HELD" and "LOST" not in ran[2].stdout
     assert ran[3].stdout.splitlines()[-1] == "LOST" and "\nLOST: the connection that asks\n" in ran[3].stdout and "line 1000 has the count 1001 and not 1000" in ran[3].stdout
+
+
+def test_a_round_without_a_panic_is_held_by_the_count_alone_and_the_front_page_says_so(tmp_path):
+    whole, bare = ROOT / "results/rented-11/round-9", tmp_path / "round-9"
+    shutil.copytree(whole, bare)
+    console = (bare / "console-A.txt").read_bytes()
+    (bare / "console-A.txt").write_bytes(console.replace(b"Kernel panic - not syncing", b"no word of it"))
+    (bare / "panics.txt").write_bytes(b"")
+    of_it, without = (subprocess.run([sys.executable, "-B", str(ROOT / "tests/hundred/count.py"), str(folder)], capture_output=True, text=True, encoding="utf-8") for folder in (whole, bare))
+    for ran, panics in ((of_it, 2), (without, 0)):
+        assert ran.returncode == 0 and ran.stdout.splitlines()[-1] == "HELD" and f"\nThe servers panicked {panics} times: A {panics}.\n" in ran.stdout
+    planted = (ROOT / "README.md").read_text(encoding="utf-8").split("**Plant a mistake.**")[1].split("\n## ")[0]
+    assert "`count.py` alone says `HELD` of a round without a crash too. So read its line `The servers panicked 2 times` as well. `rounds.py` asks for the crashes itself." in planted
+    # That rounds.py holds no such round is in test_claimed.py.
 
 
 def test_the_45_crashes_of_the_build_that_is_handed_in_are_counted():

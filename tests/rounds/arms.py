@@ -275,11 +275,16 @@ def check(folders, results=ROOT / "results"):
     return worst
 
 
+# The oldest Python that runs each counted.py with the programs that it calls. All of them assign inside an expression (3.8), and that of rented-13
+# has zip(strict=True) (3.10). Each was run with 3.8, 3.9 and 3.10 on 30 December 2026.
+NEEDS = {"rented-11": (3, 8), "rented-12": (3, 8), "rented-13": (3, 10)}
+
+
 def on_rented_server(folder):
     """Compare the whole output. Only rented-12 counts crashes separately for each way the server died."""
     name = folder.name
-    if name == "rented-13" and sys.version_info < (3, 9):  # counted.py joins dictionaries with |
-        print(f"{name}: not counted again here, Python 3.9 is needed")
+    if sys.version_info < NEEDS[name]:
+        print(f"{name}: not counted again here, Python {'.'.join(map(str, NEEDS[name]))} is needed")
         return 0
     try:
         # tests/hundred/count.py reads the compressed raw files in all three series.

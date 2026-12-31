@@ -200,7 +200,7 @@ def test_the_build_that_i_hand_in_held_fifty_rounds_on_a_third_server(tmp_path):
     lost = tmp_path / "rented-13"
     for name in ("round-1", "round-2", "pgbench", "both-1", "both-2", "both-3"):
         shutil.copytree(folder / name, lost / name)
-    (lost / "before.md").write_text("**The number is 2, fixed here,** for this test.\n", encoding="utf-8")
+    (lost / "before.md").write_text("# 2 rounds of two crashes\n\n**The number is 2, fixed here,** for this test.\n", encoding="utf-8")
     (lost / "round-2/third-count.txt").write_text("NOT KNOWN\n", encoding="utf-8")
     again = said(folder / "counted.py", lost).splitlines()
     assert again[0].startswith("round-1  held: ") and again[1].startswith("round-2  not held: ")
@@ -243,6 +243,239 @@ def test_the_page_of_the_costs_names_what_the_rule_calls_slower_and_what_not():
     assert "It calls nothing faster." in loses and "| A synced write, " in loses and "| One CPUID exit and return, " in loses
     assert ("in any of the three measurements: a question and its answer, the start of a small program, the same start later in the turn, "
             "and counting on one processor.") in even
+
+
+def planted(folder, to, *names):
+    """The series as it is, with links to its files, and these rounds as copies that a test may change."""
+    for path in (RESULTS / folder).iterdir():
+        if path.name in names:
+            shutil.copytree(path, to / path.name)
+        else:
+            (to / path.name).symlink_to(path)
+    return to
+
+
+def test_a_round_that_the_third_counter_does_not_know_is_not_held_in_the_first_series_of_five_ways(tmp_path):
+    """before.md of rented-10: when one of the counters says NOT COUNTED or NOT KNOWN, the round was not held. counted.py did not read the third one."""
+    folder = planted("rented-10", tmp_path, "oops-3")
+    (folder / "oops-3/third-count.txt.xz").write_bytes(lzma.compress(b"Run oops-3\nNOT KNOWN listens unexplained uptime jump\n"))
+    said_ = said(ROOT / "results/rented-10/counted.py", folder).splitlines()
+    assert [line.split()[2:5] for line in said_ if " oops-3 " in line] == [["oops-3", "not", "held,"]]
+    held = {fact["id"]: (fact["value"], fact["n"]) for fact in (json.loads(line[5:]) for line in said_ if line.startswith("FACT ")) if fact["id"].endswith("-held")}
+    assert held == {"rented-10-oops-held": (4, 5), "rented-10-irq-held": (5, 5), "rented-10-vcpu-held": (5, 5), "rented-10-lockup-held": (5, 5), "rented-10-write-held": (4, 5)}
+    page = (RESULTS / "rented-10/README.md").read_text(encoding="utf-8")
+    third = [lzma.open(path, "rt", encoding="utf-8").read().splitlines()[-1] for path in sorted((RESULTS / "rented-10").glob("*/third-count.txt.xz")) if path.parent.name != "write-1"]
+    assert third == ["HELD through 1"] * 24 and 'the third one says "HELD through 1" in all 24.' in page
+
+
+@pytest.mark.parametrize("ms, held", [(240000, True), (241000, False), (-1, False), (False, False), (-0.0, False), (239999.5, False)])
+def test_a_first_yes_later_than_the_plan_allows_is_not_held(tmp_path, ms, held):
+    """The loop left no reason in the row for that: round.py says it apart, in the word of the round. So the count asks for the time itself."""
+    assert "**`raise status` has to say yes within 240 seconds after the panic.** A later yes is not held" in (RESULTS / "rented-13/before.md").read_text(encoding="utf-8")
+    path = planted("rented-13", tmp_path, "round-4") / "round-4/rounds.jsonl"
+    rows = [json.loads(line) for line in lines(path)]
+    rows[1]["after_panic_ms"]["protected"] = ms
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    again = said(RESULTS / "rented-13/counted.py", tmp_path).splitlines()
+    assert again[3].startswith("round-4  held: " if held else "round-4  not held: ")
+    assert [json.loads(line[5:])["value"] for line in again if '"rented-13-rounds-held"' in line] == [50 if held else 49]
+
+
+def counted_beside(to, folder, ending):
+    """The programs of a series in a tree of their own, with another count.py that does only this."""
+    shutil.copytree(ROOT / "tests/hundred", to / "tests/hundred")
+    here = to / "results" / folder
+    here.mkdir(parents=True)
+    for path in (RESULTS / folder).iterdir():
+        if path.is_dir() and path.name != "programs":
+            (here / path.name).symlink_to(path)
+        else:
+            (shutil.copytree if path.is_dir() else shutil.copyfile)(path, here / path.name)
+    # as_way.py puts the first line of another death into this one's text, so the text has to have that pattern once.
+    (to / "tests/hundred/count.py").write_text(f"import sys\nPATTERN = r\"(?<!end )Kernel panic - not syncing\"\n{ending}\n", encoding="utf-8")
+
+
+@pytest.mark.parametrize("ending", ['print("HELD"); sys.exit(3)', "pass"])
+@pytest.mark.parametrize("folder", ["rented-10", "rented-11", "rented-12", "rented-13"])
+def test_a_second_counter_that_failed_or_said_nothing_is_no_word(tmp_path, folder, ending):
+    """HELD on the last line of a program that ended with 3 was taken for its word."""
+    counted_beside(tmp_path, folder, ending)
+    done = subprocess.run([sys.executable, "-B", tmp_path / f"results/{folder}/counted.py"], capture_output=True, text=True, encoding="utf-8")
+    assert done.returncode == 1 and "Traceback" not in done.stderr and "held: " not in done.stdout and re.search(r"the raw files say no word, count\.py ended with [03]$", done.stderr.strip()), done.stderr
+
+
+@pytest.mark.parametrize("folder, program", [("rented-10", "results/rented-10/counted.py"), ("rented-11", "results/rented-11/counted.py"), ("rented-11", "tests/hundred/rounds.py"),
+                                             ("rented-12", "results/rented-12/counted.py"), ("rented-13", "results/rented-13/counted.py")])
+def test_not_held_on_the_last_line_is_not_held(tmp_path, folder, program):
+    """Its last word was taken alone, and that is HELD."""
+    many = 1 if folder in ("rented-10", "rented-12") else 2
+    counted_beside(tmp_path, folder, f"print('The machine looked at its memory 20 times\\nThe servers panicked {many} times: A {many}.\\nNOT HELD')")
+    done = subprocess.run([sys.executable, "-B", tmp_path / program, tmp_path / "results" / folder], capture_output=True, text=True, encoding="utf-8")
+    assert "Traceback" not in done.stderr and not re.search(r"(?m)^round.*?(?<!not) held\b|(?<!NOT )HELD\. ", done.stdout) and "NOT HELD" in done.stdout + done.stderr, done
+    assert done.returncode == 1 or {json.loads(line[5:])["value"] for line in done.stdout.splitlines() if line.startswith("FACT ") and '-held"' in line} == {0}
+
+
+@pytest.mark.parametrize("folder", ["rented-10", "rented-12"])
+def test_a_round_on_which_the_second_counter_does_not_agree_is_not_held(tmp_path, folder):
+    """before.md of both: when the counts do not agree, the round was not held. The program broke off instead, and named no round."""
+    assert "When the counts do not agree, or one says NOT COUNTED or NOT KNOWN, the round was not held." in (RESULTS / folder / "before.md").read_text(encoding="utf-8")
+    asks = planted(folder, tmp_path, "oops-3") / "oops-3/asks.txt.xz"
+    kept = lzma.decompress(asks.read_bytes()).splitlines(True)
+    asks.write_bytes(lzma.compress(b"".join(kept[:300] + kept[301:])))
+    again = said(RESULTS / folder / "counted.py", tmp_path)
+    line, = (line for line in again.splitlines() if " oops-3 " in line)
+    assert "oops-3    not held, the second counter says LOST" in line
+    assert [(fact["value"], fact["n"]) for fact in (json.loads(line[5:]) for line in again.splitlines() if line.startswith("FACT ")) if fact["id"] == f"{folder}-oops-held"] == [(4, 5)]
+
+
+def test_a_third_count_of_one_line_is_read(tmp_path):
+    (planted("rented-10", tmp_path, "oops-3") / "oops-3/third-count.txt.xz").write_bytes(lzma.compress(b"HELD through 1\n\n"))
+    assert said(RESULTS / "rented-10/counted.py", tmp_path) == (RESULTS / "rented-10/counted.txt").read_text(encoding="utf-8")
+
+
+COUNTS = [("rented-10", "results/rented-10/counted.py"), ("rented-11", "results/rented-11/counted.py"), ("rented-11", "tests/hundred/rounds.py"),
+          ("rented-12", "results/rented-12/counted.py"), ("rented-13", "results/rented-13/counted.py"), ("rented-13", "tests/hundred/rounds.py")]
+
+
+@pytest.mark.parametrize("folder, program", COUNTS)
+def test_an_empty_round_or_one_without_a_file_ends_the_count_with_two(tmp_path, folder, program):
+    """An empty folder was a round that is here, and the program ended with a traceback."""
+    name = "round-7" if folder in ("rented-11", "rented-13") else "irq-2"
+    planted(folder, tmp_path, name)
+    (tmp_path / name / "listens.pcap.xz").unlink()
+    assert said(ROOT / program, tmp_path, code=2).strip() == f"{name}: without listens.pcap, so nothing is counted"
+    (tmp_path / name / "console-A.txt").unlink()
+    assert said(ROOT / program, tmp_path, code=2).strip() == f"{name}: without console-*.txt, listens.pcap, so nothing is counted"
+    shutil.rmtree(tmp_path / name)
+    (tmp_path / name).mkdir()
+    assert re.fullmatch(rf"{name}: without [\w.,* -]+, so nothing is counted", said(ROOT / program, tmp_path, code=2).strip())
+
+
+@pytest.mark.parametrize("folder, program", COUNTS)
+def test_one_round_more_than_the_plan_has_ends_the_count_with_two(tmp_path, folder, program):
+    for name in ("round-51", "oops-6", "oops-1-backup") if folder in ("rented-10", "rented-12") else ("round-51", "round-1-backup"):
+        (tmp_path / name).mkdir()
+        planted(folder, tmp_path / name)
+        (tmp_path / name / name).symlink_to(RESULTS / folder / ("oops-1" if folder in ("rented-10", "rented-12") else "round-1"))
+        assert f" Nothing is counted. Not in the plan: {name}." in said(ROOT / program, tmp_path / name, code=2)
+
+
+@pytest.mark.parametrize("folder, name", [("rented-10", "irq-2"), ("rented-11", "round-7"), ("rented-12", "irq-2"), ("rented-13", "round-7")])
+def test_an_empty_third_count_is_not_held(tmp_path, folder, name):
+    planted(folder, tmp_path, name)
+    packed = tmp_path / name / "third-count.txt.xz"
+    (packed if packed.exists() else packed.with_suffix("")).write_bytes(lzma.compress(b"") if packed.exists() else b"")
+    line, = (line for line in said(RESULTS / folder / "counted.py", tmp_path).splitlines() if re.search(rf"^{name} |\b{name} ", line))
+    assert "not held" in line
+
+
+@pytest.mark.parametrize("folder", ["rented-10", "rented-12"])
+def test_an_order_that_names_a_round_twice_ends_the_count_with_two(tmp_path, folder):
+    """24 rounds were taken for 25 when one stood there twice."""
+    planted(folder, tmp_path)
+    order = (RESULTS / folder / "order.txt").read_text(encoding="utf-8")
+    (tmp_path / "order.txt").unlink()
+    (tmp_path / "order.txt").write_text(order.replace("lockup-2", "lockup-1"), encoding="utf-8")
+    assert said(RESULTS / folder / "counted.py", tmp_path, code=2).strip() == "The plan has 25 rounds, and the order has 25. Nothing is counted. Named twice: lockup-1. Not named: lockup-2."
+
+
+@pytest.mark.parametrize("folder", ["rented-10", "rented-12"])
+def test_an_order_that_names_no_round_ends_the_count_with_two(tmp_path, folder):
+    """An empty order was taken for none, and then all 25 folders were in it."""
+    planted(folder, tmp_path)
+    (tmp_path / "order.txt").unlink()
+    (tmp_path / "order.txt").write_text("# the draw\n", encoding="utf-8")
+    assert said(RESULTS / folder / "counted.py", tmp_path, code=2).startswith("The plan has 25 rounds, and the order has 0. Nothing is counted. Not named: ")
+
+
+def test_a_plan_that_says_two_numbers_ends_the_count_with_two(tmp_path):
+    planted("rented-13", tmp_path)
+    plan = (RESULTS / "rented-13/before.md").read_text(encoding="utf-8")
+    assert plan.count("**The number is 50, fixed here,**") == 1
+    (tmp_path / "before.md").unlink()
+    (tmp_path / "before.md").write_text(plan.replace("**The number is 50, fixed here,**", "**The number is 49, fixed here,**"), encoding="utf-8")
+    for program in (RESULTS / "rented-13/counted.py", ROOT / "tests/hundred/rounds.py"):
+        assert "the plan (before.md) says 49 and 50 rounds, so nothing is counted" in said(program, tmp_path, code=2)
+
+
+@pytest.mark.parametrize("start, clients", [("c-ours-2", 8), ("c-makers", 1)])
+def test_the_price_needs_every_run_of_pgbench_that_the_plan_has(tmp_path, start, clients):
+    """Without the runs of one start it still gave a ratio, and compared with six where there were three."""
+    for name in ("rented-14", "rented-cost-1"):
+        shutil.copytree(RESULTS / name, tmp_path / name)
+    assert "One client and then 8, three times in turn" in (RESULTS / "rented-14/before.md").read_text(encoding="utf-8")
+    path = tmp_path / "rented-14/pgbench" / start / "runs.jsonl"
+    runs = lines(path)
+    for left, has in (([line for line in runs if json.loads(line)["clients"] != clients], []), ([line.replace('"run": 3', '"run": 2') if json.loads(line)["clients"] == clients else line for line in runs], [1, 2, 2])):
+        path.write_text("".join(line + "\n" for line in left), encoding="utf-8")
+        assert f" of pgbench for each start and each number of clients, and " in (words := said(tmp_path / "rented-14/facts.py", code=2)) and f"{start} has {has} with {clients}" in words and "Nothing is counted." in words
+
+
+@pytest.mark.parametrize("folder, there, instead, says", [
+    ("rented-13", "**The number is 50, fixed here,**", "**The number is eleven, fixed here,**", "eleven where a number of rounds has to be"),
+    ("rented-13", "**The number is 50, fixed here,**", "**The number is forty-nine, fixed here,**", "forty-nine where a number of rounds has to be"),
+    ("rented-13", "**The number is 50, fixed here,**", "**The number is forty nine, fixed here,**", "forty nine where a number of rounds has to be"),
+    ("rented-13", "**The number is 50, fixed here,**", "**The number is  49, fixed here,**", "49 and 50 rounds"),
+    ("rented-13", "**The number is 50, fixed here,**", "**The number\nis 49, fixed\nhere,**", "49 and 50 rounds"),
+    ("rented-13", "**The number is 50, fixed here,**", "**The number is 49.**", "49 and 50 rounds"),
+    ("rented-13", "**The number is 50, fixed here,**", "**49 rounds, fixed here,**", "49 and 50 rounds"),
+    ("rented-13", "**The number is 50, fixed here,**", "The number is 49, fixed here,", "The number is 49, fixed here where a number of rounds has to be"),
+    ("rented-13", "**The number is 50, fixed here,**", "**The number of rounds is 49, fixed here,**", "The number of rounds is 49, fixed here, where a number of rounds has to be"),
+    ("rented-13", "## Part 3: 50 rounds of two crashes", "## Part 3: forty-nine rounds of two crashes", "forty-nine where a number of rounds has to be"),
+    ("rented-13", "## Part 3: 50 rounds of two crashes", "## Part 3 has 49 rounds of two crashes", "Part 3 has 49 where a number of rounds has to be"),
+    ("rented-13", "## Part 3: 50 rounds of two crashes", "## Part 3: 50 rounds of two or three crashes", "does not say in one number how many crashes a round has"),
+    ("rented-11", "# Plan of ten rounds of two crashes", "# Plan of  nine rounds of two crashes", "The plan has 9 rounds, and "),
+    ("rented-11", "# Plan of ten rounds of two crashes", "# Plan of forty-ten rounds of two crashes", "forty-ten where a number of rounds has to be"),
+    ("rented-12", "- Each round has one crash,", "- Each round has  two crashes,", ""),
+    ("rented-12", "- Each round has one crash,", "- Each round has one or two crashes,", "does not say in one number how many crashes a round has"),
+])
+def test_a_plan_with_a_number_that_the_program_cannot_read_or_that_is_another_one_is_not_counted_as_it_was(tmp_path, folder, there, instead, says):
+    """What it could not read was left out, and the number of another place was taken."""
+    planted(folder, tmp_path)
+    plan = (RESULTS / folder / "before.md").read_text(encoding="utf-8")
+    assert plan.count(there) == 1
+    (tmp_path / "before.md").unlink()
+    (tmp_path / "before.md").write_text(plan.replace(there, instead), encoding="utf-8")
+    for program in (RESULTS / folder / "counted.py", *([ROOT / "tests/hundred/rounds.py"] if folder != "rented-12" else [])):
+        if says:
+            assert says in (words := said(program, tmp_path, code=2)) and "othing is counted" in words
+        else:
+            # It is a number, and the rounds have another one.
+            assert "not held" in (words := said(program, tmp_path)) and not re.search(r"(?m)^round +\d+ \S+ +held", words)
+
+
+def test_each_plan_says_its_numbers_in_a_way_that_is_read():
+    sys.path.insert(0, str(ROOT / "tests/hundred"))
+    import rounds
+    assert {name: rounds.planned(RESULTS / name) for name in ("rented-10", "rented-11", "rented-12", "rented-13")} == {"rented-10": [25], "rented-11": [10], "rented-12": [25], "rented-13": [50]}
+
+
+@pytest.mark.parametrize("folder, name, gone, words", [
+    ("rented-10", "write-1", "third-count.txt.xz", None), ("rented-12", "lockup-1", "third-count.txt", "lockup-1: without third-count.txt, so nothing is counted"),
+    ("rented-10", "lockup-1", "way.txt", "lockup-1: without way.txt, so nothing is counted")])
+def test_a_file_that_is_not_here_is_no_traceback_where_the_word_is_not_held_either(tmp_path, folder, name, gone, words):
+    round_ = planted(folder, tmp_path, name) / name
+    (round_ / "word.txt").write_text("NOT HELD, planted\n", encoding="utf-8")
+    (round_ / gone).unlink()
+    if words:
+        assert said(RESULTS / folder / "counted.py", tmp_path, code=2).strip() == words
+    else:
+        # The word of write-1 is NOT HELD, and then nothing asks the third counter.
+        assert f"{name}   not held" in said(RESULTS / folder / "counted.py", tmp_path)
+
+
+@pytest.mark.parametrize("panics, word", [(2, "HELD"), (1, "LOST: 1 panic in its files, and the plan has 2"), (3, "LOST: 3 panics in its files, and the plan has 2")])
+def test_a_round_with_another_number_of_panics_than_its_plan_is_not_held(tmp_path, panics, word):
+    """count.py holds each panic against a silence of its own, so a round with one crash was held where the plan has two."""
+    shutil.copyfile(ROOT / "tests/hundred/rounds.py", tmp_path / "rounds.py")
+    (tmp_path / "count.py").write_text(f"print('The machine looked at its memory 20 times.')\nprint('The servers panicked {panics} times: A {panics}.')\nprint('HELD')\n", encoding="utf-8")
+    series = tmp_path / "series"
+    series.mkdir()
+    two_rounds(series)
+    last = said(tmp_path / "rounds.py", series, code=0 if panics == 2 else 1).splitlines()
+    assert last[0] == f"round-1: {word}. The servers panicked {panics} times: A {panics}." and last[-1] == f"{2 if panics == 2 else 0} of 2 rounds: {'HELD' if panics == 2 else 'LOST'}"
+    (series / "before.md").write_text("# Plan of two rounds with crashes\n", encoding="utf-8")
+    assert "does not say in one number how many crashes a round has, so nothing is counted" in said(tmp_path / "rounds.py", series, code=2)
 
 
 def two_rounds(folder):

@@ -1,4 +1,5 @@
 """The table of the two arms: it says what the raw files say, and nothing where there are none."""
+import ast
 import hashlib
 import json
 from pathlib import Path
@@ -373,6 +374,29 @@ def test_rented_series_fails_even_if_a_failed_run_prints_the_right_count(rented,
         out.write("raise SystemExit('a file is missing')\n")
     assert program.check([], rented) == 1
     assert "rented-11: " in (said := capsys.readouterr().out) and "a file is missing" in said
+
+
+@pytest.mark.parametrize("version, counted", [((3, 7, 17), 0), ((3, 8, 20), 2), ((3, 9, 6), 2), ((3, 10, 0), 3)])
+def test_rented_series_that_an_older_python_cannot_run_are_not_called_failed(rented, monkeypatch, capsys, version, counted):
+    """3.9 is the Python that a Mac brings along. There counted.py of rented-13 ended with a TypeError, and check said that it failed."""
+    monkeypatch.setattr(sys, "version_info", version)
+    assert program.check([], rented) == 0
+    said = capsys.readouterr().out
+    assert said.count(" held, one counter asked again of the raw files") == counted and "failed" not in said
+    assert ("rented-13: not counted again here, Python 3.10 is needed\n" in said) == (version < (3, 10))
+    assert ("rented-11: not counted again here, Python 3.8 is needed\nrented-12: not counted again here, Python 3.8 is needed\n" in said) == (version < (3, 8))
+
+
+@pytest.mark.parametrize("name", ["rented-11", "rented-12", "rented-13"])
+def test_the_oldest_python_for_a_rented_series_is_the_one_of_what_its_programs_use(name):
+    """What each version brought, looked for in counted.py and in all that it runs. A new use of a later one has to change the number."""
+    since = {(3, 8): lambda node: isinstance(node, ast.NamedExpr),
+             (3, 9): lambda node: isinstance(node, ast.Attribute) and node.attr in ("removeprefix", "removesuffix"),
+             (3, 10): lambda node: isinstance(node, ast.Match) or isinstance(node, ast.Call) and getattr(node.func, "id", "") == "zip" and any(word.arg == "strict" for word in node.keywords)}
+    folder = ROOT / "results" / name
+    files = [folder / "counted.py", ROOT / "tests/hundred/rounds.py", ROOT / "tests/hundred/count.py", *folder.glob("table.py"), *folder.glob("programs/as_way.py")]
+    nodes = [node for path in files for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))]
+    assert max(version for version, uses in since.items() if any(map(uses, nodes))) == program.NEEDS[name]
 
 
 def test_rented_series_report_a_missing_tool_without_failing(rented, monkeypatch, capsys):
