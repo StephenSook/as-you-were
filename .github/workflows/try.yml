@@ -5,9 +5,8 @@ name: try
 # The run of each day plays the half with virtax alone. It never plays our build, so its green mark says nothing about our
 # build. Rounds with our build on these computers are counted in results/github-ours and results/github-long, the lost ones too.
 # A push to try/** and a run that somebody starts by hand, in a fork too, play both halves where the processor allows it.
+# On this branch a push starts nothing: it is here for the rounds of results/moments, and a person starts those.
 on:
-  push:
-    branches: ['try/**']
   workflow_dispatch:
     inputs:
       ask:
@@ -22,8 +21,10 @@ on:
         description: With the two above, how many of them play at the same time
         type: string
         default: '10'
-  schedule:
-    - cron: '17 4 * * *'
+      moments:
+        description: Only the rounds of tests/rounds/moments.sh, one of each kind that is named here on each computer, as start back
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -34,7 +35,7 @@ concurrency:
 jobs:
   # A stranger has the page open in a browser, and two pages that it links to. Even the clone has to come from them.
   stranger:
-    if: ${{ github.event_name != 'schedule' && !inputs.ask }}
+    if: ${{ !inputs.moments && !inputs.ask }}
     strategy:
       fail-fast: false
       matrix:
@@ -70,7 +71,7 @@ jobs:
 
   # Somebody who only reads: the recorded rounds are counted again on a computer that cannot run a server.
   laptop:
-    if: ${{ !inputs.ask }}
+    if: ${{ !inputs.moments && !inputs.ask }}
     strategy:
       fail-fast: false
       matrix:
@@ -88,7 +89,96 @@ jobs:
       - run: ./try help
       - run: ./try check
 
+  # A crash in one of two moments that no other round has. results/moments/PLAN.md says what is played and what counts, written before
+  # the first of them.
+  moments:
+    if: ${{ inputs.moments }}
+    name: moments (${{ matrix.computer }})
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.at_once || '1') }}
+      matrix:
+        computer: ${{ fromJSON(inputs.computers || '[1]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 200
+    defaults:
+      run:
+        shell: bash
+    env:
+      MOMENTS: ${{ inputs.moments }}
+      COMPUTER: ${{ matrix.computer }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: This computer
+        run: |
+          mkdir -p "$RUNNER_TEMP/new/raw"
+          # A folder that is not there yet, and not in the checkout: a round says which state of it ran, and whether anything was changed.
+          echo "AYW_STATE=$RUNNER_TEMP/new/state" >> "$GITHUB_ENV"
+          processor=$(sed -n '/^model name/ {s/^[^:]*: //p;q}' /proc/cpuinfo)
+          {
+            echo "computer $COMPUTER, run $GITHUB_RUN_ID, commit $(git rev-parse HEAD), $(date -u +%FT%TZ), kinds $MOMENTS"
+            echo "$processor, $(nproc) processors, $(free -m | awk '/^Mem/ {print $2}') MiB, Linux $(uname -r)"
+          } | tee "$RUNNER_TEMP/new/raw/computer.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+          why=''
+          if ! why=$(bash raise/install/processor.sh check); then why=${why#NOT PROTECTED: }
+          elif [[ $processor == *'EPYC 7763'* ]]; then why="on this processor no round of results/github-long had a verdict ($processor)"
+          else echo "PLAYS=yes" >> "$GITHUB_ENV"; exit; fi
+          echo "not played: $why" | tee -a "$RUNNER_TEMP/new/raw/computer.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=computer $COMPUTER, not played::$why"
+      - name: What the servers need
+        if: env.PLAYS == 'yes'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 qemu-utils > /dev/null
+          sudo chmod 666 /dev/kvm
+      - name: One round of each kind, each on a server of its own
+        if: env.PLAYS == 'yes'
+        env:
+          AYW_RANGE: '198.18'
+          AYW_NET: '88'
+        run: |
+          read -r -a kinds <<< "$MOMENTS"
+          # On a computer with an even number the last one comes first.
+          if [ $((COMPUTER % 2)) = 0 ]; then
+            turned=()
+            for kind in "${kinds[@]}"; do turned=("$kind" "${turned[@]}"); done
+            kinds=("${turned[@]}")
+          fi
+          worst=0
+          for kind in "${kinds[@]}"; do
+            code=0
+            out=$RUNNER_TEMP/new/raw/$kind
+            bash tests/rounds/moments.sh run 2 "$out" "$kind" release 2>&1 | tee "$out.log" || code=$?
+            said=$(bash tests/rounds/moments.sh check "$out" 2>&1 || true) # ignored: it ends with 1 for such a round, and its words are what is wanted
+            said=${said%%$'\n'*}
+            echo "::notice title=computer $COMPUTER, $kind, ended with $code::${said//'%'/%25}"
+            echo "- ended with $code: $said" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$code" -gt "$worst" ]; then worst=$code; fi
+          done
+          exit "$worst"
+      # Everybody can load what is given out here, so no key of a server must be in it.
+      - name: No key in what is given out
+        id: keys
+        if: always() && env.PLAYS == 'yes'
+        run: |
+          shopt -s nullglob
+          looked=0
+          for key in "$AYW_STATE/key" "$AYW_STATE"/*/ssh_host_ed25519_key; do
+            if [ -f "$key" ]; then bash tests/ci/keys.sh "$key" "$RUNNER_TEMP/new/raw"; looked=$((looked + 1)); fi
+          done
+          echo "$looked keys looked for"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && (steps.keys.outcome == 'success' || env.PLAYS != 'yes')
+        with:
+          name: moments-${{ matrix.computer }}
+          path: ${{ runner.temp }}/new/raw
+          if-no-files-found: error
+          retention-days: 14
+
   try:
+    if: ${{ !inputs.moments }}
     strategy:
       fail-fast: false
       max-parallel: ${{ fromJSON(inputs.ask && inputs.at_once || '1') }}
