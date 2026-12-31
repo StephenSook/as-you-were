@@ -53,7 +53,7 @@ test('it shows the news, the round that is played now, and each crash of the pla
   await expect(page.getByRole('status')).toHaveText('Live, last news 20:10 UTC')
   await expect(page.locator('h1')).toHaveText('I crash a real server every two hours.')
   await expect(page.getByText('News can reach this page up to 10 minutes late.')).toBeVisible()
-  await expect(page.locator('#after')).toHaveText('Crashes from 3 January, 00:00 UTC, come after the hand-in: their results are only on this page and in its data file.')
+  await expect(page.locator('#after')).toHaveText('The hand-in closes on 2 January at 22:59 UTC. Crashes from 22:00 UTC on that day are not in the commit that is judged: their results are only on this page and in its data file.')
   await expect(words(page)).toHaveText(['HELD', 'LOST', 'NOT HELD', 'NOT BEGUN', 'being played', ...planned(28)])
   await expect(page.locator('tbody th')).toHaveText(slots.map((slot) => new Date(slot).toISOString().slice(0, 16).replace('T', ' ')))
   await expect(page.locator('tbody td').nth(1)).toContainText('longest silence not known, 2 of 3 connections open, missing numbers not known')
