@@ -67,4 +67,4 @@ Each time one part was left out, or a fault was planted that this part is there 
 | The end of an interrupt that was left, with two of them planted | The machine went on after [0 of 5](../results/left-interrupt/README.md) <!-- fact: left-interrupt-planted-without-went-on --> | 15 of 15, with the build that I hand in <!-- fact: left-interrupt-planted-went-on --> |
 | The worker's check whose memory a region holds, after ordinary restarts | Right in [1 of 3](../results/restarted/README.md) with only this check taken out of `35828c8be2ca`, and in 0 of 3 with a build from before it <!-- not a result: uncounted rounds, their files are in that folder --> | 3 of 3 <!-- not a result: uncounted rounds, their files are in that folder --> |
 
-[Plan and second count](TESTS.md#how-i-counted-the-crashes) | [A lost connection](EARLIER-BUILDS.md#on-virtual-servers) | [Evidence for the main claims](../CLAIMS.md)
+[Plan and independent count](TESTS.md#how-i-counted-the-crashes) | [A lost connection](EARLIER-BUILDS.md#on-virtual-servers) | [Evidence for the main claims](../CLAIMS.md)
