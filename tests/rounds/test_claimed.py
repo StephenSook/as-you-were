@@ -519,6 +519,10 @@ def test_the_card_was_started_both_ports_at_once_82_times():
         in_turn[folder] = sum(len(first.findall(text)) for text in texts)
         assert not any("ice_flow_rem_entry" in text for text in texts), folder
     assert in_turn == {"rented-11": 20, "rented-12": 25, "rented-13": 100}
+    # The ten of rented-15 are named apart, and not in the 145.
+    texts = [path.read_text(encoding="utf-8", errors="replace") for path in (RESULTS / "rented-15").glob("round-*/console-A.txt")]
+    assert len(texts) == 5 and sum(len(first.findall(text)) for text in texts) == 10 and not any("ice_flow_rem_entry" in text for text in texts)
+    assert "are not among these, and none of them ended so." in limits and "It is on none of the five consoles of [ten more crashes](../results/rented-15/README.md)" in limits
     assert f"In its {sum(in_turn.values())} crashes at the top that did not happen" in front and f"0 of {sum(in_turn.values())} with the build that I hand in, 20 in " in limits
     told = limits.split("The 82 are ")[1].split(". The builds")[0]
     assert [int(number) for number in re.findall(r"(\d+) in ", told)] == list(starts.values())
