@@ -27,7 +27,7 @@ test('each crash of the plan has its row, with its word and its numbers', () => 
     'longest silence 2.03 s, 3 of 3 connections open, 0 confirmed numbers missing',
     'longest silence not known, 2 of 3 connections open, missing numbers not known',
     'longest silence 3.50 s, 3 of 3 connections open, 0 confirmed numbers missing', '', ''])
-  expect(said(its()).tally).toBe('Crashes so far: 3. HELD: 1. NOT HELD: 1. LOST: 1.')
+  expect(said(its()).tally).toBe('Rounds begun so far: 3. HELD: 1. NOT HELD: 1. LOST: 1.')
   // The last crash is the last one that came: the round after it did not begin, and the next one is still played.
   expect(said(its()).latest).toMatchObject({ which: '2027-01-01 16:00 UTC: NOT HELD', console: example.rounds[2]!.console.join('\n') })
 })
@@ -64,7 +64,7 @@ test('a pause and a stop say why', () => {
   expect(said(its({ state: 'paused' })).paused).toContain('My own computer does not answer.')
   const stop = said(halted as Its, Date.parse(halted.at_utc) + MINUTE)
   expect(stop).toMatchObject({ status: 'Ended', stopped: 'I stopped the crashes: two rounds in a row were lost.', paused: '', when: '', countdown: '' })
-  expect(stop.tally).toBe('Crashes so far: 3. HELD: 1. NOT HELD: 0. LOST: 2.')
+  expect(stop.tally).toBe('Rounds begun so far: 3. HELD: 1. NOT HELD: 0. LOST: 2.')
   // The time of the fourth one has gone by since. It was not played, and none after it will be.
   expect(stop.rows.map(({ word }) => word)).toEqual(['HELD', 'LOST', 'LOST', 'not played: I stopped', ...Array(29).fill('will not be played: I stopped')])
 })

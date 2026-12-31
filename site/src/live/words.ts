@@ -54,7 +54,7 @@ export const unreadable = 'The data is not readable'
 export const unreached = (again: boolean) => `The data could not be loaded.${again ? ' This page tries again every minute.' : ''}`
 
 export const which = (slot: number, result: string) => `${utc(slot)}: ${result}`
-export const tally = (crashes: number, held: number, notHeld: number, lost: number) => `Crashes so far: ${crashes}. HELD: ${held}. NOT HELD: ${notHeld}. LOST: ${lost}.`
+export const tally = (crashes: number, held: number, notHeld: number, lost: number) => `Rounds begun so far: ${crashes}. HELD: ${held}. NOT HELD: ${notHeld}. LOST: ${lost}.`
 export const files = (path: string) => `The raw files come into ${path} when the judging is over.`
 export const wait = (ms: number | null) => (ms === null ? 'longest silence not known' : `longest silence ${(ms / 1000).toFixed(2)} s`)
 export const open = (its: number | null, total: number) => (its === null ? 'open connections not known' : `${its} of ${total} connections open`)
