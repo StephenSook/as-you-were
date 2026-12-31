@@ -270,6 +270,7 @@ This part is in work: the tests close the gate, and no worker does yet. [`docs/H
 
 | Folder | What it shows | Build | Counts |
 | --- | --- | --- | --- |
+| [`github-both-halves`](github-both-halves/) | `./try` on a computer of GitHub, both halves, one crash each: with virtax v0.1.19 alone the machine lost everything, with the build that I hand in it carried on | 969a6ec05115, and virtax v0.1.19 alone | not counted |
 | [`github-ours`](github-ours/) | Crashes on computers of GitHub: 21 of 22 judged ones went on, one is LOST, eleven have no verdict | 9f075e0ac7ff | counted |
 | [`github-plain-0.1.21`](github-plain-0.1.21/) | The same crash with the virtax that came out that day: the machine was lost in 4 of 4 judged ones | virtax v0.1.21 alone | control |
 | [`github-plain-0.1.24`](github-plain-0.1.24/) | The same crash with the newest virtax of 27 December: the machine was lost in 4 of 4 judged ones | virtax v0.1.24 alone | control |
