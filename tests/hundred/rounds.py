@@ -90,11 +90,12 @@ def whole(folder, names=None, kinds=("round",), files=()):
 
 
 def last_word(done, many):
-    """The last word that count.py said, when it ended with 0 and the round has what it has to have. What stands before another end is no word."""
-    words = done.stdout.split()
-    if done.returncode or not words:
+    """The last line that count.py said, whole: HELD only when it ended with 0 and the round has what it has to have. A program that ended in another
+    way than with 0 (held), 1 (lost) or 2 (not counted), or that said nothing, has no word."""
+    line = (done.stdout.strip().splitlines() or [""])[-1].strip()
+    if done.returncode not in (0, 1, 2) or not line or (done.returncode and line == "HELD"):
         return f"no word, count.py ended with {done.returncode}"
-    return ", ".join(lacks(done.stdout, many)) or words[-1]
+    return line if done.returncode else ", ".join(lacks(done.stdout, many)) or line
 
 
 def lacks(said, many):
@@ -122,11 +123,10 @@ def main(folder):
         if done.returncode not in (0, 1):
             print(f"{path.name}: count.py ended with {done.returncode}: {(done.stderr or done.stdout).strip()}")
             return 2
-        said = done.stdout.splitlines()
-        panics = next(line for line in said if line.startswith("The servers panicked "))
-        missing = lacks(done.stdout, many)
-        held += done.returncode == 0 and not missing
-        print(f"{path.name}: {'LOST: ' + ', '.join(missing) if missing else said[-1]}. {panics}")
+        panics = next(line for line in done.stdout.splitlines() if line.startswith("The servers panicked "))
+        missing, word = lacks(done.stdout, many), last_word(done, many)
+        held += word == "HELD"
+        print(f"{path.name}: {'LOST: ' + ', '.join(missing) if missing else word}. {panics}")
     print(plan)
     print(f"{held} of {len(rounds)} rounds: {'HELD' if held == len(rounds) else 'LOST'}")
     return 0 if held == len(rounds) else 1

@@ -281,12 +281,10 @@ def test_a_first_yes_later_than_the_plan_allows_is_not_held(tmp_path, ms, held):
     assert [json.loads(line[5:])["value"] for line in again if '"rented-13-rounds-held"' in line] == [50 if held else 49]
 
 
-@pytest.mark.parametrize("ending", ['print("HELD"); sys.exit(3)', "pass"])
-@pytest.mark.parametrize("folder", ["rented-10", "rented-11", "rented-12", "rented-13"])
-def test_a_second_counter_that_failed_or_said_nothing_is_no_word(tmp_path, folder, ending):
-    """HELD on the last line of a program that ended with 3 was taken for its word."""
-    shutil.copytree(ROOT / "tests/hundred", tmp_path / "tests/hundred")
-    here = tmp_path / "results" / folder
+def counted_beside(to, folder, ending):
+    """The programs of a series in a tree of their own, with another count.py that does only this."""
+    shutil.copytree(ROOT / "tests/hundred", to / "tests/hundred")
+    here = to / "results" / folder
     here.mkdir(parents=True)
     for path in (RESULTS / folder).iterdir():
         if path.is_dir() and path.name != "programs":
@@ -294,9 +292,27 @@ def test_a_second_counter_that_failed_or_said_nothing_is_no_word(tmp_path, folde
         else:
             (shutil.copytree if path.is_dir() else shutil.copyfile)(path, here / path.name)
     # as_way.py puts the first line of another death into this one's text, so the text has to have that pattern once.
-    (tmp_path / "tests/hundred/count.py").write_text(f"import sys\nPATTERN = r\"(?<!end )Kernel panic - not syncing\"\n{ending}\n", encoding="utf-8")
+    (to / "tests/hundred/count.py").write_text(f"import sys\nPATTERN = r\"(?<!end )Kernel panic - not syncing\"\n{ending}\n", encoding="utf-8")
+
+
+@pytest.mark.parametrize("ending", ['print("HELD"); sys.exit(3)', "pass"])
+@pytest.mark.parametrize("folder", ["rented-10", "rented-11", "rented-12", "rented-13"])
+def test_a_second_counter_that_failed_or_said_nothing_is_no_word(tmp_path, folder, ending):
+    """HELD on the last line of a program that ended with 3 was taken for its word."""
+    counted_beside(tmp_path, folder, ending)
     done = subprocess.run([sys.executable, "-B", tmp_path / f"results/{folder}/counted.py"], capture_output=True, text=True, encoding="utf-8")
     assert done.returncode == 1 and "Traceback" not in done.stderr and "held: " not in done.stdout and re.search(r"the raw files (do not|say no word, count\.py ended with [03])$", done.stderr.strip()), done.stderr
+
+
+@pytest.mark.parametrize("folder, program", [("rented-10", "results/rented-10/counted.py"), ("rented-11", "results/rented-11/counted.py"), ("rented-11", "tests/hundred/rounds.py"),
+                                             ("rented-12", "results/rented-12/counted.py"), ("rented-13", "results/rented-13/counted.py")])
+def test_not_held_on_the_last_line_is_not_held(tmp_path, folder, program):
+    """Its last word was taken alone, and that is HELD."""
+    many = 1 if folder in ("rented-10", "rented-12") else 2
+    counted_beside(tmp_path, folder, f"print('The machine looked at its memory 20 times\\nThe servers panicked {many} times: A {many}.\\nNOT HELD')")
+    done = subprocess.run([sys.executable, "-B", tmp_path / program, tmp_path / "results" / folder], capture_output=True, text=True, encoding="utf-8")
+    assert "Traceback" not in done.stderr and not re.search(r"(?m)^round.*?(?<!not) held\b|(?<!NOT )HELD\. ", done.stdout) and "NOT HELD" in done.stdout + done.stderr or "raw files do not" in done.stderr, done
+    assert done.returncode == 1 or {json.loads(line[5:])["value"] for line in done.stdout.splitlines() if line.startswith("FACT ") and '-held"' in line} == {0}
 
 
 COUNTS = [("rented-10", "results/rented-10/counted.py"), ("rented-11", "results/rented-11/counted.py"), ("rented-11", "tests/hundred/rounds.py"),
