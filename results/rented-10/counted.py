@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The numbers of this folder that a text may name, one FACT line for each, and a line for each round. counted.py [<this folder>]
 
-A round is held when its word.txt says so, tests/hundred/count.py says HELD of its raw files once more, and way-word.txt says that the
-server died in the way of its series. The times are those that the loop wrote into rounds.jsonl. For `lockup` the time of the hang comes
+A round is held when its word.txt says so, tests/hundred/count.py says HELD of its raw files once more, and the last line of third-count.txt is
+"HELD through 1", as before.md has it. way-word.txt says whether the server died in the way of its series. The times are those that the loop wrote
+into rounds.jsonl. For `lockup` the time of the hang comes
 from the kernel's own clock on the console: from the module's line to the panic. How many rounds there have to be is read from before.md, the plan, 
 nd when one is not here, nothing is counted and the exit code is 2."""
 import json
@@ -16,7 +17,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.append(str(HERE.parent.parent / "tests/hundred"))
 sys.dont_write_bytecode = True
-from rounds import whole  # noqa: E402
+from rounds import RAW, crashes_of, last_word, need, whole  # noqa: E402
 WAYS = ("oops", "irq", "vcpu", "lockup", "write")
 
 
@@ -25,10 +26,10 @@ def read(path):
     return lzma.open(packed, "rt", encoding="utf-8").read() if packed.exists() else path.read_text(encoding="utf-8")
 
 
-def second(folder, way):
+def second(folder, way, many):
     """What tests/hundred/count.py says, with the first line of this way's death in the place of the usual panic (programs/as_way.py)."""
-    done = subprocess.run([sys.executable, "-B", HERE / "programs/as_way.py", way, "count", folder.resolve()], cwd=HERE.parent.parent, capture_output=True, text=True).stdout
-    return done.strip().splitlines()[-1] if done.strip() else "nothing"
+    done = subprocess.run([sys.executable, "-B", HERE / "programs/as_way.py", way, "count", folder.resolve()], cwd=HERE.parent.parent, capture_output=True, text=True)
+    return last_word(done, many)
 
 
 def hang(folder):
@@ -38,7 +39,7 @@ def hang(folder):
     return round(float(panic[1]) - float(line[1]), 1) if line and panic else None
 
 
-def of(folder, name):
+def of(folder, name, many):
     """What became of one round."""
     way = name.split("-")[0]
     word = (folder / "word.txt").read_text(encoding="utf-8").strip()
@@ -47,9 +48,12 @@ def of(folder, name):
     this_way = (folder / "way-word.txt").exists() and (folder / "way-word.txt").read_text(encoding="utf-8").startswith(f"THIS WAY: {way}")
     if word.startswith(("NOT PLAYED", "NOT CRASHED")):
         return dict(name=name, way=way, came=word.split(",")[0], held=None)
-    held = word == "HELD, THIS WAY" or word.startswith("HELD, ")
-    if held and (one is None or second(folder, way) != "HELD"):
+    first = word.startswith("HELD, ")
+    if first:
+        need(folder, "rounds.jsonl", "third-count.txt", "way-word.txt", *RAW, *(["way.txt"] if way == "lockup" else []))
+    if first and (one is None or second(folder, way, many) != "HELD"):
         sys.exit(f"{name}: its word says held, and the raw files do not")
+    held = first and read(folder / "third-count.txt").strip().endswith("\nHELD through 1")
     return dict(name=name, way=way, came="held" if held else "not held", held=held, this_way=this_way, one=one, hang=hang(folder) if way == "lockup" else None)
 
 
@@ -61,8 +65,9 @@ def main(folder):
         print("FACT " + json.dumps({"id": f"rented-10-{name}", "value": value, "unit": unit, "n": n, "worst": worst, "commit": commit, "run": "python3 results/rented-10/counted.py"}))
 
     order = [line.split()[1] for line in (folder / "order.txt").read_text(encoding="utf-8").splitlines() if re.match(r" *\d+ ", line)]
-    paths, plan = whole(folder, order, "word.txt")
-    all_ = [of(path, path.name) for path in paths]
+    paths, plan = whole(folder, order, WAYS, ("word.txt",))
+    many = crashes_of(folder)
+    all_ = [of(path, path.name, many) for path in paths]
     for number, one in enumerate(all_, 1):
         row = one.get("one")
         print(f"round {number:2} {one['name']:9} {one['came']}" + ("" if one["held"] is None or one["this_way"] else ", another way") +

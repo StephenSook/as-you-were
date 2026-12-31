@@ -21,9 +21,10 @@ sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
 import table  # noqa: E402
 sys.path.append(str(HERE.parent.parent / "tests/hundred"))
-from rounds import whole  # noqa: E402
+from rounds import RAW, crashes_of, last_word, whole  # noqa: E402
 
 COMMIT = "969a6ec051156c0d8bfe14d3482b19eb4f185a34"
+PROTECTED = 240  # s after a panic in which raise status has to say yes, by before.md. A later yes is not held.
 ASLEEP = "does not wake: Device or resource busy"
 USB = "0000:07:00.3 "  # the controller for which the second Linux waits; the last word of its line in after-devices.txt is its driver, or none
 PICTURE = "0000:07:00.0 "  # the graphics unit, which offers no reset
@@ -34,14 +35,15 @@ def clock(text):
     return datetime.strptime(text, "%H:%M:%S.%f" if "." in text else "%H:%M:%S")
 
 
-def of(folder):
+def of(folder, many):
     one = table.one(folder)
-    second = subprocess.run([sys.executable, "-B", HERE.parent.parent / "tests/hundred/count.py", folder], capture_output=True, text=True, encoding="utf-8").stdout.split()[-1]
+    second = subprocess.run([sys.executable, "-B", HERE.parent.parent / "tests/hundred/count.py", folder], capture_output=True, text=True, encoding="utf-8")
+    second = last_word(second, many)
     if (one["word"] == "HELD") != (second == "HELD"):
         sys.exit(f"{folder.name}: its word is {one['word']}, and the raw files say {second}")
-    if len(one["rows"]) != 2 or not all(one["log"]):
+    if len(one["rows"]) != many or not all(one["log"]):
         sys.exit(f"{folder.name}: {len(one['rows'])} crashes, and a kernel's log after {sum(one['log'])} of them")
-    held = (one["word"], second, one["third"]) == ("HELD", "HELD", "HELD through 2") and not any(row["reasons"] for row in one["rows"])
+    held = (one["word"], second, one["third"]) == ("HELD", "HELD", f"HELD through {many}") and not any(row["reasons"] for row in one["rows"]) and all(row["after_panic_ms"]["protected"] <= PROTECTED * 1000 for row in one["rows"])
     cards = (folder / "after-devices.txt").read_text(encoding="utf-8").splitlines()
     usb, picture = ([line.split() for line in cards if line.startswith(name)] for name in (USB, PICTURE))
     said = re.split(r"^== after crash \d\n", (folder / "after-raise-status.txt").read_text(encoding="utf-8"), flags=re.M)[1:]
@@ -58,8 +60,9 @@ def main(folder):
     def fact(name, value, unit, n, worst=None):
         print("FACT " + json.dumps({"id": f"rented-13-{name}", "value": value, "unit": unit, "n": n, "worst": worst, "commit": COMMIT, "run": "python3 results/rented-13/counted.py"}))
 
-    paths, plan = whole(folder)
-    rounds = [of(path) for path in paths]
+    paths, plan = whole(folder, files=("word.txt", "third-count.txt", "third-count-repaired.txt", "rounds.jsonl", "logins.txt", "after-kernel.txt", "after-devices.txt", "after-raise-status.txt", *RAW))
+    many = crashes_of(folder)
+    rounds = [of(path, many) for path in paths]
     for one in rounds:
         print(f"round-{one['number']:<2} {'held' if one['held'] else 'not held'}: " + ", ".join(
             f"crash {row['panic_utc'][:8]} on processor {row['processor']} of {row['of']}, silent {row['silent_ms']} and {row['listener_silent_ms']} ms, ready after {row['after_panic_ms']['protected'] / 1000:.1f} s"
