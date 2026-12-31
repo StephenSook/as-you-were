@@ -1,0 +1,33 @@
+One round of ./try
+
+What ran
+  at             2026-12-31T05:45:58Z
+  as-you-were    commit fead4a5fc5fd1b25ac151ae6fe4ef6c1b36f50f2, tree 2cb4f01f76280c22ee3f9894fa5b4d7fba2549b6
+  virtax         vx 0.1.19+ayw.969a6ec05115, built from 969a6ec051156c0d8bfe14d3482b19eb4f185a34.
+  server         Linux 7.0.0-56-generic, processor AMD EPYC 9V74 80-Core Processor
+
+What it was made from (SHA-256)
+  bcee15cf987be8e963a04510353e7cdb516ea4d8db9869ab63efdbfea4567aee  base-eb10fe4b529f.qcow2: Ubuntu 24.04 with Linux 7.0
+  19855e07cb9462c6e15fbfeba8990b44ba9c06932f4cc32af242b25767c67d16  manifest.json of our build, commit 969a6ec051156c0d8bfe14d3482b19eb4f185a34: it names every file with its hash
+  177936fe58057e4002139ad91097735218948c67977692e5927db4bfcc59ac05  manifest.json
+  1c9a5688a5922f893b51cc4a084860c445983044d46c9b2f5db161d41c0546b2  virtax-guest-x86_64.tar.gz
+  1ecc0c0da7949e7498915348aed669ba062bc42ed4e79c47600b7f9282791874  virtax-host-dkms_0.1.19_all.deb
+  9fa414a5d63e4fe48225230ea908914ca34619ef5aaca1e48a1bffd9499771c4  virtax-install-linux-x86_64
+  1f06a7d1880ffc5af10077960dbc47aaac3f66aec374107ee8f39139f5d12738  virtax-server-linux-x86_64.tar.gz
+  35f9487cbcbf395872c7928c2d453637c234dcfc4b2b291fada2a5ab9cf49dd6  vx-linux-x86_64.tar.gz
+
+What came out
+  INCOMPLETE ours-20261231T052953Z: 10 of 32 new connections got no answer before the crash already
+  1 rounds have no result, and the line of each says why: 1 incomplete, 0 invalid
+
+What was counted (SHA-256)
+  2b8e6bf1731c64e1e0c22c607a4528fdf97564ba236f496fa5f43bb230c0a07c  after.jsonl
+  688d644f78b6c7037470a8f60708944bceb27c53510148ff347c3020e042e084  caller.jsonl
+  c8491d28cb98b0999681442b658c7a0efc46ddd43cb421c89f54938481b11345  deaf.jsonl
+  52ae70dd87ff8bfa006fb3b086ccc30be75c3a34bf2664ac14ebd86599b92cf0  start.jsonl
+  7ed599f320ef24009b804254fe1076700fd516634be548eac5532bf230cbcbd0  console-1.txt
+  e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  faults.txt
+  8d45e016b41b9618db666a79044beffffdcc3ddb68f71324eb33b80acb728b6d  meta.json
+
+How to count it again, on any computer with Python
+  ./try check /home/runner/work/_temp/new/state/ours-20261231T052953Z

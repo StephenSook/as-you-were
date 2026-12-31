@@ -1,0 +1,6 @@
+{"ns": 967465228887, "end": "TimeoutError: timed out"}
+{"ns": 967682435008, "asked": {"q": 1}}
+{"ns": 968684570470, "end": "TimeoutError: timed out"}
+{"ns": 968921281821, "asked": {"q": 2}}
+{"ns": 969745853633, "answer": {"q": 2, "count": 461, "boot": "5abadd2d-42ee-46d1-9a3a-5baf37fac46a", "proof": "dc546bacc94b3c54d0ac5baf7899ddb2a403d124281948be988253b9c9897d22"}}
+{"ns": 969745896884, "end": "answered"}

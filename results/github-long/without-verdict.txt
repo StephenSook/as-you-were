@@ -1,0 +1,68 @@
+# The 54 rounds without a verdict, read from caller.jsonl, deaf.jsonl and meta.json in the folder of each.
+# Before the crash ./try looks twice at a second port of the machine. A look opens 16 new connections for each processor that the
+# machine has, all at once, and tries again for 30 s and longer while none is answered. "9 of 32 in 1.4 s": 9 were answered, the first after 1.4 s.
+
+# 10 in which the server's Linux was crashed. The judge gives no verdict, because of the two looks before the crash. After it all 32 of 32
+# connections were answered in each of the five looks.
+# computer | EPYC | the two looks before the crash | last answer to the first caller, s after the crash | its longest wait, s | asked again
+25 | 7763 | 19 of 32 in 0.9 s, 15 of 32 in 6.9 s | 604.5 | 6.5 | no line
+35 | 7763 | 19 of 32 in 0.8 s, 5 of 32 in 4.0 s | 601.9 | 9.7 | no line
+49 | 7763 | 9 of 32 in 1.4 s, 12 of 32 in 21.1 s | 605.0 | 10.2 | yes
+104 | 9V74 | 22 of 32 in 0.4 s, 22 of 32 in 8.7 s | 602.3 | 3.0 | no line
+109 | 7763 | 22 of 32 in 1.2 s, 25 of 32 in 3.5 s | 601.4 | 8.2 | yes
+120 | 9V74 | 11 of 32 in 0.5 s, 27 of 32 in 17.7 s | 600.6 | 3.9 | no line
+166 | 9V74 | 5 of 32 in 1.9 s, 19 of 32 in 9.4 s | 604.8 | 3.6 | no line
+171 | 9V74 | 31 of 32 in 0.7 s, 28 of 32 in 5.1 s | 600.5 | 4.4 | no line
+172 | 9V74 | 4 of 32 in 3.1 s, 21 of 32 in 31.0 s | 604.8 | 4.0 | no line
+177 | 9V74 | 8 of 32 in 2.1 s, 32 of 32 in 17.2 s | 604.2 | 3.5 | no line
+
+# 36 that ended before a crash was ordered, because the second look (or both) had no answer.
+# "to the end": from the last answer on the first caller's connection to its end, s. ./try stops that caller and the server itself then.
+# computer | EPYC | answers on the first caller's connection | to the end | the two looks | asked again
+2 | 7763 | 70 | 5.0 | 3 of 32 in 3.4 s, 0 of 16 in 39.8 s | yes
+7 | 7763 | 124 | 1.1 | 3 of 32 in 3.4 s, 0 of 16 in 33.3 s | yes
+8 | 7763 | 400 | 1.1 | 12 of 32 in 1.5 s, 0 of 16 in 32.6 s | yes
+9 | 7763 | 186 | 1.1 | 3 of 32 in 2.8 s, 0 of 16 in 33.4 s | yes
+13 | 7763 | 181 | 1.1 | 2 of 32 in 4.4 s, 0 of 16 in 33.0 s | yes
+22 | 7763 | 393 | 1.1 | 13 of 32 in 1.6 s, 0 of 16 in 32.5 s | no line
+23 | 7763 | 374 | 1.1 | 4 of 32 in 2.7 s, 0 of 16 in 32.8 s | yes
+32 | 7763 | 415 | 1.1 | 5 of 32 in 4.2 s, 0 of 16 in 32.8 s | no line
+33 | 7763 | 169 | 1.1 | 0 of 16 in 33.1 s, 0 of 16 in 33.2 s | yes
+38 | 7763 | 179 | 1.1 | 3 of 32 in 4.9 s, 0 of 16 in 34.1 s | yes
+39 | 7763 | 310 | 1.1 | 1 of 32 in 9.8 s, 0 of 16 in 33.0 s | yes
+44 | 9V74 | 377 | 1.1 | 10 of 32 in 1.5 s, 0 of 16 in 32.6 s | yes
+47 | 7763 | 309 | 1.1 | 7 of 32 in 1.8 s, 0 of 16 in 32.9 s | yes
+66 | 7763 | 443 | 1.1 | 10 of 32 in 1.3 s, 0 of 16 in 32.4 s | no line
+68 | 7763 | 385 | 1.1 | 0 of 16 in 33.1 s, 0 of 16 in 32.6 s | yes
+70 | 7763 | 287 | 1.1 | 6 of 32 in 2.0 s, 0 of 16 in 32.6 s | no line
+76 | 7763 | 323 | 1.1 | 9 of 32 in 1.2 s, 0 of 16 in 33.0 s | yes
+77 | 7763 | 214 | 1.1 | 6 of 32 in 3.0 s, 0 of 16 in 33.0 s | yes
+84 | 7763 | 43 | 2.2 | 1 of 32 in 4.4 s, 0 of 16 in 34.8 s | yes
+85 | 7763 | 210 | 1.1 | 4 of 32 in 2.5 s, 0 of 16 in 32.8 s | yes
+88 | 7763 | 365 | 1.1 | 6 of 32 in 2.6 s, 0 of 16 in 32.6 s | no line
+91 | 7763 | 379 | 1.1 | 9 of 32 in 1.4 s, 0 of 16 in 32.5 s | yes
+105 | 7763 | 340 | 1.1 | 1 of 32 in 7.9 s, 0 of 16 in 32.4 s | yes
+107 | 7763 | 203 | 1.1 | 3 of 32 in 3.4 s, 0 of 16 in 32.7 s | yes
+123 | 7763 | 213 | 1.1 | 8 of 32 in 2.1 s, 0 of 16 in 33.6 s | no line
+124 | 7763 | 338 | 1.1 | 2 of 32 in 5.2 s, 0 of 16 in 32.6 s | yes
+145 | 7763 | 304 | 1.1 | 9 of 32 in 2.3 s, 0 of 16 in 32.5 s | yes
+150 | 7763 | 355 | 1.1 | 20 of 32 in 1.8 s, 0 of 16 in 33.0 s | yes
+158 | 7763 | 268 | 1.1 | 7 of 32 in 2.1 s, 0 of 16 in 33.0 s | no line
+180 | 7763 | 201 | 1.1 | 3 of 32 in 2.9 s, 0 of 16 in 33.1 s | yes
+183 | 7763 | 417 | 1.1 | 6 of 32 in 2.1 s, 0 of 16 in 32.5 s | no line
+187 | 9V74 | 446 | 1.1 | 12 of 32 in 1.1 s, 0 of 16 in 32.4 s | no line
+189 | 7763 | 169 | 1.1 | 2 of 32 in 4.0 s, 0 of 16 in 33.9 s | yes
+190 | 7763 | 391 | 1.1 | 8 of 32 in 1.8 s, 0 of 16 in 32.5 s | no line
+191 | 7763 | 106 | 1.1 | 1 of 32 in 9.7 s, 0 of 16 in 34.2 s | yes
+196 | 7763 | 260 | 1.1 | 5 of 32 in 3.3 s, 0 of 16 in 32.6 s | yes
+
+# 8 in which the machine ran and its program gave no answer within 900 s. No crash was ordered.
+# computer | EPYC | asked again
+78 | 7763 | yes
+81 | 7763 | yes
+110 | 7763 | yes
+144 | 7763 | yes
+153 | 7763 | yes
+162 | 7763 | yes
+182 | 7763 | yes
+200 | 7763 | yes

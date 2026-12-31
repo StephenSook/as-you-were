@@ -3420,6 +3420,56 @@
     "value": 53.1,
     "worst": 56.2
   },
+  "github-long-7763-judged": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 46,
+    "run": "python3 -I tests/rounds/how_long.py 600 <the 118 rounds>, see results/github-long/README.md",
+    "source_line": "results/github-long/counted.txt:17",
+    "source_sha256": "3c70f7ee59b588dca110612e2af42f924a8ff532a61903dd41f1c5fb4456fff2",
+    "unit": "of the rounds on an AMD EPYC 7763 there, those with a judged crash",
+    "value": 0,
+    "worst": null
+  },
+  "github-long-no-verdict": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 118,
+    "run": "python3 -I tests/rounds/how_long.py 600 <the 118 rounds>, see results/github-long/README.md",
+    "source_line": "results/github-long/counted.txt:15",
+    "source_sha256": "3c70f7ee59b588dca110612e2af42f924a8ff532a61903dd41f1c5fb4456fff2",
+    "unit": "of the rounds with the released build on public computers of GitHub, those that ended without a verdict",
+    "value": 54,
+    "worst": null
+  },
+  "github-long-no-verdict-crashed": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 74,
+    "run": "python3 -I tests/rounds/how_long.py 600 <the 118 rounds>, see results/github-long/README.md",
+    "source_line": "results/github-long/counted.txt:16",
+    "source_sha256": "3c70f7ee59b588dca110612e2af42f924a8ff532a61903dd41f1c5fb4456fff2",
+    "unit": "of the crashes planted there, those that the judge gave no verdict for, because new connections had no answer or a late one already before the crash",
+    "value": 10,
+    "worst": null
+  },
+  "github-long-not-played": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 200,
+    "run": "python3 -I tests/rounds/how_long.py 600 <the 118 rounds>, see results/github-long/README.md",
+    "source_line": "results/github-long/counted.txt:18",
+    "source_sha256": "3c70f7ee59b588dca110612e2af42f924a8ff532a61903dd41f1c5fb4456fff2",
+    "unit": "of the public computers of GitHub in this series, those with a processor by Intel, on which nothing was played",
+    "value": 82,
+    "worst": null
+  },
+  "github-long-went-on": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 64,
+    "run": "python3 -I tests/rounds/how_long.py 600 <the 118 rounds>, see results/github-long/README.md",
+    "source_line": "results/github-long/counted.txt:14",
+    "source_sha256": "3c70f7ee59b588dca110612e2af42f924a8ff532a61903dd41f1c5fb4456fff2",
+    "unit": "crashes planted with the released build on public computers of GitHub and judged, after which the machine and its first caller's connection went on, and that caller was answered until 600 s after the crash or longer",
+    "value": 64,
+    "worst": null
+  },
   "give-back-before-before-the-crash": {
     "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
     "n": 5,
