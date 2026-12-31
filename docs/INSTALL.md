@@ -32,12 +32,22 @@ The first line loads the file of the release and virtax v0.1.19 from its makers,
 1. Take the `cluster.toml` of your servers. For one server that has no virtax yet, `./virtax-install init --example single-node` makes one, and its first lines say what to fill in.
 2. Set `url = "http://<address>:8000"` and `version` to what `ls` printed.
 3. `./virtax-install up cluster.toml` brings virtax to the server, or changes the one that is there to this one. Stop the machines of a server that has virtax already before that, as [below](#a-newer-release-over-this-one).
+4. `virtax-install` does not bring virtax's own command, `vx`, and this page calls it further down. In the folder with `cluster.toml`, with what `ls` printed in place of `<version>`:
 
-For one server that does all of it itself, as root and in a clone there, [`bash tests/metal/virtax.sh <folder of the release>`](../tests/metal/virtax.sh) calls the same steps, and `bash tests/metal/virtax.sh keep` lets virtax start with the server from then on. Meanwhile it lets the server's own watchdog run, in case the network is cut off, so it needs a server with AMD's. The build of [`results/rented-8`](../results/rented-8/README.md) came onto its rented server with that script, and so did the one that I hand in onto the third. **When the server's firewall (`ufw`) is on, look into `/root/cluster/install.txt` after it:** virtax's warning with the lines for the firewall is there and not on the terminal ([which lines](LIMITS.md#the-servers-firewall)). With the file that is published now I called the commands above on my PC, and `./virtax-install up cluster.toml --dry-run`, which reaches no server.
+```sh
+curl -fsSO http://<address>:8000/install-vx.sh
+VIRTAX_BASE_URL=http://<address>:8000 VIRTAX_VERSION=<version> sh install-vx.sh
+export PATH="$HOME/.local/bin:$PATH"
+export VIRTAX_API=<address of the control node> VIRTAX_API_KEY="$(cat .virtax-state/api-key)"
+```
+
+It goes into `~/.local/bin` of that computer. The two lines with `export` count for this shell alone. A new one needs them again, in the same folder. My virtual servers get `vx` with the same script ([`server.sh`](../tests/qemu/server.sh)).
+
+For one server that does all of it itself, as root and in a clone there: take the release apart first, in an empty folder, with `tar -xf as-you-were-969a6ec05115-x86_64.tar.xz`. Then [`bash tests/metal/virtax.sh <that folder>`](../tests/metal/virtax.sh) calls the same steps, `vx` too, and `bash tests/metal/virtax.sh keep` lets virtax start with the server from then on. Meanwhile it lets the server's own watchdog run, in case the network is cut off, so it needs a server with AMD's. The build of [`results/rented-8`](../results/rented-8/README.md) came onto its rented server with that script, and so did the one that I hand in onto the third. **When the server's firewall (`ufw`) is on, look into `/root/cluster/install.txt` after it:** virtax's warning with the lines for the firewall is there and not on the terminal ([which lines](LIMITS.md#the-servers-firewall)). With the file that is published now I called the commands above on my PC, and `./virtax-install up cluster.toml --dry-run`, which reaches no server.
 
 ### Then my programs
 
-Take the release apart on the server and call these in its folder, as root. The sizes are in GiB and fit a server with 64 GiB. What fits yours: "The two sizes" below. <!-- not a result: an example of sizes -->
+Take the release apart on the server, if you have not done it above, and call these in its folder, as root. The sizes are in GiB and fit a server with 64 GiB. What fits yours: "The two sizes" below. <!-- not a result: an example of sizes -->
 
 1. `bash raise/install/preflight.sh --region 32 --keep 8 --programs raise/bin` says for each need whether this server has it. It changes nothing.
 2. `bash raise/install/install.sh --region 32 --keep 8 --programs raise/bin` installs it. When a need is not met it says which one and writes nothing.

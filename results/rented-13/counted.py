@@ -3,7 +3,9 @@
 """The numbers of this page that another text may name, one FACT line for each, and a line for each of the 50 rounds. counted.py [<this folder>]
 
 Written after the series, on 30 December 2026. It gives no new verdict. A round is held when all three counters say so: word.txt of the round,
-tests/hundred/count.py, which is asked once more here of the raw files, and the last line of third-count.txt, "HELD through 2". What the repaired
+tests/hundred/count.py, which is asked once more here of the raw files, and the last line of third-count.txt, "HELD through 2". The three do not look at
+the loaded machine, so its record (load/ask.json) is read again here, and has to say that all is there. All these files have to be those of the
+round, by its starts, silences and times (tests/hundred/rounds.py). What the repaired
 third counter says (third-count-repaired.txt) is printed beside it for every round and decides nothing, as before.md has it. The times are those
 that the round wrote into rounds.jsonl. What the kernel said comes from the log after each crash. The transactions are those of pgbench/, and part 4
 is what each machine's judge said in both-1 to both-3.
@@ -21,7 +23,7 @@ sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
 import table  # noqa: E402
 sys.path.append(str(HERE.parent.parent / "tests/hundred"))
-from rounds import RAW, crashes_of, last_word, whole  # noqa: E402
+from rounds import RAW, crashes_of, each, last_word, own, run, whole  # noqa: E402
 
 COMMIT = "969a6ec051156c0d8bfe14d3482b19eb4f185a34"
 PROTECTED = 240  # s after a panic in which raise status has to say yes, by before.md. A later yes is not held.
@@ -48,7 +50,8 @@ def of(folder, many):
         sys.exit(f"{folder.name}: its word is {one['word']}, and the raw files say {second}")
     if len(one["rows"]) != many or not all(one["log"]):
         sys.exit(f"{folder.name}: {len(one['rows'])} crashes, and a kernel's log after {sum(one['log'])} of them")
-    held = (one["word"], second, one["third"]) == ("HELD", "HELD", f"HELD through {many}") and not any(row["reasons"] for row in one["rows"]) and all(in_time(row["after_panic_ms"]["protected"]) for row in one["rows"])
+    fits = own(folder)
+    held = (one["word"], second, one["third"]) == ("HELD", "HELD", f"HELD through {many}") and not any(row["reasons"] for row in one["rows"]) and all(in_time(row["after_panic_ms"]["protected"]) for row in one["rows"]) and fits == "HELD"
     cards = (folder / "after-devices.txt").read_text(encoding="utf-8").splitlines()
     usb, picture = ([line.split() for line in cards if line.startswith(name)] for name in (USB, PICTURE))
     said = re.split(r"^== after crash \d\n", (folder / "after-raise-status.txt").read_text(encoding="utf-8"), flags=re.M)[1:]
@@ -57,7 +60,7 @@ def of(folder, many):
     # the second Linux in the same answer. All rounds were played by day, so the hours of one day are enough.
     told = [[clock(re.search(words + r" [\d-]+T([\d:]+)Z", answer, re.M)[1]) for words in ("the last crash", r"^Linux \S+ started")] for answer in said]
     late = [(crash - clock(row["panic_utc"])).total_seconds() for (crash, _), row in zip(told, one["rows"], strict=True)]
-    return dict(one, held=held, asleep=[ASLEEP in table.log_after(folder, crash) for crash in (1, 2)], usb=[words[-1] for words in usb], off=off, late=late,
+    return dict(one, held=held, fits=fits, asleep=[ASLEEP in table.log_after(folder, crash) for crash in (1, 2)], usb=[words[-1] for words in usb], off=off, late=late,
                 after_start=[crash > start for crash, start in told])
 
 
@@ -67,12 +70,12 @@ def main(folder):
 
     paths, plan = whole(folder, files=("word.txt", "third-count.txt", "third-count-repaired.txt", "rounds.jsonl", "logins.txt", "after-kernel.txt", "after-devices.txt", "after-raise-status.txt", *RAW))
     many = crashes_of(folder)
-    rounds = [of(path, many) for path in paths]
+    rounds = each(lambda path: of(path, many), paths)
     for one in rounds:
         print(f"round-{one['number']:<2} {'held' if one['held'] else 'not held'}: " + ", ".join(
             f"crash {row['panic_utc'][:8]} on processor {row['processor']} of {row['of']}, silent {row['silent_ms']} and {row['listener_silent_ms']} ms, ready after {row['after_panic_ms']['protected'] / 1000:.1f} s"
             + (", waited for a USB controller" if waited else "") + (", a processor woke later" if asleep else "") + (", an interrupt was left" if stale else "")
-            for row, waited, asleep, stale in zip(one["rows"], one["waited"], one["asleep"], one["stale"])) + f", beside it the repaired third counter: {one['repaired']}")
+            for row, waited, asleep, stale in zip(one["rows"], one["waited"], one["asleep"], one["stale"])) + f", beside it the repaired third counter: {one['repaired']}" + ("" if one["fits"] == "HELD" else f". Its files: {one['fits']}"))
     crashes, server = [row for one in rounds for row in one["rows"]], "of the third rented server"
     fact("rounds-held", sum(one["held"] for one in rounds), f"rounds of two crashes {server} in a row, under load, that are held by all counters: both machines and their three connections went on", len(rounds))
     fact("crashes-held", sum(2 for one in rounds if one["held"]), f"crashes {server} in those rounds after which both machines and their three connections went on", len(crashes))
@@ -125,4 +128,4 @@ def main(folder):
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]) if len(sys.argv) > 1 else HERE)
+    run(main, Path(sys.argv[1]) if len(sys.argv) > 1 else HERE)

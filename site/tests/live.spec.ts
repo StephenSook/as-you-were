@@ -57,7 +57,7 @@ test('it shows the news, the round that is played now, and each crash of the pla
   await expect(words(page)).toHaveText(['HELD', 'LOST', 'NOT HELD', 'NOT BEGUN', 'being played', ...planned(28)])
   await expect(page.locator('tbody th')).toHaveText(slots.map((slot) => new Date(slot).toISOString().slice(0, 16).replace('T', ' ')))
   await expect(page.locator('tbody td').nth(1)).toContainText('longest silence not known, 2 of 3 connections open, missing numbers not known')
-  await expect(page.locator('#tally')).toHaveText('Crashes so far: 3. HELD: 1. NOT HELD: 1. LOST: 1.')
+  await expect(page.locator('#tally')).toHaveText('Rounds begun so far: 3. HELD: 1. NOT HELD: 1. LOST: 1.')
   await expect(page.locator('#latest')).toContainText('2027-01-01 16:00 UTC: NOT HELD')
   expect(await page.locator('#console').textContent()).toBe(example.rounds[2]!.console.join('\n'))
   await expect(page.locator('[role="alert"]:visible, #stopped:visible, #paused:visible')).toHaveCount(0)
@@ -85,7 +85,7 @@ test('after two losses in a row it says why it stopped, and that no other crash 
   await expect(page.locator('#after')).toBeHidden()
   await expect(page.locator('#stopped')).toHaveText('I stopped the crashes: two rounds in a row were lost.')
   await expect(words(page)).toHaveText(['HELD', 'LOST', 'LOST', 'not played: I stopped', ...planned(29, 'will not be played: I stopped')])
-  await expect(page.locator('#tally')).toHaveText('Crashes so far: 3. HELD: 1. NOT HELD: 0. LOST: 2.')
+  await expect(page.locator('#tally')).toHaveText('Rounds begun so far: 3. HELD: 1. NOT HELD: 0. LOST: 2.')
   await expect(page.locator('#next')).toBeHidden()
 })
 
