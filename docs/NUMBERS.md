@@ -30,6 +30,7 @@ The build of a release is made once. Rounds were played while I built, so the nu
 | The same, in the runs before it | 00354d0e3820 | v0.1.19 | `results/cluster-ours`, `results/one-of-three` |
 | The power cuts | 231908b2ee70, with programs built from 3862bc7ddb6c. In both, `virtax/` and `raise/` are those of 59704e324c85 | - | `results/disk-forgets-2` |
 | The crashes with my build on computers of GitHub | 9f075e0ac7ff | v0.1.19 in most of them | `results/github-ours` |
+| `./try` with both halves on a computer of GitHub, one round each | 969a6ec05115 | v0.1.19 | `results/github-both-halves` |
 | Ten jobs on computers of GitHub, and the boxd machine | - | v0.1.18 | `results/ten-github-2.txt`, `results/try-boxd-3` |
 
 ## The writes on the real server
@@ -217,7 +218,7 @@ They recorded the packets and the console besides, to see why some old connectio
 
 `results/github-ours/all-rounds.txt` lists all 33, in five runs and with one build. After 21 of 22 judged crashes the machine and its caller's connection went on. One round is LOST: the machine went on there too, but the connection did not. Eleven have no verdict. <!-- fact: ours-public-carried-on, ours-public-lost, ours-public-not-judged -->
 In 20 of 21 rounds that carried on I asked that connection only until 8.9 to 18.8 s after the crash, so a loss as late as this one would not have shown there. <!-- fact: ours-public-asked-shorter, ours-public-last-answer-shortest, ours-public-asked-shorter-longest -->
-The files of the first five and of the lost one are in `results/github-ours`. Those of the others are only in the public runs, where GitHub keeps them until 7 January 2027.
+The files of the first five and of the lost one are in `results/github-ours`. Those of the others are only in the public runs, where GitHub keeps them until 7 January 2027. One round of 31 December with the build that I hand in is not among the 33: it is in [`results/github-both-halves`](../results/github-both-halves/README.md). <!-- not a result: one round, no count -->
 On an AMD EPYC 7763 no machine answered within a quarter of an hour in 3 of 10 rounds, and in 2 of 10 it fell silent before a crash was ordered. So the workflow plays only the half with virtax alone on that processor, as it does on one by Intel, unless I ask it for my half alone. <!-- fact: ours-public-7763-no-machine, ours-public-7763-silent-before -->
 
 ## On a boxd machine
@@ -242,7 +243,7 @@ For virtax alone, run `./try plain` instead. It asks for 5 GB of memory and 8 GB
 
 `./try forget` removes the servers and lists [what stays](NUMBERS.md#what-try-forget-leaves).
 
-In a fork, enable **Actions**, choose **try**, then **Run workflow**. It uses no secrets. I ran it this way on this repository ([run 52361907869](https://github.com/StephenSook/as-you-were/actions/runs/52361907869)), not from a fork. That run played virtax alone: GitHub gave it an Intel processor, and my build was not published yet. My build runs there only on an AMD processor that it was tried on. On an AMD EPYC 7763 the workflow leaves it out, because a machine of it is often not there in time ([why](LIMITS.md#what-try-does-and-does-not-show)). The rounds of an earlier build of mine on such computers, the lost one too, are in [`results/github-ours`](../results/github-ours/README.md). <!-- not a result: what a log of GitHub says -->
+In a fork, enable **Actions**, choose **try**, then **Run workflow**. It uses no secrets. I ran it this way on this repository, not from a fork. On 31 December 2026 both halves ran ([run 52880081522](https://github.com/StephenSook/as-you-were/actions/runs/52880081522)), one round each on an AMD EPYC 9V45: with virtax v0.1.19 alone the machine lost everything, and with the build that I hand in it went on, on the same connection. That took 5:07 and 4:16 minutes. The files are in [`results/github-both-halves`](../results/github-both-halves/README.md), because GitHub deletes them on 14 January. Two runs before it got an Intel processor and played virtax alone, [the first](https://github.com/StephenSook/as-you-were/actions/runs/52361907869) before my build was published, and [the second](https://github.com/StephenSook/as-you-were/actions/runs/52852826052) after it. My build runs there only on an AMD processor that it was tried on. On an AMD EPYC 7763 the workflow leaves it out, because a machine of it is often not there in time ([why](LIMITS.md#what-try-does-and-does-not-show)). The rounds of an earlier build of mine on such computers, the lost one too, are in [`results/github-ours`](../results/github-ours/README.md). <!-- not a result: what a log of GitHub says -->
 
 ## Count the crashes again
 

@@ -1,0 +1,18 @@
+image: downloading ubuntu-24.04-server-cloudimg-amd64.img, 608 MB
+image: downloading 47 packages of Ubuntu, 259 MB
+image: making the disk, a minute or two (log: /home/runner/.cache/as-you-were/making.e9mFCH/console.txt)
+image: downloading virtax 0.1.19, 93 MB
+server 1: installing, a minute or two
+│ Waiting for the disk dsk_cffaf39175dbb7f02b34…
+server 1: installed, after 46 s
+server 1: starting
+server 1: it is up at 198.18.88.11, virtax: virtax-0.1.19
+│ Creating machine mch_7fd3e873a4535ae26940
+round: the caller is connected, and hands over a value that the machine keeps in memory only
+round: planted crash: Kernel panic - not syncing: sysrq triggered crash
+round: a new connection is answered
+round: the old connection has ended
+CONTROL plain virtax v0.1.19: connection reset, boot id different, value gone
+  try-20261231T013835Z: over the open connection the machine answered 117 questions before the crash was ordered and 8 after it until the server's Linux had stopped; the server has started anew; a new connection was answered 37.4 s after the order, and there the machine counts from 1 (it had been at 126)
+  each of the machine's 2 processors was still counting when we last looked, 104 s after the crash, and 96 of 96 new connections were answered, which came in on processors 0, 1
+1 rounds with virtax v0.1.19: 1 lost everything, 0 did not

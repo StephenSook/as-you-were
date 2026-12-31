@@ -1,0 +1,35 @@
+One round of ./try
+
+What ran
+  at             2026-12-31T01:47:58Z
+  as-you-were    commit fead4a5fc5fd1b25ac151ae6fe4ef6c1b36f50f2, tree 2cb4f01f76280c22ee3f9894fa5b4d7fba2549b6
+  virtax         vx 0.1.19+ayw.969a6ec05115, built from 969a6ec051156c0d8bfe14d3482b19eb4f185a34.
+  server         Linux 7.0.0-56-generic, processor AMD EPYC 9V45 96-Core Processor
+
+What it was made from (SHA-256)
+  90dd08b0c969c1996da0853b9b5caefb7800af883d3c74dfb250a390f5bee35e  base-eb10fe4b529f.qcow2: Ubuntu 24.04 with Linux 7.0
+  19855e07cb9462c6e15fbfeba8990b44ba9c06932f4cc32af242b25767c67d16  manifest.json of our build, commit 969a6ec051156c0d8bfe14d3482b19eb4f185a34: it names every file with its hash
+  177936fe58057e4002139ad91097735218948c67977692e5927db4bfcc59ac05  manifest.json
+  1c9a5688a5922f893b51cc4a084860c445983044d46c9b2f5db161d41c0546b2  virtax-guest-x86_64.tar.gz
+  1ecc0c0da7949e7498915348aed669ba062bc42ed4e79c47600b7f9282791874  virtax-host-dkms_0.1.19_all.deb
+  9fa414a5d63e4fe48225230ea908914ca34619ef5aaca1e48a1bffd9499771c4  virtax-install-linux-x86_64
+  1f06a7d1880ffc5af10077960dbc47aaac3f66aec374107ee8f39139f5d12738  virtax-server-linux-x86_64.tar.gz
+  35f9487cbcbf395872c7928c2d453637c234dcfc4b2b291fada2a5ab9cf49dd6  vx-linux-x86_64.tar.gz
+
+What came out
+  CARRIED ON As You Were on virtax v0.1.19: connection kept, boot id same, value kept
+    ours-20261231T014343Z: over the open connection the machine answered 226 questions before the crash was ordered and 198 after it, with a longest silence of 2.8 s; it counted each question once; the server runs another Linux now; a new connection was answered 7.1 s after the order; our build of commit 969a6ec05115, armed by what its installer put there
+    each of the machine's 2 processors was still counting when we last looked, 73 s after the crash, and 96 of 96 new connections were answered, which came in on processors 0, 1
+  1 rounds with our build of commit 969a6ec05115, armed by what its installer put there: 1 carried on, 0 did not carry on
+
+What was counted (SHA-256)
+  7ace6833a520b2e31ee836b899f48d8b13b21a952cf3447ea52ab153efce061f  after.jsonl
+  3afdd063d9177a094e875811807b056066b9a3225cc4c8ea4ab7b122adc03d40  caller.jsonl
+  3f4ec414c4aa9a4ec93ee38a3fe14ff7195114e893cd6447bb8fde21792cf299  deaf.jsonl
+  34249ab3f4d69f8a905af07e0370df7c2ceae799f5b8e749d9ea074408a582ee  start.jsonl
+  20ec6312973b8e15f6d174c25c0935ff201181b73208add7f826275b486d2cd9  console-1.txt
+  e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  faults.txt
+  f7744c28d5df12f585ca30eed72d1690b1325354d0aee71f12a48d5362a252c5  meta.json
+
+How to count it again, on any computer with Python
+  ./try check /home/runner/work/_temp/new/state/ours-20261231T014343Z

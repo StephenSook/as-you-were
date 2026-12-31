@@ -5,7 +5,7 @@ This page says of each folder here whether its server was a real one or a virtua
 | Where | Folders |
 | --- | ---: |
 | [A real server](#a-real-server) | 28 |
-| [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 21 |
+| [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 22 |
 | [Virtual servers on test computers](#virtual-servers-on-test-computers) | 137 |
 | [No server at all](#no-server-at-all) | 12 |
 | [The files do not say](#the-files-do-not-say) | 10 |
@@ -58,6 +58,7 @@ The last column gives exact text to find in each linked file.
 | [`github-daily-silent-before`](github-daily-silent-before/) | The runner kept the log and Linux found that it runs under KVM. | [try.log](github-daily-silent-before/try.log)<br>[console-1.txt](github-daily-silent-before/round/console-1.txt) | `/home/runner/`<br>`Hypervisor detected: KVM` |
 | [`github-daily-silent-a-while`](github-daily-silent-a-while/) | The runner saved the report and Linux identified QEMU. | [report.txt](github-daily-silent-a-while/round/report.txt)<br>[console-1.txt](github-daily-silent-a-while/round/console-1.txt) | `/home/runner/`<br>`Hardware name: QEMU` |
 | [`github-ours`](github-ours/) | The GitHub job's crash log identifies QEMU. | [README.md](github-ours/README.md)<br>[console-1.txt](github-ours/job-1/console-1.txt) | `GitHub's public computers`<br>`QEMU` |
+| [`github-both-halves`](github-both-halves/) | The run's page names GitHub, and the console identifies QEMU. | [README.md](github-both-halves/README.md)<br>[console-1.txt](github-both-halves/ours/console-1.txt) | `public computer of GitHub`<br>`QEMU` |
 | [`github-plain-0.1.21`](github-plain-0.1.21/) | The GitHub control's console identifies QEMU. | [README.md](github-plain-0.1.21/README.md)<br>[console-1.txt](github-plain-0.1.21/job-2/console-1.txt) | `public computers of GitHub`<br>`QEMU` |
 | [`github-plain-0.1.24`](github-plain-0.1.24/) | The GitHub control's console identifies QEMU. | [README.md](github-plain-0.1.24/README.md)<br>[console-1.txt](github-plain-0.1.24/job-2/console-1.txt) | `public computers of GitHub`<br>`QEMU` |
 | [`nested-answers`](nested-answers/) | A virtual server ran inside a GitHub virtual computer. | [README.md](nested-answers/README.md) | `GitHub's public computers` |
