@@ -301,7 +301,7 @@ def test_a_second_counter_that_failed_or_said_nothing_is_no_word(tmp_path, folde
     """HELD on the last line of a program that ended with 3 was taken for its word."""
     counted_beside(tmp_path, folder, ending)
     done = subprocess.run([sys.executable, "-B", tmp_path / f"results/{folder}/counted.py"], capture_output=True, text=True, encoding="utf-8")
-    assert done.returncode == 1 and "Traceback" not in done.stderr and "held: " not in done.stdout and re.search(r"the raw files (do not|say no word, count\.py ended with [03])$", done.stderr.strip()), done.stderr
+    assert done.returncode == 1 and "Traceback" not in done.stderr and "held: " not in done.stdout and re.search(r"the raw files say no word, count\.py ended with [03]$", done.stderr.strip()), done.stderr
 
 
 @pytest.mark.parametrize("folder, program", [("rented-10", "results/rented-10/counted.py"), ("rented-11", "results/rented-11/counted.py"), ("rented-11", "tests/hundred/rounds.py"),
@@ -311,8 +311,26 @@ def test_not_held_on_the_last_line_is_not_held(tmp_path, folder, program):
     many = 1 if folder in ("rented-10", "rented-12") else 2
     counted_beside(tmp_path, folder, f"print('The machine looked at its memory 20 times\\nThe servers panicked {many} times: A {many}.\\nNOT HELD')")
     done = subprocess.run([sys.executable, "-B", tmp_path / program, tmp_path / "results" / folder], capture_output=True, text=True, encoding="utf-8")
-    assert "Traceback" not in done.stderr and not re.search(r"(?m)^round.*?(?<!not) held\b|(?<!NOT )HELD\. ", done.stdout) and "NOT HELD" in done.stdout + done.stderr or "raw files do not" in done.stderr, done
+    assert "Traceback" not in done.stderr and not re.search(r"(?m)^round.*?(?<!not) held\b|(?<!NOT )HELD\. ", done.stdout) and "NOT HELD" in done.stdout + done.stderr, done
     assert done.returncode == 1 or {json.loads(line[5:])["value"] for line in done.stdout.splitlines() if line.startswith("FACT ") and '-held"' in line} == {0}
+
+
+@pytest.mark.parametrize("folder", ["rented-10", "rented-12"])
+def test_a_round_on_which_the_second_counter_does_not_agree_is_not_held(tmp_path, folder):
+    """before.md of both: when the counts do not agree, the round was not held. The program broke off instead, and named no round."""
+    assert "When the counts do not agree, or one says NOT COUNTED or NOT KNOWN, the round was not held." in (RESULTS / folder / "before.md").read_text(encoding="utf-8")
+    asks = planted(folder, tmp_path, "oops-3") / "oops-3/asks.txt.xz"
+    kept = lzma.decompress(asks.read_bytes()).splitlines(True)
+    asks.write_bytes(lzma.compress(b"".join(kept[:300] + kept[301:])))
+    again = said(RESULTS / folder / "counted.py", tmp_path)
+    line, = (line for line in again.splitlines() if " oops-3 " in line)
+    assert "oops-3    not held, the second counter says LOST" in line
+    assert [(fact["value"], fact["n"]) for fact in (json.loads(line[5:]) for line in again.splitlines() if line.startswith("FACT ")) if fact["id"] == f"{folder}-oops-held"] == [(4, 5)]
+
+
+def test_a_third_count_of_one_line_is_read(tmp_path):
+    (planted("rented-10", tmp_path, "oops-3") / "oops-3/third-count.txt.xz").write_bytes(lzma.compress(b"HELD through 1\n\n"))
+    assert said(RESULTS / "rented-10/counted.py", tmp_path) == (RESULTS / "rented-10/counted.txt").read_text(encoding="utf-8")
 
 
 COUNTS = [("rented-10", "results/rented-10/counted.py"), ("rented-11", "results/rented-11/counted.py"), ("rented-11", "tests/hundred/rounds.py"),
