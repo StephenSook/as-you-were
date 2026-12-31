@@ -141,6 +141,35 @@ test('a phone names the build that I hand in on its first screen, under the head
   }
 })
 
+test('the first page and the proof lead to the page of the crashes that come live, and the way over the bars can be pressed on every screen', async ({ page }) => {
+  for (const [width, height] of [[1440, 900], [1280, 720], [1100, 700], [1024, 768], [768, 1024], [641, 900], [414, 896], [390, 844], [360, 740], [320, 568]] as const) {
+    await page.setViewportSize({ width, height })
+    await page.goto('/')
+    await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
+    const at = `${width} x ${height}`
+    const way = page.locator('.tape .replay a')
+    await expect(way, at).toHaveText('live machine')
+    // The slider lies over the bars and their words. This way lies over the slider.
+    expect.soft(await way.evaluate((el) => {
+      const { left, top, width, height } = el.getBoundingClientRect()
+      return [0.1, 0.5, 0.9].every((x) => [0.2, 0.5, 0.8].every((y) => document.elementFromPoint(left + width * x, top + height * y) === el))
+    }), at).toBe(true)
+    // A finger finds it.
+    expect.soft((await way.boundingBox())!.height, at).toBeGreaterThanOrEqual(24)
+  }
+  for (const [path, part] of [['/', '.tape .replay a'], ['/evidence/', 'nav a[href="../live/"]'], ['/evidence/', '#handed-in a[href="../live/"]']] as const) {
+    await page.goto(path)
+    const link = page.locator(part)
+    await expect(link, `${path} ${part}`).toHaveCount(1)
+    expect(new URL((await link.getAttribute('href'))!, page.url()).pathname).toBe('/live/')
+  }
+  await page.goto('/')
+  await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
+  await page.locator('.tape .replay a').click()
+  await expect(page).toHaveURL(/\/live\/$/)
+  await expect(page.locator('h1')).toHaveText(/^I crash(ed)? a real server every two hours/)
+})
+
 test('both ways lead to its part of the proof, which is the first one there, and the hundred crashes of an earlier build come after it', async ({ page, run }) => {
   await page.goto('/')
   await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
@@ -149,7 +178,7 @@ test('both ways lead to its part of the proof, which is the first one there, and
   await expect(page).toHaveURL(/\/evidence\/#handed-in$/)
   await expect(page.locator('#handed-in h2')).toBeInViewport()
   // Each count stands there with a link to its rounds.
-  await expect(page.locator('#handed-in a')).toHaveText(['10 of 10', '23 of 25', '50 of 50', '14.7 s', '3.7 s', '50 of 50'])
+  await expect(page.locator('#handed-in a')).toHaveText(['10 of 10', '23 of 25', '50 of 50', '14.7 s', '3.7 s', '50 of 50', 'The live page'])
   await expect(page.locator('#handed-in a').first()).toHaveAttribute('href', /\/blob\/[0-9a-f]{40}\/results\/rented-11\/counted\.txt#L\d+$/)
   await expect(page.locator('#handed-in a').nth(1)).toHaveAttribute('href', /\/blob\/[0-9a-f]{40}\/results\/rented-12\/README\.md$/)
   for (const i of [2, 3, 4, 5]) await expect(page.locator('#handed-in a').nth(i)).toHaveAttribute('href', /\/blob\/[0-9a-f]{40}\/results\/rented-13\/counted\.txt#L\d+$/)

@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
+import { newsURL } from '../src/live/data.ts'
 import { expect, folder, inFolder, still, test } from './serve.ts'
 
 test.use({ built: inFolder, base: folder })
@@ -160,7 +161,8 @@ for (const path of ['./', './?run=three'])
     expect(outside.size).toBeGreaterThan(1)
     // The front of the repository, and else a file or a folder of it.
     expect([...outside]).toContain(front)
-    for (const url of [...outside].filter((one) => one !== front)) {
+    // The live page asks for its news. No other page asks another address for anything.
+    for (const url of [...outside].filter((one) => one !== front && one !== newsURL)) {
       const [, commit, file] = /^https:\/\/github\.com\/[^/]+\/[^/]+\/(?:blob|tree)\/([0-9a-f]{40})\/([^#]+)$/.exec(url) ?? []
       expect(file, url).toBeTruthy()
       expect(spawnSync('git', ['cat-file', '-e', `${commit}:${decodeURIComponent(file!)}`], { cwd: root }).status, url).toBe(0)

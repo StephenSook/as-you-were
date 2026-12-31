@@ -144,6 +144,7 @@ function handedHtml({ lab, twin, rounds, ways, third }: HandedIn): string {
 <p>I crashed one real server twice in a row under load, ten times. ${share(rounds)} rounds were held: its machines went on, with their memory and their open connections. That was a trial, and no counted series.</p>
 <p>Then the server died in five other ways, five times each. ${share(ways)} crashes were held. The others were hangs. The machines went on there too, by two of my three counting programs, and the third could not tell.</p>
 <p>Last I crashed another server, of another kind, twice in a row under load, fifty times. ${share(third)} rounds were held, which is ${shown(2 * third.value)} crashes. Callers waited longer there: up to ${first} after the first crash of a round, and up to ${second} after the second. After the first one its second Linux waits 5 s for a USB controller that does not answer. That controller is away until the next crash, and after that one it worked again in ${share(third.back)} rounds, with no usual start between.</p>
+<p>In the first days of January I crash that server every two hours in public. <a href="../live/">The live page</a> shows each time what became of its machines.</p>
 <p>This is build ${lab}, public as ${twin}. The crashes that this page plays and counts below are of earlier builds, each named by its commit.</p>
 </section>`
 }
@@ -211,6 +212,7 @@ ${sample ? '<p class="sample-flag">Sample data. Not a run.</p>' : ''}
 <a href="#limits">Limits</a>
 <a href="#changes">Changes</a>
 <a href="../count/">Count a test on virtual servers</a>
+<a href="../live/">Live</a>
 <a href="${escape(e.repo)}">Code</a>
 </nav>
 </header>
