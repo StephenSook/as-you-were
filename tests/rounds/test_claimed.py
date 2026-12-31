@@ -335,7 +335,7 @@ def test_an_empty_round_or_one_without_a_file_ends_the_count_with_two(tmp_path, 
 
 @pytest.mark.parametrize("folder, program", COUNTS)
 def test_one_round_more_than_the_plan_has_ends_the_count_with_two(tmp_path, folder, program):
-    for name in ("round-51", "oops-6") if folder in ("rented-10", "rented-12") else ("round-51",):
+    for name in ("round-51", "oops-6", "oops-1-backup") if folder in ("rented-10", "rented-12") else ("round-51", "round-1-backup"):
         (tmp_path / name).mkdir()
         planted(folder, tmp_path / name)
         (tmp_path / name / name).symlink_to(RESULTS / folder / ("oops-1" if folder in ("rented-10", "rented-12") else "round-1"))

@@ -80,7 +80,7 @@ def whole(folder, names=None, kinds=("round",), files=()):
         refuse(f"The plan has {many} rounds, and the order has {len(names)}. Nothing is counted." + (f" Named twice: {', '.join(twice)}." if twice else "") +
                (f" Not named: {', '.join(unnamed)}." if unnamed else "") + (f" Not in the plan: {', '.join(unknown)}." if unknown else ""))
     gone = [name for name in names if not (folder / name).is_dir()]
-    more = sorted(path.name for path in folder.iterdir() if path.is_dir() and path.name.rpartition("-")[0] in {*kinds, "round"} and path.name not in names)
+    more = sorted(path.name for path in folder.iterdir() if path.is_dir() and path.name.startswith(tuple(f"{kind}-" for kind in (*kinds, "round"))) and path.name not in names)
     if gone or more:
         refuse(f"The plan has {many} rounds, and {len(names) - len(gone)} of the {len(names)} that are named are here. Nothing is counted." +
                (f" Not here: {', '.join(gone)}." if gone else "") + (f" Not in the plan: {', '.join(more)}." if more else ""))
