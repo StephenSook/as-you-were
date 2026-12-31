@@ -5,11 +5,16 @@
   rounds.py <folder>
 
 One line for each round-<n>: HELD, or what is not so. count.py counts trials without a crash too. Here a round is held only when its files have as
-many panics as the plan has crashes for a round, no other silence is as long as one at a panic, and the machine looked at its memory. How many rounds
-there have to be stands in the plan of the folder, before.md, which was public before the first one. The last line says how many there are, and ends
+many panics as the plan has crashes for a round, no other silence is as long as one at a panic, and the machine looked at its memory. They also have to be
+of that round and of no other: the start of the machine, the silences and the times have to be those that the loop wrote down, and the record of the loaded
+machine, which count.py does not read, has to say that all is there. No two rounds may have the same raw file. How many rounds there have to be stands in the plan of the folder, before.md, which was public before the first one. The last line says how many there are, and ends
 with HELD when each of them is held, else with LOST. Exit code: 0 all held, 1 not all, 2 a round of the plan is not here or lacks a file, there is one
 that the plan does not have, no plan is here or it says two numbers, or a round has a file that cannot be read."""
+from datetime import datetime, timedelta, timezone
+import gzip
+import hashlib
 import json
+import lzma
 from pathlib import Path
 import re
 import subprocess
@@ -18,6 +23,12 @@ import sys
 COUNT = Path(__file__).resolve().with_name("count.py")
 # What count.py reads of a round.
 RAW = ("console-*.txt", "asks.txt", "listens.txt", "asks.pcap", "listens.pcap", "numbers.txt", "panics.txt")
+OWN = ("rounds.jsonl", "meta.json", "third-count.txt")  # What the loop and the third counter wrote down of the same round.
+LOAD = ("load/ask.json", "load/rows.jsonl", "load/word.txt")  # And the program that asked the loaded machine.
+THIRD = re.compile(r"^(?:asks|listens) first Linux (\S+) program (\S+)$", re.M)
+ANSWER = re.compile(r"^\d+ (\d+) \d+ \d+ \d+ ([0-9a-f-]{36}) ([0-9a-f]{16}) ", re.M)  # A line of asks.txt or listens.txt: when it came, and both starts.
+DYING, LONG = 1000, 600  # ms, as in count.py: so long after a panic a last line can still come, and a longer wait is a silence.
+UNREAD = (OSError, EOFError, ValueError, KeyError, TypeError, IndexError, AttributeError, RecursionError, OverflowError, lzma.LZMAError)
 # Where the plans of results/rented-10 to rented-15 say how many rounds they have: in a heading, or in bold as a number that is fixed. A plan can say it
 # more than once, and then it has to say the same. Each of them takes all that stands where the number has to be, so that none that cannot be read is left out.
 HEADING = re.compile(r"^#+ (?:Plan of ([^,:]*?)(?: more)? (?:rounds|crashes)\b|(?:.*[,:] (?:and )?)?([^,:]*?) rounds of [^,:]*? crashes\b)")
@@ -84,26 +95,117 @@ def need(folder, *files):
         refuse(f"{folder.name}: without {', '.join(gone)}, so nothing is counted")
 
 
-def loaded(folder):
+def raw(folder, name):
+    """What is in this file, also when it is packed."""
+    for end, opens in (("", open), (".xz", lzma.open), (".gz", gzip.open)):
+        if (path := Path(folder) / (name + end)).is_file():
+            with opens(path, "rb") as file:
+                return file.read()
+    raise FileNotFoundError(name)
+
+
+def moments(folder, rows):
+    """When this round began and when each of its crashes was, in s since 1970. rounds.jsonl has only the time of the day, and meta.json the day."""
+    began = datetime.strptime(json.loads(raw(folder, "meta.json"))["utc"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    crashes = [datetime.combine(began.date(), datetime.strptime(row["panic_utc"], "%H:%M:%S.%f").time(), timezone.utc) for row in rows]
+    return began.timestamp(), [(crash + timedelta(days=crash < began)).timestamp() for crash in crashes]
+
+
+def tied(folder, rows):
+    """Whether the raw files that the counters read are those of this round: HELD, or what does not fit. rows: its rounds.jsonl, which the loop wrote.
+    Both connections and the third counter name the start of the machine and of its program that meta.json has. The server's console names no other
+    machines than the two of meta.json, and says at each panic that the asked one goes on. (For the loaded one another line stands in the middle of these
+    words in two held rounds.) At each panic both connections have the silence that the loop measured, and the panics are as far apart as the loop says.
+    In rented-10 to rented-15 all silences fit to half a millisecond."""
+    meta = json.loads(raw(folder, "meta.json"))
+    start, machine = meta["start"], meta["machine"]
+    panics = [list(map(int, line.split()[:2])) for line in raw(folder, "panics.txt").decode().splitlines()]
+    if len(panics) != len(rows):
+        return "its panics are not those of its rounds.jsonl"
+    console = "".join(path.read_text(encoding="utf-8", errors="replace") for path in sorted(Path(folder).glob("console-?.txt")))
+    if set(re.findall(r"\bmch_[0-9a-f]{20}\b", console)) - {machine, meta["loaded_machine"]} or console.count(f" machine {machine} goes on") != len(rows):
+        return "its console is that of other machines, or does not say after each panic that this one goes on"
+    if THIRD.findall(raw(folder, "third-count.txt").decode()) != [tuple(start)] * 2:
+        return "third-count.txt is of another start of the machine than its meta.json says"
+    for name, key in (("asks.txt", "silent_ms"), ("listens.txt", "listener_silent_ms")):
+        answers = ANSWER.findall(raw(folder, name).decode())
+        if {(boot, run) for _, boot, run in answers} != {tuple(start)}:
+            return f"{name} is from another start of the machine than its meta.json says"
+        came = [int(at) for at, _, _ in answers]
+        silences = [(begin, end) for begin, end in zip(came, came[1:]) if (end - begin) / 1e6 > LONG]
+        for (before, seen), row in zip(panics, rows):
+            found = next((one for one in silences if one[0] <= seen + DYING * 10**6 and one[1] >= before), None)
+            if not found or not abs((found[1] - found[0]) / 1e6 - row[key]) <= 1:
+                return f"the silences in {name} are not those of its rounds.jsonl"
+            silences.remove(found)
+    crashes = moments(folder, rows)[1]
+    if any(not abs((panics[at + 1][0] - panics[at][0]) / 1e9 - (crashes[at + 1] - crashes[at])) <= 0.1 for at in range(len(rows) - 1)):
+        return "its panics are not as far apart as its rounds.jsonl says"
+    return "HELD"
+
+
+def loaded(folder, rows):
     """What the record of the loaded machine says: HELD, or what is not so. Neither count.py nor the third counter reads it. ask.json is what the program
     that asked that machine wrote down at its end (results/rented-9/programs/loads.py): over one connection it had numbers confirmed, and then the machine
-    read all of them again from its own disk. rows.jsonl has how many were confirmed, once a second, and cannot have more."""
-    ask, rows = (Path(folder) / "load" / name for name in ("ask.json", "rows.jsonl"))
-    if gone := [f"load/{path.name}" for path in (ask, rows) if not path.is_file()]:
-        refuse(f"{Path(folder).name}: without {', '.join(gone)}, so nothing is counted")
-    try:
-        said, seen = json.loads(ask.read_text(encoding="utf-8")), [json.loads(line)["confirmed"] for line in rows.read_text(encoding="utf-8").splitlines()]
-        if said["end"] != "whole" or said["processes"] != 1:
-            return "its connection ended, or another program answered on it"
-        if said["direct"] != 1:
-            return "its numbers were not read again from its disk"
-        if said["wrong"] != 0 or not said["confirmed"] == said["written"] == said["rows"] > 0:
-            return "a confirmed number is missing or wrong"
-        if not seen or seen != sorted(set(seen)) or seen[-1] > said["confirmed"]:
-            return "its count of each second does not fit"
-    except (ValueError, KeyError, TypeError) as error:
-        return f"its record cannot be read ({type(error).__name__})"
+    read all of them again from its own disk. rows.jsonl has how many were confirmed, once a second. Its times have to be those of this round's crashes."""
+    said, seen = json.loads(raw(folder, "load/ask.json")), [json.loads(line) for line in raw(folder, "load/rows.jsonl").decode().splitlines()]
+    numbers = [said[name] for name in ("confirmed", "written", "rows", "wrong", "mib", "direct", "processes")] + [one[name] for one in seen for name in ("confirmed", "mib")]
+    if any(type(one) is not int or one < 0 for one in numbers):
+        return "a number in its record is no count"
+    if said["end"] != "whole" or said["processes"] != 1:
+        return "its connection ended, or another program answered on it"
+    if said["direct"] != 1:
+        return "its numbers were not read again from its disk"
+    if said["wrong"] or not said["confirmed"] == said["written"] == said["rows"] > 0:
+        return "a confirmed number is missing or wrong"
+    word = f"HELD {said['confirmed']:,} numbers confirmed over one connection by one start of the program, all on the disk and none wrong, beside {said['mib']:,} MiB written"
+    if raw(folder, "load/word.txt").decode().strip() != word:
+        return "its load/word.txt says something else"
+    # The program waits 5 ms before each number, so no second has more than 200. Its last look at the count is about a second old.
+    steps = list(zip(seen, seen[1:]))
+    if not steps or not seen[0]["confirmed"] or not 0 <= said["confirmed"] - seen[-1]["confirmed"] <= 400 or not 0 <= said["mib"] - seen[-1]["mib"] <= 100 or not all(
+            0 < after["confirmed"] - one["confirmed"] <= 200 * (after["at"] - one["at"]) + 1 and one["mib"] <= after["mib"] for one, after in steps):
+        return "its count of each second does not fit"
+    (began, crashes), gap, late = moments(folder, rows), said["gap"], DYING / 1000
+    if not began <= seen[0]["at"] < min(crashes) or not max(crashes) < seen[-1]["at"] or not any(gap["start"] <= crash + late and crash <= gap["end"] for crash in crashes) or not all(
+            any(one["at"] <= crash + late and crash <= after["at"] and after["at"] - one["at"] > 1.5 for one, after in steps) for crash in crashes):
+        return "its times are not those of this round's crashes"
     return "HELD"
+
+
+def own(folder):
+    """Whether what is on file of both machines belongs to this round and says that all is there: HELD, or the first thing that is not so."""
+    need(folder, *OWN, *LOAD)
+    for what, look in (("the asked machine", tied), ("the loaded machine", loaded)):
+        try:
+            word = look(folder, [json.loads(line) for line in raw(folder, "rounds.jsonl").decode().splitlines()])
+        except UNREAD as error:
+            word = f"its files cannot be read ({type(error).__name__})"
+        if word != "HELD":
+            return f"{what}: {word}"
+    return "HELD"
+
+
+def repeated(paths):
+    """Ends the program with 2 when two rounds have the same raw file or the same start of their machine: then one of them has the evidence of the other."""
+    first = {}
+    for path in paths:
+        for name in (*RAW, *OWN, "load/ask.json", "load/rows.jsonl"):
+            for file in sorted(one for end in ("", ".xz", ".gz") for one in path.glob(name + end) if one.is_file()):
+                plain = re.sub(r"\.(?:xz|gz)$", "", file.relative_to(path).as_posix())
+                try:
+                    what = raw(path, plain)
+                except UNREAD:
+                    what = file.read_bytes()
+                marks = [(plain, hashlib.sha256(what).digest())] if what else []
+                if name == "meta.json":
+                    try:
+                        marks.append(("start of the machine", tuple(json.loads(what)["start"])))
+                    except UNREAD:
+                        pass  # It names none, and such a round is not held.
+                for mark in marks:
+                    if first.setdefault(mark, path.name) != path.name:
+                        refuse(f"{first[mark]} and {path.name} have the same {mark[0]}, so nothing is counted")
 
 
 def whole(folder, names=None, kinds=("round",), files=()):
@@ -130,6 +232,7 @@ def whole(folder, names=None, kinds=("round",), files=()):
                (f" Not here: {', '.join(gone)}." if gone else "") + (f" Not in the plan: {', '.join(more)}." if more else ""))
     for name in names:
         need(folder / name, *files)
+    repeated([folder / name for name in names])
     return [folder / name for name in names], f"The plan has {many} rounds, and all {len(names)} are here."
 
 
@@ -169,6 +272,8 @@ def main(folder):
             return 2
         panics = next(line for line in done.stdout.splitlines() if line.startswith("The servers panicked "))
         missing, word = lacks(done.stdout, many), last_word(done, many)
+        if word == "HELD" and (fits := own(path)) != "HELD":
+            missing, word = [fits], "LOST"
         held += word == "HELD"
         print(f"{path.name}: {'LOST: ' + ', '.join(missing) if missing else word}. {panics}")
     print(plan)

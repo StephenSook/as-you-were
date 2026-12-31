@@ -353,9 +353,10 @@ def test_a_round_on_which_the_second_counter_does_not_agree_is_not_held(tmp_path
     assert [(fact["value"], fact["n"]) for fact in (json.loads(line[5:]) for line in again.splitlines() if line.startswith("FACT ")) if fact["id"] == f"{folder}-oops-held"] == [(4, 5)]
 
 
-def test_a_third_count_of_one_line_is_read(tmp_path):
+def test_a_third_count_of_one_line_is_read_and_is_not_that_of_this_round(tmp_path):
     (planted("rented-10", tmp_path, "oops-3") / "oops-3/third-count.txt.xz").write_bytes(lzma.compress(b"HELD through 1\n\n"))
-    assert said(RESULTS / "rented-10/counted.py", tmp_path) == (RESULTS / "rented-10/counted.txt").read_text(encoding="utf-8")
+    line, less = one_word_of_it("oops-3", said(RESULTS / "rented-10/counted.py", tmp_path))
+    assert "not held, the asked machine: third-count.txt is of another start of the machine than its meta.json says" in line and less["rented-10-oops-held"] == 1
 
 
 COUNTS = [("rented-10", "results/rented-10/counted.py"), ("rented-11", "results/rented-11/counted.py"), ("rented-11", "tests/hundred/rounds.py"),
@@ -475,28 +476,130 @@ def test_each_plan_says_its_numbers_in_a_way_that_is_read():
     assert {name: rounds.planned(RESULTS / name) for name in ("rented-10", "rented-11", "rented-12", "rented-13")} == {"rented-10": [25], "rented-11": [10], "rented-12": [25], "rented-13": [50]}
 
 
-@pytest.mark.parametrize("change, why", [
-    (dict(rows=1), "a confirmed number is missing or wrong"), (dict(wrong=1), "a confirmed number is missing or wrong"), (dict(end="EOFError('closed by the other side')"), "its connection ended, or another program answered on it"),
-    (dict(processes=2), "its connection ended, or another program answered on it"), (dict(direct=0), "its numbers were not read again from its disk"),
-    (dict(confirmed=9, written=9, rows=9), "its count of each second does not fit"), (dict(wrong=None), "a confirmed number is missing or wrong"), (dict(confirmed="many", written="many", rows="many"), "its record cannot be read (TypeError)")])
-@pytest.mark.parametrize("folder, name", [("rented-10", "oops-3"), ("rented-11", "round-7"), ("rented-12", "irq-2"), ("rented-13", "round-4"), ("rented-15", "round-2")])
-def test_a_round_is_held_only_when_the_record_of_the_loaded_machine_says_that_all_is_there(tmp_path, folder, name, change, why):
-    """The facts say that both machines went on. The three counters look at one of them, and no recount read what is on file of the other one."""
-    planted(folder, tmp_path, name)
-    ask = tmp_path / name / "load/ask.json"
+def spoiled(to, change):
+    """One change in what is on file of the loaded machine: other values in ask.json, or a function that changes the folder."""
+    if callable(change):
+        return change(to / "load")
+    ask = to / "load/ask.json"
     ask.write_text(json.dumps(json.loads(ask.read_text(encoding="utf-8")) | change), encoding="utf-8")
-    again = said(RESULTS / folder / "counted.py", tmp_path)
-    line, = (line for line in again.splitlines() if re.search(rf"^(?:round +\d+ )?{name}\b", line))
-    assert re.search(rf"{name} +not held", line) and (why in line or folder not in ("rented-10", "rented-12"))
-    facts = [json.loads(line[5:]) for line in again.splitlines() if line.startswith("FACT ")]
-    held = {fact["id"]: fact["n"] - fact["value"] for fact in facts if fact["id"] in (f"{folder}-rounds-held", f"{folder}-{name.split('-')[0]}-held")}
-    assert list(held.values()) == [1]
 
 
-def test_without_the_record_of_the_loaded_machine_nothing_is_counted(tmp_path):
-    planted("rented-13", tmp_path, "round-4")
-    (tmp_path / "round-4/load/ask.json").unlink()
-    assert said(RESULTS / "rented-13/counted.py", tmp_path, code=2).strip() == "round-4: without load/ask.json, so nothing is counted"
+def one_word_of_it(name, words):
+    """What this round's line says, and how many rounds or crashes of each kind are not held."""
+    line, = (line for line in words.splitlines() if re.search(rf"^(?:round +\d+ )?{name}\b", line))
+    facts = [json.loads(line[5:]) for line in words.splitlines() if line.startswith("FACT ")]
+    return line, {fact["id"]: fact["n"] - fact["value"] for fact in facts if fact["id"].endswith("-held") and not fact["id"].endswith("crashes-held") and fact["n"] != fact["value"]}
+
+
+def with_counts(confirmed, mib=None):
+    """The record with these counts in each of its files, so that only the count of each second speaks against them."""
+    def change(load):
+        said = json.loads((load / "ask.json").read_text(encoding="utf-8"))
+        said |= dict(confirmed=confirmed, written=confirmed, rows=confirmed, mib=said["mib"] if mib is None else mib)
+        (load / "ask.json").write_text(json.dumps(said), encoding="utf-8")
+        (load / "word.txt").write_text(f"HELD {confirmed:,} numbers confirmed over one connection by one start of the program, all on the disk and none wrong, beside {said['mib']:,} MiB written\n", encoding="utf-8")
+    return change
+
+
+def with_rows(change):
+    def changed(load):
+        rows = [json.loads(line) for line in lines(load / "rows.jsonl")]
+        (load / "rows.jsonl").write_text("".join(json.dumps(row) + "\n" for row in change(rows)), encoding="utf-8")
+    return changed
+
+
+SPOILED = [
+    (dict(rows=1), "a confirmed number is missing or wrong"), (dict(wrong=1), "a confirmed number is missing or wrong"), (dict(direct=0), "its numbers were not read again from its disk"),
+    (dict(end="EOFError('closed by the other side')"), "its connection ended, or another program answered on it"), (dict(processes=2), "its connection ended, or another program answered on it"),
+    (dict(confirmed=8625.5, written=8625.5, rows=8625.5), "a number in its record is no count"), (dict(processes=True), "a number in its record is no count"), (dict(wrong=None), "a number in its record is no count"),
+    (dict(mib=-1), "a number in its record is no count"), (dict(mib=0), "its load/word.txt says something else"), (dict(confirmed=9, written=9, rows=9), "its load/word.txt says something else"),
+    (with_counts(9), "its count of each second does not fit"), (with_counts(90000), "its count of each second does not fit"), (with_counts(8625, 0), "its count of each second does not fit"),
+    (with_rows(lambda rows: [{"confirmed": -1}]), "its files cannot be read (KeyError)"), (with_rows(lambda rows: [dict(rows[0], confirmed=-1)]), "a number in its record is no count"),
+    (with_rows(lambda rows: rows[:1]), "its count of each second does not fit"), (with_rows(lambda rows: [dict(row, at=row["at"] + 3600) for row in rows]), "its times are not those of this round's crashes"),
+    (with_rows(lambda rows: [dict(row, at=rows[0]["at"] + number * 1.05) for number, row in enumerate(rows)]), "its times are not those of this round's crashes"),
+    (dict(gap=dict(start=1.0, end=2.0, before=3)), "its times are not those of this round's crashes"), (dict(gap=None), "its files cannot be read (TypeError)"),
+    (lambda load: (load / "ask.json").write_text("{}", encoding="utf-8"), "its files cannot be read (KeyError)"),
+    (lambda load: (load / "ask.json").write_text("[" * 200000 + "]" * 200000, encoding="utf-8"), "its files cannot be read (RecursionError)"),
+    (lambda load: (load / "ask.json").write_bytes(b'{"confirmed": "\xff"}'), "its files cannot be read (UnicodeDecodeError)"),
+    (lambda load: ((load / "ask.json").unlink(), (load / "ask.json.xz").write_bytes(b"no archive")), "its files cannot be read (LZMAError)")]
+
+
+@pytest.mark.parametrize("change, why", SPOILED)
+def test_a_round_is_held_only_when_the_record_of_the_loaded_machine_says_that_all_is_there(tmp_path, change, why):
+    """The facts say that both machines went on. The three counters look at one of them, and no recount read what is on file of the other one."""
+    spoiled(planted("rented-15", tmp_path, "round-2") / "round-2", change)
+    line, less = one_word_of_it("round-2", said(RESULTS / "rented-15/counted.py", tmp_path))
+    assert line.startswith("round-2 not held") and line.endswith(f". Its files: the loaded machine: {why}") and less == {"rented-15-rounds-held": 1}
+
+
+@pytest.mark.parametrize("folder, name, program", [("rented-10", "oops-3", "results/rented-10/counted.py"), ("rented-11", "round-7", "results/rented-11/counted.py"), ("rented-11", "round-7", "tests/hundred/rounds.py"),
+                                                   ("rented-12", "irq-2", "results/rented-12/counted.py"), ("rented-13", "round-4", "results/rented-13/counted.py")])
+def test_each_count_reads_the_record_of_the_loaded_machine(tmp_path, folder, name, program):
+    spoiled(planted(folder, tmp_path, name) / name, dict(rows=1))
+    words = said(ROOT / program, tmp_path, code=1 if "hundred" in program else 0)
+    line, less = one_word_of_it(name, words)
+    assert "the loaded machine: a confirmed number is missing or wrong" in line and re.search("not held|LOST", line)
+    assert less.get(f"{folder}-{name.split('-')[0].replace('round', 'rounds')}-held") == 1 or words.splitlines()[-1] == "9 of 10 rounds: LOST"
+
+
+def test_a_count_in_which_no_round_is_held_says_so(tmp_path):
+    """It took the longest of no silence, and ended with a traceback."""
+    folder = planted("rented-11", tmp_path, *(f"round-{number}" for number in range(1, 11)))
+    for number in range(1, 11):
+        (folder / f"round-{number}/load/ask.json").write_text(f'{{"round": {number}}}', encoding="utf-8")
+    words = said(RESULTS / "rented-11/counted.py", folder)
+    assert words.count(" not held: ") == 10 and "\nNo crash is held, so no time is counted.\n" in words and '"rented-11-silent"' not in words
+
+
+@pytest.mark.parametrize("folder, name, program", [("rented-13", "round-4", "results/rented-13/counted.py"), ("rented-10", "write-1", "results/rented-10/counted.py"), ("rented-12", "irq-2", "results/rented-12/counted.py")])
+def test_without_the_record_of_the_loaded_machine_nothing_is_counted(tmp_path, folder, name, program):
+    """Also not when the round is not held by its own word, as write-1."""
+    planted(folder, tmp_path, name)
+    (tmp_path / name / "load/ask.json").unlink()
+    assert said(ROOT / program, tmp_path, code=2).strip() == f"{name}: without load/ask.json, so nothing is counted"
+
+
+EVIDENCE = ("console-A.txt", "asks.txt.xz", "listens.txt.xz", "asks.pcap.xz", "listens.pcap.xz", "numbers.txt.gz", "panics.txt")
+
+
+def instead(to, of, *names):
+    """These files of another round in the place of this one's."""
+    for name in names:
+        shutil.copyfile(of / name, to / name)
+
+
+@pytest.mark.parametrize("names", [(*EVIDENCE, "load/ask.json", "load/rows.jsonl"), *((name,) for name in (*EVIDENCE, "load/rows.jsonl", "meta.json", "rounds.jsonl", "third-count.txt"))])
+def test_a_round_with_the_evidence_of_another_one_ends_the_count(tmp_path, names):
+    """All five rounds were held when the second had the raw files of the first and its own words."""
+    instead(planted("rented-15", tmp_path, "round-2") / "round-2", RESULTS / "rented-15/round-1", *names)
+    for program in ("results/rented-15/counted.py", "tests/hundred/rounds.py"):
+        assert re.fullmatch(r"round-1 and round-2 have the same [\w./*-]+, so nothing is counted", said(ROOT / program, tmp_path, code=2).strip())
+
+
+def later(path):
+    rows = [json.loads(line) for line in lines(path)]
+    second = rows[1]["panic_utc"]
+    rows[1]["panic_utc"] = f"{second[:6]}{(int(second[6:8]) + 5) % 60:02}{second[8:]}"
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+
+
+@pytest.mark.parametrize("names, change, why", [
+    (EVIDENCE, None, "the asked machine: its console is that of other machines, or does not say after each panic that this one goes on"),
+    (EVIDENCE[:1], None, "the asked machine: its console is that of other machines, or does not say after each panic that this one goes on"),
+    (EVIDENCE[1:], None, "the asked machine: asks.txt is from another start of the machine than its meta.json says"),
+    (("third-count.txt",), None, "the asked machine: third-count.txt is of another start of the machine than its meta.json says"),
+    ((*EVIDENCE, "meta.json", "third-count.txt"), None, "the asked machine: the silences in asks.txt are not those of its rounds.jsonl"),
+    (("load/ask.json", "load/rows.jsonl", "load/word.txt"), None, "the loaded machine: its times are not those of this round's crashes"),
+    ((), later, "the asked machine: its panics are not as far apart as its rounds.jsonl says")])
+def test_a_round_with_the_evidence_of_another_series_is_not_held(tmp_path, names, change, why):
+    """The files of a round of rented-15 are no repeat in rented-13. Each counter says HELD of them."""
+    round_ = planted("rented-13", tmp_path, "round-4") / "round-4"
+    instead(round_, RESULTS / "rented-15/round-2", *names)
+    if change:
+        change(round_ / "rounds.jsonl")
+    assert said(ROOT / "tests/hundred/count.py", round_).splitlines()[-1] == "HELD"
+    line, less = one_word_of_it("round-4", said(RESULTS / "rented-13/counted.py", tmp_path))
+    assert "not held" in line and line.endswith(f". Its files: {why}") and less == {"rented-13-rounds-held": 1}
 
 
 @pytest.mark.parametrize("folder, name, gone, words", [

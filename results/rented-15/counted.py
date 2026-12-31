@@ -55,7 +55,7 @@ def main(folder):
     for one in rounds:
         print(f"round-{one['number']} {'held' if one['held'] else 'not held'}: " + ", ".join(
             f"crash {row['panic_utc'][:8]} on processor {row['processor']} of {row['of']}, silent {row['silent_ms']} and {row['listener_silent_ms']} ms, ready after {row['after_panic_ms']['protected'] / 1000:.1f} s"
-            for row in one["rows"]) + f", beside it the repaired third counter: {one['repaired']}")
+            for row in one["rows"]) + f", beside it the repaired third counter: {one['repaired']}" + ("" if one["fits"] == "HELD" else f". Its files: {one['fits']}"))
     fact("rounds-held", sum(one["held"] for one in rounds), f"rounds of two crashes {server}, that are held by all three counters: both machines and their three connections went on", len(rounds))
     fact("crashes-held", sum(len(one["rows"]) for one in rounds if one["held"]), f"crashes {server}, in those rounds after which both machines and their three connections went on", sum(len(one["rows"]) for one in rounds))
     steps, seconds = installed(folder)
