@@ -19,7 +19,7 @@ export const page = {
   schedule: 'Crash schedule',
   planLink: 'My plan, with the meaning of each word',
   changesLink: 'What I added to it',
-  after: 'Crashes from 3 January, 00:00 UTC, come after the hand-in: their results are only on this page and in its data file.',
+  after: 'The hand-in closes on 2 January at 22:59 UTC. Crashes from 22:00 UTC on that day are not in the commit that is judged: their results are only on this page and in its data file.',
   time: 'Time (UTC)',
   result: 'Result',
 }
