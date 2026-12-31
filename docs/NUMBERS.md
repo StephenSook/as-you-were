@@ -84,6 +84,18 @@ Four more are not in the table, because they were measured in other ways:
 
 For four other things the rule saw no difference in any of the three measurements: a question and its answer, the start of a small program, the same start later in the turn, and counting on one processor. That does not mean that they cost nothing. How large a difference could still be is in the tables of [the first](../results/rented-cost-1/README.md), [the second](../results/rented-cost-2/README.md) and [the third](../results/rented-14/README.md#the-times). A CPUID exit of a machine that is not kept took 1.014 times as long, and the rule does not call that slower. <!-- fact: rented-cost-2-exit-sync-stock -->
 
+### AVIC in the price
+
+With AVIC the processor runs a machine's interrupt controller itself. virtax's installer switches it on, and mine switches it off. So the numbers above have that in them too. What each measurement had:
+
+| Measurement | With virtax alone | With my build | Where it stands |
+| --- | --- | --- | --- |
+| [The first](../results/rented-cost-1/README.md) | on | off | `server.txt` of each start. The [change to virtax alone](../results/rented-controls-2/turn-1-plain.txt) has it by its name: `N` with mine, and `Y` after mine was taken off |
+| [The second](../results/rented-cost-2/README.md) | on, in both starts | off, in both starts | `server.txt` of each start |
+| [The third](../results/rented-14/README.md) | not recorded | off | My build keeps no machine while AVIC is on, and it kept all six in both starts (`made.txt`) |
+
+Those `server.txt` have three values without their names. They are `avic`, `npt` and `nested` of `kvm_amd`, in this order: `Y`, `Y` and `1` with virtax alone, and `N`, `Y` and `1` with mine. The files do not say so: the command that wrote them read those three in that order, and it is not in this repository. The change in the first row's linked file, which names `avic`, agrees. In the third I expect that it was on with virtax alone, because taking my build off takes my setting back, as [seen on the first server](../results/metal/avic/switch.txt). How much of the difference comes from AVIC I have not measured. <!-- not a result: settings, read in the files that the table names -->
+
 ## What is in the two seconds of silence
 
 In the three counted crashes of the rented server with 59704e324c85 (`results/rented-2`) the caller heard nothing for 1,931, 2,029 and 2,019 ms. `tests/rounds/two_seconds.py` takes them apart from the files of the rounds. Each line begins where the one above it ends. <!-- not a result: what the table shows -->
@@ -246,7 +258,21 @@ For virtax alone, run `./try plain` instead. It asks for 5 GB of memory and 8 GB
 
 `./try forget` removes the servers and lists [what stays](NUMBERS.md#what-try-forget-leaves).
 
-In a fork, enable **Actions**, choose **try**, then **Run workflow**. It uses no secrets. I ran it this way on this repository, not from a fork. On 31 December 2026 both halves ran ([run 52880081522](https://github.com/StephenSook/as-you-were/actions/runs/52880081522)), one round each on an AMD EPYC 9V45: with virtax v0.1.19 alone the machine lost everything, and with the build that I hand in it went on, on the same connection. That took 5:07 and 4:16 minutes. The files are in [`results/github-both-halves`](../results/github-both-halves/README.md), because GitHub deletes them on 14 January. Two runs before it got an Intel processor and played virtax alone, [the first](https://github.com/StephenSook/as-you-were/actions/runs/52361907869) before my build was published, and [the second](https://github.com/StephenSook/as-you-were/actions/runs/52852826052) after it. My build runs there only on an AMD processor that it was tried on. On an AMD EPYC 7763 the workflow leaves it out, because a machine of it is often not there in time ([why](LIMITS.md#what-try-does-and-does-not-show)). The rounds of an earlier build of mine on such computers, the lost one too, are in [`results/github-ours`](../results/github-ours/README.md). <!-- not a result: what a log of GitHub says -->
+In a fork, enable **Actions**, choose **try**, then **Run workflow**. It uses no secrets. On 31 December 2026 I ran it so from a fork, three times with the form as it is. The half with my build needs an AMD processor, and GitHub chooses the computer. In none of the three did the job `try` get one on which it plays my half, so it played virtax v0.1.19 alone: <!-- not a result: what the logs of GitHub say -->
+
+- [Run 53007547640](https://github.com/as-you-were-fork/as-you-were/actions/runs/53007547640), on an AMD EPYC 7763: no result. The log says "the machine was silent before the crash already". <!-- not a result: what a log of GitHub says -->
+- [Run 53010389682](https://github.com/as-you-were-fork/as-you-were/actions/runs/53010389682), on an Intel Xeon 6975P-C: the machine lost everything. Its connection was reset, it was started anew, and the value in its memory was gone. The run is red all the same, because two jobs for a Mac got no computer from GitHub. <!-- not a result: what a log of GitHub says -->
+- [Run 53017348788](https://github.com/as-you-were-fork/as-you-were/actions/runs/53017348788), on an Intel Xeon Platinum 8573C: the same loss, and every job is green. That one had [a change](https://github.com/StephenSook/as-you-were/pull/111) that leaves the jobs for a Mac out in a fork, and `main` has it now. <!-- not a result: what a log of GitHub says -->
+
+**To get my half from a fork, ask for more than one computer.** In the form put `600` into the first field (`ask`) and `[1,2,3,4,5]` into the second (`computers`), and leave the third (`at_once`) as it is. Each number is a computer of its own, and each is a new draw. Then only my half is played, one round on each, and the first caller is asked for 600 s after the crash. <!-- not a result: what the form asks for --> I have played this form on this repository and not from a fork, on 200 computers ([the series](../results/github-long/README.md)). <!-- not a result: the length of that series, on its page --> There 54 of 118 rounds have no verdict. <!-- fact: github-long-no-verdict -->
+
+| The processor | Computers | What came |
+| --- | ---: | --- |
+| AMD EPYC 9V45 or 9V74 | 72 | 64 crashes were judged, and after all 64 the machine went on. 8 rounds have no verdict <!-- not a result: two rows of the table on that page, added --> |
+| AMD EPYC 7763 | 46 | 0 of 46 rounds were judged. All of them are without a verdict, and such a job is red <!-- fact: github-long-7763-judged --> |
+| Intel | 82 | My half was not played. Such a job is green and says `not played` <!-- fact: github-long-not-played --> |
+
+**On this repository** both halves ran on 31 December 2026 ([run 52880081522](https://github.com/StephenSook/as-you-were/actions/runs/52880081522)), one round each on an AMD EPYC 9V45: with virtax v0.1.19 alone the machine lost everything, and with the build that I hand in it went on, on the same connection. That took 5:07 and 4:16 minutes. The files are in [`results/github-both-halves`](../results/github-both-halves/README.md), because GitHub deletes them on 14 January. Two runs before it got an Intel processor and played virtax alone, [the first](https://github.com/StephenSook/as-you-were/actions/runs/52361907869) before my build was published, and [the second](https://github.com/StephenSook/as-you-were/actions/runs/52852826052) after it. My build runs there only on an AMD processor that it was tried on. On an AMD EPYC 7763 the workflow leaves it out, unless `ask` is filled in, because a machine of it is often not there in time ([why](LIMITS.md#what-try-does-and-does-not-show)). The rounds of an earlier build of mine on such computers, the lost one too, are in [`results/github-ours`](../results/github-ours/README.md). <!-- not a result: what a log of GitHub says -->
 
 ## Count the crashes again
 
