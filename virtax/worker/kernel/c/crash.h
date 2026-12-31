@@ -245,9 +245,22 @@ struct virtax_crash_look {
 	u64 size;
 };
 
+/*
+ * This kernel goes over to the second one that is loaded, on purpose and with
+ * every processor stopped in good order before. It comes back only when that
+ * was not possible, and then nothing has changed. The second kernel need not be
+ * of this one's build. Whether its module can take the kept region over is for
+ * the caller to look at before (keep_format).
+ */
+struct virtax_crash_change {
+	/* Out: why not, in words. */
+	char refused[128];
+};
+
 #define VIRTAX_CRASH_ARM _IOWR('x', 64, struct virtax_crash_arm)
 #define VIRTAX_CRASH_KEEP _IOWR('x', 65, struct virtax_crash_keep)
 #define VIRTAX_CRASH_LOOK_AT _IOWR('x', 66, struct virtax_crash_look)
+#define VIRTAX_CRASH_CHANGE _IOR('x', 67, struct virtax_crash_change)
 
 #ifdef CONFIG_X86_64
 void virtax_crash_start(void);

@@ -99,17 +99,36 @@ impl Types {
 
 /// The address of a variable of the kernel.
 pub fn address(name: &str) -> Result<u64, String> {
+    addresses([name]).map(|[at]| at)
+}
+
+/// The same for several of them. To read the kernel's names takes a while, and they are read once.
+pub fn addresses<const COUNT: usize>(names: [&str; COUNT]) -> Result<[u64; COUNT], String> {
     let text = fs::read_to_string(NAMES).map_err(|error| format!("{NAMES}: {error}"))?;
-    let found = text.lines().find_map(|line| {
+    among(&text, names)
+}
+
+fn among<const COUNT: usize>(text: &str, names: [&str; COUNT]) -> Result<[u64; COUNT], String> {
+    let mut all = [None; COUNT];
+    for line in text.lines() {
         let mut words = line.split(' ');
-        let (at, _, found) = (words.next()?, words.next()?, words.next()?);
-        (found == name).then(|| u64::from_str_radix(at, 16).ok())?
-    });
-    match found {
-        Some(0) => Err(format!("{NAMES} hides where {name} is: this needs root")),
-        Some(at) => Ok(at),
-        None => Err(format!("this kernel has no {name}")),
+        let (Some(at), Some(_), Some(found)) = (words.next(), words.next(), words.next()) else { continue };
+        for (place, _) in all.iter_mut().zip(names).filter(|(place, name)| place.is_none() && found == *name) {
+            *place = u64::from_str_radix(at, 16).ok();
+        }
+        if all.iter().all(Option::is_some) {
+            break;
+        }
     }
+    let mut places = [0; COUNT];
+    for ((place, at), name) in places.iter_mut().zip(all).zip(names) {
+        *place = match at {
+            Some(0) => return Err(format!("{NAMES} hides where {name} is: this needs root")),
+            Some(at) => at,
+            None => return Err(format!("this kernel has no {name}")),
+        };
+    }
+    Ok(places)
 }
 
 /// Where the kernel has what it knows of the second Linux. Neither changes as long as this Linux runs.
@@ -284,6 +303,16 @@ mod tests {
         for (of, member) in [("wanted", "bits"), ("wanted", "c"), ("want", "a"), ("other", "b")] {
             assert!(types.offset(of, member).expect_err(member).contains(member), "{of}.{member}");
         }
+    }
+
+    #[test]
+    fn names_are_found_in_one_go() {
+        let text = "ffffffff81000000 T _stext\nffffffff82000000 d other [a_module]\nffffffff83000010 D wanted\n\
+                    ffffffff84000000 b wanted\n0000000000000000 D hidden\n";
+        // The first one counts, and a longer name is another one.
+        assert_eq!(among(text, ["wanted", "_stext"]), Ok([0xffff_ffff_8300_0010, 0xffff_ffff_8100_0000]));
+        assert!(among(text, ["_stext", "hidden"]).expect_err("hidden").contains("hides where hidden is"));
+        assert_eq!(among(text, ["_stext", "want"]), Err("this kernel has no want".into()));
     }
 
     #[test]

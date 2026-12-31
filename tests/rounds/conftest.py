@@ -16,7 +16,7 @@ import judge
 import packets
 import record
 import run
-from stand import PROCESSORS, Stand
+from stand import PROCESSORS, SECOND, Stand
 import witness
 
 MEMORY = Path("/dev/shm")
@@ -200,7 +200,7 @@ def play(folder, count, *cases, recovery=None, suite="A", prepare=None, one_serv
     parts = [[]]
     for trial in trials:
         parts[-1].append(trial)
-        if trial["case"] == "panic" and trial["takeover"] and not one_server:
+        if trial["case"] in run.CRASHES and trial["takeover"] and not one_server:
             parts.append([])
     for part in filter(None, parts):
         place = folder / f"server-{part[0]['round']}-{part[0]['case']}"
@@ -273,6 +273,15 @@ def metal(tmp_path_factory):
     """PLAYED: the same crashes as `recovered`, with what the driver of a real server gives."""
     return play(tmp_path_factory.mktemp("metal"), 2, "live", "panic", away=1, takeover=True, lingers=0.1,
                 boots=2, kind="metal")
+
+
+@pytest.fixture(scope="session")
+def ordered(tmp_path_factory):
+    """PLAYED: two servers that go over to another Linux because they are told to, one for each side that speaks first."""
+    def told(rig):
+        rig.change_to = SECOND
+    return play(tmp_path_factory.mktemp("ordered"), 2, "change", suite="O", away=1, takeover=True, lingers=0.1, boots=2,
+                prepare=told)
 
 
 def with_new_worker(finds=0.3):

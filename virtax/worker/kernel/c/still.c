@@ -382,6 +382,14 @@ static int virtax_still_gone(unsigned int cpu)
 	return 0;
 }
 
+bool virtax_still_plan(bool planned)
+{
+	if (!head)
+		return false;
+	WRITE_ONCE(head->planned, planned);
+	return true;
+}
+
 /* The number of this watch and where its answers lie, for whoever loads the second kernel. Empty: nothing is watched. */
 static int virtax_still_say(char *buffer, const struct kernel_param *param)
 {

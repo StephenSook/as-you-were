@@ -141,3 +141,47 @@ def test_only_the_reasons_of_the_network_are_written_down(tmp_path, told, reason
     text = f'fail() {{ echo "$2"; exit 1; }}\nlib={tmp_path} end=0\n{loop}'
     done = subprocess.run(["bash", "-euo", "pipefail", "-c", text], capture_output=True, text=True, timeout=60)
     assert (done.returncode, done.stdout) == (1, reasons)
+
+
+HERE, OTHER = "7.0.0-56-generic", "7.0.0-44-generic"
+
+
+def image(tmp_path, release, broken=None):
+    """Makes the image for another Linux of this server, with programs that only write down how they were called."""
+    lib = tmp_path / "raise"
+    lib.mkdir()
+    (tmp_path / "modules" / OTHER).mkdir(parents=True)
+    makes = {"net-image.sh": 'mkdir "$4"', "raise-next": "echo one_driver", "build.sh": 'echo new > "$4"'}
+    for name, does in makes.items():
+        (lib / name).write_text(f'#!/usr/bin/env bash\necho "{name} $*" >> {lib}/called\n'
+                                f'{"echo no; exit 3" if name == broken else does}\n')
+        (lib / name).chmod(0o755)
+    (lib / f"second-{HERE}.img").write_text("loaded")
+    script = ARM.read_text()
+    parts = [re.search(rf"^{name}\(\) {{\n.*?^}}", script, re.M | re.S).group() for name in ("make_image", "image")]
+    text = "\n".join([f"lib={lib} release={HERE}", *parts, f"image {release}"]).replace("/lib/modules/", f"{tmp_path}/modules/")
+    done = subprocess.run(["bash", "-euo", "pipefail", "-c", text], capture_output=True, text=True, timeout=60)
+    images = {path.name: path.read_text() for path in lib.glob("second-*.img")}
+    called = (lib / "called").read_text().splitlines() if (lib / "called").exists() else []
+    assert not list(lib.glob("new.*"))
+    return done, images, called
+
+
+def test_the_image_for_another_linux_has_nothing_of_this_one(tmp_path):
+    done, images, called = image(tmp_path, OTHER)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert images == {f"second-{HERE}.img": "loaded", f"second-{OTHER}.img": "new\n"}
+    # Both parts that hold modules are told for which Linux. In the network's part they were those of the running one once.
+    net, _, build = called
+    assert f"--kernel {OTHER}" in net and f"--kernel {OTHER}" in build and "--driver one_driver" in build
+    assert HERE not in "".join(called)
+
+
+@pytest.mark.parametrize("release,broken,why", [
+    ("7.0.0-99-generic", None, "there are no modules for Linux 7.0.0-99-generic"),
+    (OTHER, "net-image.sh", "the network's part of the second Linux cannot be made: no"),
+    (OTHER, "raise-next", "no"), (OTHER, "build.sh", "the second Linux' image cannot be made: no")])
+def test_an_image_that_cannot_be_made_leaves_the_one_that_is_loaded(tmp_path, release, broken, why):
+    done, images, _ = image(tmp_path, release, broken)
+    assert done.returncode == 1 and done.stdout.strip().endswith(why), done.stdout + done.stderr
+    assert images == {f"second-{HERE}.img": "loaded"}

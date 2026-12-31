@@ -64,7 +64,7 @@ one and looks whether both judges follow.
 
 |  | What has to be shown | Checks | FAIL | INCOMPLETE |
 | --- | --- | --- | --- | --- |
-| 1 | The planted crash is on this server's console. A second kernel started after it with the record of the crash, and the server has another boot ID. It is known which kernel that was, and it runs for less time than has passed since the order to crash. Just before it this server said the random name of the round on the same console. Where virtax's worker was started again before the crash, it was another start of it, after the old connections were open. | `crash` `worker` `taken_over` | `server_crashed_again` `same_kernel` `started_before_the_crash` `times_disagree` | `missing_crash` `missing_planted_line` `missing_crash_record` `missing_second_linux` `missing_uptime` `missing_worker` `missing_worker_restart` |
+| 1 | The planted crash is on this server's console. A second kernel started after it with the record of the crash, and the server has another boot ID. It is known which kernel that was, and it runs for less time than has passed since the order to crash. Just before it this server said the random name of the round on the same console. Where virtax's worker was started again before the crash, it was another start of it, after the old connections were open. In a round of `change` no Linux crashed: the console has the line with which the module goes over, and the Linux that came is of the release that was ordered. | `crash` `worker` `taken_over` | `server_crashed_again` `same_kernel` `other_linux` `started_before_the_crash` `times_disagree` | `missing_crash` `missing_planted_line` `missing_crash_record` `missing_second_linux` `missing_uptime` `missing_worker` `missing_worker_restart` |
 | 2 | When the server stopped, a request of the caller was on its way, or a line that the guest had been asked for, and it came through when the machine went on. `met_by` says which of the two. The caller asked without a pause from the order to crash until another Linux was there. | `requests` |  | `no_request_met_the_crash` `answer_read_late` `missing_crash_times` |
 | 3 | The old connections carry replies to what was asked when another Linux was there. No number is missing, doubled or wrong. Each reply is signed with a secret that lies only in the guest's memory. For the caller's own Linux it was one and the same connection all the time, each of the two: open, between the same ends, and with every byte of each question and each answer counted once. The two are not one that is told twice. Where the caller may read packets, what was on the wire says the same: one opening, no reset, no closing, and every byte. | `numbers` `replies` `proofs` `word` `stream` `carried` `one_connection` `every_packet` | `out_of_order` `chain_or_challenge` `reverse_sequence` `clock_not_advancing` `times_disagree` `guest_fields` `wrong_word` `guest_silent` `connection_silent` `connection_reset` `connection_closed` `other_connection` `counters_went_back` `bytes_unaccounted` `guest_error` `oversized_reply` `extra_reply` `reconnected` `reconnect` `shell_challenge` `malformed_reply` `original_connection_lost` | `missing_tcp` `missing_one_connection` `missing_every_packet` `missing_numbers` `missing_replies` `missing_proofs` `missing_verifier` `missing_word` `missing_stream` `no_reply_after_crash` |
 | 4 | The guest spoke by itself on the old connection, with a line made when another Linux was there. | `spoke` | `wrong_pulse` | `unproven_pulse` |
@@ -89,6 +89,7 @@ one and looks whether both judges follow.
 | `restart` | virtax restarts the machine in good order. Its memory and its connections are gone, its disk stays. | FAIL `guest_restarted` | `connection_reset` `connection_closed` | `disk_lost_writes` |
 | `panic` | The server's Linux crashes, with virtax alone on it. | FAIL `guest_restarted` | `connection_reset` `connection_closed` |  |
 | `panic` | The server's Linux crashes, with our second Linux asleep on it. | PASS `crash_survived` |  |  |
+| `change` | The server goes over to another Linux because it is told to (`raise patch`). | PASS `change_survived` |  |  |
 | `stopped` | The program in the guest is stopped. The server is well. | FAIL `guest_silent` |  |  |
 | `cut` | The old connections bring nothing more. The guest is well, and a new connection finds it. | FAIL `connection_silent` |  |  |
 
@@ -299,7 +300,8 @@ One line for each step, in the order in which they happened. In a run folder it 
 | `panic.line` `panic.console` | The line that shows it, and the file that has it. |
 | `panic.console_from` | Where on the console the search began. |
 | `panic.hits` | How many planted crashes were found. |
-| `panic.planted` | How it was planted: `sysrq`. |
+| `panic.planted` | How it was planted: `sysrq`. Or `change`: nothing crashed, and the line is the one with which the server goes over to another Linux. |
+| `panic.to` | Only with `change`: which Linux was ordered, as `uname -r` says it. |
 | `panic.clock_source` | Who took `asked_ns`: the server driver, or the caller at `dispatch`. |
 | `panic.server` `panic.event_id` | The server and the round. |
 | `silenced` | Without a crash: from here on no answer can come. |
@@ -313,6 +315,7 @@ One line for each step, in the order in which they happened. In a run folder it 
 | `kernel_changed.before` `kernel_changed.after` | Both boot IDs. |
 | `kernel_changed.up_ms` | How long the Linux that answers now ran by then, by its own /proc/uptime. |
 | `kernel_changed.server` `kernel_changed.event_id` | The server and the round. |
+| `kernel_changed.module` | Only with `change`: what virtax's module that runs now was made from, as `provenance.running` has it of the one before. |
 | `unfinished` | A request got only a part of its answer, or one that is wrong in its form. Without this step nothing came, or the whole answer is in guest.jsonl. |
 | `unfinished.count` | The number of the request. |
 | `unfinished.from_caller` `unfinished.from_guest` | What was heard on the connection that the caller opened, and on the one that the guest opened. null: nothing. Of a line that broke off only its length is given. The guest's answer about the word is left out. |
@@ -836,6 +839,22 @@ Right before each crash `region-<time>.json` gets what the kept region has and t
 to have twice as much as the machines together, as for `stock.py`. Else no crash is ordered, and the call ends with 2:
 make the server with `REGION=2`. A round of which nothing says what the region had is INCOMPLETE, unless something was
 wrong in it.
+
+## Another Linux on purpose
+
+    python3 tests/rounds/run.py --run <name> --rig qemu --suite O --rounds 1 --takeover --to <version> --server <n>
+
+Nothing crashes: the server is told to go over to another Linux (`raise patch --kernel <version>`), and all that a crash
+round has to show is asked of it as well. It needs a server that has both on it: `next.sh ready` with `LINUX`. The order
+goes out some seconds before the server goes, because it looks at everything first and makes an image. The case is `change`,
+and the reason of a PASS is `change_survived`.
+
+With `--suite N` the server has to say no. The round is a `live` one: the machine, its connections and the server's Linux
+have to stay as they are. What it said is in `refused.json` beside the other files, and the round breaks off when it goes
+all the same, says no reason or is not protected any more.
+
+`tests/rounds/cpu/installed.sh` with `CRASH=change:<version>` does the same under a machine that holds an odd value in each
+of its registers.
 
 ## The network alone
 

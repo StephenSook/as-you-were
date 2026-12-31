@@ -2,17 +2,19 @@
 # Puts everything that `raise-net put` needs into a new folder, which raise/image/build.sh then lays over the image of the
 # second Linux (--add). That Linux has nothing but its image, so these are the programs, the kernel modules and the
 # firmware of this very server. It has to run on the server, when its cards and virtax are at work.
-# usage: image.sh --program <raise-net> --out <new folder>
+# usage: image.sh --program <raise-net> --out <new folder> [--kernel <release>]
+# With --kernel the modules are those of another Linux of this server, for a change to it (raise patch).
 set -euo pipefail
 
 usage() { sed -n '5s/^# //p' "$0" >&2; exit 2; }
 
-program='' out=''
+program='' out='' release=$(uname -r)
 while [ $# -gt 0 ]; do
   [ $# -ge 2 ] || usage
   case $1 in
     --program) program=$2 ;;
     --out) out=$2 ;;
+    --kernel) release=$2 ;;
     *) usage ;;
   esac
   shift 2
@@ -63,11 +65,11 @@ for card in /sys/class/net/*/device; do
 done
 # How a card queues its packets.
 queue=sch_$(cat /proc/sys/net/core/default_qdisc)
-if modprobe --quiet --dry-run "$queue"; then modules+=("$queue"); fi
+if modprobe --set-version "$release" --quiet --dry-run "$queue"; then modules+=("$queue"); fi
 put() { # put <one more word for each, or nothing> <module ...>: these and what they need, in the order of loading
   local more=$1 kind path words name file
   shift
-  modprobe --all --show-depends --ignore-install "$@" | while read -r kind path words; do
+  modprobe --set-version "$release" --all --show-depends --ignore-install "$@" | while read -r kind path words; do
     [ "$kind" = insmod ] || continue
     words+=${more:+${words:+ }$more}
     name=$(basename "${path%%.ko*}").ko

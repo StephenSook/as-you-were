@@ -64,8 +64,10 @@ pub struct Status {
     comeback: bool,
     /// How long there was no second Linux since this one started, in milliseconds. Null when that is not known.
     without_ms: Option<u64>,
-    /// How often a second Linux woke up since the installation.
+    /// How often a second Linux woke up since the installation, and how many of these times somebody had ordered it
+    /// (`raise patch`).
     crashes: usize,
+    ordered: usize,
     last_crash: Option<Crash>,
     /// How often raise-watch looked at everything since the start. Null when it has not looked yet.
     looks: Option<Looks>,
@@ -84,6 +86,8 @@ struct Level {
 struct Crash {
     utc: u64,
     text: String,
+    /// It was none: the server went over to another Linux because it was told to.
+    ordered: bool,
 }
 
 /// The part of a line in WAKES that is shown here.
@@ -91,6 +95,9 @@ struct Crash {
 struct Wake {
     boot: String,
     utc: u64,
+    /// An older build did not write it, and could not do it.
+    #[serde(default)]
+    planned: bool,
     went_on: bool,
     asleep: Option<u32>,
     /// An older build did not write it.
@@ -130,6 +137,7 @@ pub fn status(why: Vec<String>, mut notes: Vec<String>, comeback: bool) -> Resul
     notes.extend(unread);
     let because = |boot: &str| because(boot, [&words, &older_words], &causes);
     let (crashes, last_crash, asleep, torn) = crashes(&wakes, &went, &optional(LAST)?, because);
+    let ordered = ordered(&wakes);
     notes.extend(torn);
     if comeback && let Some(apic) = asleep {
         notes.push(left_out(load::running()?, load::processors(PRESENT)?, apic));
@@ -182,6 +190,7 @@ pub fn status(why: Vec<String>, mut notes: Vec<String>, comeback: bool) -> Resul
         comeback,
         without_ms: without.ok(),
         crashes,
+        ordered,
         last_crash,
         looks,
         notes,
@@ -301,7 +310,8 @@ fn crashes(
     };
     let refused = refused.map(|last| {
         let text = format!("nothing went on: {}{}{}", last.why, hardware(&last.boot), because(&last.boot));
-        (last.boot, Crash { utc: last.utc, text })
+        let ordered = wake.as_ref().is_some_and(|wake| wake.boot == last.boot && wake.planned);
+        (last.boot, Crash { utc: last.utc, text, ordered })
     });
     let woke = wake.as_ref().map(|wake| {
         let text = match went.filter(|went| went.boot == wake.boot) {
@@ -310,7 +320,7 @@ fn crashes(
             None => "every check passed, and nothing is written down of how it went on".into(),
         };
         let text = text + &hardware(&wake.boot) + &because(&wake.boot);
-        (wake.boot.clone(), Crash { utc: wake.utc, text })
+        (wake.boot.clone(), Crash { utc: wake.utc, text, ordered: wake.planned })
     });
     let newest = match (woke, refused) {
         // Both can be of one crash, and then this one was written later.
@@ -334,6 +344,11 @@ fn crashes(
         (woke, refused) => woke.or(refused),
     };
     (wakes.lines().count(), newest.map(|(_, crash)| crash), asleep, torn)
+}
+
+/// How many of these lines are about a change to another Linux that somebody had ordered.
+fn ordered(wakes: &str) -> usize {
+    wakes.lines().filter(|line| serde_json::from_str::<Wake>(line).is_ok_and(|wake| wake.planned)).count()
 }
 
 /// What a file says, if it is there and not empty.
@@ -432,7 +447,12 @@ pub fn print(status: &Status) {
         Some(keeps) => println!("this server keeps {keeps}, no machines"),
         None => {}
     }
-    let how = if status.comeback { "as a second Linux after a crash" } else { "in the usual way" };
+    let ordered = status.last_crash.as_ref().is_some_and(|last| last.ordered);
+    let how = match status.comeback {
+        true if ordered => "as a second Linux, to which the server was told to change",
+        true => "as a second Linux after a crash",
+        false => "in the usual way",
+    };
     println!("Linux {} started {}, {how}", status.kernel, date(status.server_started));
     if let Some(ms) = status.without_ms {
         println!("since then it was {}.{} s without a second Linux", ms / 1000, ms % 1000 / 100);
@@ -441,8 +461,10 @@ pub fn print(status: &Status) {
         println!("whole looks of raise-watch since then: {}, the last one because {}", looks.whole, looks.because);
     }
     match &status.last_crash {
-        Some(Crash { utc, text }) => {
-            println!("comebacks written down: {}; the last crash {}: {text}", status.crashes, date(*utc))
+        Some(Crash { utc, text, ordered }) => {
+            let of_them = if status.ordered > 0 { format!(" ({} ordered)", status.ordered) } else { String::new() };
+            let last = if *ordered { "the last one, which was ordered," } else { "the last crash" };
+            println!("comebacks written down: {}{of_them}; {last} {}: {text}", status.crashes, date(*utc))
         }
         None => println!("no crash is written down"),
     }
@@ -471,10 +493,10 @@ mod tests {
         };
         assert_eq!(told("", "", ""), (0, None, None));
         let on = "it went on in a second Linux with 1 of 2 machines; db did not go on: it is torn";
-        let on = Crash { utc: 100, text: on.into() };
+        let on = Crash { utc: 100, text: on.into(), ordered: false };
         assert_eq!(told(&format!("{ON}\n"), WENT, ""), (1, Some(on.clone()), Some(0)));
         let both = format!("{ON}\n{OFF}\n");
-        let off = Crash { utc: 200, text: "nothing went on: x; y".into() };
+        let off = Crash { utc: 200, text: "nothing went on: x; y".into(), ordered: false };
         assert_eq!(told(&both, WENT, ""), (2, Some(off), None));
         // Later than the checks something failed, and the drive could take the reason, or not.
         let why = "nothing went on: no machine goes on: db: it is torn";
@@ -492,6 +514,18 @@ mod tests {
         }
         // Lost power took /keep, and the drive still knows it.
         assert_eq!(told("", "", r#"{"boot":"a","utc":50,"why":"z"}"#).1.map(|crash| crash.utc), Some(50));
+    }
+
+    #[test]
+    fn a_change_that_was_ordered_is_no_crash() {
+        let planned = ON.replace(r#""after_ms""#, r#""planned":true,"after_ms""#);
+        for (wakes, count, last) in [(format!("{ON}\n{planned}\n"), 1, true), (format!("{planned}\n{OFF}\n"), 1, false)]
+        {
+            assert_eq!(ordered(&wakes), count);
+            let (all, newest, ..) = crashes(&wakes, WENT, "", |_| String::new());
+            assert_eq!((all, newest.map(|newest| newest.ordered)), (2, Some(last)));
+        }
+        assert_eq!(ordered(&format!("{ON}\n{OFF}\n")), 0);
     }
 
     #[test]

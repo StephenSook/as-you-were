@@ -35,9 +35,16 @@ struct Look {
     size: u64,
 }
 
+#[repr(C)]
+struct Change {
+    refused: [u8; 128],
+}
+
 const ARM: u32 = both_ways(b'x', 64, size_of::<Arm>());
 const KEEP: u32 = both_ways(b'x', 65, size_of::<Keep>());
 const LOOK: u32 = both_ways(b'x', 66, size_of::<Look>());
+/// _IOR: the module only answers.
+const CHANGE: u32 = 2 << 30 | (size_of::<Change>() as u32) << 16 | (b'x' as u32) << 8 | 67;
 /// KVM_GET_MSR_INDEX_LIST. Its size is that of the count alone.
 const MSRS: u32 = both_ways(0xae, 0x02, 4);
 
@@ -72,8 +79,25 @@ pub fn arm(device: &File, places: &Places) -> Result<(), String> {
     let text = places.text();
     let mut arm = Arm { text: text.as_ptr() as u64, size: text.len() as u64, refused: [0; 128] };
     call(device, ARM, &mut arm).map_err(|error| format!("the crash path cannot be made ready: {error}"))?;
-    let refused: Vec<u8> = arm.refused.iter().copied().take_while(|byte| *byte != 0).collect();
-    if refused.is_empty() { Ok(()) } else { Err(String::from_utf8_lossy(&refused).into_owned()) }
+    let refused = words(&arm.refused);
+    if refused.is_empty() { Ok(()) } else { Err(refused) }
+}
+
+/// What the module says in words, up to the first zero.
+fn words(said: &[u8]) -> String {
+    let said: Vec<u8> = said.iter().copied().take_while(|byte| *byte != 0).collect();
+    String::from_utf8_lossy(&said).into_owned()
+}
+
+/// This Linux goes over to the second one that is loaded. Whoever comes back from here gets the reason why it did not.
+pub fn change(device: &File) -> String {
+    let mut change = Change { refused: [0; 128] };
+    match call(device, CHANGE, &mut change) {
+        Ok(()) => words(&change.refused),
+        // A module of before this could be asked knows no such request.
+        Err(error) if error.raw_os_error() == Some(libc::ENOTTY) => "the kernel module that runs cannot do that".into(),
+        Err(error) => error.to_string(),
+    }
 }
 
 /// Keeps a machine's processor for as long as `device` is open. `processor` is the file KVM gave for it.
@@ -275,10 +299,12 @@ mod tests {
             "#define VIRTAX_CRASH_LOOK_AT _IOWR('x', 66, struct virtax_crash_look)",
             "\tu64 text;\n\tu64 size;\n",
             "\tchar refused[128];\n",
+            "#define VIRTAX_CRASH_CHANGE _IOR('x', 67, struct virtax_crash_change)",
         ] {
             assert!(header.contains(line), "{line}");
         }
         assert_eq!((ARM, KEEP, LOOK, MSRS), (0xc090_7840, 0xc010_7841, 0xc010_7842, 0xc004_ae02));
+        assert_eq!(CHANGE, 0x8080_7843);
         let why = header.split("enum virtax_crash_why {").nth(1).expect("the reasons");
         assert_eq!(why.split('}').next().expect("their end").matches("VIRTAX_CRASH_").count(), WHY.len());
     }

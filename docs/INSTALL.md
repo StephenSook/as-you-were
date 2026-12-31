@@ -123,6 +123,16 @@ The machines went on, and the server runs on its second Linux. That one takes th
 - Our words at "Waiting for" in `vx machine get` may go on saying that the machine waits for a planned restart, also after the move. `vx machine pause` and then `vx machine resume` take them away. `raise status` is right.
 - When virtax calls a move off, the machine runs on where it is, and `vx machine get` says why at "Called off".
 
+## Another kernel while the machines run
+
+A new kernel of Ubuntu counts from the next start of the server, and a start ends its machines. `raise patch` has the server go over to another kernel at once, and the machines go on there. Their callers wait as after a crash.
+
+1. Install the kernel with its headers and its modules as always. virtax's module is built for it by itself: `dkms status` names both.
+2. `/usr/lib/raise/raise patch --kernel <version>`, with the version as `uname -r` says it. Your login ends with the old Linux. When something speaks against it nothing is changed, and each reason is a line with `NOT CHANGED`.
+3. Log in again. `uname -r` names the other kernel, and `raise status` says `yes` as soon as the next second Linux is loaded.
+
+With the version that runs already the server gets a fresh start of the same kernel. Which kernels it can go to, and what happens when the other one does not take the machines, says [LIMITS.md](LIMITS.md#the-whole-list). At its next usual start the server takes the kernel that its boot menu names first.
+
 ## How to take it back
 
 `bash raise/install/remove.sh` puts the boot menu, the settings and the services back as they were. The memory comes back with the next restart. A second Linux that something else has loaded stays loaded. When that was done over ours, the removal changes nothing and says so: `kexec -p -u` takes the other one out when it is not needed. It changes nothing either while `/boot` has no drive, because the boot menu lies there.

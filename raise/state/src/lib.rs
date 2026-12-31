@@ -3,7 +3,7 @@
 
 pub mod btf;
 pub mod device;
-mod kernels;
+pub mod kernels;
 mod msrs;
 pub mod names;
 pub mod record;

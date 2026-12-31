@@ -66,6 +66,13 @@ pub(crate) fn all() -> Vec<Case> {
             found: crate::busy::found,
         },
         Case {
+            // Machines write and points are taken up to the change itself.
+            name: "change-busy",
+            made: crate::busy::made,
+            before: || {},
+            found: crate::busy::found,
+        },
+        Case {
             name: "merges",
             made: crate::merges::made,
             before: || {},

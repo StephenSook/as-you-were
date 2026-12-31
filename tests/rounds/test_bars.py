@@ -31,6 +31,7 @@ def test_the_bars_are_these():
         ("restart", False, "FAIL", "guest_restarted", ["connection_reset", "connection_closed"], ["disk_lost_writes"]),
         ("panic", False, "FAIL", "guest_restarted", ["connection_reset", "connection_closed"], None),
         ("panic", True, "PASS", "crash_survived", None, None),
+        ("change", True, "PASS", "change_survived", None, None),
         ("stopped", False, "FAIL", "guest_silent", None, None),
         ("cut", False, "FAIL", "connection_silent", None, None)]
     assert [p["point"] for p in bars.BARS["points"]] == list(range(1, 11))
@@ -142,7 +143,7 @@ def test_what_is_only_measured_moves_no_verdict(recovered, monkeypatch):
 def test_the_planted_faults_are_those_of_the_rounds():
     cases = catalog()
     names = {(p["case"], p.get("takeover", False)) for p in bars.BARS["planted"]}
-    assert {case for case, _ in names} == {*cases["cases"], *cases["silent"]}
+    assert {case for case, _ in names} == {*cases["cases"], *cases["silent"], *cases["ordered"], *cases["refused"]}
     for suite in run.SUITES:
         for takeover in (False, True):
             for trial in schedule(cases, [7], takeover, suite):

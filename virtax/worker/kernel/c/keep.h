@@ -65,7 +65,12 @@ struct virtax_keep_head {
 	u64 structs;
 	u64 structs_size;
 	u64 pages;
-	/* The kernel that made `structs`: what another one must match to read them. */
+	/*
+	 * The kernel that made `structs`: what another one must match to read them.
+	 * While the notes count alone nobody reads them, and any kernel may take the
+	 * region over. It then writes `check` first, for a head that has all of
+	 * these as its own, and then these.
+	 */
 	u32 kernel;
 	u32 page_struct;
 	u32 count_at;
@@ -89,6 +94,9 @@ struct virtax_keep_head {
 	 * note that says nothing; that of a lost page stays, since it may be all
 	 * that says whose it was. So where it stops, too, the notes alone say all,
 	 * and the next kernel finds the same.
+	 *
+	 * And from the last moment of a kernel that goes over to the next one on
+	 * purpose (virtax_keep_hand_over): then that one may be of another build.
 	 */
 	u32 used;
 	/*
@@ -237,6 +245,8 @@ extern bool virtax_keep_leave;
 
 void virtax_keep_init(void);
 void virtax_keep_take_over(void);
+const char *virtax_keep_hand_over(void);
+void virtax_keep_hand_back(void);
 void virtax_keep_exit(void);
 struct page *virtax_keep_new(void);
 void virtax_keep_place(struct page *page, u32 layer, u64 index);

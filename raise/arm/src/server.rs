@@ -72,7 +72,7 @@ const EXT4: &str = "/sys/fs/ext4";
 const LINE: &str = "/usr/lib/raise/line";
 const CAME_UP: &str = "/usr/lib/raise/came-up";
 /// Of raise/install/arm.sh.
-const LOCK: &str = "/run/raise/arm.lock";
+pub const LOCK: &str = "/run/raise/arm.lock";
 const MAKING: &str = "/run/raise/making";
 const EARLY: &str = "/run/raise/early";
 /// Loads a second Linux again when there is none.

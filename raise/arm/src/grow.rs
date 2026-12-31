@@ -13,11 +13,12 @@ use std::process::Command;
 use std::time::Instant;
 
 use raise_dead::{Dead, Vmcore, beginning, give_away, words};
+use raise_first::counted::Places;
 use raise_first::grow::{self, Block, Door, Known, Online, Plan, Span, Use};
 use raise_first::{devices, holders, iommu};
 use serde::{Deserialize, Serialize};
 
-use crate::kernel::{Memory, Types, address, build};
+use crate::kernel::{Memory, Types, address, addresses, build};
 use crate::line::Areas;
 use crate::{AREAS, load, say};
 
@@ -26,6 +27,11 @@ const RECORD: &str = "/run/raise/grow.json";
 /// What was left since the server started. Each load takes it along into the image of the next Linux, whose first program
 /// puts it there again.
 pub const LEFT: &str = "/run/raise/left.json";
+/// Where the Linux before this one has what is asked of it here, and the beginning of its code. The first program puts it
+/// there out of its image.
+pub const BEFORE: &str = "/run/raise/before";
+const BEFORE_NAMES: [&str; 5] =
+    ["_stext", "num_poisoned_pages", "mce_panicked", "saved_command_line_len", "saved_command_line"];
 const MEMORY: &str = "/proc/meminfo";
 const CPUINFO: &str = "/proc/cpuinfo";
 const PROCESSORS: &str = "/sys/devices/system/cpu";
@@ -196,24 +202,38 @@ fn processors() -> Result<Vec<String>, String> {
 /// Linux is marked but not counted (mce_panic in arch/x86/kernel/cpu/mce/core.c), and firmware that reports one only
 /// writes into the log.
 fn before(memory: &Vmcore, told: &str) -> Result<Option<u64>, String> {
-    let begins = beginning(told)?;
-    let dead = Dead::new(memory, told, &build()?, begins)?;
-    let place = |name| Ok::<u64, String>(address(name)?.wrapping_sub(address("_stext")?).wrapping_add(begins));
-    if let Some(broken) = broken(
-        dead.u64(place("num_poisoned_pages")?)?,
-        dead.u32(place("mce_panicked")?)?,
-        words::hardware(&words::last()?),
-    ) {
+    let places = places(Path::new(BEFORE), told)?;
+    let [begins, poisoned, checks, long, line_at] = places.at;
+    let dead = Dead::new(memory, told, &places.build, begins)?;
+    if let Some(broken) = broken(dead.u64(poisoned)?, dead.u32(checks)?, words::hardware(&words::last()?)) {
         return Err(broken);
     }
-    let long = dead.u32(place("saved_command_line_len")?)? as usize;
+    let long = dead.u32(long)? as usize;
     // With what a boot configuration adds it can be longer than the 2048 bytes that the loader gives.
     if long > 1 << 16 {
         return Err(format!("the dead Linux' command line cannot have {long} bytes"));
     }
     let mut line = vec![0; long];
-    dead.read(dead.u64(place("saved_command_line")?)?, &mut line)?;
+    dead.read(dead.u64(line_at)?, &mut line)?;
     Ok(list(&String::from_utf8_lossy(&line)))
+}
+
+/// Where the Linux before this one has them. It wrote that down itself when it loaded this one, as it can have been of
+/// another build (`raise patch`). An older raise wrote none, and then it was of this one.
+fn places(file: &Path, told: &str) -> Result<Places<{ BEFORE_NAMES.len() }>, String> {
+    match fs::read_to_string(file) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            let here = before_places()?;
+            let begins = beginning(told)?;
+            Ok(Places { at: here.at.map(|at| at.wrapping_sub(here.at[0]).wrapping_add(begins)), ..here })
+        }
+        text => Places::read(&text.map_err(|error| format!("{}: {error}", file.display()))?, BEFORE_NAMES),
+    }
+}
+
+/// The same of this Linux, for the one after it.
+pub fn before_places() -> Result<Places<{ BEFORE_NAMES.len() }>, String> {
+    Ok(Places { build: build()?, at: addresses(BEFORE_NAMES)? })
 }
 
 /// Where a Linux with this command line had found the list of the memory before it. The kernel's own word for it
@@ -289,7 +309,8 @@ fn broke_off(file: &Path, busy: &Path, mut reasons: Vec<String>) -> Vec<String> 
     reasons
 }
 
-/// What was wrong with the place, the memory or the list of it does not count for what `raise arm` loaded after that.
+/// Takes a file away that need not be there. `WRONG`: what was wrong with the place, the memory or the list of it does not
+/// count for what `raise arm` loaded after that.
 pub fn replaced(file: &Path) -> Result<(), String> {
     match fs::remove_file(file) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(format!("{}: {error}", file.display())),
@@ -354,7 +375,7 @@ fn leave(file: &Path, by: &str, mut all: Vec<Left>, new: Vec<grow::Left>, taken:
 }
 
 /// Waits until nobody else does this here. Whoever holds the file goes on alone until it is dropped, or until it dies.
-fn alone(file: &Path) -> Result<File, String> {
+pub fn alone(file: &Path) -> Result<File, String> {
     let failed = |error: io::Error| format!("{}: {error}", file.display());
     if let Some(folder) = file.parent() {
         DirBuilder::new().recursive(true).mode(0o700).create(folder).map_err(failed)?;

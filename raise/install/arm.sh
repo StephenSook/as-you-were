@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Makes this server ready for a crash of its Linux, and keeps it ready.
-# Usage: arm.sh state | now | same | watch | remember
+# Usage: arm.sh state | now | same | image <release> | watch | remember
 #   state   virtax's module learns where KVM keeps the machines' state in this kernel. Before each start of the worker: an
 #           upgrade of virtax puts another module in while the worker is away.
 #   now     loads the image of an earlier time when nothing is loaded, makes a new one from what is at work here, and loads
 #           that when anything changed. Only then raise loaded calls this server protected
 #   same    makes one too and changes nothing. It fails when that is another one than the one that is there, and says why
+#   image   makes one for another Linux of this server, for raise patch, which holds the lock
 #   watch   looks at all of it, which raise watch asks for when something has changed: tries again when the reasons are new
 #           or 10 minutes old, and says them when they are new or an hour old. It fails as long as there is one, but not in a
 #           second Linux without a place for the next one: waiting does not help there, and raise grow has said why
@@ -59,7 +60,7 @@ make_image() {
   work=$(mktemp -d "$lib/new.XXXXXX")
   # shellcheck disable=SC2064 # the folder of this call
   trap "rm -r -- '$work'" EXIT
-  said=$(timeout -k 2 60 bash "$lib/net-image.sh" --program "$lib/raise-net" --out "$work/net" 2>&1) ||
+  said=$(timeout -k 2 60 bash "$lib/net-image.sh" --program "$lib/raise-net" --out "$work/net" --kernel "$release" 2>&1) ||
     fail image "the network's part of the second Linux cannot be made: ${said##*$'\n'}"
   drivers=$(timeout -k 2 60 "$lib/raise-next" image "$work/next") ||
     fail image "${drivers:-raise-next image does not say what is wrong}"
@@ -77,6 +78,18 @@ same() {
   flock -n 9 || exit 75
   make_image
   cmp -s "$work/image" "$image" || fail image 'another image would be made now'
+}
+
+image() {
+  local work
+  # The one that is loaded is not this one, so there is nothing to write down about it.
+  fail() { echo "$2"; exit 1; }
+  release=$1 image=$lib/second-$1.img
+  [ -d "/lib/modules/$release" ] || fail image "there are no modules for Linux $release"
+  make_image
+  sync "$work/image"
+  mv "$work/image" "$image"
+  sync "$lib"
 }
 
 now() {
@@ -113,6 +126,8 @@ now() {
   doing 'its image is made'
   begun=$(clock)
   make_image
+  # Of a Linux that this server had before.
+  find "$lib" -maxdepth 1 -name 'second-*.img' ! -path "$image" -delete
   if cmp -s "$work/image" "$image"; then
     echo "$begun" > "$made"
     rm -f "$unready/image" "$early"
@@ -124,7 +139,6 @@ now() {
     mv "$work/image" "$image"
     sync "$lib"
     echo "$begun" > "$made"
-    find "$lib" -maxdepth 1 -name 'second-*.img' ! -path "$image" -delete
   fi
   doing 'it is loaded'
   # The second Linux goes on with what is on the drive, and so does the start after it. What was installed a moment ago,
@@ -239,6 +253,7 @@ watch() {
 
 case ${1:-} in
   state | same | watch | remember) "$1" ;;
+  image) [ -n "${2:-}" ] || exit 2; image "$2" ;;
   now)
     trap over EXIT
     (now)

@@ -8,7 +8,8 @@
 #
 # LISTENER is the program cpu-round of this folder, built. virtax shows a machine's console to its owner only after its
 # own program in the machine has said that it is up, and this one has none, so the listener asks the monitor itself.
-# Without CRASH=no the server crashes. With it, everything but the crash is done, and nothing is judged.
+# Without CRASH=no the server crashes. With it, everything but the crash is done, and nothing is judged. With
+# CRASH=change:<version> nobody crashes it: it is told to go over to that Linux (raise patch).
 # Exit code: 0 it is as it has to be, 1 it is not, 2 the round is not complete or not valid.
 set -euo pipefail
 
@@ -71,7 +72,9 @@ if [ "${CRASH:-yes}" = no ]; then say 'no crash was asked for'; exit 0; fi
 
 sleep $((2 + RANDOM % 3)).$((RANDOM % 1000))
 from=$(server console "$n" --size)
-server crash "$n" > "$to/crash.txt"
+by=()
+[ "${CRASH:-yes}" = yes ] || by=(--by "$CRASH")
+server crash "$n" "${by[@]}" > "$to/crash.txt"
 for _ in $(seq 240); do
   now=$(on cat /proc/sys/kernel/random/boot_id 2> /dev/null || true) # ignored: no answer is asked again, up to the end of the loop
   [ -z "$now" ] || [ "$now" = "$boot" ] || break

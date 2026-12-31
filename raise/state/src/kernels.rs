@@ -28,6 +28,10 @@ const TRIED: &[[&str; 4]] = &[
     ],
 ];
 
+/// From which of them to which other one a server went while its machines ran on (`raise patch`), one way and the other.
+/// Two of them can each keep machines and still offer them something else on the same processor, and then none goes on.
+const CHANGED: &[[&str; 2]] = &[["7.0.0-56-generic", "7.0.0-44-generic"]];
+
 /// What of a server's Linux is told from another build, in the order of the table.
 pub const PARTS: [&str; 3] = ["kernel", "kvm", "kvm_amd"];
 
@@ -46,6 +50,15 @@ pub fn compare(release: &str, ids: [Option<&str>; 3]) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// Whether machines go on when a server goes over from one Linux to another. To the same one they do as after a crash.
+pub fn may_change(from: &str, to: &str) -> Result<(), String> {
+    compare(to, [None; 3])?;
+    if from == to || CHANGED.contains(&[from, to]) || CHANGED.contains(&[to, from]) {
+        return Ok(());
+    }
+    Err(format!("no server went over from Linux {from} to Linux {to} yet with machines on it"))
 }
 
 /// The kernels on which machines are kept, for a person.
@@ -100,6 +113,21 @@ mod tests {
         let early = said("early", release, [all[0], all[1], None]).expect("nothing speaks against it");
         assert!(early.contains("kvm_amd is not loaded, so its build was not compared"), "{early}");
         said("silent", release, [None, all[1], all[2]]).expect_err("a kernel that does not say which build it is");
+    }
+
+    #[test]
+    fn only_a_change_that_was_tried_is_made() {
+        let [new, old, other] = ["7.0.0-56-generic", "7.0.0-44-generic", "6.17.0-42-generic"];
+        for (from, to) in [(new, new), (new, old), (old, new), (other, other)] {
+            assert_eq!(may_change(from, to), Ok(()), "{from} {to}");
+        }
+        for (from, to) in [(new, other), (other, old)] {
+            assert!(may_change(from, to).expect_err("not tried").contains(&format!("from Linux {from} to Linux {to}")));
+        }
+        assert!(may_change(new, "7.0.0-57-generic").expect_err("unknown").contains("never read on Linux 7.0.0-57"));
+        for pair in CHANGED.iter().flatten() {
+            assert!(TRIED.iter().any(|tried| tried[0] == *pair), "{pair}");
+        }
     }
 
     #[test]

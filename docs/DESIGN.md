@@ -39,10 +39,10 @@ If a server check fails or none of its machines can resume, the server restarts.
 2. **Record changes while the machine runs.** The monitor saves device state in `/keep`. The storage server uses it for the table of open disk requests. `raise-net` updates the network list.
    - [`virtax/worker/vmm/src/keep/record.rs::put`](../virtax/worker/vmm/src/keep/record.rs#L205), [`virtax/worker/storage/src/vhost/inflight.rs::taken`](../virtax/worker/storage/src/vhost/inflight.rs#L484) and [`raise/net/src/follow.rs::follow`](../raise/net/src/follow.rs#L110)
 3. **Save the processors at the panic.** One processor records the stop order. Each processor saves its live registers. The processor handling the panic copies KVM state into a crash record in kept memory. Linux then jumps into the waiting kernel.
-   - [`virtax/worker/kernel/c/still.c::virtax_still_ask`](../virtax/worker/kernel/c/still.c#L295), [`virtax/worker/kernel/c/crash.c::virtax_crash_save`](../virtax/worker/kernel/c/crash.c#L433) and [`virtax/worker/kernel/c/crash.c::virtax_crash_all`](../virtax/worker/kernel/c/crash.c#L631)
+   - [`virtax/worker/kernel/c/still.c::virtax_still_ask`](../virtax/worker/kernel/c/still.c#L295), [`virtax/worker/kernel/c/crash.c::virtax_crash_save`](../virtax/worker/kernel/c/crash.c#L437) and [`virtax/worker/kernel/c/crash.c::virtax_crash_all`](../virtax/worker/kernel/c/crash.c#L635)
 4. **Check the server.** The second Linux was running its startup program **785 to 813 ms after the stop order**. It checks PCI cards before reading the stop replies. Then it takes over the watchdogs, checks `/keep`, looks whether an error of the hardware ended Linux (`raise/first/src/hardware.rs::judge`) and compares processor features and KVM settings. <!-- fact: rented-2-within-linux -->
-   - [`raise/first/src/main.rs::begin`](../raise/first/src/main.rs#L199) and [`raise/first/src/main.rs::main`](../raise/first/src/main.rs#L104)
-5. **Recover the pages.** The second Linux loads the drivers of the devices that machines open, with virtax's module last. Those of the drives and the network follow in step 6. Just before the module, [`raise/first/src/main.rs::same_module`](../raise/first/src/main.rs#L362) saves and checks a copy of the crash record. `virtax/worker/kernel/c/keep.c::virtax_keep_after_crash` finds the kept region again.
+   - [`raise/first/src/main.rs::begin`](../raise/first/src/main.rs#L201) and [`raise/first/src/main.rs::main`](../raise/first/src/main.rs#L106)
+5. **Recover the pages.** The second Linux loads the drivers of the devices that machines open, with virtax's module last. Those of the drives and the network follow in step 6. Just before the module, [`raise/first/src/main.rs::same_module`](../raise/first/src/main.rs#L367) saves and checks a copy of the crash record. `virtax/worker/kernel/c/keep.c::virtax_keep_after_crash` finds the kept region again.
 6. **Bring back the machines.** [`raise/next/src/main.rs::next`](../raise/next/src/main.rs#L221) writes a file per machine to prevent a start from disk.
    - **Network and drives.** [`raise/net/src/taps.rs::put`](../raise/net/src/taps.rs#L99) restores the network. Meanwhile [`raise/next/src/main.rs::go_over`](../raise/next/src/main.rs#L323) mounts the drives and [`raise/next/src/processors.rs::wake`](../raise/next/src/processors.rs#L11) wakes other processors.
    - **Storage.** [`raise/next/src/main.rs::before_machines`](../raise/next/src/main.rs#L363) lets local storage start before the network is ready. For a remote pool, it waits for the network attempt to finish.
@@ -50,7 +50,7 @@ If a server check fails or none of its machines can resume, the server restarts.
    - **Resume.** [`raise/next/src/machines.rs::bring`](../raise/next/src/machines.rs#L286) waits for the network and storage startup attempts to finish or the wait to expire. It then sends `Restore`. The machine can run while its disk reconnects. The drives, network and machine came back in **another 1,037 to 1,062 ms**. <!-- fact: rented-2-within-back -->
    - **For the next crash.** `raise/next/src/ready.rs::again` tells the module anew where KVM keeps the processors.
 7. **Make the server whole again.** The second Linux woke in the small piece that was set aside for it, and that piece is used up. `raise/arm/src/grow.rs::grow` takes the dead Linux' memory and loads the next second Linux. See [Whole again](#whole-again).
-8. **Start the server's own system.** [`raise/first/src/main.rs::go_on`](../raise/first/src/main.rs#L415) switches to `/sbin/init` beside the running machines. The worker takes them back through `virtax/worker/bin/src/work/raised.rs::take_back`.
+8. **Start the server's own system.** [`raise/first/src/main.rs::go_on`](../raise/first/src/main.rs#L420) switches to `/sbin/init` beside the running machines. The worker takes them back through `virtax/worker/bin/src/work/raised.rs::take_back`.
 
 **When replies resume.** The [caller](../README.md#on-a-real-server) saw gaps of **1,931, 2,029 and 2,019 ms** on the open connection. <!-- not a result: rented-2-silence-b-1 to b-3 -->
 
@@ -62,14 +62,14 @@ If a server check fails or none of its machines can resume, the server restarts.
 
 The processor handling the panic writes its own reply and runs the second Linux. Each other processor switches to code and page tables in kept memory, writes its reply and halts. The second Linux checks the replies against the number assigned when the module loaded. A missing reply blocks every machine and leaves `/keep` unmounted.
 
-- **Code** [`virtax/worker/kernel/c/still.c::virtax_stand`](../virtax/worker/kernel/c/still.c#L265) and [`raise/first/src/still.rs::judge`](../raise/first/src/still.rs#L22)
-- **Test** [`raise/first/src/still.rs::the_silent_ones_are_named`](../raise/first/src/still.rs#L131) and `tests/rounds/still.sh::deaf`
+- **Code** [`virtax/worker/kernel/c/still.c::virtax_stand`](../virtax/worker/kernel/c/still.c#L265) and [`raise/first/src/still.rs::judge`](../raise/first/src/still.rs#L24)
+- **Test** [`raise/first/src/still.rs::the_silent_ones_are_named`](../raise/first/src/still.rs#L143) and `tests/rounds/still.sh::deaf`
 
 ### What does a processor hold that memory does not?
 
 KVM's copy of the machine's vector and debug registers can be stale. The server processor saves live registers as it stops. If `LOADED` is set, recovery needs the matching processor's vector registers and refuses the machine without them. Otherwise it reads the vectors from KVM's copy.
 
-- **Code** [`virtax/worker/kernel/c/crash.c::virtax_crash_save`](../virtax/worker/kernel/c/crash.c#L433) and [`raise/state/src/xsave.rs::area`](../raise/state/src/xsave.rs#L53)
+- **Code** [`virtax/worker/kernel/c/crash.c::virtax_crash_save`](../virtax/worker/kernel/c/crash.c#L437) and [`raise/state/src/xsave.rs::area`](../raise/state/src/xsave.rs#L53)
 - **Test** [`raise/state/examples/against_virtax/main.rs::processor`](../raise/state/examples/against_virtax/main.rs#L236) compares register bytes with virtax's save. A missing live copy blocked recovery in [the late stop test](ONE-WRITE.md#what-this-does-not-prove).
 
 ### Is an exit that the monitor was working on done twice?
@@ -112,7 +112,7 @@ Each machine has its own task. A failed task reports its reason while other mach
 
 Yes. After copying KVM state, the processor handling the panic scans once for saved host registers. If a save linked to a virtual processor began after copying started, recovery refuses that machine. A save after the scan has no link. If that processor still held the machine's registers, their mark `LOADED` is set and recovery refuses the machine too ([played once](../results/late-stop/README.md#a-processor-that-stops-later-still)). Without the mark Linux had saved them to memory, but for [one rare case](LIMITS.md), and the stop order comes before anything else that the processor would do. That part we read in the code and did not play.
 
-- **Code** [`virtax/worker/kernel/c/crash.c::virtax_crash_all`](../virtax/worker/kernel/c/crash.c#L631) and [`raise/state/src/state.rs::find`](../raise/state/src/state.rs#L281)
+- **Code** [`virtax/worker/kernel/c/crash.c::virtax_crash_all`](../virtax/worker/kernel/c/crash.c#L635) and [`raise/state/src/state.rs::find`](../raise/state/src/state.rs#L281)
 - **Test** [`raise/state/src/state.rs::a_processor_that_stopped_only_during_the_copying_is_named`](../raise/state/src/state.rs#L1521) checks the linked case.
 
 ### What if a timer fired but KVM had yet to deliver the interrupt?
@@ -180,6 +180,18 @@ What the dead Linux said last is still in its memory. Before that is given away,
 
 One processor may be missing at the end. The one that a server starts with cannot be started a second time by another processor. When the crash was on another one, it sleeps until the server is restarted.
 
+### Another Linux on purpose
+
+`raise patch --kernel <version>` gives a server another Linux while its machines run on: an update of the kernel that stops no machine. It takes the way of a crash, and only its beginning is another one.
+
+1. **All that can be asked is asked before** (`raise/arm/src/patch.rs::run`). The server has to be protected, and each machine on it. The other Linux and its KVM have to be builds that were tried, and the change from the one to the other too. Its KVM has to have the same settings. virtax's module for it has to take over kept memory of the format that is here: the module's file says which (`modinfo -F virtax_keep_format`), and the one that runs says what it has made. With one "no" nothing is changed, and the reason is said.
+2. **The other Linux is loaded in the place of the second one**, with an image of its own.
+3. **The processors stop in good order** (`virtax/worker/kernel/c/crash.c::virtax_crash_change`). The kernel's own `stop_machine` brings each one to a place where it holds nothing and has its interrupts off. So no processor of a machine is in its guest, and all of its registers are in memory. A crash finds them wherever they are.
+4. **The notes are made to count alone** (`virtax/worker/kernel/c/keep.c::virtax_keep_hand_over`). After a crash the next kernel holds them against the dead one's `struct page`, and for that it has to be of the same build. Here the old kernel looks itself, while it is well, and then the next one reads nothing that only its own build understands.
+5. **The kernel's `crash_kexec` is called.** From here on all is as after a crash. The first program of the other Linux finds a mark that this was an order, so `raise status` calls it none.
+
+What the next Linux reads in the memory of the one before it, it finds by places that the one before wrote down while it was well: KVM's structs, the connections, the count of broken pages. So these may lie elsewhere in it.
+
 ## The bad moments
 
 A **pause** ends with a reply on the same connection. **End** means the caller loses that connection.
@@ -190,7 +202,7 @@ A **pause** ends with a reply on the same connection. **End** means the caller l
 | While writing the note | The note changes in one store. A mismatch with `struct page` blocks recovery. | Pause or end | `virtax/worker/kernel/tests/crash/harm.rs::note-of-another` |
 | While settling the notes | Until the final store, the next kernel repeats the comparison. After that it uses the checksum. | End | `virtax/worker/kernel/tests/crash/harm.rs::note-moved-once-settled` |
 | While writing a layer or region entry | Recovery uses the old copy until `virtax/worker/kernel/c/tables.c::virtax_keep_close` writes the new number. | Pause | `virtax/worker/kernel/tests/crash/steps.rs::ACTS` |
-| While writing the crash record | [`raise/state/src/record.rs::read`](../raise/state/src/record.rs#L219) rejects an unfinished record. | End | [`raise/state/src/record.rs::a_record_that_is_not_whole_is_refused`](../raise/state/src/record.rs#L495) |
+| While writing the crash record | [`raise/state/src/record.rs::read`](../raise/state/src/record.rs#L219) rejects an unfinished record. | End | [`raise/state/src/record.rs::a_record_that_is_not_whole_is_refused`](../raise/state/src/record.rs#L522) |
 | While writing a monitor record | [`virtax/worker/vmm/src/keep/record.rs::put`](../virtax/worker/vmm/src/keep/record.rs#L205) alternates slots and writes the number last. Recovery picks the newest slot whose checksum matches. An oversized record invalidates both. | Pause or end | [`virtax/worker/vmm/src/keep/record.rs::a_write_cut_off_anywhere_leaves_the_record_before`](../virtax/worker/vmm/src/keep/record.rs#L356) |
 | While replacing a disk file or the network list | `virtax/worker/storage/src/keep.rs::write_whole` and [`raise/net/src/known.rs::write`](../raise/net/src/known.rs#L353) rename a new file over the old one. | Pause | No crash test in this gap |
 | Between a device access and its record | The monitor finishes the access, gives the saved answer or refuses an ambiguous exit. An unrecorded kick can repeat. | Pause or end | `virtax/worker/vmm/tests/kept.rs::a_write_to_a_port_is_made_once_where_kvm_would_repeat_it`, `results/stops`, `results/stops-59704e324` |
@@ -202,13 +214,14 @@ A **pause** ends with a reply on the same connection. **End** means the caller l
 | Another panic while machines come back, or before the next second Linux is loaded | None waits yet. The server restarts, and it had said "not protected". | End | `tests/rounds/still.sh::steps`, a crash after each step of `raise grow`, without a machine: `results/again/steps`. The network alone: `results/net/callers-twice-1` |
 | Another panic while the rest of the memory comes | With each block the kernel writes its list for the next second Linux anew. In that moment nothing would start it. Else the next one wakes. | Pause or end | `tests/rounds/still/steps.txt` names each place and what has to follow |
 | Another panic after that | The next second Linux wakes, as the first one did. | Pause | `tests/chain/chain.sh`, crash after crash with no restart in between, under one machine with two open connections: [`results/again`](../results/again/README.md). `tests/rounds/still.sh::again`, without a machine |
+| A crash in the moment before a change to another Linux, when that one is loaded already | Its module does not trust the notes of a kernel of another build that had no time to make them count alone. The server restarts. | End | `virtax/worker/kernel/tests/crash/harm.rs::another-build` |
 | The kept region fills | A new machine must fit. Running machines wait when they need another page. | Pause until space returns | `tests/qemu/short.sh` and `virtax/worker/kernel/tests/memory/kept.rs::a_fault_on_a_full_region_fails_and_harms_no_other` for an ordinary process: `results/module/suite.txt`, `results/full-region-59704e324` |
 | A machine starts while `/keep` is full | It runs and is called not protected. | No change | `virtax/worker/vmm/tests/kept.rs::a_full_disk_costs_a_machine_its_protection_and_nothing_else`, run by hand: `results/tests-by-hand` and `results/full-disk-59704e324` |
 | Panic with `/keep` full | [`raise/first/src/spare.rs::give_back`](../raise/first/src/spare.rs#L42) frees the space reserved for recovery if the spare file exists. | Pause if recovery succeeds | `tests/qemu/full.sh`, `results/full-kept-disk`, and [`raise/next/src/files.rs::a_full_disk_has_room_for_every_machine_when_the_spare_file_is_deleted`](../raise/next/src/files.rs#L124), run by hand: `results/tests-by-hand` |
 | Kernel or module build differs | `raise arm` checks the kernel version and the module build in the image. | No change now, risk of loss at panic | [`raise/arm/src/load.rs::the_module_in_the_image_is_the_one_that_runs`](../raise/arm/src/load.rs#L746) |
 | Our programs differ | With a release list, `raise arm` checks running programs, files on disk and the image. | No change now, pause or end at panic | [`raise/arm/src/release.rs::another_build_is_named`](../raise/arm/src/release.rs#L252) and [`raise/arm/src/release.rs::the_image_is_looked_into`](../raise/arm/src/release.rs#L292) |
 | Boot with newly reserved memory fails | GRUB falls back to the last working settings (`raise/install/menu.sh`). | End | `tests/qemu/install.sh` |
-| Network recovery fails | [`raise/next/src/bare.rs::taps`](../raise/next/src/bare.rs#L82) tries to create disconnected taps. A machine still needs its taps up. | Silence, then a late reply or loss | [`raise/next/src/main.rs::a_network_that_never_comes_back_holds_up_no_machine`](../raise/next/src/main.rs#L759) |
+| Network recovery fails | [`raise/next/src/bare.rs::taps`](../raise/next/src/bare.rs#L82) tries to create disconnected taps. A machine still needs its taps up. | Silence, then a late reply or loss | [`raise/next/src/main.rs::a_network_that_never_comes_back_holds_up_no_machine`](../raise/next/src/main.rs#L763) |
 
 Before restarting, the server reports the reason on the console. After the processor and card checks pass, [`raise/first/src/last.rs::leave`](../raise/first/src/last.rs#L22) also tries to save it in `/var/lib/virtax/raised/last.json`. If the recovery program fails but machines may still be running, the second Linux can continue with the server's own system mounted.
 
@@ -227,7 +240,7 @@ Recovery relies on these assumptions without checking them.
 - KVM identifies a memory-mapped write before advancing the instruction pointer.
 - The fault that caused the panic spares the second Linux.
 
-[`raise/state/src/kernels.rs::check`](../raise/state/src/kernels.rs#L34) checks the kernel and KVM build IDs. [`virtax/worker/kernel/c/crash.c::virtax_crash_refuses`](../virtax/worker/kernel/c/crash.c#L979) requires `kvm_amd` and rejects encrypted machines and active AVIC.
+[`raise/state/src/kernels.rs::check`](../raise/state/src/kernels.rs#L38) checks the kernel and KVM build IDs. [`virtax/worker/kernel/c/crash.c::virtax_crash_refuses`](../virtax/worker/kernel/c/crash.c#L983) requires `kvm_amd` and rejects encrypted machines and active AVIC.
 
 ## Why not virtax's saved points
 

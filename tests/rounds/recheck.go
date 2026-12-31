@@ -291,7 +291,7 @@ func newRound(dir string) *round {
 		r.open = o
 	}
 	r.kind = r.meta["case"]
-	r.crash = r.kind == "panic" || r.steps["panic"] != nil
+	r.crash = r.kind == "panic" || r.kind == "change" || r.steps["panic"] != nil
 	// The numbers as they follow from what the caller asked, never from what the guest says.
 	attempt(func() {
 		chain := hex.EncodeToString(digest(r.open["session"]))
@@ -1048,8 +1048,18 @@ func provenance(r *round) {
 		need(isDigest(second["kernel"]) && isDigest(second["loaded"]) && isDigest(programs[second["image"].(string)]) &&
 			second["boot"] == r.meta["server_boot_before"], gone)
 	}
+	ordered := r.kind == "change"
+	if ordered {
+		// The module of before goes with its Linux. The one that runs after it has to be the release's.
+		after, _ := r.step("kernel_changed", gone)["module"].([]any)
+		need(len(after) > 0, gone)
+		for _, x := range after {
+			need(isDigest(x), gone)
+			need(release[module] == x, "other_programs")
+		}
+	}
 	for _, p := range found {
-		need(release[p.name] == nil || release[p.name] == p.hash, "other_programs")
+		need(release[p.name] == nil || release[p.name] == p.hash || ordered && p.name == module, "other_programs")
 	}
 }
 
@@ -1060,6 +1070,8 @@ var (
 	markLine  = regexp.MustCompile(prefix + `as-you-were round ([0-9a-f]{32})$`)
 	panicLine = regexp.MustCompile(prefix + `Kernel panic`)
 	planted   = regexp.MustCompile(prefix + `Kernel panic - not syncing: sysrq triggered crash$`)
+	// virtax's module says it before it goes over to the next Linux on purpose.
+	changeLine = regexp.MustCompile(prefix + `virtax_host: this kernel goes over to the second one, as it was told to$`)
 	otherLine = regexp.MustCompile(prefix + `(?:Oops\b|BUG:|(?:NMI )?watchdog: (?:BUG: soft lockup|(?:CPU\d+: )?Watchdog detected hard LOCKUP))`)
 	startLine = regexp.MustCompile(prefix + `Linux version (\S+)`)
 	argsLine  = regexp.MustCompile(prefix + `Kernel command line: `)
@@ -1092,7 +1104,7 @@ func lives(log string) []*life {
 			if len(now.crashes) == 0 && !slices.Contains(now.marks, m[1]) {
 				now.marks = append(now.marks, m[1])
 			}
-		} else if panicLine.MatchString(s) {
+		} else if panicLine.MatchString(s) || changeLine.MatchString(s) {
 			now.crashes = append(now.crashes, s)
 		} else if m := otherLine.FindString(s); m != "" {
 			now.crashes = append(now.crashes, m)
@@ -1111,6 +1123,9 @@ func plantedLine(ran []*life) string {
 	if len(panics) > 0 {
 		need(len(panics) == 1 && planted.MatchString(panics[0]), "missing_crash")
 		return panics[0]
+	}
+	if len(ran[0].crashes) == 1 && changeLine.MatchString(ran[0].crashes[0]) {
+		return ran[0].crashes[0]
 	}
 	// An Oops alone can leave its Linux alive.
 	need(len(ran[0].crashes) > 0 && len(ran) > 1 && ran[1].record, "missing_crash")
@@ -1133,13 +1148,19 @@ func crash(r *round) {
 	for _, s := range []row{p, k, d} {
 		need(s["event_id"] == r.meta["event_id"] && s["server"] == r.meta["server"], "missing_crash")
 	}
-	need(p["console"] == fmt.Sprintf("console-%d.log", number(r.meta["server"])) && p["planted"] == "sysrq" &&
+	ordered, how := r.kind == "change", "sysrq"
+	if ordered {
+		how = "change"
+	}
+	need(p["console"] == fmt.Sprintf("console-%d.log", number(r.meta["server"])) && p["planted"] == how &&
 		number(p["hits"]) == 1 && number(p["console_from"]) >= number(d["offset"]) &&
 		k["before"] == r.meta["server_boot_before"] && k["after"] == r.meta["server_boot_after"], "missing_crash")
 	violate(k["before"] == k["after"], "same_kernel")
 	r.anew("kernel_changed")
 	ran := lives(text(filepath.Join(r.dir, p["console"].(string)), "missing_crash"))
-	need(plantedLine(ran) == p["line"], "missing_crash")
+	line := plantedLine(ran)
+	need(line == p["line"] && changeLine.MatchString(line) == ordered, "missing_crash")
+	violate(ordered && ran[1].release != p["to"], "other_linux")
 	for _, l := range ran[1:] {
 		violate(len(l.crashes) > 0, "server_crashed_again")
 	}
@@ -1237,7 +1258,7 @@ func closing(r *round) {
 	} else {
 		need(r.result["verdict"] == "PASS" && r.result["reason"] == "continuous", "")
 	}
-	need(r.kind == "live" || r.kind == "panic", "event_not_observed")
+	need(r.kind == "live" || r.kind == "panic" || r.kind == "change", "event_not_observed")
 }
 
 // What the caller's own Linux counted on the two connections: open all the time, with the same two ends,
@@ -1677,6 +1698,9 @@ func judge(dir string) (a answer) {
 		return say("INCOMPLETE", missing)
 	}
 	// A round without a crash says nothing about a crash, and its name says that.
+	if r.kind == "change" {
+		return say("PASS", "change_survived")
+	}
 	if r.crash {
 		return say("PASS", "crash_survived")
 	}

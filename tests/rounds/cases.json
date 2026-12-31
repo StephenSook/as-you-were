@@ -1,6 +1,8 @@
 {
   "cases": ["live", "restart", "panic"],
   "silent": ["stopped", "cut"],
+  "ordered": ["change"],
+  "refused": ["live"],
   "barriers": [
     {"name": "before_page_placement", "owner": "A6", "state": "shown",
      "how": "The module's own test crashed Linux in a virtual server, and the next Linux looked at the memory. No whole machine ran. A write of a new page has five steps in the module, and each of 14 writes was crashed at all five: three before the page counts as the layer's.",
@@ -77,6 +79,7 @@
     {"name": "commit_reply", "owner": "B6", "state": "shown",
      "how": "On virtual servers the answer to COMMIT of a Postgres in a machine crashed Linux itself: the packet with the answer set off the order. In 20 of 20 rounds the same connection had its row afterwards, and the row was on the drive alone.",
      "by": [{"file": "results/commit/summary.txt", "lines": "^  (crash|connection|open one|drive): yes in 20 of 20, expected yes$", "count": 4}]},
-    {"name": "random_panic", "owner": "T5", "state": "built"}
+    {"name": "random_panic", "owner": "T5", "state": "built"},
+    {"name": "ordered_change", "owner": "B4", "state": "built"}
   ]
 }

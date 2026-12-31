@@ -1,5 +1,9 @@
 # As You Were
 
+> **This is a side branch, and not what I hand in.** It is one commit on top of a public one of 27 December 2026. It adds `raise patch`, which gives a virtual server another Linux while its machine runs: [how it works](docs/DESIGN.md#another-linux-on-purpose), and [what it cannot do](docs/LIMITS.md#the-whole-list). It is **not in the build that I hand in**, [`build-969a6ec05115`](https://github.com/StephenSook/as-you-were/releases/tag/build-969a6ec05115), and I tried it on virtual servers only, never on a real one. Its rounds are in [`results/change` on `main`](https://github.com/StephenSook/as-you-were/tree/main/results/change). <!-- not a result: a note about this branch -->
+>
+> Everything below is as it was on that day. What it calls the release is an older build. The pages of today are on [`main`](https://github.com/StephenSook/as-you-were).
+
 We made a rented virtax server's own Linux panic, the one under all its machines. **The virtual machine on it kept its memory, and a caller on another server got its next answer on the same TCP connection.**
 
 <picture>

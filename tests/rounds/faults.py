@@ -50,7 +50,8 @@ def verify_barriers(cases, claimed=()):
         raise ValueError("missing catalog entry")
 
 
-SUITES = {"A": ("cases", ["live", "panic", "restart"]), "S": ("silent", ["cut", "stopped"])}
+SUITES = {"A": ("cases", ["live", "panic", "restart"]), "S": ("silent", ["cut", "stopped"]), "O": ("ordered", ["change"]),
+          "N": ("refused", ["live"])}
 
 
 def schedule(cases, seeds, takeover=False, suite="A", start=1, by_seed=True):
@@ -58,8 +59,11 @@ def schedule(cases, seeds, takeover=False, suite="A", start=1, by_seed=True):
     speaks first: the caller when it is odd. So a judge can work out any round again. In form 5 the number
     of the round said who speaks first, and that is 1 in every call that plays one round.
     With `takeover` the server holds a second Linux of ours. Then a crash has to be survived.
-    Suite S has the rounds in which nothing crashes and no answer comes."""
+    Suite S has the rounds in which nothing crashes and no answer comes. Suite O has those in which the server goes over
+    to another Linux on purpose, and suite N those in which it is told to and has to say no. Only ours can do that."""
     key, names = SUITES[suite]
+    if suite in "ON" and not takeover:
+        return
     if sorted(cases[key]) != names:
         raise ValueError("incomplete or duplicate control coverage")
     if (not seeds or len(set(seeds)) != len(seeds)
@@ -105,6 +109,10 @@ BREAK = re.compile(r"[\r\n]|\x1b\[[0-?]*[ -/]*[@-~]|\x1b[@-Z\\-_]")
 PREFIX = r"^(?:<\d+>)?(?:\[\s*\d+(?:\.\d+)?\]\s*)?"
 MARK = re.compile(PREFIX + r"as-you-were round ([0-9a-f]{32})$")
 PANIC = re.compile(PREFIX + r"Kernel panic - not syncing: sysrq triggered crash$")
+# virtax's module says it before it goes over to the next Linux on purpose.
+CHANGE = re.compile(PREFIX + r"virtax_host: this kernel goes over to the second one, as it was told to$")
+# How a Linux ends in a round, by the word for how it was ordered.
+ENDS = {"sysrq": PANIC, "change": CHANGE}
 DIRECT = re.compile(PREFIX + r"(?:Oops\b|BUG:)")
 LOCKUP = re.compile(PREFIX + r"(?:NMI )?watchdog: (?:BUG: soft lockup|(?:CPU\d+: )?Watchdog detected hard LOCKUP)")
 ANY = re.compile(PREFIX + r"Kernel panic.*")
@@ -140,20 +148,22 @@ def lives(console):
         elif m := MARK.match(s):
             if not life.crashes:
                 life.marks[m[1]] = m[0]
-        elif m := ANY.match(s) or LOCKUP.match(s) or DIRECT.match(s):
+        elif m := ANY.match(s) or LOCKUP.match(s) or DIRECT.match(s) or CHANGE.match(s):
             life.crashes.append(m[0])
             life.lines.append(m[0])
     return found
 
 
 def planted_line(ran):
-    """The line that shows the planted crash. An Oops alone can leave its Linux alive, so there the
-    start of another one with the record of the crash has to follow."""
+    """The line that shows the planted crash, or the change that was ordered. An Oops alone can leave its Linux alive, so
+    there the start of another one with the record of the crash has to follow."""
     panics = [s for s in ran[0].crashes if ANY.match(s)]
     if panics:
         if len(panics) == 1 and PANIC.fullmatch(panics[0]):
             return panics[0]
         raise ValueError("unexpected panic")
+    if len(ran[0].crashes) == 1 and CHANGE.fullmatch(ran[0].crashes[0]):
+        return ran[0].crashes[0]
     if not ran[0].crashes or len(ran) < 2 or not ran[1].record:
         raise ValueError("missing crash")
     return ran[0].crashes[0]
@@ -207,10 +217,34 @@ def listed(rig, order):
         os.fsync(f.fileno())
 
 
-def random_panic(rig, w, prior, ident, order):
+def ordered_change(rig, w, prior, ident, order):
+    """The same with a server that goes over to another Linux on purpose. The driver waits until that one runs: before it
+    goes, the server looks at everything and makes an image."""
+    return random_panic(rig, w, prior, ident, order, "change")
+
+
+def refused_change(rig, folder, prior):
+    """What the server says when it is told to go over to a Linux that it must not go over to. Then nothing may have
+    changed: the same Linux runs, and it is as protected as before."""
+    try:
+        rig.call("crash", "--by", f"change:{rig.change_to}", timeout=240)
+    except RuntimeError:
+        pass  # The driver says so when the server did not go.
+    else:
+        raise ValueError("the server went over")
+    said = [line for line in (folder / "change.txt").read_text().splitlines() if line.startswith("NOT CHANGED: ")]
+    if not said or boot(rig) != prior:
+        raise ValueError("no reason, or another Linux")
+    protected = rig.call("ssh", "/usr/lib/raise/raise loaded > /dev/null && echo yes || echo no", timeout=60).strip()
+    if protected != "yes":
+        raise ValueError("the server is not protected any more")
+    return dict(to=rig.change_to, said=said, boot=prior, protected=True)
+
+
+def random_panic(rig, w, prior, ident, order, how="sysrq"):
     """Crash the server while numbered requests run. Returns the look that showed a new start."""
     ready(rig)
-    print(f"planted crash on server {rig.number}, {rig.kind}", flush=True)
+    print(f"{'ordered change' if how == 'change' else 'planted crash'} on server {rig.number}, {rig.kind}", flush=True)
     offset = int(rig.call("console", "--size", timeout=5))
     say(rig, offset, ident)
     w.mark("dispatch", dict(event_id=ident, offset=offset, server=int(rig.number)))
@@ -220,8 +254,11 @@ def random_panic(rig, w, prior, ident, order):
     # connection of the witness is replaced.
     with w.traffic() as talk:
         try:
-            reply = rig.call("crash", "--restart", "2", timeout=30)
+            reply = (rig.call("crash", "--by", f"change:{rig.change_to}", timeout=240) if how == "change"
+                     else rig.call("crash", "--restart", "2", timeout=30))
         except RuntimeError:
+            if how == "change":
+                raise
             # A direct jump has no panic for the driver, and of a line that is just being printed it can
             # have read a part only.
             fresh = rig.again(rig.call, "console", "--from", str(offset), timeout=10)
@@ -230,7 +267,7 @@ def random_panic(rig, w, prior, ident, order):
             line = planted_line(lives(fresh))
             reply = (f"console_from={offset}\nasked_ns={at}\nboot_before={prior}\npanic={line}\n"
                      "planted=sysrq\nclock_source=dispatch\nseen_by=search\n")
-        crashed(rig, w, prior, ident, offset, at, w.elapsed(), reply)
+        crashed(rig, w, prior, ident, offset, at, w.elapsed(), reply, how)
         w.enough.set()
         return second_look(rig, w, talk)
 
@@ -248,7 +285,7 @@ def excerpt(rig, w, offset):
     return planted_line(lives(console))
 
 
-def crashed(rig, w, prior, ident, offset, at, seen, reply):
+def crashed(rig, w, prior, ident, offset, at, seen, reply, how="sysrq"):
     fields = dict(s.split("=", 1) for s in reply.splitlines() if "=" in s)
     start = int(fields["console_from"])
     asked = int(fields["asked_ns"])
@@ -256,12 +293,12 @@ def crashed(rig, w, prior, ident, offset, at, seen, reply):
         if not asked <= int(fields["seen_ns"]) <= clock():
             raise ValueError("unmatched sight")
         seen = (int(fields["seen_ns"]) - w.start) // 1_000_000
-    if (start < offset or fields["boot_before"] != prior or fields["planted"] != "sysrq"
+    if (start < offset or fields["boot_before"] != prior or fields["planted"] != how
             or not at <= asked <= clock()):
         raise ValueError("unmatched dispatch")
     about = dict(server=int(rig.number), event_id=ident)
     line = excerpt(rig, w, offset)
-    if PANIC.fullmatch(line) and fields.get("panic") != line:
+    if (how == "change" or ENDS[how].fullmatch(line)) and fields.get("panic") != line:
         raise ValueError("missing fresh panic")
     # The line was there at seen_ms, the order to crash went out at asked_ms. The line is not the end:
     # the processor that prints it stops the others only afterwards, and until then the guest runs on.
@@ -270,7 +307,8 @@ def crashed(rig, w, prior, ident, offset, at, seen, reply):
            asked_ms=(asked - w.start) // 1_000_000, seen_ms=seen,
            seen_by=fields.get("seen_by", "driver"), hits=1,
            clock_source=fields.get("clock_source", "server driver"),
-           line=line, console=f"console-{rig.number}.log", planted="sysrq"))
+           line=line, console=f"console-{rig.number}.log", planted=how,
+           **(dict(to=rig.change_to) if how == "change" else {})))
     w.come_new(rig.target)
     rig.call("wait", timeout=rig.wait)
     excerpt(rig, w, offset)
@@ -280,7 +318,9 @@ def crashed(rig, w, prior, ident, offset, at, seen, reply):
     after, up = started(rig)
     if after == prior:
         raise ValueError("kernel did not change")
-    w.mark("kernel_changed", dict(**about, before=prior, after=after, up_ms=up))
+    # A change can bring another module with it. Which one runs then is not known before.
+    module = dict(module=rig.again(rig.programs)["running"].get("virtax_host")) if how == "change" else {}
+    w.mark("kernel_changed", dict(**about, before=prior, after=after, up_ms=up, **module))
 
 
-BARRIERS = {"random_panic": random_panic}
+BARRIERS = {"random_panic": random_panic, "ordered_change": ordered_change}

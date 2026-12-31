@@ -44,6 +44,9 @@ struct virtax_still_head {
 	/* The time counter's kHz, and what it said when the stop began. */
 	u32 khz;
 	u64 asked;
+	/* 1: this kernel did not crash. It went over to the next one because it was told to. */
+	u32 planned;
+	u32 unused;
 };
 
 struct virtax_still {
@@ -76,6 +79,8 @@ void *virtax_keep_room(u64 *size);
 void virtax_crash_save(unsigned int cpu, struct pt_regs *regs);
 
 #ifdef CONFIG_X86_64
+/* Whether the stop that comes is one that somebody ordered. False when no stop is watched. */
+bool virtax_still_plan(bool planned);
 /* The addresses of functions of the kernel (NAME) and of its modules (MODULE:NAME), in the order of their names. */
 int virtax_find_functions(const char *const *names, unsigned long *at, unsigned int count);
 void virtax_still_start(void);

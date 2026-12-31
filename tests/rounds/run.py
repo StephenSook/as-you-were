@@ -16,7 +16,7 @@ import traceback
 
 if __package__:
     from .bars import planted
-    from .faults import BARRIERS, SUITES, boot, catalog, excerpt, in_a_row, new_seeds, schedule
+    from .faults import BARRIERS, SUITES, boot, catalog, excerpt, in_a_row, new_seeds, refused_change, schedule
     from . import judge as judges
     from .judge import SAID, SCHEMA, Round, read, report, totals
     from .ready import looks_of
@@ -24,7 +24,7 @@ if __package__:
     from .witness import BOOT, RECOVERY, SILENT, Missing, progress, save
 else:
     from bars import planted
-    from faults import BARRIERS, SUITES, boot, catalog, excerpt, in_a_row, new_seeds, schedule
+    from faults import BARRIERS, SUITES, boot, catalog, excerpt, in_a_row, new_seeds, refused_change, schedule
     import judge as judges
     from judge import SAID, SCHEMA, Round, read, report, totals
     from ready import looks_of
@@ -33,6 +33,8 @@ else:
 
 
 SEARCH = Path(__file__).resolve().parents[1] / "ci/keys.sh"
+# What ends the server's Linux: a crash, or an order to go over to another one.
+CRASHES = {"panic": "random_panic", "change": "ordered_change"}
 
 
 def target(rig):
@@ -187,14 +189,16 @@ def run_trial(rig, bound, trial, out, by_hand=()):
         diagnostic = None
         if case == "restart":
             diagnostic = rig.restart()
-        elif case == "panic":
+        elif case in CRASHES:
             if target(rig) != bound:
                 raise ValueError("server changed before dispatch")
             order = dict(run=out.parent.name, round=trial["round"], case=case, seed=trial["seed"], event_id=ident,
                          rig=rig.kind, virtax=rig.version, build=build["build"], commit=build["commit"],
                          at=datetime.now(timezone.utc).isoformat(), caller_pid=os.getpid(),
                          **{k: bound[1][k] for k in ("qemu_pid",) if k in bound[1]})
-            diagnostic = BARRIERS["random_panic"](rig, w, prior, ident, order) or rig.inspection
+            if case == "change":
+                order["to"] = rig.change_to
+            diagnostic = BARRIERS[CRASHES[case]](rig, w, prior, ident, order) or rig.inspection
         elif case in ("stopped", "cut"):
             stopped = rig.stop_guest() if case == "stopped" else w.cut()
             w.mark("silenced", dict(what="guest" if stopped else "connection", event_id=ident,
@@ -202,7 +206,9 @@ def run_trial(rig, bound, trial, out, by_hand=()):
             diagnostic = rig.inspection
         elif case != "live":
             raise ValueError("unsupported case")
-        result = w.check(diagnostic=diagnostic, recovery=case == "panic")
+        elif rig.change_to:
+            save(out / "refused.json", refused_change(rig, bound[0], prior), "x")
+        result = w.check(diagnostic=diagnostic, recovery=case in CRASHES)
         diagnostic = next((e["data"] for e in w.steps if e["step"] == "inspection"), None)
         now = rig.again(target, rig)
         after = rig.again(rig.state, after=True)
@@ -251,7 +257,7 @@ def coverage(path, trial):
         check(r)
     progress(r.probes[0][1], r.chains[0], written=r.chains[:1], cpus=steps["open"]["cpus"],
              starts=steps["open"]["starts"])
-    if trial["case"] != "panic":
+    if trial["case"] not in CRASHES:
         if (verdict, reason) != (trial["expected"], trial["reason"]) or "panic" in steps:
             return False
         # An orderly restart keeps the disk. So a loss after a crash comes from the crash and not from
@@ -400,7 +406,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--run", required=True)
     p.add_argument("--rig", choices=["qemu", "metal"], required=True)
-    p.add_argument("--suite", choices=["A", "B", "D", "S", "all"], required=True)
+    p.add_argument("--suite", choices=["A", "B", "D", "N", "O", "S", "all"], required=True)
     p.add_argument("--rounds", required=True, type=int)
     p.add_argument("--from", type=int, default=1, dest="start", metavar="N",
                    help="number of the round to begin with, to go on where another call ended")
@@ -410,6 +416,7 @@ def main():
                    help="the server holds a second Linux of ours, so a crash has to be survived")
     p.add_argument("--new-worker", action="store_true",
                    help="start virtax's worker again before each crash, while the machine runs and the old connections are open")
+    p.add_argument("--to", metavar="VERSION", help="suites O and N: which Linux the server is told to go over to, as uname -r says it")
     p.add_argument("--row", action="store_true",
                    help="only crashes, one after the other, with no start in between and one seed for all. row.py judges them")
     p.add_argument("--server", type=int, default=os.getenv("AYW_SERVER_NUMBER"))
@@ -418,11 +425,13 @@ def main():
         p.error("run ID or rounds")
     if args.row and not (args.takeover and args.suite == "A" and args.start == 1):
         p.error("a row is of suite A, begins with its first crash and needs --takeover")
+    if (args.suite in ("N", "O")) != bool(args.to) or args.to and not args.takeover:
+        p.error("the suites N and O need --takeover and --to, and no other suite takes --to")
     seeds = args.seed or new_seeds(1 if args.row else args.rounds)
     if len(seeds) != (1 if args.row else args.rounds) or len(set(seeds)) != len(seeds) or min(args.start, *seeds) < 1:
         p.error("one seed for each round, all different, and rounds from 1 on")
     if args.suite not in SUITES or not args.server:
-        print("INCOMPLETE: these controls require --suite A or S and an explicit server")
+        print("INCOMPLETE: these controls require --suite A, N, O or S and an explicit server")
         return 2
     root = Path("results") / args.run
     root.mkdir(parents=True)
@@ -435,7 +444,7 @@ def main():
     if not origin()[1]:
         print("These scripts are not known to be those of a commit, so no round of them can count.", flush=True)
     rig = Rig(args.server, os.getenv("AYW_SERVER"), args.rig)
-    rig.takeover, rig.new_worker = args.takeover, args.new_worker
+    rig.takeover, rig.new_worker, rig.change_to = args.takeover, args.new_worker, args.to
     answers = []
     try:
         with locked_server(rig) as bound, session(args.run) as owner:

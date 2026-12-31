@@ -125,6 +125,6 @@ For 3 we know no use in virtax as it is today.
 - 6 with a move, a hibernation or a capture on real servers. Tests hold a move back, but no machine was moved to another server.
 - 2 with a move, and with a module behind it that does something with the processors. Whether our own part would work that way is open.
 - Whether 1 can do its work through function pointers without a cost that shows. Ours is compiled in.
-- An update of virtax's module with machines on the server. Ours cannot do it either: it gives its layers up when it is unloaded.
+- An update of virtax's module with machines on the server and the same Linux. Ours cannot do it either: it gives its layers up when it is unloaded. With another start of Linux it can (`raise patch`, [DESIGN.md](DESIGN.md#another-linux-on-purpose)).
 - 2 without a hook. A program with the right to it can copy a file out of another process (`pidfd_getfd`), and so might get the processors from an unchanged monitor.
 - All of this on arm64. Our part for the processors is for x86-64, and so far for AMD alone.

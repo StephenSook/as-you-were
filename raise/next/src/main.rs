@@ -381,6 +381,10 @@ async fn before_machines<N, S>(far: bool, network: impl Future<Output = N>, stor
 fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Arc<Steps>) -> Result<(), String> {
     let room = Arc::new(Room::open(room)?);
     let record = Record::read(&room, order.number);
+    if let Ok(record) = &record {
+        let (at_work, all) = record.at_work();
+        steps.done(&format!("{at_work} of the server's {all} processors ran one of a machine when they stopped"));
+    }
     let written = |number| record.as_ref().is_ok_and(|record| state::only(record, number).is_ok());
     let taps_of = |machine: &String| (machine.clone(), machines::taps_of(&Path::new(MACHINES).join(machine), written));
     let taps: BTreeMap<_, _> = kept.iter().map(taps_of).collect();

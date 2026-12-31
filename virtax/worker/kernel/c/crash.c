@@ -1,4 +1,6 @@
+#include <linux/capability.h>
 #include <linux/cpu.h>
+#include <linux/delay.h>
 #include <linux/file.h>
 #include <linux/fs.h>
 #include <linux/ftrace.h>
@@ -11,6 +13,7 @@
 #include <linux/mutex.h>
 #include <linux/pgtable.h>
 #include <linux/slab.h>
+#include <linux/stop_machine.h>
 #include <linux/timekeeping.h>
 #include <linux/tracepoint.h>
 #include <linux/uaccess.h>
@@ -25,6 +28,7 @@
 #include "crash.h"
 #include "keep.h"
 #include "still.h"
+#include "virtax.h"
 
 #define VIRTAX_CRASH_MOST_TEXT (128U << 10)
 #define VIRTAX_CRASH_MOST_CPUID 128U
@@ -1150,6 +1154,76 @@ static long virtax_crash_look(struct virtax_crash_file *own, struct virtax_crash
 	return error;
 }
 
+/* The kernel's crash_kexec(), which starts the second kernel and is offered to no module. */
+static void (*virtax_crash_next)(struct pt_regs *regs);
+
+/*
+ * The change itself, on one processor. All others stand in the kernel's own
+ * stop (kernel/stop_machine.c) with their interrupts off. For that each thread
+ * was switched away from at a place where the kernel does so anyway: no
+ * processor of a machine is in its guest or on its way in or out, its registers
+ * are in memory, and no thread holds what the kernel must not be stopped with.
+ * From here on it is the way of a crash. The server's programs can be in the
+ * middle of their work, as they can be in one.
+ */
+static int virtax_crash_change_now(void *data)
+{
+	const char **refused = data;
+	struct virtax_crash_kept *kept;
+	int bucket;
+
+	hash_for_each_rcu(virtax_crash_processors, bucket, kept, node)
+		if (READ_ONCE(kept->entry->inside)) {
+			*refused = "a processor of a machine was still in its guest";
+			return -EAGAIN;
+		}
+	*refused = virtax_keep_hand_over();
+	if (*refused)
+		return -EAGAIN;
+	if (virtax_still_plan(true)) {
+		virtax_crash_next(NULL);
+		virtax_still_plan(false);
+		*refused = "the kernel has no second one that it could go over to, or somebody is just loading it";
+	} else {
+		*refused = "nobody watches whether all processors stop";
+	}
+	virtax_keep_hand_back();
+	return -ENOENT;
+}
+
+static long virtax_crash_change(struct virtax_crash_change __user *user)
+{
+	static const char *const name[] = { "crash_kexec" };
+	struct virtax_crash_change change = {};
+	const char *refused = "";
+	unsigned long at;
+	unsigned int tries = 0;
+	int error;
+
+	if (!capable(CAP_SYS_BOOT))
+		return -EPERM;
+	/* An indirect call to a function that no part of the kernel calls so would end this kernel there. */
+	if (cpu_feature_enabled(X86_FEATURE_IBT))
+		return -EOPNOTSUPP;
+	error = virtax_find_functions(name, &at, 1);
+	if (error)
+		return error;
+	virtax_crash_next = (void *)at;
+	pr_emerg("virtax_host: this kernel goes over to the second one, as it was told to\n");
+	/* A thread writes to the consoles, and it ends with this kernel. The machines run on meanwhile. */
+	msleep(200);
+	/* No layer, region or table changes meanwhile. What a machine does with its pages is asked at each try. */
+	virtax_lock();
+	while ((error = stop_machine(virtax_crash_change_now, &refused, NULL)) == -EAGAIN && ++tries < 20)
+		usleep_range(500, 1000);
+	virtax_unlock();
+	pr_emerg("virtax_host: it does not go over: %s\n", refused);
+	if (error != -EAGAIN && error != -ENOENT)
+		return error;
+	strscpy(change.refused, refused, sizeof(change.refused));
+	return copy_to_user(user, &change, sizeof(change)) ? -EFAULT : 0;
+}
+
 static long virtax_crash_ioctl(struct file *file, unsigned int command, unsigned long argument)
 {
 	void __user *user = (void __user *)argument;
@@ -1165,6 +1239,9 @@ static long virtax_crash_ioctl(struct file *file, unsigned int command, unsigned
 		break;
 	case VIRTAX_CRASH_LOOK_AT:
 		result = virtax_crash_look(file->private_data, user);
+		break;
+	case VIRTAX_CRASH_CHANGE:
+		result = virtax_crash_change(user);
 		break;
 	default:
 		result = -ENOTTY;

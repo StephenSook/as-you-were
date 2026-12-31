@@ -17,6 +17,7 @@ from witness import clock
 
 VERSION = f"vx {TODAY}, built from {VIRTAX[TODAY]}."
 LINE = "[   12.000000] Kernel panic - not syncing: sysrq triggered crash"
+GOES = "[   12.000000] virtax_host: this kernel goes over to the second one, as it was told to"
 KERNEL = "6.18.66-played"
 ARGUMENTS = "console=ttyS0 nousershstk"
 SECOND = "7.0.0-played-second"
@@ -246,6 +247,9 @@ class Stand(Rig):
                 self.later(self.tells, self.children[-2].kill)
             return ""
         assert action == "crash"
+        # It is told to go over to another Linux, or it crashes.
+        goes = args[:1] == ("--by",)
+        end = GOES if goes else LINE
         before, start, self.loaded = self.boot, len(self.text), False
         time.sleep(self.slow)
         asked = self.order()
@@ -259,7 +263,7 @@ class Stand(Rig):
                 (self.folder / "written-again").write_text(str(self.forgets))
             # The last number can still be on its way. The one before it was confirmed.
             (self.folder / "lost-block").write_text(str(self.numbers() - 2))
-        self.text += LINE + "\n"
+        self.text += end + "\n"
         self.died = clock()
         self.boot, self.began = str(uuid4()), clock()
         self.second_boot = self.boot if self.takeover else None
@@ -269,8 +273,8 @@ class Stand(Rig):
         self.known = not self.lost
         if self.new:
             self.start()
-        return (f"planted=sysrq\nasked_ns={asked}\nconsole_from={start}\n"
-                f"boot_before={before}\npanic={LINE}\n")
+        return (f"planted={'change' if goes else 'sysrq'}\nasked_ns={asked}\nconsole_from={start}\n"
+                f"boot_before={before}\npanic={end}\n")
 
     def order(self):
         """When the order to crash went out. The machine ran on for a moment after it."""

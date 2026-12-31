@@ -3,6 +3,7 @@
 //! protection. `raise processor` prints what the second Linux will compare.
 //! In the second Linux `raise grow` takes the dead one's memory and loads the next second Linux into a piece of it,
 //! with --early when the server's own system does not run yet.
+//! `raise patch` has this server go over to another Linux on purpose, and its machines go on there.
 //! Before that `raise old` says which of the dead one's memory is still in use by devices, and `raise read`
 //! gives out a piece of that memory by the address that the dead one had for it.
 
@@ -15,6 +16,8 @@ mod kernel;
 mod line;
 mod load;
 mod pace;
+#[deny(clippy::print_stdout)]
+mod patch;
 mod release;
 mod server;
 mod status;
@@ -36,7 +39,7 @@ use crate::line::Told;
 use crate::release::Release;
 use crate::server::System;
 
-const USAGE: &str = "usage: raise arm [--kernel <file>] [--image <file>]\n       raise grow [--early] [--kernel <file>] [--image <file>]\n       raise loaded\n       raise status [--json]\n       raise watch\n       raise disarm\n       raise processor\n       raise old\n       raise read <build id> <address of _stext> <address> <bytes>";
+const USAGE: &str = "usage: raise arm [--kernel <file>] [--image <file>]\n       raise grow [--early] [--kernel <file>] [--image <file>]\n       raise patch --kernel <version>\n       raise loaded\n       raise status [--json]\n       raise watch\n       raise disarm\n       raise processor\n       raise old\n       raise read <build id> <address of _stext> <address> <bytes>";
 /// Beside what the installer puts there.
 const COPIES: &str = "/usr/lib/raise";
 const COPY: &str = "vmlinuz-";
@@ -56,7 +59,7 @@ fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().skip(1).collect();
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     // These change what is loaded, and come to their end also when nobody reads what they say.
-    let changes = matches!(words.first(), Some(&"arm" | &"disarm" | &"grow"));
+    let changes = matches!(words.first(), Some(&"arm" | &"disarm" | &"grow" | &"patch"));
     if !changes {
         // As every program that a person puts before `head`: Rust would call a reader who has gone a defect.
         // SAFETY: nothing else runs in this program yet, and it sets no handler.
@@ -85,13 +88,13 @@ fn main() -> ExitCode {
     let done = match words[..] {
         ["arm", ref options @ ..] => placed()
             .and_then(|()| files(options))
-            .and_then(|(kernel, image)| arm(&kernel, &image, System::Runs))
+            .and_then(|(kernel, image)| arm(&kernel, &image, System::Runs, None))
             .and_then(|()| grow::replaced(Path::new(grow::WRONG)).map_err(|reason| vec![reason])),
         ["grow", "--early", ref options @ ..] => files(options)
-            .and_then(|(kernel, image)| grow::run(&kernel, &image, || arm(&kernel, &image, System::Comes))),
-        ["grow", ref options @ ..] => {
-            files(options).and_then(|(kernel, image)| grow::run(&kernel, &image, || arm(&kernel, &image, System::Runs)))
-        }
+            .and_then(|(kernel, image)| grow::run(&kernel, &image, || arm(&kernel, &image, System::Comes, None))),
+        ["grow", ref options @ ..] => files(options)
+            .and_then(|(kernel, image)| grow::run(&kernel, &image, || arm(&kernel, &image, System::Runs, None))),
+        ["patch", "--kernel", version] => Err(patch::run(version)),
         ["loaded"] => loaded(),
         ["processor"] => processor().map(|list| println!("{list}")).map_err(|reason| vec![reason]),
         ["disarm"] => disarm().map_err(|reason| vec![reason]),
@@ -108,8 +111,9 @@ fn main() -> ExitCode {
     match done {
         Ok(()) => ExitCode::SUCCESS,
         Err(reasons) => {
+            let what = if words.first() == Some(&"patch") { "NOT CHANGED" } else { "NOT PROTECTED" };
             for reason in reasons {
-                say(&format!("NOT PROTECTED: {reason}"));
+                say(&format!("{what}: {reason}"));
             }
             if words.first() == Some(&"arm") && fs::read_to_string(load::LOADED).is_ok_and(|text| text.trim() == "1") {
                 say("note: the second Linux from before is still loaded, raise loaded says whether it fits");
@@ -171,15 +175,23 @@ fn copy(release: &str) -> PathBuf {
     PathBuf::from(format!("{COPIES}/{COPY}{release}"))
 }
 
-/// Keeps the kernel that was loaded where it is found right after a crash, and no older one.
-fn keep_copy(bytes: &[u8], release: &str) -> Result<(), String> {
-    let (copy, folder) = (copy(release), Path::new(COPIES));
+/// Puts the kernel of this release where it is found right after a crash.
+fn write_copy(bytes: &[u8], release: &str) -> Result<(), String> {
+    let copy = copy(release);
     let failed = |error: std::io::Error| format!("{COPIES}: {error}");
     if fs::read(&copy).ok().as_deref() != Some(bytes) {
         load::write(&copy, bytes).map_err(failed)?;
         // A crash a moment later has to find it whole.
         fs::File::open(&copy).and_then(|file| file.sync_all()).map_err(failed)?;
     }
+    Ok(())
+}
+
+/// The same for the kernel that was loaded, and takes older ones away.
+fn keep_copy(bytes: &[u8], release: &str) -> Result<(), String> {
+    write_copy(bytes, release)?;
+    let (copy, folder) = (copy(release), Path::new(COPIES));
+    let failed = |error: std::io::Error| format!("{COPIES}: {error}");
     for entry in fs::read_dir(folder).map_err(failed)? {
         let path = entry.map_err(failed)?.path();
         if path != copy && path.file_name().is_some_and(|name| name.to_string_lossy().starts_with(COPY)) {
@@ -189,7 +201,8 @@ fn keep_copy(bytes: &[u8], release: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn arm(kernel: &Path, image: &Path, system: System) -> Result<(), Vec<String>> {
+/// `another` is the version of the Linux to load when it is not the one that runs (`raise patch`).
+fn arm(kernel: &Path, image: &Path, system: System, another: Option<&str>) -> Result<(), Vec<String>> {
     let read = |path: &str| fs::read_to_string(path).map_err(|error| format!("{path}: {error}"));
     let one = |reason: String| vec![reason];
     let release = load::release().map_err(one)?;
@@ -205,7 +218,11 @@ fn arm(kernel: &Path, image: &Path, system: System) -> Result<(), Vec<String>> {
     let running = line::on_known_buses(&running, &read("/proc/cpuinfo").map_err(one)?, Path::new("/sys/devices"));
     // Once: an upgrade can put another file there at any time, and what is loaded has to be what was looked at.
     let kernel_bytes = fs::read(kernel).map_err(|error| one(format!("{}: {error}", kernel.display())))?;
-    same_build(kernel, &kernel_bytes, &read("/proc/sys/kernel/version").map_err(one)?, &release).map_err(one)?;
+    match another {
+        None => same_build(kernel, &kernel_bytes, &read("/proc/sys/kernel/version").map_err(one)?, &release),
+        Some(version) => same_version(kernel, &kernel_bytes, version),
+    }
+    .map_err(one)?;
     let mut reasons = if system == System::Comes { server::switch_on() } else { Vec::new() };
     // Whatever stays on the bus is a reason below.
     for line in devices::unused(Path::new(devices::PCI), |switch, to| fs::write(switch, to)).map_err(one)? {
@@ -248,10 +265,17 @@ fn arm(kernel: &Path, image: &Path, system: System) -> Result<(), Vec<String>> {
         text => Some(text.map_err(|error| one(format!("{}: {error}", grow::LEFT)))?),
     };
     files.extend(left.as_deref().map(|left| (grow::LEFT.trim_start_matches("/run/"), left)));
+    let before = grow::before_places().map(|places| places.to_string());
+    match &before {
+        Ok(before) => files.push((grow::BEFORE.trim_start_matches("/run/"), before.as_bytes())),
+        // Another Linux could not find them by itself, and would take none of this one's memory.
+        Err(why) if another.is_some() => return Err(one(why.clone())),
+        Err(why) => say(&format!("note: after a crash this server may stay without all of its memory: {why}")),
+    }
     files.extend(own.files.iter().map(|(name, text)| (*name, text.as_bytes())));
     let front = archive::pack(&files);
     let switches = line::switches(&running);
-    let own_copy = (system == System::Runs).then(|| kernel_bytes.clone());
+    let own_copy = (system == System::Runs && another.is_none()).then(|| kernel_bytes.clone());
     let plan = load::Plan {
         keeps,
         kernel,
@@ -262,7 +286,8 @@ fn arm(kernel: &Path, image: &Path, system: System) -> Result<(), Vec<String>> {
         kvm: own.kvm,
         abilities: own.abilities,
         module: own.module,
-        build: own.build,
+        // The module of another Linux is another build. Whether that one reads the kept memory was asked before.
+        build: own.build.filter(|_| another.is_none()),
         release: Release::open().map_err(one)?,
         switches,
         cards: list.lines().map(str::to_owned).collect(),
@@ -276,7 +301,8 @@ fn arm(kernel: &Path, image: &Path, system: System) -> Result<(), Vec<String>> {
         say(&format!("NOT PROTECTED: {why}"));
     }
     let record = load::load(plan)?;
-    say(&format!("loaded: Linux {release} and {}, {} cards that can write", image.display(), record.cards.len()));
+    let loaded = another.unwrap_or(&release);
+    say(&format!("loaded: Linux {loaded} and {}, {} cards that can write", image.display(), record.cards.len()));
     say(&format!("line: {}", record.line));
     if !machines {
         say("this server keeps connections, no machines");
@@ -418,6 +444,16 @@ fn same_build(kernel: &Path, bytes: &[u8], version: &str, release: &str) -> Resu
         Ok(())
     } else {
         Err(format!("{} is \"{found}\", and this server runs {release} {}", kernel.display(), version.trim()))
+    }
+}
+
+/// The same for another Linux, of which only its version is known here.
+fn same_version(kernel: &Path, bytes: &[u8], version: &str) -> Result<(), String> {
+    let found = load::version(bytes).ok_or(format!("{} is no kernel", kernel.display()))?;
+    if found.split(' ').next() == Some(version) {
+        Ok(())
+    } else {
+        Err(format!("{} is \"{found}\", and not Linux {version}", kernel.display()))
     }
 }
 

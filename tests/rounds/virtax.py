@@ -175,6 +175,7 @@ class Rig:
         self.cpus = 2
         self.takeover = False  # Does this server hold a second Linux of ours?
         self.new_worker = False  # Is virtax's worker started again before each crash?
+        self.change_to = None  # Which Linux is this server told to go over to?
         self.orders = Path(os.getenv("AYW_ORDERS", "results/orders.jsonl"))  # Each order to crash that it was given.
         self.word = secrets.token_hex(16)
         self.session = None  # The newest one: a later look asks for its numbers.

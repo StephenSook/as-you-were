@@ -73,6 +73,8 @@ struct Wake {
     utc: u64,
     /// "machines" or "connections". Empty when the image does not say it.
     keeps: &'static str,
+    /// The Linux before this one did not crash. It went over to this one because it was told to.
+    planned: bool,
     /// Whether all processors of the dead Linux stand still.
     #[serde(skip)]
     stopped: bool,
@@ -185,11 +187,11 @@ fn main() {
     sys::restart()
 }
 
-/// The loader's lists for `raise grow`: which cards there were, and what earlier ones left of the memory. A server's
-/// first Linux has left nothing.
+/// The loader's lists for `raise grow`: which cards there were, where the Linux before this one says what `raise grow` asks
+/// it, and what earlier ones left of the memory. A server's first Linux has left nothing.
 fn hand_on() -> std::io::Result<()> {
     fs::create_dir_all("/run/raise")?;
-    [CARDS, "/raise/left.json"]
+    [CARDS, "/raise/before", "/raise/left.json"]
         .into_iter()
         .filter(|name| Path::new(name).exists())
         .try_for_each(|name| fs::copy(name, format!("/run{name}")).map(drop))
@@ -261,8 +263,10 @@ fn answered(wake: &mut Wake, line: &str) -> Result<(), String> {
     let after = sys::time_counter().saturating_sub(stopped.asked) / u64::from(stopped.khz.max(1));
     wake.after_ms = Some(after);
     wake.processors = Some(stopped.processors);
+    wake.planned = stopped.planned;
+    let how = if stopped.planned { "was told to change to this Linux" } else { "had crashed" };
     say(&format!(
-        "all {} processors of the dead Linux stopped, {after} ms ago; processor {} had crashed",
+        "all {} processors of the dead Linux stopped, {after} ms ago; processor {} {how}",
         stopped.processors, stopped.crashed
     ));
     Ok(())
@@ -339,7 +343,8 @@ fn no_error_of_the_hardware(wake: &mut Wake) -> Result<(), String> {
     };
     let judged = hardware::judge(count(), words::last());
     wake.looked_us = Some(begun.elapsed().as_micros());
-    wake.unclear = judged?;
+    // One that was told to go has no line of its end, and that says nothing of the hardware.
+    wake.unclear = judged?.filter(|_| !wake.planned);
     if let Some(unclear) = &wake.unclear {
         say(unclear);
     }

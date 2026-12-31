@@ -276,6 +276,14 @@ impl<'a> Record<'a> {
         self.machines().find(|(at, _)| *at == place).map(|(_, machine)| machine.machine)
     }
 
+    /// How many of the server's processors had the thread of a machine's processor as they stopped, and how many of them
+    /// wrote down what they had. After a change that was ordered the first one is 0: each thread was switched away from
+    /// before.
+    pub fn at_work(&self) -> (usize, usize) {
+        let hosts: Vec<Host> = (0..self.head.hosts_count).filter_map(|at| self.host(at)).collect();
+        (hosts.iter().filter(|host| host.processor != NOBODY).count(), hosts.len())
+    }
+
     pub fn machines(&self) -> impl Iterator<Item = (u32, Machine)> + '_ {
         (0..self.head.machines_count).filter_map(|at| {
             let entry = self.entry(self.head.machines, self.head.machine_size, at);
@@ -489,6 +497,25 @@ pub(crate) mod tests {
         assert_eq!(guilty(0, [1, 3]), None);
         assert_eq!(guilty(0, [4, 3]), None);
         assert_eq!(guilty(2, [2, 3]), None);
+    }
+
+    #[test]
+    fn who_ran_a_machine_at_the_stop_is_counted() {
+        let (end, host) = (empty().len(), size_of::<Host>());
+        // Four processors of the server, and the last one wrote nothing down.
+        let at_work = |of: [u32; 4]| {
+            let mut raw = empty();
+            raw.resize(end + 4 * host, 0);
+            put(&mut raw, offset_of!(Head, hosts_count), 4);
+            put(&mut raw, offset_of!(Head, host_size), host as u32);
+            for (at, processor) in of.into_iter().enumerate() {
+                put(&mut raw, end + at * host + offset_of!(Host, written), u32::from(at < 3));
+                put(&mut raw, end + at * host + offset_of!(Host, processor), processor);
+            }
+            Record::any(&raw).unwrap_or_else(|why| panic!("{why}")).at_work()
+        };
+        assert_eq!(at_work([NOBODY; 4]), (0, 3));
+        assert_eq!(at_work([0, NOBODY, 5, 1]), (2, 3));
     }
 
     #[test]

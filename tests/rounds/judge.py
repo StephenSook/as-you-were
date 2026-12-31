@@ -11,14 +11,14 @@ from typing import Literal
 if __package__:
     from . import packets, witness as w
     from .bars import BARS
-    from .faults import SUITES, catalog, lives, planted_line, schedule
+    from .faults import CHANGE, SUITES, catalog, lives, planted_line, schedule
     from .witness import BOOT, DIGEST, IDENTITY, Missing, Violation, fresh_pulse, meeting, unique_fields, waiting
     from .work import BLOCK, advance, record, sha
 else:
     import packets
     import witness as w
     from bars import BARS
-    from faults import SUITES, catalog, lives, planted_line, schedule
+    from faults import CHANGE, SUITES, catalog, lives, planted_line, schedule
     from witness import BOOT, DIGEST, IDENTITY, Missing, Violation, fresh_pulse, meeting, unique_fields, waiting
     from work import BLOCK, advance, record, sha
 
@@ -131,7 +131,7 @@ class Round:
                 self.stamps.setdefault(e["step"], e.get("t_ms"))
         self.open = self.steps.get("open", {})
         self.case = self.meta.get("case")
-        self.crash = self.case == "panic" or "panic" in self.steps
+        self.crash = self.case in ("panic", "change") or "panic" in self.steps
         self.pairs = list(zip(self.asked, self.answers))
         # The numbers as they follow from what the caller asked, never from what the guest says.
         self.chains = []
@@ -653,6 +653,10 @@ def provenance(r):
         known(second["kernel"], second["loaded"], programs[second["image"]])
         if second["boot"] != r.meta["server_boot_before"]:
             raise Missing("missing_provenance")
+    if r.case == "change":
+        # The module of before goes with its Linux. The one that runs after it has to be the release's.
+        running = dict(running, virtax_host=r.step("kernel_changed", "missing_provenance")["module"])
+        known(*running["virtax_host"])
     found = named + [(name, value) for name, values in running.items() for value in values]
     if any(release.get(name, value) != value for name, value in found):
         raise Missing("other_programs")
@@ -673,8 +677,9 @@ def crash(r):
         return
     panic, changed = r.step("panic", "missing_crash"), r.step("kernel_changed", "missing_crash")
     dispatch, number = r.step("dispatch", "missing_crash"), r.meta["server"]
+    ordered = r.case == "change"
     if (any((s["event_id"], s["server"]) != (r.meta["event_id"], number) for s in (dispatch, panic, changed))
-            or panic["console"] != f"console-{number}.log" or panic["planted"] != "sysrq"
+            or panic["console"] != f"console-{number}.log" or panic["planted"] != ("change" if ordered else "sysrq")
             or panic["hits"] != 1 or panic["console_from"] < dispatch["offset"]
             or (changed["before"], changed["after"])
             != (r.meta["server_boot_before"], r.meta["server_boot_after"])):
@@ -683,8 +688,11 @@ def crash(r):
         raise Violation("same_kernel")
     anew(r, "kernel_changed")
     ran = lives(text(r.path / panic["console"], "missing_crash"))
-    if planted_line(ran) != panic["line"]:
+    # Nobody crashes a server that is told to change, and no other line of its end is there.
+    if planted_line(ran) != panic["line"] or bool(CHANGE.fullmatch(panic["line"])) != ordered:
         raise Missing("missing_crash")
+    if ordered and ran[1].release != panic["to"]:
+        raise Violation("other_linux")
     if any(life.crashes for life in ran[1:]):
         raise Violation("server_crashed_again")
     # Several callers can share one server and its crash. Each looks for its own name.
@@ -772,7 +780,7 @@ def closing(r):
     said = ("INCOMPLETE", "recovery_checks_pending") if r.crash else ("PASS", "continuous")
     if (r.result["verdict"], r.result["reason"]) != said:
         raise Missing("")
-    if r.case not in ("live", "panic"):
+    if r.case not in ("live", "panic", "change"):
         raise Missing("event_not_observed")
 
 
@@ -924,7 +932,8 @@ def report(path, checks=None):
     if gap:
         return dict(found, verdict="INCOMPLETE", reasons=[gap])
     # A round without a crash says nothing about a crash, and its name says that.
-    return dict(found, verdict="PASS", reasons=["crash_survived" if r.crash else "no_crash_continuous"])
+    how = "change_survived" if r.case == "change" else "crash_survived" if r.crash else "no_crash_continuous"
+    return dict(found, verdict="PASS", reasons=[how])
 
 
 def explain(path, checks=None):

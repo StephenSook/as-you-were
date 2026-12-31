@@ -40,6 +40,27 @@ static char keep_state[160] = "off";
 module_param_string(keep_state, keep_state, sizeof(keep_state), 0400);
 MODULE_PARM_DESC(keep_state, "off, armed, or why the region asked for is not used (read only)");
 
+/*
+ * Which kept memory this module can take over: its version, and the bytes of a
+ * struct page, by which it is laid out. Twice, because the kernel that is to
+ * change to another one in good order has that one's module only as a file
+ * (modinfo -F virtax_keep_format). In digits: the preprocessor knows no size.
+ */
+#define VIRTAX_KEEP_DIGITS(number) '0' + (number) / 100 % 10, '0' + (number) / 10 % 10, '0' + (number) % 10
+static const char keep_format_said[] __used __section(".modinfo") __aligned(1) = {
+	'v', 'i', 'r', 't', 'a', 'x', '_', 'k', 'e', 'e', 'p', '_', 'f', 'o', 'r', 'm', 'a', 't', '=',
+	VIRTAX_KEEP_DIGITS(VIRTAX_KEEP_VERSION), ' ', VIRTAX_KEEP_DIGITS(sizeof(struct page)), '\0',
+};
+
+static int virtax_keep_format_get(char *text, const struct kernel_param *parameter)
+{
+	return sysfs_emit(text, "%03u %03zu\n", VIRTAX_KEEP_VERSION, sizeof(struct page));
+}
+
+static const struct kernel_param_ops virtax_keep_format_ops = { .get = virtax_keep_format_get };
+module_param_cb(keep_format, &virtax_keep_format_ops, NULL, 0444);
+MODULE_PARM_DESC(keep_format, "the version of the kept memory that this module makes and reads, and the bytes of a struct page (read only)");
+
 #if defined(CONFIG_X86_64) && defined(CONFIG_ZONE_DEVICE) && VIRTAX_CAN_INSERT
 
 static struct {
@@ -607,6 +628,15 @@ static u32 virtax_keep_head_check(const struct virtax_keep_head *head)
 	return crc32c(~0U, &whole, sizeof(whole));
 }
 
+/* What the head says of the kernel whose struct pages lie in the region: that it is this one. */
+static void virtax_keep_claim(struct virtax_keep_head *head, const struct virtax_keep_head *here)
+{
+	head->kernel = here->kernel;
+	head->count_at = here->count_at;
+	head->private_at = here->private_at;
+	head->layers_at = here->layers_at;
+}
+
 static void virtax_keep_lay_out(struct virtax_keep_head *head)
 {
 	*head = (struct virtax_keep_head){
@@ -688,22 +718,27 @@ static const char *virtax_keep_not_memory(void)
 static const char *virtax_keep_after_crash(const struct virtax_keep_head *here)
 {
 	struct virtax_keep_head *head = memremap(keep_at, sizeof(*head), MEMREMAP_WB);
-	struct virtax_keep_head found;
+	struct virtax_keep_head found, mine;
 
 	if (!head)
 		return "the kernel does not map it";
 	found = *head;
 	memunmap(head);
-	if (found.magic != VIRTAX_KEEP_MAGIC || found.check != virtax_keep_head_check(&found) ||
+	mine = found;
+	/* Then nothing is read of the struct pages, and those of any kernel do. */
+	if (found.used == VIRTAX_KEEP_NOTES_ALONE)
+		virtax_keep_claim(&mine, here);
+	if (found.magic != VIRTAX_KEEP_MAGIC ||
+	    (found.check != virtax_keep_head_check(&found) && found.check != virtax_keep_head_check(&mine)) ||
 	    found.start != keep_at || found.size != keep_size)
 		return "the kernel that crashed had no such region";
 	if (!found.used || keep_anew)
 		return NULL;
 	if (found.version != here->version)
 		return "the kernel that crashed had another version of the module";
-	if (found.kernel != here->kernel)
+	if (mine.kernel != here->kernel)
 		return "the kernel that crashed was not of the build of this one";
-	if (found.check != here->check)
+	if (virtax_keep_head_check(&mine) != here->check)
 		return "the kernel that crashed had it laid out in another way";
 	keep.find = true;
 	return NULL;
@@ -855,6 +890,38 @@ static void virtax_keep_settle(struct virtax_keep_head *region)
 	VIRTAX_STEP("notes-settled");
 	smp_store_release(&region->used, VIRTAX_KEEP_NOTES_ALONE);
 	VIRTAX_STEP("notes-alone");
+}
+
+/*
+ * For a change of kernels that somebody ordered: the notes are made to count
+ * alone, as they do in virtax_keep_settle. So the next kernel reads nothing that
+ * only one of this build understands. Only where every other processor stands
+ * still. NULL, or why that cannot be now, and then nothing is changed: a page
+ * that was on its way into a layer or out of it gets there as soon as they run.
+ */
+const char *virtax_keep_hand_over(void)
+{
+	unsigned long at;
+
+	if (!virtax_keeps() || keep.head->used != 1)
+		return "machines' pages do not come from a kept region";
+	for (at = keep.first; at < keep.count; at++) {
+		const struct page *page = keep.structs + at;
+		const u64 note = keep.notes[at];
+
+		if (atomic_long_read(virtax_keep_count(page)) ?
+		    note != page_private(page) || !note || !virtax_keep_agrees(page, note) : note)
+			return "a page of a machine was on its way";
+	}
+	keep.head->settled = virtax_keep_notes_check(keep.notes);
+	smp_store_release(&keep.head->used, VIRTAX_KEEP_NOTES_ALONE);
+	return NULL;
+}
+
+/* There was no such change after all. */
+void virtax_keep_hand_back(void)
+{
+	smp_store_release(&keep.head->used, 1);
 }
 
 /*
@@ -1130,6 +1197,7 @@ void virtax_keep_say_refused(const char *region, const char *own, u32 why)
  */
 void virtax_keep_take_over(void)
 {
+	struct virtax_keep_head here;
 	u32 layers, regions, refused;
 	unsigned long at;
 	u64 pages;
@@ -1141,6 +1209,19 @@ void virtax_keep_take_over(void)
 	if (keep.stale)
 		for_each_set_bit(at, keep.idle, keep.count)
 			set_page_private(keep.structs + at, keep.notes[at]);
+	/*
+	 * The struct pages are this kernel's, which may be of another build than the one before it. The check comes first:
+	 * a kernel that starts in between is of this build too, and holds the head against the check as if all were written.
+	 */
+	virtax_keep_lay_out(&here);
+	if (keep.head->check != here.check) {
+		WRITE_ONCE(keep.head->check, here.check);
+		smp_wmb();
+		VIRTAX_STEP("head-checked");
+		virtax_keep_claim(keep.head, &here);
+		smp_wmb();
+		VIRTAX_STEP("head-claimed");
+	}
 	smp_store_release(&keep.head->used, 1);
 	virtax_keep_leave = false;
 	VIRTAX_STEP("found");
@@ -1497,6 +1578,15 @@ void virtax_keep_unnote(struct page *page)
 }
 
 void virtax_keep_take_over(void)
+{
+}
+
+const char *virtax_keep_hand_over(void)
+{
+	return "this kernel cannot map a kept region";
+}
+
+void virtax_keep_hand_back(void)
 {
 }
 

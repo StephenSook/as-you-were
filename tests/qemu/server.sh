@@ -26,6 +26,8 @@
 #                                     forced from outside. A loaded second Linux takes over; else it restarts or stays dead.
 #       --by sysrq|nmi                through its own /proc/sysrq-trigger, or by an interrupt from outside, without a login
 #       --by memory:<p>:<address>     processor <p> finds the memory at this address broken beyond repair (a machine check)
+#       --by change:<version>         no crash: it is told to go over to that Linux (raise patch), and what it says to that is in
+#                                     change.txt beside its console. This waits until the other Linux begins
 #       --restart <seconds>           set kernel.panic to this before (Linux' own default is 0: stay dead). Needs a login
 #       --boot <id>                   its boot id, read by the caller. Then no login comes right before the order, which needs
 #                                     the processors that the server's machines need. Not together with --restart
@@ -666,6 +668,13 @@ crash() {
       IFS=: read -r _ line end <<< "$by"
       qmp human-monitor-command "{\"command-line\": \"mce $line 4 0xbe00000000000135 0x5 $end 0x8c\"}"
       ;;
+    # It looks at everything and makes an image before it goes, which takes some seconds. It says why when it does not go.
+    change:[0-9]*)
+      timeout 200 ssh -i "$state/key" -o BatchMode=yes -o UserKnownHostsFile="$dir/known_hosts" -o LogLevel=QUIET \
+        "root@$address" "/usr/lib/raise/raise patch --kernel $(printf %q "${by#change:}")" > "$dir/change.txt" 2>&1 < /dev/null 6>&- & order=$!
+      ordered "$by" "$at" "$from" "$boot" "$order"
+      return
+      ;;
     *) usage ;;
   esac
   case $by in sysrq) planted='sysrq triggered crash' ;; nmi) planted=NMI ;; memory:*) planted='Fatal ' ;; esac
@@ -683,6 +692,24 @@ crash() {
   [[ $line == *"Kernel panic - not syncing: $planted"* || $line == *"$by_nmi"* ]] || die "it panicked by itself, before the planted crash: $line"
   # A planted crash, and it says so. Times are CLOCK_MONOTONIC_RAW of this computer in nanoseconds.
   printf 'planted=%s\nasked_ns=%s\npanic_after_ns=%s\nconsole_from=%s\nboot_before=%s\npanic=%s\n' "$by" "$at" "$yet" "$from" "$boot" "$line"
+}
+
+ordered() { # ordered <change:version> <when> <from> <boot id> <process>: waits for the line with which it goes and for the next Linux
+  local by=$1 at=$2 from=$3 boot=$4 order=$5 yet=$2 look line='' rest='' goes='virtax_host: this kernel goes over to the second one, as it was told to'
+  # Without the last line: half of it can be there.
+  until look=$(now); line=$(tail -c "+$((from + 1))" "$dir/console.txt" | tr -d '\r\0' | sed '$d' |
+    awk -v goes="$goes" 'index($0, goes) && !found++'); [ -n "$line" ]; do
+    yet=$look
+    kill -0 "$order" 2> /dev/null || die "it did not go over: $(tail -c 1000 "$dir/change.txt")"
+    sleep 0.02
+  done
+  # It can come back from there, and then it says so.
+  until rest=$(tail -c "+$((from + 1))" "$dir/console.txt" | tr -d '\r\0' | sed "0,/$goes/d"); [[ $rest = *'Linux version '* ]]; do
+    kill -0 "$order" 2> /dev/null || die "it did not go over: $(tail -c 1000 "$dir/change.txt")"
+    sleep 0.05
+  done
+  kill "$order" 2> /dev/null || true # ignored: it may have ended by itself
+  printf 'planted=change\nto=%s\nasked_ns=%s\npanic_after_ns=%s\nseen_ns=%s\nconsole_from=%s\nboot_before=%s\npanic=%s\n' "${by#change:}" "$at" "$yet" "$look" "$from" "$boot" "$line"
 }
 
 console() {

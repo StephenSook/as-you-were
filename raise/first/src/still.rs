@@ -16,6 +16,8 @@ pub struct Stopped {
     /// What the time counter said when the stop began, and how many times it counts in a millisecond.
     pub asked: u64,
     pub khz: u32,
+    /// It did not crash: somebody had ordered the change to this Linux (`raise patch`).
+    pub planned: bool,
 }
 
 /// Judges the answers. Whatever is not plainly good is a reason not to go on.
@@ -55,7 +57,7 @@ pub fn judge(raw: &[u8], number: u64) -> Result<Stopped, String> {
     if crashed as usize >= size || word(raw, TABLE + 8 * crashed as usize + 4) != yes {
         return Err(format!("the processor that crashed is given as {crashed}, and that one was not running"));
     }
-    Ok(Stopped { processors, crashed, asked: long(raw, 32), khz: word(raw, 28) })
+    Ok(Stopped { processors, crashed, asked: long(raw, 32), khz: word(raw, 28), planned: word(raw, 40) == 1 })
 }
 
 /// The processor that this server starts with, by its APIC id, when this Linux runs on another one. Starting it from
@@ -112,8 +114,18 @@ mod tests {
 
     #[test]
     fn all_stopped() {
-        let stopped = Stopped { processors: 4, crashed: 1, asked: 77, khz: 2_994_374 };
+        let stopped = Stopped { processors: 4, crashed: 1, asked: 77, khz: 2_994_374, planned: false };
         assert_eq!(judge(&good(), NUMBER), Ok(stopped));
+    }
+
+    #[test]
+    fn a_change_that_was_ordered_is_no_crash() {
+        let mut raw = good();
+        put(&mut raw, 40, 1);
+        assert!(judge(&raw, NUMBER).expect("all stopped").planned);
+        // Whether all stopped counts as much then.
+        put(&mut raw, TABLE + 4, !(NUMBER as u32));
+        judge(&raw, NUMBER).expect_err("one is silent");
     }
 
     #[test]
@@ -180,8 +192,17 @@ mod tests {
                 at += size;
             }
         }
-        let read =
-            [("magic", 0), ("number", 8), ("size", 16), ("state", 20), ("crashed", 24), ("khz", 28), ("asked", 32)];
+        let read = [
+            ("magic", 0),
+            ("number", 8),
+            ("size", 16),
+            ("state", 20),
+            ("crashed", 24),
+            ("khz", 28),
+            ("asked", 32),
+            ("planned", 40),
+            ("unused", 44),
+        ];
         assert_eq!(fields, read);
     }
 }

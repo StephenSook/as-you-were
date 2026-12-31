@@ -134,6 +134,37 @@ pub(crate) fn cases() -> Vec<Case> {
             || Kept::open().no_struct_page(3),
             lost_and_crashed_again,
         ),
+        case(
+            "another-build",
+            || Kept::open().of_another_kernel(),
+            || none_found("the kernel that crashed was not of the build of this one"),
+        ),
+        case("another-format", || Kept::open().of_format(5), || {
+            none_found(OTHER_FORMAT)
+        }),
+        Case {
+            name: "change",
+            made: made_for_a_change,
+            before: || assert_eq!(Kept::open().is_used(), NOTES_ALONE),
+            found: || found(&[]),
+        },
+        Case {
+            // What it has of its struct pages is not to be read there.
+            name: "change-to-another-build",
+            made: made_for_a_change,
+            before: || {
+                let kept = Kept::open();
+                kept.no_struct_pages();
+                kept.of_another_kernel();
+            },
+            found: || found(&[]),
+        },
+        Case {
+            name: "change-to-another-format",
+            made: made_for_a_change,
+            before: || Kept::open().of_format(5),
+            found: || none_found(OTHER_FORMAT),
+        },
         Case {
             name: "layer-of-a-file",
             made: over_a_file,
@@ -168,6 +199,55 @@ fn made() -> Box<dyn Any> {
     alone.write(ALONE, "alone", 1);
     Box::new((first, second, alone))
 }
+
+/// As `made`, and once with no second kernel there: then nothing changes.
+fn made_for_a_change() -> Box<dyn Any> {
+    let made = made();
+    unload_next();
+    let why = change().expect("the module answers");
+    assert!(why.contains("no second one"), "{why}");
+    assert_eq!(state(), "armed");
+    agrees();
+    load_next();
+    made
+}
+
+/// Goes over to the next kernel on purpose, which this comes back from only
+/// with the reason why not.
+pub(crate) fn change() -> std::io::Result<String> {
+    /// VIRTAX_CRASH_CHANGE of c/crash.h.
+    const CHANGE: libc::Ioctl = 0x8080_7843_u32 as libc::Ioctl;
+    let device = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open("/dev/virtax-crash")?;
+    let mut refused = [0_u8; 128];
+    // SAFETY: the request writes as many bytes as this has.
+    match unsafe { libc::ioctl(device.as_raw_fd(), CHANGE, refused.as_mut_ptr()) } {
+        0 => Ok(String::from_utf8_lossy(&refused)
+            .trim_end_matches('\0')
+            .to_owned()),
+        _ => Err(std::io::Error::last_os_error()),
+    }
+}
+
+/// try/crash put both there, and has loaded the next kernel already.
+fn load_next() {
+    kexec("/next");
+}
+
+fn unload_next() {
+    kexec("/no-next");
+}
+
+fn kexec(script: &str) {
+    let status = std::process::Command::new(script)
+        .status()
+        .expect("try/crash put it there");
+    assert!(status.success(), "{script}: {status}");
+}
+
+const OTHER_FORMAT: &str = "the kernel that crashed had another version of the module";
 
 const NOTES_DIFFER: &str = "the notes of its pages are not what they were when they were settled";
 
@@ -460,6 +540,13 @@ const INDEX_BITS: u32 = 40;
 const INDEX_MASK: u64 = (1 << INDEX_BITS) - 1;
 
 /// Where c/keep.h has it in the region's head, tables and notes.
+const VERSION: usize = 8;
+const CHECK: usize = 12;
+const KERNEL: usize = 104;
+const COUNT_AT: usize = 112;
+const PRIVATE_AT: usize = 116;
+const SETTLED: usize = 128;
+const HEAD: usize = 136;
 const TABLES: usize = 32;
 const NOTES: usize = 48;
 const ROOM: usize = 64;
@@ -690,6 +777,52 @@ impl Kept {
             self.word(USED - 4)
                 .write_volatile(kept | u64::from(used) << 32)
         };
+    }
+
+    fn half(&self, at: usize, value: u32) {
+        let (word, high) = (at / 8 * 8, at % 8 * 8);
+        let kept = self.read(word) & !(u64::from(u32::MAX) << high);
+        // SAFETY: a word of the live mapping.
+        unsafe {
+            self.word(word)
+                .write_volatile(kept | u64::from(value) << high)
+        };
+    }
+
+    /// The check of the head as the module makes it: without itself and the two words that change later.
+    fn checked(&self) {
+        let mut head = Vec::new();
+        for at in (0..HEAD).step_by(8) {
+            head.extend_from_slice(&self.read(at).to_le_bytes());
+        }
+        for at in [CHECK, USED, SETTLED] {
+            head[at..at + 4].fill(0);
+        }
+        let check = head.iter().fold(u32::MAX, |mut check, byte| {
+            check ^= u32::from(*byte);
+            for _ in 0..8 {
+                check = check >> 1 ^ (check & 1) * 0x82f6_3b78;
+            }
+            check
+        });
+        self.half(CHECK, check);
+    }
+
+    /// The head as a kernel of another build makes it, whose struct pages have their members elsewhere.
+    fn of_another_kernel(&self) {
+        let before = self.read(CHECK - 4) >> 32;
+        self.checked();
+        assert_eq!(self.read(CHECK - 4) >> 32, before, "the check is known here");
+        self.half(KERNEL, !self.read(KERNEL) as u32);
+        for at in [COUNT_AT, PRIVATE_AT, LAYERS_AT] {
+            self.half(at, 60);
+        }
+        self.checked();
+    }
+
+    fn of_format(&self, version: u32) {
+        self.half(VERSION, version);
+        self.checked();
     }
 
     fn no_struct_page(&self, index: u64) {
