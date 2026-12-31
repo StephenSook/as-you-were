@@ -1,5 +1,7 @@
 # The release of virtax that all of this goes by: virtax/ holds its source, ./try runs the makers' own build of it, and ours is
 # made from it. Its number stands nowhere else in tests/qemu. The sum is that of SHA256SUMS, which names all other files.
-version 0.1.19
-megabytes 93
-sums 107a480f20d6419d92b19dff1610f4ad83d62f43308c7b8445af76417337d389
+# On this branch alone it is a newer one, for the half with virtax alone: results/github-plain-0.1.29/PLAN.md. virtax/ still
+# holds the source of v0.1.19, and so does our build.
+version 0.1.29
+megabytes 98
+sums dbd040441d5030233b10844b15c89176e64fbfa1825ca5bf1c1ab48bc1256803
