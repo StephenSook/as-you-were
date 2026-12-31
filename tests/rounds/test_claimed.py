@@ -123,6 +123,21 @@ def test_the_costs_are_reckoned_again():
     assert said(RESULTS / "rented-cost-1/facts.py").splitlines() == lines(RESULTS / "rented-cost-1/facts.txt")
 
 
+def test_the_price_of_the_build_that_i_hand_in_is_made_from_its_rows_and_named_beside_the_larger_one():
+    """facts.py reads the packed rows again. Its ratios and words are those of number.txt and of the table of pgbench, and the front page has the larger price first."""
+    folder = RESULTS / "rented-14"
+    assert said(folder / "facts.py").splitlines() == lines(folder / "facts.txt")
+    facts = {fact["id"].removeprefix("rented-14-"): fact for fact in (json.loads(line[5:]) for line in lines(folder / "facts.txt"))}
+    rule = {found[1]: found.groups()[1:] for found in re.finditer(r"^(\S+) +ours / makers' ([\d.]+) \([\d.]+ to ([\d.]+)\) .*   (\S.*)$", (folder / "number.txt").read_text(encoding="utf-8"), re.M)}
+    assert len(rule) == 6 and all((f"{facts[f'{thing}-ratio']['value']:.3f}", f"{facts[f'{thing}-ratio']['worst']:.3f}", facts[f"{thing}-ratio"]["unit"].split("(")[-1].rstrip(")")) == made for thing, made in rule.items())
+    assert {thing for thing, (*_, word) in rule.items() if word == "slower"} == {"write", "exit"}
+    table = (folder / "pgbench/table.txt").read_text(encoding="utf-8")
+    assert all(f"does {facts[f'pgbench-{clients}-ratio']['value']:.3f} times the transactions of mine" in table for clients in (1, 8))
+    front = (ROOT / "README.md").read_text(encoding="utf-8")
+    first = json.loads((ROOT / "results/facts.json").read_text(encoding="utf-8"))["rented-cost-1-write-ratio"]["value"]
+    assert first > facts["write-ratio"]["value"] and front.index(f"takes {first} times as long as with virtax alone") < front.index(f"a synced write takes {facts['write-ratio']['value']:.3f} times as long")
+
+
 def test_the_build_of_the_hand_in_held_eight_crashes_in_a_row():
     """counted.py asks the second counter, which reads the raw files alone, and makes no number of a row that was not held."""
     folder = RESULTS / "rented-8"
@@ -213,7 +228,7 @@ def test_the_planted_interrupts_are_counted_from_their_files(tmp_path):
 
 
 def test_the_page_of_the_costs_names_what_the_rule_calls_slower_and_what_not():
-    """docs/NUMBERS.md says where my build loses and where the rule sees no difference: both measurements have to say the same."""
+    """docs/NUMBERS.md says where my build loses and where the rule sees no difference: all three measurements have to say the same."""
     first = {line.split()[0]: line.split("   ")[-1].strip() for line in lines(RESULTS / "rented-cost-1/number.txt") if " ours / makers' " in line}
     second, thing = {}, ""
     for line in lines(RESULTS / "rented-cost-2/number.txt"):
@@ -221,11 +236,12 @@ def test_the_page_of_the_costs_names_what_the_rule_calls_slower_and_what_not():
             thing = line.split()[0]
         elif " keep / stock " in line:
             second[thing] = line.split("   ")[-1].strip()
-    assert first == second == {"write": "slower", "exit": "slower", **dict.fromkeys(("answer", "start", "start-again", "loop"), "not seen")}
+    third = {line.split()[0]: line.split("   ")[-1].strip() for line in lines(RESULTS / "rented-14/number.txt") if " ours / makers' " in line}
+    assert first == second == third == {"write": "slower", "exit": "slower", **dict.fromkeys(("answer", "start", "start-again", "loop"), "not seen")}
     page = (ROOT / "docs/NUMBERS.md").read_text(encoding="utf-8")
     loses, even = (page.split(f"**{head}**")[1] for head in ("Where my build loses.", "Where the two are even."))
     assert "It calls nothing faster." in loses and "| A synced write, " in loses and "| One CPUID exit and return, " in loses
-    assert ("in either measurement: a question and its answer, the start of a small program, the same start later in the turn, "
+    assert ("in any of the three measurements: a question and its answer, the start of a small program, the same start later in the turn, "
             "and counting on one processor.") in even
 
 

@@ -8960,6 +8960,236 @@
     "value": 89,
     "worst": null
   },
+  "rented-14-answer-ratio": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 3,
+    "run": "python3 results/rented-14/facts.py",
+    "source_line": "results/rented-14/facts.txt:3",
+    "source_sha256": "7581e04db5eff5619cbf4e9724511b5a681a3b7b34cd3e7e484c86df602ad9e5",
+    "unit": "times as long as with virtax alone, one question and its answer, worst: the upper bound (not seen)",
+    "value": 1.017,
+    "worst": 1.03
+  },
+  "rented-14-exit-after-us": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 1200,
+    "run": "python3 results/rented-14/facts.py",
+    "source_line": "results/rented-14/facts.txt:12",
+    "source_sha256": "7581e04db5eff5619cbf4e9724511b5a681a3b7b34cd3e7e484c86df602ad9e5",
+    "unit": "microseconds out of the machine and in again (cpuid), the middle one",
+    "value": 1.51,
+    "worst": null
+  },
+  "rented-14-exit-before-us": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 1200,
+    "run": "python3 results/rented-14/facts.py",
+    "source_line": "results/rented-14/facts.txt:8",
+    "source_sha256": "7581e04db5eff5619cbf4e9724511b5a681a3b7b34cd3e7e484c86df602ad9e5",
+    "unit": "microseconds out of the machine and in again (cpuid), the middle one",
+    "value": 1.5,
+    "worst": null
+  },
+  "rented-14-exit-makers-us": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 1200,
+    "run": "python3 results/rented-14/facts.py",
+    "source_line": "results/rented-14/facts.txt:10",
+    "source_sha256": "7581e04db5eff5619cbf4e9724511b5a681a3b7b34cd3e7e484c86df602ad9e5",
+    "unit": "microseconds out of the machine and in again (cpuid), the middle one",
+    "value": 1.42,
+    "worst": null
+  },
+  "rented-14-exit-ratio": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 3,
+    "run": "python3 results/rented-14/facts.py",
+    "source_line": "results/rented-14/facts.txt:2",
+    "source_sha256": "7581e04db5eff5619cbf4e9724511b5a681a3b7b34cd3e7e484c86df602ad9e5",
+    "unit": "times as long as with virtax alone, one time out of the machine and in again (cpuid), worst: the upper bound (slower)",
+    "value": 1.06,
+    "worst": 1.064
+  },
+  "rented-14-loop-ratio": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 3,
+    "run": "python3 results/rented-14/facts.py",
+    "source_line": "results/rented-14/facts.txt:6",
+    "source_sha256": "7581e04db5eff5619cbf4e9724511b5a681a3b7b34cd3e7e484c86df602ad9e5",
+    "unit": "times as long as with virtax alone, counting on one processor, one count, worst: the upper bound (not seen)",
+    "value": 0.997,
+    "worst": 1.01
+  },
+  "rented-14-pgbench-1-apart": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 3,
+    "run": "python3 results/rented-14/facts.py",
+    "source_line": "results/rented-14/facts.txt:19",
+    "source_sha256": "7581e04db5eff5619cbf4e9724511b5a681a3b7b34cd3e7e484c86df602ad9e5",
+    "unit": "runs with 1 clients and the makers' virtax that were faster than each of my six",
+    "value": 2,
+    "worst": null
+  },
+  "rented-14-pgbench-1-makers": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 3,
+    "run": "python3 results/rented-14/facts.py",
+    "source_line": "results/rented-14/facts.txt:17",
+    "source_sha256": "7581e04db5eff5619cbf4e9724511b5a681a3b7b34cd3e7e484c86df602ad9e5",
+    "unit": "transactions a second with 1 clients and the makers' virtax, the middle run, worst: the slowest",
+    "value": 2558,
+    "worst": 2412
+  },
+  "rented-14-pgbench-1-mine": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 6,
+    "run": "python3 results/rented-14/facts.py",
+    "source_line": "results/rented-14/facts.txt:18",
+    "source_sha256": "7581e04db5eff5619cbf4e9724511b5a681a3b7b34cd3e7e484c86df602ad9e5",
+    "unit": "transactions a second with 1 clients and my build, the middle of both starts, worst: the slowest",
+    "value": 2317,
+    "worst": 2190
+  },
+  "rented-14-pgbench-1-ratio": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 9,
+    "run": "python3 results/rented-14/facts.py",
+    "source_line": "results/rented-14/facts.txt:16",
+    "source_sha256": "7581e04db5eff5619cbf4e9724511b5a681a3b7b34cd3e7e484c86df602ad9e5",
+    "unit": "times the transactions a second of pgbench with 1 clients that the makers' virtax does, against mine",
+    "value": 1.104,
+    "worst": null
+  },
+  "rented-14-pgbench-8-apart": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 3,
+    "run": "python3 results/rented-14/facts.py",
+    "source_line": "results/rented-14/facts.txt:23",
+    "source_sha256": "7581e04db5eff5619cbf4e9724511b5a681a3b7b34cd3e7e484c86df602ad9e5",
+    "unit": "runs with 8 clients and the makers' virtax that were faster than each of my six",
+    "value": 3,
+    "worst": null
+  },
+  "rented-14-pgbench-8-makers": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 3,
+    "run": "python3 results/rented-14/facts.py",
+    "source_line": "results/rented-14/facts.txt:21",
+    "source_sha256": "7581e04db5eff5619cbf4e9724511b5a681a3b7b34cd3e7e484c86df602ad9e5",
+    "unit": "transactions a second with 8 clients and the makers' virtax, the middle run, worst: the slowest",
+    "value": 6734,
+    "worst": 6591
+  },
+  "rented-14-pgbench-8-mine": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 6,
+    "run": "python3 results/rented-14/facts.py",
+    "source_line": "results/rented-14/facts.txt:22",
+    "source_sha256": "7581e04db5eff5619cbf4e9724511b5a681a3b7b34cd3e7e484c86df602ad9e5",
+    "unit": "transactions a second with 8 clients and my build, the middle of both starts, worst: the slowest",
+    "value": 3957,
+    "worst": 3921
+  },
+  "rented-14-pgbench-8-ratio": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 9,
+    "run": "python3 results/rented-14/facts.py",
+    "source_line": "results/rented-14/facts.txt:20",
+    "source_sha256": "7581e04db5eff5619cbf4e9724511b5a681a3b7b34cd3e7e484c86df602ad9e5",
+    "unit": "times the transactions a second of pgbench with 8 clients that the makers' virtax does, against mine",
+    "value": 1.702,
+    "worst": null
+  },
+  "rented-14-start-again-ratio": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 3,
+    "run": "python3 results/rented-14/facts.py",
+    "source_line": "results/rented-14/facts.txt:5",
+    "source_sha256": "7581e04db5eff5619cbf4e9724511b5a681a3b7b34cd3e7e484c86df602ad9e5",
+    "unit": "times as long as with virtax alone, the same start again, later in the turn, worst: the upper bound (not seen)",
+    "value": 1.009,
+    "worst": 1.013
+  },
+  "rented-14-start-ratio": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 3,
+    "run": "python3 results/rented-14/facts.py",
+    "source_line": "results/rented-14/facts.txt:4",
+    "source_sha256": "7581e04db5eff5619cbf4e9724511b5a681a3b7b34cd3e7e484c86df602ad9e5",
+    "unit": "times as long as with virtax alone, one start of a small program, worst: the upper bound (not seen)",
+    "value": 1.004,
+    "worst": 1.013
+  },
+  "rented-14-write-after-us": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 18000,
+    "run": "python3 results/rented-14/facts.py",
+    "source_line": "results/rented-14/facts.txt:11",
+    "source_sha256": "7581e04db5eff5619cbf4e9724511b5a681a3b7b34cd3e7e484c86df602ad9e5",
+    "unit": "microseconds for a synced write of 4096 bytes, the middle one",
+    "value": 235,
+    "worst": null
+  },
+  "rented-14-write-before-us": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 18000,
+    "run": "python3 results/rented-14/facts.py",
+    "source_line": "results/rented-14/facts.txt:7",
+    "source_sha256": "7581e04db5eff5619cbf4e9724511b5a681a3b7b34cd3e7e484c86df602ad9e5",
+    "unit": "microseconds for a synced write of 4096 bytes, the middle one",
+    "value": 235,
+    "worst": null
+  },
+  "rented-14-write-longest-ms": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 36000,
+    "run": "python3 results/rented-14/facts.py",
+    "source_line": "results/rented-14/facts.txt:15",
+    "source_sha256": "7581e04db5eff5619cbf4e9724511b5a681a3b7b34cd3e7e484c86df602ad9e5",
+    "unit": "milliseconds for my longest synced write",
+    "value": 3,
+    "worst": null
+  },
+  "rented-14-write-makers-over-1-ms": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 18000,
+    "run": "python3 results/rented-14/facts.py",
+    "source_line": "results/rented-14/facts.txt:14",
+    "source_sha256": "7581e04db5eff5619cbf4e9724511b5a681a3b7b34cd3e7e484c86df602ad9e5",
+    "unit": "of the synced writes with virtax alone that took longer than 1 ms",
+    "value": 3,
+    "worst": null
+  },
+  "rented-14-write-makers-us": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 18000,
+    "run": "python3 results/rented-14/facts.py",
+    "source_line": "results/rented-14/facts.txt:9",
+    "source_sha256": "7581e04db5eff5619cbf4e9724511b5a681a3b7b34cd3e7e484c86df602ad9e5",
+    "unit": "microseconds for a synced write of 4096 bytes, the middle one",
+    "value": 154,
+    "worst": null
+  },
+  "rented-14-write-over-1-ms": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 36000,
+    "run": "python3 results/rented-14/facts.py",
+    "source_line": "results/rented-14/facts.txt:13",
+    "source_sha256": "7581e04db5eff5619cbf4e9724511b5a681a3b7b34cd3e7e484c86df602ad9e5",
+    "unit": "of my synced writes that took longer than 1 ms",
+    "value": 29,
+    "worst": null
+  },
+  "rented-14-write-ratio": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 3,
+    "run": "python3 results/rented-14/facts.py",
+    "source_line": "results/rented-14/facts.txt:1",
+    "source_sha256": "7581e04db5eff5619cbf4e9724511b5a681a3b7b34cd3e7e484c86df602ad9e5",
+    "unit": "times as long as with virtax alone, one write of 4096 bytes, synced, worst: the upper bound (slower)",
+    "value": 1.521,
+    "worst": 1.553
+  },
   "rented-2-b-1-within-answer": {
     "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
     "n": 1,

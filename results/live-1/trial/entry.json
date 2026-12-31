@@ -1,0 +1,17 @@
+{
+ "slot_utc": "2026-12-30T22:00:00Z",
+ "result": "HELD",
+ "longest_silence_ms": 14283,
+ "connections_open": 3,
+ "connections_total": 3,
+ "confirmed_missing": 0,
+ "console": [
+  "[  930.807352] sysrq: Trigger a crash",
+  "[  930.807369] Kernel panic - not syncing: sysrq triggered crash",
+  "raise-first: all 16 processors of the dead Linux stopped, 6263 ms ago; processor 5 had crashed",
+  "raise-next:   7836 ms machine mch_242c486e3615a7cc99f5 goes on",
+  "raise-next:   7836 ms machine mch_1a8b615a16ae5e17e7d0 goes on",
+  "raise-first: it went on in a second Linux with 2 of 2 machines"
+ ],
+ "files": "results/live-1/round-1"
+}
