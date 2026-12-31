@@ -411,13 +411,43 @@ def test_the_price_needs_every_run_of_pgbench_that_the_plan_has(tmp_path, start,
         assert f" of pgbench for each start and each number of clients, and " in (words := said(tmp_path / "rented-14/facts.py", code=2)) and f"{start} has {has} with {clients}" in words and "Nothing is counted." in words
 
 
-def test_a_plan_with_a_number_that_the_program_cannot_read_ends_the_count_with_two(tmp_path):
-    """Eleven was left out, and the 50 of a heading was taken."""
-    planted("rented-13", tmp_path)
+@pytest.mark.parametrize("folder, there, instead, says", [
+    ("rented-13", "**The number is 50, fixed here,**", "**The number is eleven, fixed here,**", "eleven where a number of rounds has to be"),
+    ("rented-13", "**The number is 50, fixed here,**", "**The number is forty-nine, fixed here,**", "forty-nine where a number of rounds has to be"),
+    ("rented-13", "**The number is 50, fixed here,**", "**The number is forty nine, fixed here,**", "forty nine where a number of rounds has to be"),
+    ("rented-13", "**The number is 50, fixed here,**", "**The number is  49, fixed here,**", "49 and 50 rounds"),
+    ("rented-13", "**The number is 50, fixed here,**", "**The number\nis 49, fixed\nhere,**", "49 and 50 rounds"),
+    ("rented-13", "**The number is 50, fixed here,**", "**The number is 49.**", "49 and 50 rounds"),
+    ("rented-13", "**The number is 50, fixed here,**", "**49 rounds, fixed here,**", "49 and 50 rounds"),
+    ("rented-13", "**The number is 50, fixed here,**", "The number is 49, fixed here,", "The number is 49, fixed here where a number of rounds has to be"),
+    ("rented-13", "**The number is 50, fixed here,**", "**The number of rounds is 49, fixed here,**", "The number of rounds is 49, fixed here, where a number of rounds has to be"),
+    ("rented-13", "## Part 3: 50 rounds of two crashes", "## Part 3: forty-nine rounds of two crashes", "forty-nine where a number of rounds has to be"),
+    ("rented-13", "## Part 3: 50 rounds of two crashes", "## Part 3 has 49 rounds of two crashes", "Part 3 has 49 where a number of rounds has to be"),
+    ("rented-13", "## Part 3: 50 rounds of two crashes", "## Part 3: 50 rounds of two or three crashes", "does not say in one number how many crashes a round has"),
+    ("rented-11", "# Plan of ten rounds of two crashes", "# Plan of  nine rounds of two crashes", "The plan has 9 rounds, and "),
+    ("rented-11", "# Plan of ten rounds of two crashes", "# Plan of forty-ten rounds of two crashes", "forty-ten where a number of rounds has to be"),
+    ("rented-12", "- Each round has one crash,", "- Each round has  two crashes,", ""),
+    ("rented-12", "- Each round has one crash,", "- Each round has one or two crashes,", "does not say in one number how many crashes a round has"),
+])
+def test_a_plan_with_a_number_that_the_program_cannot_read_or_that_is_another_one_is_not_counted_as_it_was(tmp_path, folder, there, instead, says):
+    """What it could not read was left out, and the number of another place was taken."""
+    planted(folder, tmp_path)
+    plan = (RESULTS / folder / "before.md").read_text(encoding="utf-8")
+    assert plan.count(there) == 1
     (tmp_path / "before.md").unlink()
-    (tmp_path / "before.md").write_text((RESULTS / "rented-13/before.md").read_text(encoding="utf-8").replace("**The number is 50, fixed here,**", "**The number is eleven, fixed here,**"), encoding="utf-8")
-    for program in (RESULTS / "rented-13/counted.py", ROOT / "tests/hundred/rounds.py"):
-        assert "the plan (before.md) says eleven where a number of rounds has to be, so nothing is counted" in said(program, tmp_path, code=2)
+    (tmp_path / "before.md").write_text(plan.replace(there, instead), encoding="utf-8")
+    for program in (RESULTS / folder / "counted.py", *([ROOT / "tests/hundred/rounds.py"] if folder != "rented-12" else [])):
+        if says:
+            assert says in (words := said(program, tmp_path, code=2)) and "othing is counted" in words
+        else:
+            # It is a number, and the rounds have another one.
+            assert "not held" in (words := said(program, tmp_path)) and not re.search(r"(?m)^round +\d+ \S+ +held", words)
+
+
+def test_each_plan_says_its_numbers_in_a_way_that_is_read():
+    sys.path.insert(0, str(ROOT / "tests/hundred"))
+    import rounds
+    assert {name: rounds.planned(RESULTS / name) for name in ("rented-10", "rented-11", "rented-12", "rented-13")} == {"rented-10": [25], "rented-11": [10], "rented-12": [25], "rented-13": [50]}
 
 
 @pytest.mark.parametrize("panics, word", [(2, "HELD"), (1, "LOST: 1 panic in its files, and the plan has 2"), (3, "LOST: 3 panics in its files, and the plan has 2")])
