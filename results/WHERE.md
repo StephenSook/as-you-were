@@ -5,7 +5,7 @@ This page says of each folder here whether its server was a real one or a virtua
 | Where | Folders |
 | --- | ---: |
 | [A real server](#a-real-server) | 28 |
-| [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 23 |
+| [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 24 |
 | [Virtual servers on test computers](#virtual-servers-on-test-computers) | 137 |
 | [No server at all](#no-server-at-all) | 12 |
 | [The files do not say](#the-files-do-not-say) | 9 |
@@ -62,6 +62,7 @@ The last column gives exact text to find in each linked file.
 | [`github-both-halves`](github-both-halves/) | The run's page names GitHub, and the console identifies QEMU. | [README.md](github-both-halves/README.md)<br>[console-1.txt](github-both-halves/ours/console-1.txt) | `public computer of GitHub`<br>`QEMU` |
 | [`github-plain-0.1.21`](github-plain-0.1.21/) | The GitHub control's console identifies QEMU. | [README.md](github-plain-0.1.21/README.md)<br>[console-1.txt](github-plain-0.1.21/job-2/console-1.txt) | `public computers of GitHub`<br>`QEMU` |
 | [`github-plain-0.1.24`](github-plain-0.1.24/) | The GitHub control's console identifies QEMU. | [README.md](github-plain-0.1.24/README.md)<br>[console-1.txt](github-plain-0.1.24/job-2/console-1.txt) | `public computers of GitHub`<br>`QEMU` |
+| [`hosts-proof`](hosts-proof/) | Each run was on a public computer of GitHub, and the server's Linux found QEMU. Nothing crashed. | [README.md](hosts-proof/README.md)<br>[server.txt](hosts-proof/4/plain/server.txt) | `GitHub's public computers`<br>`QEMU Standard PC` |
 | [`nested-answers`](nested-answers/) | A virtual server ran inside a GitHub virtual computer. | [README.md](nested-answers/README.md) | `GitHub's public computers` |
 | [`silent`](silent/) | The packet trace comes from job 10 of the GitHub series. | [README.md](silent/README.md)<br>[docs/NUMBERS.md](../docs/NUMBERS.md) | `ten-github-2.txt`<br>`Ten jobs on computers of GitHub` |
 | [`silent-before`](silent-before/) | The virtual server fell silent inside a GitHub job. | [README.md](silent-before/README.md) | `GitHub's public computers` |

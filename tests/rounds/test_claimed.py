@@ -249,6 +249,11 @@ def test_the_makers_own_proof_is_counted_from_what_it_printed(tmp_path):
     assert said(folder / "counted.py") == (folder / "counted.txt").read_text(encoding="utf-8")
     facts = lambda text: {fact["id"].removeprefix("hosts-proof-"): (fact["value"], fact["n"]) for fact in (json.loads(line[5:]) for line in text.splitlines() if line.startswith("FACT "))}
     here = facts((folder / "counted.txt").read_text(encoding="utf-8"))
+    # Where my build did worse than virtax alone, the three pages say so with both numbers.
+    assert (here["amd-ours-passed-9v74"], here["amd-plain-passed-9v74"]) == ((1, 10), (3, 9))
+    for name in ("results/hosts-proof/README.md", "docs/TESTS.md", "docs/LIMITS.md"):
+        page = next(line for line in (ROOT / name).read_text(encoding="utf-8").splitlines() if "hosts-proof-amd-ours-passed-9v74" in line)
+        assert "1 of 10" in page and "3 of 9" in page and "9V74" in page, name
     # The script is the one of the makers, and each run says so of the one that it played.
     script = hashlib.sha256((ROOT / "virtax/installer/try/hosts-proof").read_bytes()).hexdigest()
     arms = sorted(folder.glob("*/*/arm.json"))
