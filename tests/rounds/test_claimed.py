@@ -377,6 +377,15 @@ def test_the_price_needs_every_run_of_pgbench_that_the_plan_has(tmp_path, start,
         assert f" of pgbench for each start and each number of clients, and " in (words := said(tmp_path / "rented-14/facts.py", code=2)) and f"{start} has {has} with {clients}" in words and "Nothing is counted." in words
 
 
+def test_a_plan_with_a_number_that_the_program_cannot_read_ends_the_count_with_two(tmp_path):
+    """Eleven was left out, and the 50 of a heading was taken."""
+    planted("rented-13", tmp_path)
+    (tmp_path / "before.md").unlink()
+    (tmp_path / "before.md").write_text((RESULTS / "rented-13/before.md").read_text(encoding="utf-8").replace("**The number is 50, fixed here,**", "**The number is eleven, fixed here,**"), encoding="utf-8")
+    for program in (RESULTS / "rented-13/counted.py", ROOT / "tests/hundred/rounds.py"):
+        assert "the plan (before.md) says eleven where a number of rounds has to be, so nothing is counted" in said(program, tmp_path, code=2)
+
+
 @pytest.mark.parametrize("panics, word", [(2, "HELD"), (1, "LOST: 1 panic in its files, and the plan has 2"), (3, "LOST: 3 panics in its files, and the plan has 2")])
 def test_a_round_with_another_number_of_panics_than_its_plan_is_not_held(tmp_path, panics, word):
     """count.py holds each panic against a silence of its own, so a round with one crash was held where the plan has two."""

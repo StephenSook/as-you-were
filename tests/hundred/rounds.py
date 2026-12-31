@@ -37,8 +37,10 @@ def refuse(why):
 def planned(folder):
     """How many rounds the folder's own plan has, by each place that says so: one number, more when they differ, or none."""
     plan = Path(folder) / "before.md"
-    said = {number(next(filter(None, words))) for words in PLAN.findall(plan.read_text(encoding="utf-8"))} if plan.is_file() else set()
-    return sorted(said - {None})
+    said = {next(filter(None, words)) for words in PLAN.findall(plan.read_text(encoding="utf-8"))} if plan.is_file() else set()
+    if unread := sorted(word for word in said if number(word) is None):
+        refuse(f"{folder}: the plan (before.md) says {' and '.join(unread)} where a number of rounds has to be, so nothing is counted")
+    return sorted(set(map(number, said)))
 
 
 def crashes_of(folder):
