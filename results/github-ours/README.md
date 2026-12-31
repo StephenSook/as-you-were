@@ -6,7 +6,7 @@ The lost one is job 30 of run 51678261218, on an AMD EPYC 7763. The machine went
 
 `tries.txt` says for each of the 33 rounds whether the worker had given up a try to start the machine's program. It had in the lost one and in the six others that ended badly, in two that carried on, and as far as the logs show in no other. That is a trace and no cause: the file names what speaks against it.
 
-In 20 of 21 rounds that carried on I asked that connection only until 8.9 to 18.8 s after the crash, so a loss as late as this one would not have shown there. `../github-long/PLAN.md` says how a longer look is going to be played.
+In 20 of 21 rounds that carried on I asked that connection only until 8.9 to 18.8 s after the crash, so a loss as late as this one would not have shown there. [`../github-long`](../github-long/README.md) has a longer look, of 31 December 2026 with the build that I hand in: each first caller was asked for at least 600 s after the crash. 64 of 64 judged crashes went on, and 54 more rounds have no verdict. Among them are all 46 on an AMD EPYC 7763, the processor of the lost round here, so that look says nothing about it.
 
 What follows is the first run. The files of the other rounds are not here.
 

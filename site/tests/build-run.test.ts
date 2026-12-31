@@ -713,6 +713,7 @@ const elsewhere: Record<string, string> = {
   'points-rounds-ours-connection-went-on': 'beside virtax\'s saved points, and the page has no round with them',
   'points-again-ours-went-on': 'beside virtax\'s saved points, and the page has no round with them',
   'points-again-ours-connection-went-on': 'beside virtax\'s saved points, and the page has no round with them',
+  'github-long-went-on': 'the long series on GitHub\'s computers, asked 600 s after each crash, and the page has no round of it',
 }
 type Facts = Record<string, { value: number; n: number; unit: string; source_line: string }>
 // A sentence can say it in words when all of them went on: "after our three crashes", "after each of the 3 crashes", "in one Postgres test",

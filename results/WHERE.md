@@ -5,10 +5,10 @@ This page says of each folder here whether its server was a real one or a virtua
 | Where | Folders |
 | --- | ---: |
 | [A real server](#a-real-server) | 28 |
-| [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 22 |
+| [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 23 |
 | [Virtual servers on test computers](#virtual-servers-on-test-computers) | 137 |
 | [No server at all](#no-server-at-all) | 12 |
-| [The files do not say](#the-files-do-not-say) | 10 |
+| [The files do not say](#the-files-do-not-say) | 9 |
 
 A virtual server can show whether a machine and its open connections [survive a Linux panic](hundred/README.md).
 It cannot show [what real drives and network cards do after their kernel dies](metal/README.md).
@@ -58,6 +58,7 @@ The last column gives exact text to find in each linked file.
 | [`github-daily-silent-before`](github-daily-silent-before/) | The runner kept the log and Linux found that it runs under KVM. | [try.log](github-daily-silent-before/try.log)<br>[console-1.txt](github-daily-silent-before/round/console-1.txt) | `/home/runner/`<br>`Hypervisor detected: KVM` |
 | [`github-daily-silent-a-while`](github-daily-silent-a-while/) | The runner saved the report and Linux identified QEMU. | [report.txt](github-daily-silent-a-while/round/report.txt)<br>[console-1.txt](github-daily-silent-a-while/round/console-1.txt) | `/home/runner/`<br>`Hardware name: QEMU` |
 | [`github-ours`](github-ours/) | The GitHub job's crash log identifies QEMU. | [README.md](github-ours/README.md)<br>[console-1.txt](github-ours/job-1/console-1.txt) | `GitHub's public computers`<br>`QEMU` |
+| [`github-long`](github-long/) | Each round ran on a public computer of GitHub, and the crash log of one identifies QEMU. | [README.md](github-long/README.md)<br>[console-1.txt](github-long/try-25/ours-20261231T035343Z/console-1.txt) | `public computers`<br>`Hardware name: QEMU` |
 | [`github-both-halves`](github-both-halves/) | The run's page names GitHub, and the console identifies QEMU. | [README.md](github-both-halves/README.md)<br>[console-1.txt](github-both-halves/ours/console-1.txt) | `public computer of GitHub`<br>`QEMU` |
 | [`github-plain-0.1.21`](github-plain-0.1.21/) | The GitHub control's console identifies QEMU. | [README.md](github-plain-0.1.21/README.md)<br>[console-1.txt](github-plain-0.1.21/job-2/console-1.txt) | `public computers of GitHub`<br>`QEMU` |
 | [`github-plain-0.1.24`](github-plain-0.1.24/) | The GitHub control's console identifies QEMU. | [README.md](github-plain-0.1.24/README.md)<br>[console-1.txt](github-plain-0.1.24/job-2/console-1.txt) | `public computers of GitHub`<br>`QEMU` |
@@ -247,7 +248,6 @@ Some records leave the host open. Others cover more than one place or have no ru
 | [`behind-0.1.19-crash`](behind-0.1.19-crash/) | The crash log names the leader but gives no host. | [behind.jsonl](behind-0.1.19-crash/behind.jsonl) | `ctl-2` |
 | [`behind-0.1.19-held`](behind-0.1.19-held/) | The wait log identifies the leader but gives no host. | [behind.jsonl](behind-0.1.19-held/behind.jsonl) | `ctl-2` |
 | [`burst-1`](burst-1/) | The load reading leaves the host unnamed. | [server.txt](burst-1/server.txt) | `computer under the server` |
-| [`github-long`](github-long/) | Each round ran on a public computer of GitHub, and the crash log of one identifies QEMU. | [README.md](github-long/README.md)<br>[console-1.txt](github-long/try-25/ours-20261231T035343Z/console-1.txt) | `public computers`<br>`Hardware name: QEMU` |
 | [`hold-1`](hold-1/) | The log gives two loads but no host name. | [server.txt](hold-1/server.txt) | `computer under the server` |
 | [`hold-control-1`](hold-control-1/) | The log gives two loads but no host name. | [server.txt](hold-control-1/server.txt) | `computer under the server` |
 | [`silence-1`](silence-1/) | The load reading leaves the host unnamed. | [server.txt](silence-1/server.txt) | `computer under the server` |
