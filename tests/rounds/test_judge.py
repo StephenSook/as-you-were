@@ -277,3 +277,23 @@ def test_try_plain_silence_after_a_slow_crash_order(tmp_path, panic, reply, wait
 def test_the_red_runs_of_each_day_are_what_their_pages_say(folder, code, word, words):
     got = plain.judge(Path(__file__).resolve().parents[2] / f"results/github-daily-silent-{folder}/round", {})
     assert got[:2] == (code, word) and words in got[2], got[2]
+
+
+def test_the_public_run_with_both_halves_is_what_its_page_and_the_front_page_say():
+    root = Path(__file__).resolve().parents[2]
+    folder = root / "results/github-both-halves"
+    alone, ours = (plain.judge(folder / half, {}) for half in ("plain", "ours"))
+    assert alone[:2] == (0, "lost everything") and "connection reset, boot id different, value gone" in alone[2], alone
+    assert "answered 117 questions before the crash was ordered and 8 after it" in alone[2] and "answered 37.4 s after the order" in alone[2]
+    assert ours[:2] == (0, "carried on") and "connection kept, boot id same, value kept" in ours[2] and "our build of commit 969a6ec05115" in ours[2], ours
+    assert "answered 226 questions before the crash was ordered and 198 after it, with a longest silence of 2.8 s; it counted each question once" in ours[2]
+    assert "answered 7.1 s after the order" in ours[2]
+    page = (folder / "README.md").read_text(encoding="utf-8")
+    for row in ("117 | 226", "8, until the server's Linux had stopped | 198, each question counted once", " | | 2.8 s", "37.4 s after the order | 7.1 s after the order", "5:07 | 4:16"):
+        assert f"{row} |" in page, row
+    meta, old = json.loads((folder / "ours/meta.json").read_text()), lines(folder / "ours", "caller.jsonl")
+    assert 16 < (max(x["ns"] for x in old if "answer" in x) - meta["crash_ns"]) / 1e9 < 17 and "a good 16 s after the order" in page
+    assert "Minutes that it took: 5:07 with virtax alone, 4:16 with our build." in (folder / "try.cast").read_text(encoding="utf-8")
+    assert "5:07 minutes with virtax alone, which lost everything, and 4:16 with the build that I hand in, which carried on" in (root / "README.md").read_text(encoding="utf-8")
+    assert "That took 5:07 and 4:16 minutes." in (root / "docs/NUMBERS.md").read_text(encoding="utf-8")
+    assert [line.split(":")[0] for line in (folder / "refused.txt").read_text().splitlines()] == ["INCOMPLETE damaged-try", "INCOMPLETE damaged-ours"]
