@@ -4,7 +4,8 @@
 
 Written after the trial, on 29 December 2026. It gives no new verdict. A round is held when all three counters say so: word.txt of the loop,
 tests/hundred/count.py, which is asked once more here of the raw files, and third-count.txt, whose last line has to be "HELD through 2". The
-times are those that the loop wrote into rounds.jsonl, and what the build ended after a crash is from checks.txt.
+three do not look at the loaded machine, so its record (load/ask.json) is read again here, and has to say that all is there. The times are
+those that the loop wrote into rounds.jsonl, and what the build ended after a crash is from checks.txt.
 How many rounds there have to be is read from before.md, the plan, and when one is not here, nothing is counted and the exit code is 2."""
 import json
 from pathlib import Path
@@ -15,7 +16,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.append(str(HERE.parent.parent / "tests/hundred"))
 sys.dont_write_bytecode = True
-from rounds import RAW, crashes_of, last_word, whole  # noqa: E402
+from rounds import RAW, crashes_of, last_word, loaded, whole  # noqa: E402
 COMMIT = "969a6ec051156c0d8bfe14d3482b19eb4f185a34"
 
 
@@ -30,7 +31,7 @@ def of(folder, many):
         sys.exit(f"{folder.name}: the loop says {word}, and the raw files say {second}")
     if len(looks) != len(crashes):
         sys.exit(f"{folder.name}: {len(crashes)} crashes, and {len(looks)} looks into the interrupt controllers")
-    held = (word, second, third) == ("HELD", "HELD", f"HELD through {many}") and len(crashes) == many and not any(crash["reasons"] for crash in crashes)
+    held = (word, second, third) == ("HELD", "HELD", f"HELD through {many}") and len(crashes) == many and not any(crash["reasons"] for crash in crashes) and loaded(folder) == "HELD"
     return dict(held=held, third=third, crashes=crashes, ended=[any(one["ended"] for one in look) for look in looks])
 
 

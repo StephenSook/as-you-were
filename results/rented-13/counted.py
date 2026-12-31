@@ -3,7 +3,8 @@
 """The numbers of this page that another text may name, one FACT line for each, and a line for each of the 50 rounds. counted.py [<this folder>]
 
 Written after the series, on 30 December 2026. It gives no new verdict. A round is held when all three counters say so: word.txt of the round,
-tests/hundred/count.py, which is asked once more here of the raw files, and the last line of third-count.txt, "HELD through 2". What the repaired
+tests/hundred/count.py, which is asked once more here of the raw files, and the last line of third-count.txt, "HELD through 2". The three do not look at
+the loaded machine, so its record (load/ask.json) is read again here, and has to say that all is there. What the repaired
 third counter says (third-count-repaired.txt) is printed beside it for every round and decides nothing, as before.md has it. The times are those
 that the round wrote into rounds.jsonl. What the kernel said comes from the log after each crash. The transactions are those of pgbench/, and part 4
 is what each machine's judge said in both-1 to both-3.
@@ -21,7 +22,7 @@ sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
 import table  # noqa: E402
 sys.path.append(str(HERE.parent.parent / "tests/hundred"))
-from rounds import RAW, crashes_of, last_word, whole  # noqa: E402
+from rounds import RAW, crashes_of, last_word, loaded, whole  # noqa: E402
 
 COMMIT = "969a6ec051156c0d8bfe14d3482b19eb4f185a34"
 PROTECTED = 240  # s after a panic in which raise status has to say yes, by before.md. A later yes is not held.
@@ -48,7 +49,7 @@ def of(folder, many):
         sys.exit(f"{folder.name}: its word is {one['word']}, and the raw files say {second}")
     if len(one["rows"]) != many or not all(one["log"]):
         sys.exit(f"{folder.name}: {len(one['rows'])} crashes, and a kernel's log after {sum(one['log'])} of them")
-    held = (one["word"], second, one["third"]) == ("HELD", "HELD", f"HELD through {many}") and not any(row["reasons"] for row in one["rows"]) and all(in_time(row["after_panic_ms"]["protected"]) for row in one["rows"])
+    held = (one["word"], second, one["third"]) == ("HELD", "HELD", f"HELD through {many}") and not any(row["reasons"] for row in one["rows"]) and all(in_time(row["after_panic_ms"]["protected"]) for row in one["rows"]) and loaded(folder) == "HELD"
     cards = (folder / "after-devices.txt").read_text(encoding="utf-8").splitlines()
     usb, picture = ([line.split() for line in cards if line.startswith(name)] for name in (USB, PICTURE))
     said = re.split(r"^== after crash \d\n", (folder / "after-raise-status.txt").read_text(encoding="utf-8"), flags=re.M)[1:]

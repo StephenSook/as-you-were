@@ -9,6 +9,7 @@ many panics as the plan has crashes for a round, no other silence is as long as 
 there have to be stands in the plan of the folder, before.md, which was public before the first one. The last line says how many there are, and ends
 with HELD when each of them is held, else with LOST. Exit code: 0 all held, 1 not all, 2 a round of the plan is not here or lacks a file, there is one
 that the plan does not have, no plan is here or it says two numbers, or a round has a file that cannot be read."""
+import json
 from pathlib import Path
 import re
 import subprocess
@@ -81,6 +82,28 @@ def need(folder, *files):
     """Ends the program with 2 when one of them is not here."""
     if gone := lacking(folder, files):
         refuse(f"{folder.name}: without {', '.join(gone)}, so nothing is counted")
+
+
+def loaded(folder):
+    """What the record of the loaded machine says: HELD, or what is not so. Neither count.py nor the third counter reads it. ask.json is what the program
+    that asked that machine wrote down at its end (results/rented-9/programs/loads.py): over one connection it had numbers confirmed, and then the machine
+    read all of them again from its own disk. rows.jsonl has how many were confirmed, once a second, and cannot have more."""
+    ask, rows = (Path(folder) / "load" / name for name in ("ask.json", "rows.jsonl"))
+    if gone := [f"load/{path.name}" for path in (ask, rows) if not path.is_file()]:
+        refuse(f"{Path(folder).name}: without {', '.join(gone)}, so nothing is counted")
+    try:
+        said, seen = json.loads(ask.read_text(encoding="utf-8")), [json.loads(line)["confirmed"] for line in rows.read_text(encoding="utf-8").splitlines()]
+        if said["end"] != "whole" or said["processes"] != 1:
+            return "its connection ended, or another program answered on it"
+        if said["direct"] != 1:
+            return "its numbers were not read again from its disk"
+        if said["wrong"] != 0 or not said["confirmed"] == said["written"] == said["rows"] > 0:
+            return "a confirmed number is missing or wrong"
+        if not seen or seen != sorted(set(seen)) or seen[-1] > said["confirmed"]:
+            return "its count of each second does not fit"
+    except (ValueError, KeyError, TypeError) as error:
+        return f"its record cannot be read ({type(error).__name__})"
+    return "HELD"
 
 
 def whole(folder, names=None, kinds=("round",), files=()):

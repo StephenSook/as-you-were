@@ -3,10 +3,10 @@
 """The numbers of this folder that a text may name, one FACT line for each, and a line for each round. counted.py [<this folder>]
 
 A round is held when all three counters say so: its word.txt, which has the loop's word and that of tests/hundred/count.py (asked once more
-here, of the raw files), and third-count.txt, whose last line has to be "HELD through 1". way-word.txt says whether the server died in the way
-of its series. The times are those that the loop wrote into rounds.jsonl. For `lockup` the time of the hang comes
-from the kernel's own clock on the console: from the module's line to the panic. How many rounds there have to be is read from before.md, the plan, 
-nd when one is not here, nothing is counted and the exit code is 2."""
+here, of the raw files), and third-count.txt, whose last line has to be "HELD through 1". The record of the loaded machine (load/ask.json),
+which the three do not read, has to say that all is there too. way-word.txt says whether the server died in the way of its series. The times are those that the loop wrote into rounds.jsonl. For `lockup` the time of the hang comes
+from the kernel's own clock on the console: from the module's line to the panic. How many rounds there have to be is read from before.md, the plan,
+and when one is not here, nothing is counted and the exit code is 2."""
 import json
 import lzma
 from pathlib import Path
@@ -17,7 +17,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.append(str(HERE.parent.parent / "tests/hundred"))
 sys.dont_write_bytecode = True
-from rounds import RAW, crashes_of, last_word, need, whole  # noqa: E402
+from rounds import RAW, crashes_of, last_word, loaded, need, whole  # noqa: E402
 WAYS = ("oops", "irq", "vcpu", "lockup", "write")
 
 
@@ -55,8 +55,9 @@ def of(folder, name, many):
     if first and (one is None or again.startswith("no word")):
         sys.exit(f"{name}: its word says held, and the raw files say {'no crash' if one is None else again}")
     third = ((folder / "third-count.txt").read_text(encoding="utf-8").strip().splitlines() or ["nothing"])[-1]
-    held = first and (again, third) == ("HELD", "HELD through 1")
-    came = "held" if held else "not held" + ("" if again == "HELD" else f", the second counter says {again}")
+    load = loaded(folder) if first else "HELD"
+    held = first and (again, third, load) == ("HELD", "HELD through 1", "HELD")
+    came = "held" if held else "not held" + ("" if again == "HELD" else f", the second counter says {again}") + ("" if load == "HELD" else f", the loaded machine: {load}")
     return dict(name=name, way=way, came=came, held=held, word=word, third=third, this_way=this_way, one=one, hang=hang(folder) if way == "lockup" else None)
 
 

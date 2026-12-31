@@ -475,6 +475,30 @@ def test_each_plan_says_its_numbers_in_a_way_that_is_read():
     assert {name: rounds.planned(RESULTS / name) for name in ("rented-10", "rented-11", "rented-12", "rented-13")} == {"rented-10": [25], "rented-11": [10], "rented-12": [25], "rented-13": [50]}
 
 
+@pytest.mark.parametrize("change, why", [
+    (dict(rows=1), "a confirmed number is missing or wrong"), (dict(wrong=1), "a confirmed number is missing or wrong"), (dict(end="EOFError('closed by the other side')"), "its connection ended, or another program answered on it"),
+    (dict(processes=2), "its connection ended, or another program answered on it"), (dict(direct=0), "its numbers were not read again from its disk"),
+    (dict(confirmed=9, written=9, rows=9), "its count of each second does not fit"), (dict(wrong=None), "a confirmed number is missing or wrong"), (dict(confirmed="many", written="many", rows="many"), "its record cannot be read (TypeError)")])
+@pytest.mark.parametrize("folder, name", [("rented-10", "oops-3"), ("rented-11", "round-7"), ("rented-12", "irq-2"), ("rented-13", "round-4"), ("rented-15", "round-2")])
+def test_a_round_is_held_only_when_the_record_of_the_loaded_machine_says_that_all_is_there(tmp_path, folder, name, change, why):
+    """The facts say that both machines went on. The three counters look at one of them, and no recount read what is on file of the other one."""
+    planted(folder, tmp_path, name)
+    ask = tmp_path / name / "load/ask.json"
+    ask.write_text(json.dumps(json.loads(ask.read_text(encoding="utf-8")) | change), encoding="utf-8")
+    again = said(RESULTS / folder / "counted.py", tmp_path)
+    line, = (line for line in again.splitlines() if re.search(rf"^(?:round +\d+ )?{name}\b", line))
+    assert re.search(rf"{name} +not held", line) and (why in line or folder not in ("rented-10", "rented-12"))
+    facts = [json.loads(line[5:]) for line in again.splitlines() if line.startswith("FACT ")]
+    held = {fact["id"]: fact["n"] - fact["value"] for fact in facts if fact["id"] in (f"{folder}-rounds-held", f"{folder}-{name.split('-')[0]}-held")}
+    assert list(held.values()) == [1]
+
+
+def test_without_the_record_of_the_loaded_machine_nothing_is_counted(tmp_path):
+    planted("rented-13", tmp_path, "round-4")
+    (tmp_path / "round-4/load/ask.json").unlink()
+    assert said(RESULTS / "rented-13/counted.py", tmp_path, code=2).strip() == "round-4: without load/ask.json, so nothing is counted"
+
+
 @pytest.mark.parametrize("folder, name, gone, words", [
     ("rented-10", "write-1", "third-count.txt.xz", None), ("rented-12", "lockup-1", "third-count.txt", "lockup-1: without third-count.txt, so nothing is counted"),
     ("rented-10", "lockup-1", "way.txt", "lockup-1: without way.txt, so nothing is counted")])
