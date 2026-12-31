@@ -2,12 +2,15 @@
 """What moments.sh does from outside of the server to crash it in one of two moments, and what its rounds show.
 
 moments.py hold <folder of the server> <bytes>    QEMU lets the server read only so many bytes a second from its drive. 0 ends that
-moments.py late <log> <machine> <seconds>         until the worker says in that log that the machine's init did not answer the order to
-                             start its program within the worker's 20 s. Exit code: 0 it said so, 1 init had answered before, 2 neither came
-moments.py second <folder of the server> <from byte> <seconds> <file>    waits until the second Linux says on the console, behind that
-                             byte, that it has started the storage server. The machine does not run yet then. At once QEMU reports an
-                             error that nobody can repair at the one processor on which that Linux runs, and it panics. What was seen
-                             and when goes into the file. Exit code 1 if that line did not come, 2 if no panic came after the order
+moments.py late <log> <machine> <seconds> <after> <file> [<folder of the server> <from byte> <pipe>]    until the worker says in that
+                             log that the machine's init did not answer the order to start its program within the worker's 20 s, and
+                             <after> seconds more. Then a line goes into the pipe, whose reader ends the server's Linux, and the panic
+                             has to be on its console behind that byte. What was seen and when goes into the file. Exit code: 0 all of
+                             it came, 1 init had answered before, 2 the worker said neither, 3 no panic came
+moments.py second <folder of the server> <from byte> <seconds> <after> <file>    waits until the second Linux says on the console, behind
+                             that byte, that it has started the storage server, and <after> seconds more. The machine does not run yet
+                             then. QEMU reports an error that nobody can repair at the one processor on which that Linux runs, and it
+                             panics. Exit code: 0 it did, 1 the line did not come or the machine ran again, 2 no panic came
 moments.py check <folder>...    what the raw files of each round show, one line for each, and then their number, all together and by
                              processor. It reads nothing else
 moments.py list <folder>...     the same for the computers of the workflow: a line for each one in these folders, also for one on which
@@ -50,12 +53,12 @@ PANIC = re.compile(rb"(?<!end )Kernel panic - not syncing: ([^\r\n]*)\r?\n")
 GOES_ON = re.compile(rb"raise-next: +\d+ ms machine (mch_\w+) goes on\r?\n")
 ORDERED = b"sysrq triggered crash"
 HARDWARE = re.compile(rb"Fatal .*machine check")
-# The worker's words (virtax/worker/bin/src/inside.rs), and those of init and of the machine's own module (virtax/guest/init/src).
-GAVE_UP, BEGAN = "did not answer within 20s", "init began what the machine runs"
-RUNS, CAME_BACK = "the command runs", "that the machine came back"
+# The worker's words (virtax/worker/bin/src/inside.rs), and those of init (virtax/guest/init/src/machine.rs).
+GAVE_UP, BEGAN, RUNS = "did not answer within 20s", "init began what the machine runs", "the command runs"
 WORDS = {"start": {"started once": 0, "started twice": 1, "did not go on": 1},
          "back": {"went on": 0, "started from its disk": 1, "lost a write": 1, "did not come back": 1}}
 NOT_HIT, NOTHING = "not hit", "no verdict"
+PATIENCE = 20  # seconds that a server may take from the order to its panic
 
 
 class Qemu:
@@ -89,40 +92,72 @@ def of_the_worker(text, machine):
     return [line for line in text.splitlines() if "virtax_worker::inside" in line and re.search(rf"machine=\"?{machine}\b", line)]
 
 
-def late(log, machine, seconds, tick=0.1):
-    end = time.monotonic() + seconds
-    while time.monotonic() < end:
-        said = of_the_worker(pathlib.Path(log).read_text(errors="replace"), machine)
-        if any(BEGAN in line for line in said):
-            return 1
-        if any(GAVE_UP in line for line in said):
+def writer(out):
+    def put(**what):
+        out.write(json.dumps({"ns": plain.now(), "utc": time.time(), **what}) + "\n")
+    return put
+
+
+def late(log, machine, seconds, after, path, crash=(), tick=0.05):
+    end, order_at = time.monotonic() + seconds, None
+    with open(path, "w", buffering=1) as out:
+        put = writer(out)
+        while time.monotonic() < end:
+            said = of_the_worker(pathlib.Path(log).read_text(errors="replace"), machine)
+            if any(BEGAN in line for line in said):
+                put(end="init had answered")
+                return 1
+            if order_at is None and any(GAVE_UP in line for line in said):
+                put(seen="init did not answer within 20 s", after=after)
+                order_at = time.monotonic() + after
+            if order_at is not None and time.monotonic() >= order_at:
+                break
+            time.sleep(tick)
+        else:
+            put(end="time is over")
+            return 2
+        if not crash:
             return 0
-        time.sleep(tick)
-    return 2
+        folder, start, pipe = crash
+        with open(pathlib.Path(folder) / "console.txt", "rb") as console, open(pipe, "w") as go:
+            console.seek(start)
+            put(ordered="sysrq")
+            go.write("\n")
+            go.flush()
+            text, end = b"", time.monotonic() + PATIENCE
+            while time.monotonic() < end:
+                text += console.read()
+                if found := PANIC.search(text):
+                    put(panic=found[1].decode(errors="replace"))
+                    return 0
+                time.sleep(0.002)
+        put(end="no panic")
+        return 3
 
 
-def second(folder, start, seconds, path, qemu=Qemu, tick=0.002):
+def second(folder, start, seconds, after, path, qemu=Qemu, tick=0.002):
     """0 when the second panic was seen."""
-    order, end, text, ordered = qemu(folder).order, time.monotonic() + seconds, b"", None
+    order, end, text, ordered, order_at = qemu(folder).order, time.monotonic() + seconds, b"", None, None
     with open(pathlib.Path(folder) / "console.txt", "rb") as console, open(path, "w", buffering=1) as out:
-
-        def put(**what):
-            out.write(json.dumps({"ns": plain.now(), **what}) + "\n")
-
+        put = writer(out)
         console.seek(start)
         while time.monotonic() < end:
             new = console.read()
-            if not new:
+            text += new
+            if order_at is None and MOMENT.search(text) and CRASHED.search(text):
+                put(seen="the storage server is started", after=after)
+                order_at = time.monotonic() + after
+            if order_at is None or time.monotonic() < order_at or ordered and not new:
                 time.sleep(tick)
                 continue
-            text += new
-            if ordered is None and MOMENT.search(text) and (on := CRASHED.search(text)):
-                put(seen="the storage server is started")
-                ordered = len(text)
+            if ordered is None:
+                if GOES_ON.search(text):
+                    put(end="the machine ran again before that")
+                    return 1
+                ordered, on = True, CRASHED.search(text)
                 said = order("human-monitor-command", **{"command-line": ERROR.format(int(on[1]))})
                 put(ordered=int(on[1]), said=said)
-            # The line can have begun before the order, when the console brought both at once.
-            if ordered is not None and (found := [x for x in PANIC.finditer(text) if not x[1].startswith(ORDERED)]):
+            if found := [x for x in PANIC.finditer(text) if not x[1].startswith(ORDERED)]:
                 put(panic=found[0][1].decode(errors="replace"))
                 return 0
         put(end="time is over")
@@ -132,11 +167,6 @@ def second(folder, start, seconds, path, qemu=Qemu, tick=0.002):
 def answered(said):
     """The last answer of a caller who asks until one connection is answered, or None."""
     return said[-2]["answer"] if len(said) > 1 and said[-1].get("end") == "answered" else None
-
-
-def order_of(init):
-    """What init wrote, as a row of the two words that count here."""
-    return [word for line in init for word in (RUNS, CAME_BACK) if word in line]
 
 
 def judge_start(folder, meta, console):
@@ -150,21 +180,23 @@ def judge_start(folder, meta, console):
     last = end or again or first
     if not last:
         return "did not go on", "the second Linux went on with it, and no new connection was ever answered"
-    # Each start of the program has its line on the disk. The machine that went on is the one of the first of them, and it says so
-    # itself: its init writes into its log when the machine came back.
-    life = last["begun"][0]["boot"]
+    # Each start of the program has its line on the disk. The machine that went on is the one of the first of them, if that one began
+    # before the crash. It says so by its own clock, which stands still while no Linux runs it, and so does its time since its start.
+    crash = next(x["utc"] for x in plain.lines(folder / "late.jsonl") if "ordered" in x) + meta["clock_ahead"]
+    life, since = last["begun"][0]["boot"], last["begun"][0]["utc"] - last["begun"][0]["up"]
+    if since > crash:
+        return "did not go on", f"the machine that answers began {since - crash:.1f} s after the crash, so it was started again from its disk"
     starts = [x for x in last["begun"] if x["boot"] == life]
-    seen = max((order_of(x["init"]) for x in (*starts, *(x for x in (first, end) if x and x["boot"] == life))), key=len)
-    if CAME_BACK not in seen:
-        return "did not go on", "the machine that answers says nothing of a crash, so it was started again from its disk"
-    when = "before" if RUNS in seen[:seen.index(CAME_BACK)] else "after"
+    ran = max(([float(line.split(",")[2]) / 1e6 for line in x["init"] if RUNS in line] for x in (*starts, *(x for x in (first, end) if x and x["boot"] == life))), key=len)
+    when = since + ran[0] - crash
     alive = end and end["boot"] == life
-    told = (f"init started the program {when} the machine came back, and {len(starts)} starts of it are on the disk; "
+    told = (f"the machine began {crash - since:.1f} s before the crash, and init started the program {abs(when):.1f} s {'before' if when < 0 else 'after'} it by the machine's "
+            f"clock; {len(starts)} starts of the program are on the disk, and init's log has {len(ran)}; "
             + (f"the first answer came {(plain.lines(folder / 'after.jsonl')[-1]['ns'] - meta['crash_ns']) / 1e9:.1f} s after the crash" if first else
                "no new connection was answered after the crash")
             + ("" if alive else f"; at the end the machine gave no answer, and virtax said that it is {meta['phase']}" if not end else
                "; at the end another start of the machine answered"))
-    return ("started twice" if len(starts) > 1 else "started once" if alive else "did not go on"), told
+    return ("started twice" if max(len(starts), len(ran)) > 1 else "started once" if alive else "did not go on"), told
 
 
 def judge_back(folder, meta, console):
@@ -252,7 +284,7 @@ def of_computers(folders):
         run, processor = re.search(r"run (\d+)", where)[1], processor.split(", ")[0]
         why = [x.removeprefix("not played: ") for x in why if x.startswith("not played: ")]
         played.append((not why, processor))
-        for kind in () if why else re.search(r"kinds (.+)$", where)[1].split():
+        for kind in () if why else re.findall(r"\b(start|back|calm)\b", where):
             there = judge(folder / kind) if (folder / kind).is_dir() else (kind, NOTHING, processor, "the round left no files")
             judged.append(there)
             print(f"{folder.name} | {run} | {line(*there)}")
@@ -282,10 +314,10 @@ if __name__ == "__main__":
     what, words = sys.argv[1:2], sys.argv[2:]
     if what == ["hold"] and len(words) == 2:
         hold(words[0], int(words[1]))
-    elif what == ["late"] and len(words) == 3:
-        sys.exit(late(words[0], words[1], float(words[2])))
-    elif what == ["second"] and len(words) == 4:
-        sys.exit(second(words[0], int(words[1]), float(words[2]), words[3]))
+    elif what == ["late"] and len(words) in (5, 8):
+        sys.exit(late(words[0], words[1], float(words[2]), float(words[3]), words[4], (words[5], int(words[6]), words[7]) if words[5:] else ()))
+    elif what == ["second"] and len(words) == 5:
+        sys.exit(second(words[0], int(words[1]), float(words[2]), float(words[3]), words[4]))
     elif what == ["check"] and words:
         sys.exit(check(words))
     elif what == ["list"] and words:

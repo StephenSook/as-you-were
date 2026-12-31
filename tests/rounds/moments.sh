@@ -3,10 +3,10 @@
 # worth stands in moments.py. results/moments/PLAN.md says how a series of them is played.
 #
 #   start   while the machine starts its program for the first time: its init has the order, and the worker has waited 20 s for the
-#           answer. So that this lasts long enough to be met, QEMU lets the server read only 800,000 bytes a second from its drive,
-#           from before the machine is ordered until the crash, as in results/started-twice
-#   back    a second time, while the second Linux is on its way back with the machine: it has started the storage server, and the
-#           machine does not run yet. No second Linux is loaded then
+#           answer, and AFTER seconds more. So that this lasts long enough to be met, QEMU lets the server read only SLOW bytes a
+#           second from its drive, from before the machine is ordered until the crash: 800,000, as in results/started-twice
+#   back    a second time, while the second Linux is on its way back with the machine: it has started the storage server AFTER seconds
+#           ago, and the machine does not run yet. No second Linux is loaded then
 #
 #   moments.sh run <n> <folder> start|back <build> [--no-crash]   one round on server <n>, raw output into the new folder. The server's
 #                              disk is thrown away and starts from the installed state. The build is "release" for the one that
@@ -17,8 +17,9 @@
 # Exit code: 0 the machine went on and its program was started once, 1 not, 2 the round has no verdict.
 set -euo pipefail
 
+after=${AFTER:-0}
 up=${AYW_UP_SECONDS:-900} # how long a machine may take until it runs or answers, in seconds, before a crash and after it
-slow=800000               # bytes a second
+slow=${SLOW:-800000}      # bytes a second
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=/dev/null
 . "$here/../qemu/common.sh"
@@ -27,6 +28,11 @@ moments() { python3 -I "$here/moments.py" "$@"; }
 trap '' PIPE # whoever reads this may be gone, and the server is taken down all the same
 say() { printf '%s %s\n' "$(date -u +%T)" "$*" >&2 || true; } # ignored: as above
 usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/moments.sh" >&2; exit 2; }
+ahead() { # ahead <n>: how many seconds the clock of the server is before the one here
+  python3 -I -c 'import subprocess, sys, time
+with subprocess.Popen(sys.argv[1:], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE) as asks:
+    print(round(float(asks.stdout.readline()) - time.time(), 3))' bash "$here/../qemu/server.sh" ssh "$1" date +%s.%N
+}
 nanoseconds() { python3 -I -c 'import time; print(time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW))'; }
 known='{}' # what is known of a round, for its meta.json. "broke_off" is in it as long as it is not over
 # shellcheck disable=SC2016 # jq puts these in
@@ -39,6 +45,7 @@ others=() # what runs beside the round
 ends() { # ends <n> <folder> <from byte>: every round ends here, also one that broke off
   local code=0 one
   trap - EXIT
+  exec 5>&-
   for one in "${others[@]}"; do kill "$one" 2> /dev/null || true; done # ignored: it may have ended by itself
   server down "$1" --hard || say "server $1 could not be taken down, it still runs"
   for one in "${others[@]}"; do wait "$one" || true; done # ignored: how it ended is in its file
@@ -67,7 +74,7 @@ phase() { of_server "$1" 30 "vx machine get $2 --json | jq -r .phase"; } # phase
 
 run() {
   [ -n "${AYW_SESSION:-}" ] || exec bash "$here/../qemu/server.sh" session "$1" bash "$here/moments.sh" run "$@"
-  local n=$1 out=$2 kind=$3 build=$4 calm=${5:-} from address folder made machine port before after value said asked ours virtax asks wait
+  local n=$1 out=$2 kind=$3 build=$4 calm=${5:-} from address folder made machine port before booted value said asked='' ours virtax asks wait crash
   case $kind:$calm in start: | back: | start:--no-crash) ;; *) usage ;; esac
   [ "$build" = release ] || [ -f "$build/manifest.json" ] || { echo "$build has no manifest.json, so it is no build of release.sh" >&2; exit 2; }
   trap '[ $? = 0 ] || exit 2' EXIT
@@ -89,6 +96,9 @@ run() {
   address=$(server show "$n" | sed -n 's/^address=//p') folder=$(server show "$n" | sed -n 's/^folder=//p')
 
   before=$(server ssh "$n" cat /proc/sys/kernel/random/boot_id)
+  # The clock of the machine is that of its server, and the crash is ordered by the one of this computer.
+  counts clock_ahead "$(ahead "$n")"
+  counts after "$after"
   value=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
   knows server_boot_before "$before"
   knows value "$value"
@@ -97,6 +107,15 @@ run() {
   bash "$here/../qemu/server.sh" ssh "$n" 'journalctl -f -n 0 -u virtax-worker -o short-monotonic --no-pager' > "$out/worker.txt" 2> /dev/null < /dev/null &
   others+=($!)
   if [ "$kind" = start ]; then
+    # A login takes seconds while the drive is held, so the one that crashes the server is there before that, and waits for a line.
+    mkfifo "$folder/go-$$"
+    if [ -z "$calm" ]; then
+      bash "$here/../qemu/server.sh" ssh "$n" 'echo ready; read -r _ && echo c > /proc/sysrq-trigger' < "$folder/go-$$" > "$folder/ready-$$" 2> /dev/null &
+      others+=($!)
+      exec 5> "$folder/go-$$" # as long as this is open the login goes on waiting
+      for _ in $(seq 60); do ! grep -q ready "$folder/ready-$$" || break; sleep 0.5; done
+      grep -q ready "$folder/ready-$$"
+    fi
     say "from now on the server reads $slow bytes a second from its drive"
     moments hold "$folder" "$slow"
     counts bytes_a_second "$slow"
@@ -117,11 +136,14 @@ run() {
 
   if [ "$kind" = start ]; then
     knows broke_off "the worker said nothing of the order to the machine's init"
-    said=0
-    moments late "$out/worker.txt" "$machine" "$up" || said=$?
-    [ "$said" != 1 ] || { knows not_hit 'init had answered before the worker had waited 20 s'; forgets broke_off; exit; }
+    said=0 crash=()
+    [ -n "$calm" ] || crash=("$folder" "$(server console "$n" --size)" "$folder/go-$$")
+    moments late "$out/worker.txt" "$machine" "$up" "$after" "$out/late.jsonl" "${crash[@]}" || said=$?
+    [ "$said" != 1 ] || { knows not_hit "init had answered before the worker had waited 20 s and $after s more"; forgets broke_off; exit; }
+    [ "$said" != 3 ] || knows broke_off 'the server did not panic as it was ordered to'
     [ "$said" = 0 ] || exit 2
-    say 'init has the order to start the program, and the worker has waited 20 s for its answer'
+    asked=$(sed -n 's/^{"ns": \([0-9]*\),.*"ordered".*/\1/p' "$out/late.jsonl")
+    [ -z "$asked" ] || say "planted crash: init had the order to start the program, and had not answered it for 20 s and $after s more"
   else
     # Its program needs a moment until it listens. This connection hands no value over.
     knows broke_off "the machine gave no answer within $up seconds"
@@ -131,21 +153,17 @@ run() {
     others+=($!)
     python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" "$up" 40
     say 'the caller is connected, and the machine writes each of its questions on its disk before it answers'
-    moments second "$folder" "$(server console "$n" --size)" 120 "$out/second.jsonl" &
+    moments second "$folder" "$(server console "$n" --size)" 120 "$after" "$out/second.jsonl" &
     others+=($!)
-  fi
-
-  asked=$(nanoseconds)
-  if [ -z "$calm" ]; then
     knows broke_off 'the server did not panic as it was ordered to'
     said=$(server crash "$n" --boot "$before")
     asked=$(sed -n 's/^asked_ns=//p' <<< "$said")
     say 'planted crash'
   fi
-  counts crash_ns "$asked"
   counts planted "$([ -n "$calm" ] && echo 0 || echo 1)"
+  counts crash_ns "${asked:-$(nanoseconds)}"
   if [ "$kind" = start ]; then
-    moments hold "$folder" 0
+    [ -n "$calm" ] || moments hold "$folder" 0
   else
     knows not_hit 'the second panic did not come: second.jsonl says what was seen'
     forgets broke_off
@@ -160,9 +178,9 @@ run() {
   asks=$!
   others+=("$asks")
   # A server that gives no login any more is no gap in the round. Then the caller's file says what became of the machine.
-  after=''
-  if server wait "$n"; then after=$(server ssh "$n" cat /proc/sys/kernel/random/boot_id) || true; fi # ignored: it stays empty then
-  knows server_boot_after "$after"
+  booted=''
+  if server wait "$n"; then booted=$(server ssh "$n" cat /proc/sys/kernel/random/boot_id) || true; fi # ignored: it stays empty then
+  knows server_boot_after "$booted"
   # What the machine's program writes, from now on: when it ends, the machine ends too, and virtax has no log of it any more.
   bash "$here/../qemu/server.sh" ssh "$n" "until timeout 1800 vx machine logs $machine --follow; do sleep 1; done" > "$out/program.txt" 2>&1 < /dev/null &
   others+=($!)
@@ -171,9 +189,10 @@ run() {
     # shellcheck disable=SC2016 # the server puts these in
     of_server "$n" $((up + 30)) "up=$up machine=$machine"'
       until journalctl -b -u virtax-worker --no-pager | grep -q "init began what the machine runs.*$machine"; do
-        [ "$SECONDS" -lt "$up" ] && [ "$(vx machine get "$machine" --json | jq -r .phase)" != stopped ] || break
+        [ "$SECONDS" -lt "$up" ] || break
         sleep 2
       done'
+    [ -z "$calm" ] || moments hold "$folder" 0
     # A machine that has ended does not answer any more, and nobody has to wait for that.
     while kill -0 "$asks" 2> /dev/null && [ "$(phase "$n" "$machine")" != stopped ]; do sleep 5; done
     kill "$asks" 2> /dev/null || true # ignored: it may have ended by itself

@@ -24,8 +24,7 @@ def lines(path):
 
 
 def init_said():
-    """What the machine's init wrote into its Linux' log until now. It says there when it starts the program, and when it is told that
-    the machine came back after a crash of its server."""
+    """What the machine's init wrote into its Linux' log until now. It says there when it starts the program."""
     said, log = [], os.open("/dev/kmsg", os.O_RDONLY | os.O_NONBLOCK)
     try:
         while True:
@@ -57,7 +56,7 @@ def talk(connection):
             if mine:
                 write("/asked", asked["q"])
             proof = hashlib.sha256(f"{value} {asked['q']}".encode()).hexdigest() if value else None
-            disk = {} if mine else {"disk": int(last), "begun": list(map(json.loads, lines("/begun"))), "init": init_said()}
+            disk = {} if mine else {"disk": int(last), "begun": list(map(json.loads, lines("/begun"))), "init": init_said(), "up": time.clock_gettime(time.CLOCK_BOOTTIME)}
             f.write(json.dumps({"q": asked["q"], "count": count, "boot": boot, "proof": proof, **disk}) + "\n")
             f.flush()
 

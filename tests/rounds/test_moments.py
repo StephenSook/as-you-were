@@ -19,7 +19,8 @@ MACHINE, VALUE, SEC = "mch_0123456789abcdef0123", "0123456789abcdef0123456789abc
 BOOTS = [f"{x}0000000-0000-4000-8000-000000000000" for x in range(1, 5)]
 WAITED = f"[   77.0] virtax-worker[1]: INFO virtax_worker::inside: init did not answer the first begin; trying again: init did not answer within 20s machine={MACHINE}\n"
 BEGAN = f"[   99.0] virtax-worker[1]: INFO virtax_worker::inside: init began what the machine runs machine={MACHINE} began=\"{MACHINE}\" tries=2 took_ms=1\n"
-RUNS, BACK = "6,1,1,-;virtax-init: INFO the command runs pid=62", '6,1,1,-;virtax-init: INFO told by the guest module that the machine came back; the clock is set restored="1"'
+RUNS = "14,402,75847939,-;virtax-init: INFO the command runs pid=62"
+CRASH = 1798754880.0  # the crash by the clock of this computer, and the machine began 80 s before that
 ORDERED = "[   90.1] Kernel panic - not syncing: sysrq triggered crash\n"
 BROKEN = "[    3.1] Kernel panic - not syncing: Fatal local machine check\n"
 STOPPED = "raise-first: all 4 processors of the dead Linux stopped, 975 ms ago; processor 2 had crashed\n"
@@ -45,7 +46,7 @@ NOTHING = [{"ns": 1100 * SEC, "end": "ConnectionRefusedError: Connection refused
 
 def packed(folder, **meta):
     (folder / "faults.txt").write_text("")
-    meta = {"processor": "AMD EPYC 9V74 80-Core Processor", "machine": MACHINE, "value": VALUE, "crash_ns": 100 * SEC, "phase": "running", "up_seconds": 900,
+    meta = {"processor": "AMD EPYC 9V74 80-Core Processor", "machine": MACHINE, "value": VALUE, "crash_ns": 100 * SEC, "phase": "running", "up_seconds": 900, "clock_ahead": 2,
             "server_boot_before": BOOTS[2], "server_boot_after": BOOTS[3], **meta}
     (folder / "meta.json").write_text(json.dumps(meta))
     names = sorted(x.name for x in folder.iterdir() if x.name != "SHA256SUMS")
@@ -53,14 +54,16 @@ def packed(folder, **meta):
     return folder
 
 
-def start(folder, begun=((0, [BACK]),), init=(BACK, RUNS), worker=WAITED, console=ORDERED + STOPPED + STORAGE + ON, first=True, end=0, again=None, **meta):
-    """A round of the kind start. begun: each start of the program, by the start of the machine that it was in and what init had said."""
-    lines = [{"boot": BOOTS[life], "pid": 62, "utc": 0, "up": 0, "init": said} for life, said in begun]
+def start(folder, begun=(0,), init=(RUNS,), since=-80, worker=WAITED, console=ORDERED + STOPPED + STORAGE + ON, first=True, end=0, again=None, **meta):
+    """A round of the kind start. begun: the start of the machine in which each start of the program was. since: when the first of these
+    machines began, in seconds from the crash."""
+    lines = [{"boot": BOOTS[life], "pid": 62, "utc": CRASH + 2 + (since if not life else 300) + 90, "up": 90, "init": [RUNS]} for life in begun]
 
     def told(life):
-        return {"count": 1, "boot": BOOTS[life], "proof": None, "disk": 0, "begun": lines, "init": list(init)}
+        return {"count": 1, "boot": BOOTS[life], "proof": None, "disk": 0, "begun": lines, "init": list(init), "up": 99}
 
     folder.mkdir()
+    rows(folder / "late.jsonl", [{"ns": 99 * SEC, "utc": CRASH - 1, "seen": "x"}, {"ns": 100 * SEC, "utc": CRASH, "ordered": "sysrq"}, {"ns": 101 * SEC, "utc": CRASH + 1, "panic": "x"}])
     (folder / "worker.txt").write_text(worker)
     (folder / "console-1.txt").write_text(console)
     rows(folder / "after.jsonl", once(110 * SEC, told(0)) if first else NOTHING)
@@ -91,18 +94,20 @@ def word(folder):
 
 def test_a_program_that_was_started_once_and_answers_is_the_only_good_end(tmp_path):
     assert word(start(tmp_path / "a")) == "started once"
-    # init had started it before the crash already. The worker did not know.
-    before = start(tmp_path / "b", begun=[(0, [])], init=[RUNS, BACK])
-    assert moments.judge(before)[1] == "started once" and "before the machine came back" in moments.judge(before)[3]
-    assert "after the machine came back" in moments.judge(tmp_path / "a")[3]
+    # init had started it before the crash already. The worker did not know. The machine's clock says it: 75.8 s after its own start.
+    assert "began 80.0 s before the crash, and init started the program 4.2 s before it" in moments.judge(tmp_path / "a")[3]
+    assert word(start(tmp_path / "b", since=-70)) == "started once"
+    assert "init started the program 5.8 s after it" in moments.judge(tmp_path / "b")[3]
     assert moments.check([tmp_path / "a", tmp_path / "b"]) == 0
 
 
 def test_a_second_start_in_the_same_machine_is_told_also_when_the_machine_has_ended_by_it(tmp_path):
-    twice = [(0, [BACK]), (0, [BACK, RUNS])]
+    twice = (0, 0)
     assert word(start(tmp_path / "a", begun=twice)) == "started twice"
+    # init says so, and the second one ended before it could write its line.
+    assert word(start(tmp_path / "c", init=[RUNS, RUNS])) == "started twice"
     # The machine had ended, and the test started it again to read its disk: that is one more line, of another start of the machine.
-    ended = start(tmp_path / "b", begun=[*twice, (1, [])], first=False, end=None, again=1, phase="stopped")
+    ended = start(tmp_path / "b", begun=[*twice, 1], first=False, end=None, again=1, phase="stopped")
     kind, said, _, told = moments.judge(ended)
     assert (kind, said) == ("start", "started twice") and "2 starts" in told and "stopped" in told
     assert moments.check([tmp_path / "a", tmp_path / "b"]) == 1
@@ -111,12 +116,12 @@ def test_a_second_start_in_the_same_machine_is_told_also_when_the_machine_has_en
 def test_a_machine_that_did_not_go_on_is_a_loss_and_not_a_gap(tmp_path):
     assert word(start(tmp_path / "a", console=ORDERED + STOPPED + STORAGE)) == "did not go on"
     assert word(start(tmp_path / "b", first=False, end=None)) == "did not go on"
-    # Nothing in the log of the machine that answers says that it came back: it was started again from its disk.
-    assert word(start(tmp_path / "c", begun=[(0, [])], init=[RUNS])) == "did not go on"
+    # The machine that answers began after the crash: it was started again from its disk.
+    assert word(start(tmp_path / "c", since=8)) == "did not go on"
     # The server gave no login any more.
     assert word(start(tmp_path / "e", console=ORDERED, first=False, end=None, server_boot_after="")) == "did not go on"
     # Started once, and silent at the end.
-    assert word(start(tmp_path / "d", end=None, again=1, begun=[(0, [BACK]), (1, [])])) == "did not go on"
+    assert word(start(tmp_path / "d", end=None, again=1, begun=(0, 1))) == "did not go on"
     assert moments.check([tmp_path / x for x in "abcd"]) == 1
 
 
@@ -143,7 +148,7 @@ def test_a_second_crash_in_the_comeback(tmp_path, capsys):
 
 
 def test_each_computer_has_a_line(tmp_path, capsys):
-    where = "computer {0}, run 5{0}, commit 0, 2026-12-31T22:00:00Z, kinds start back\n"
+    where = "computer {0}, run 5{0}, commit 0, 2026-12-31T22:00:00Z, kinds start@0+2 back@0+0.2\n"
     for number, processor, more in ((1, "AMD EPYC 9V74 80-Core Processor", ""), (2, "Intel(R) Xeon(R) Platinum", "not played: only machines on AMD\n"),
                                     (10, "AMD EPYC 9V74 80-Core Processor", "")):
         (tmp_path / "all" / str(number)).mkdir(parents=True)
@@ -184,7 +189,31 @@ def test_what_is_not_whole_has_no_verdict(tmp_path):
 @pytest.mark.parametrize("said, code", [(WAITED, 0), (WAITED + BEGAN, 1), (BEGAN, 1), ("", 2), (WAITED.replace("20s", "5s"), 2)])
 def test_the_worker_has_waited_or_init_has_answered(tmp_path, said, code):
     (tmp_path / "worker.txt").write_text(said.replace("INFO", "\x1b[32mINFO\x1b[0m"))
-    assert moments.late(tmp_path / "worker.txt", MACHINE, 0.2, tick=0.05) == code
+    assert moments.late(tmp_path / "worker.txt", MACHINE, 0.3, 0.1, tmp_path / "late.jsonl", tick=0.02) == code
+
+
+@pytest.mark.parametrize("panics", [True, False])
+def test_the_crash_comes_so_many_seconds_later_and_its_panic_is_waited_for(tmp_path, panics, monkeypatch):
+    monkeypatch.setattr(moments, "PATIENCE", 0.5)
+    (tmp_path / "worker.txt").write_text(WAITED)
+    (tmp_path / "console.txt").write_text(ORDERED)
+    begun = (tmp_path / "console.txt").stat().st_size
+    os.mkfifo(tmp_path / "go")
+
+    def crashes():
+        with open(tmp_path / "go") as go:
+            assert go.readline() == "\n"
+        if panics:
+            with (tmp_path / "console.txt").open("a") as out:
+                out.write(ORDERED)
+
+    reader = threading.Thread(target=crashes)
+    reader.start()
+    assert moments.late(tmp_path / "worker.txt", MACHINE, 5, 0.3, tmp_path / "late.jsonl", (tmp_path, begun, tmp_path / "go")) == (0 if panics else 3)
+    reader.join()
+    seen, ordered, last = map(json.loads, (tmp_path / "late.jsonl").read_text().splitlines())
+    assert ordered["ns"] - seen["ns"] >= 0.3e9 and seen["after"] == 0.3 and ordered["ordered"] == "sysrq"
+    assert last["panic"] == "sysrq triggered crash" if panics else last["end"] == "no panic"
 
 
 def test_the_error_comes_when_the_storage_server_has_started_and_at_the_processor_that_runs(tmp_path):
@@ -211,17 +240,22 @@ def test_the_error_comes_when_the_storage_server_has_started_and_at_the_processo
 
     writer = threading.Thread(target=writes)
     writer.start()
-    assert moments.second(tmp_path, begun, 5, tmp_path / "second.jsonl", qemu=Qemu) == 0
+    assert moments.second(tmp_path, begun, 5, 0.1, tmp_path / "second.jsonl", qemu=Qemu) == 0
     writer.join()
     (command, arguments, before), = heard
     assert command == "human-monitor-command" and arguments == {"command-line": "mce 2 1 0xb200000000000000 0x7 0x0 0x0"} and before.endswith(STORAGE)
     seen, ordered, panic = map(json.loads, (tmp_path / "second.jsonl").read_text().splitlines())
-    assert seen["ns"] <= ordered["ns"] <= panic["ns"] and ordered["ordered"] == 2 and panic["panic"] == "Fatal local machine check"
+    assert seen["ns"] + 0.1e9 <= ordered["ns"] <= panic["ns"] and ordered["ordered"] == 2 and panic["panic"] == "Fatal local machine check"
 
 
 def test_a_comeback_that_never_says_the_word_is_not_crashed(tmp_path):
     (tmp_path / "console.txt").write_text(ORDERED + STOPPED)
-    assert moments.second(tmp_path, 0, 0.2, tmp_path / "second.jsonl", qemu=lambda folder: type("Q", (), {"order": None})()) == 1
+    nothing = type("Q", (), {"order": None})()
+    assert moments.second(tmp_path, 0, 0.2, 0, tmp_path / "second.jsonl", qemu=lambda folder: nothing) == 1
+    # And one in which the machine ran again before the order is not crashed either.
+    (tmp_path / "console.txt").write_text(ORDERED + STOPPED + STORAGE + ON)
+    assert moments.second(tmp_path, 0, 5, 0.1, tmp_path / "second.jsonl", qemu=lambda folder: nothing) == 1
+    assert "ran again" in (tmp_path / "second.jsonl").read_text()
 
 
 def test_qemu_is_asked_in_its_own_words(tmp_path):
@@ -291,7 +325,12 @@ SERVER = """#!/usr/bin/env bash
 case $1 in
   console) if [ "$3" = --size ]; then stat -c %s "$AT/console.txt"; else tail -c "+$(($4 + 1))" "$AT/console.txt"; fi ;;
   show) printf 'address=127.0.0.1\\nfolder=%s\\n' "$AT" ;;
-  ssh) shift 2; if [[ $* = *boot_id* ]]; then cat "$AT/boot"; else exec bash -c "$*"; fi ;;
+  ssh) shift 2
+    case $* in
+      *sysrq-trigger*) echo ready; read -r _ && { cat "$AT/crash.txt" >> "$AT/console.txt"; bash "$AT/crashed"; } ;; # and never the real one
+      *boot_id*) cat "$AT/boot" ;;
+      *) exec bash -c "$*" ;;
+    esac ;;
   session) shift 2; AYW_SESSION=1 exec "$@" ;;
   crash) echo asked_ns=$(python3 -I -c 'import time; print(time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW))'); cat "$AT/crash.txt" >> "$AT/console.txt"; bash "$AT/crashed" ;;
 esac
@@ -328,7 +367,7 @@ def test_a_whole_round_without_a_server(tmp_path, kind):
     with socket.create_server(("127.0.0.1", 0)) as free:
         port = free.getsockname()[1]
     program = (HERE / "moments_guest.py").read_text().replace('("0.0.0.0", 8080)', f'("127.0.0.1", {port})').replace('"/asked"', repr(str(at / "asked"))).replace(
-        '"/begun"', repr(str(at / "begun"))).replace("def init_said():", "def init_said():\n    return ['" + BACK.replace('"', "") + "']\n\n\ndef unused():")
+        '"/begun"', repr(str(at / "begun"))).replace("def init_said():", "def init_said():\n    return ['" + RUNS.replace("75847939", "1000000") + "']\n\n\ndef unused():").replace("time.clock_gettime(time.CLOCK_BOOTTIME)", "90")
     (at / "program.py").write_text(program)
     (at / "console.txt").write_text("")
     (at / "boot").write_text(BOOTS[2])
