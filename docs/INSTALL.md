@@ -37,10 +37,11 @@ The first line loads the file of the release and virtax v0.1.19 from its makers,
 ```sh
 curl -fsSO http://<address>:8000/install-vx.sh
 VIRTAX_BASE_URL=http://<address>:8000 VIRTAX_VERSION=<version> sh install-vx.sh
+export PATH="$HOME/.local/bin:$PATH"
 export VIRTAX_API=<address of the control node> VIRTAX_API_KEY="$(cat .virtax-state/api-key)"
 ```
 
-It goes into `~/.local/bin` of that computer. My virtual servers get `vx` with the same script ([`server.sh`](../tests/qemu/server.sh)).
+It goes into `~/.local/bin` of that computer. The two lines with `export` count for this shell alone. A new one needs them again, in the same folder. My virtual servers get `vx` with the same script ([`server.sh`](../tests/qemu/server.sh)).
 
 For one server that does all of it itself, as root and in a clone there: take the release apart first, in an empty folder, with `tar -xf as-you-were-969a6ec05115-x86_64.tar.xz`. Then [`bash tests/metal/virtax.sh <that folder>`](../tests/metal/virtax.sh) calls the same steps, `vx` too, and `bash tests/metal/virtax.sh keep` lets virtax start with the server from then on. Meanwhile it lets the server's own watchdog run, in case the network is cut off, so it needs a server with AMD's. The build of [`results/rented-8`](../results/rented-8/README.md) came onto its rented server with that script, and so did the one that I hand in onto the third. **When the server's firewall (`ufw`) is on, look into `/root/cluster/install.txt` after it:** virtax's warning with the lines for the firewall is there and not on the terminal ([which lines](LIMITS.md#the-servers-firewall)). With the file that is published now I called the commands above on my PC, and `./virtax-install up cluster.toml --dry-run`, which reaches no server.
 
