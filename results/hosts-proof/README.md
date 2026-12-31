@@ -32,7 +32,7 @@ The same kinds of checks failed with both builds. This is the second series, whe
 
 - **The port:** where I read the server's log, on computer 3 of the count with virtax alone, the port was in place in the same second in which the script asked. The script asks once.
 - **The count:** a little loop in the machine empties its file before each number that it writes, so a look in between finds nothing. That can be the reason where the next look has a number. I have not shown it.
-- **The size and the rest:** these computers are slow for it, because a machine there is one inside of two virtual computers. The script was made for real hosts and gives 15 or 30 s.
+- **The size and the rest:** a machine there is one inside of two virtual computers, and on these processors that is slow with virtax alone too. The script was made for real hosts and gives 15 or 30 s.
 - **On an EPYC 7763 it went both ways.** On computer 1 virtax alone got no machine, and my build met 20 checks and missed 8. On computer 2 and in the third trial my build did not get a machine that virtax alone got.
 
 **Four arms have no result.** I end the script after 45 minutes. In three of them, all with virtax alone, it was still waiting for a machine then. In the fourth, computer 9 of the count, my build never began, because the web server of the script that I had just ended still held the port. That was a fault of my wrapper. It was repaired before the second series.
