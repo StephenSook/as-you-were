@@ -35,6 +35,11 @@ def clock(text):
     return datetime.strptime(text, "%H:%M:%S.%f" if "." in text else "%H:%M:%S")
 
 
+def in_time(ms):
+    """Whether this is a time, and one that the plan allows for the first yes."""
+    return isinstance(ms, (int, float)) and not isinstance(ms, bool) and 0 <= ms <= PROTECTED * 1000
+
+
 def of(folder, many):
     one = table.one(folder)
     second = subprocess.run([sys.executable, "-B", HERE.parent.parent / "tests/hundred/count.py", folder], capture_output=True, text=True, encoding="utf-8")
@@ -43,7 +48,7 @@ def of(folder, many):
         sys.exit(f"{folder.name}: its word is {one['word']}, and the raw files say {second}")
     if len(one["rows"]) != many or not all(one["log"]):
         sys.exit(f"{folder.name}: {len(one['rows'])} crashes, and a kernel's log after {sum(one['log'])} of them")
-    held = (one["word"], second, one["third"]) == ("HELD", "HELD", f"HELD through {many}") and not any(row["reasons"] for row in one["rows"]) and all(row["after_panic_ms"]["protected"] <= PROTECTED * 1000 for row in one["rows"])
+    held = (one["word"], second, one["third"]) == ("HELD", "HELD", f"HELD through {many}") and not any(row["reasons"] for row in one["rows"]) and all(in_time(row["after_panic_ms"]["protected"]) for row in one["rows"])
     cards = (folder / "after-devices.txt").read_text(encoding="utf-8").splitlines()
     usb, picture = ([line.split() for line in cards if line.startswith(name)] for name in (USB, PICTURE))
     said = re.split(r"^== after crash \d\n", (folder / "after-raise-status.txt").read_text(encoding="utf-8"), flags=re.M)[1:]

@@ -51,10 +51,13 @@ def of(folder, name, many):
     first = word.startswith("HELD, ")
     if first:
         need(folder, "rounds.jsonl", "third-count.txt", "way-word.txt", *RAW, *(["way.txt"] if way == "lockup" else []))
-    if first and (one is None or second(folder, way, many) != "HELD"):
-        sys.exit(f"{name}: its word says held, and the raw files do not")
-    held = first and read(folder / "third-count.txt").strip().endswith("\nHELD through 1")
-    return dict(name=name, way=way, came="held" if held else "not held", held=held, this_way=this_way, one=one, hang=hang(folder) if way == "lockup" else None)
+    again = second(folder, way, many) if first else "HELD"
+    if first and (one is None or again.startswith("no word")):
+        sys.exit(f"{name}: its word says held, and the raw files say {'no crash' if one is None else again}")
+    third = (read(folder / "third-count.txt").strip().splitlines() or ["nothing"])[-1]
+    held = first and (again, third) == ("HELD", "HELD through 1")
+    came = "held" if held else "not held" + ("" if again == "HELD" else f", the second counter says {again}")
+    return dict(name=name, way=way, came=came, held=held, this_way=this_way, one=one, hang=hang(folder) if way == "lockup" else None)
 
 
 def main(folder):

@@ -37,8 +37,10 @@ def refuse(why):
 def planned(folder):
     """How many rounds the folder's own plan has, by each place that says so: one number, more when they differ, or none."""
     plan = Path(folder) / "before.md"
-    said = {number(next(filter(None, words))) for words in PLAN.findall(plan.read_text(encoding="utf-8"))} if plan.is_file() else set()
-    return sorted(said - {None})
+    said = {next(filter(None, words)) for words in PLAN.findall(plan.read_text(encoding="utf-8"))} if plan.is_file() else set()
+    if unread := sorted(word for word in said if number(word) is None):
+        refuse(f"{folder}: the plan (before.md) says {' and '.join(unread)} where a number of rounds has to be, so nothing is counted")
+    return sorted(set(map(number, said)))
 
 
 def crashes_of(folder):
@@ -71,13 +73,14 @@ def whole(folder, names=None, kinds=("round",), files=()):
         refuse(f"{folder}: the plan (before.md) says {' and '.join(map(str, many))} rounds, so nothing is counted")
     many, = many
     ours = [f"{kind}-{count}" for kind in kinds for count in range(1, many // len(kinds) + 1)]
-    names = names or ours
+    if names is None:
+        names = ours
     twice, unnamed, unknown = sorted({name for name in names if names.count(name) > 1}), sorted(set(ours) - set(names)), sorted(set(names) - set(ours))
     if twice or unnamed or unknown or len(names) != many:
         refuse(f"The plan has {many} rounds, and the order has {len(names)}. Nothing is counted." + (f" Named twice: {', '.join(twice)}." if twice else "") +
                (f" Not named: {', '.join(unnamed)}." if unnamed else "") + (f" Not in the plan: {', '.join(unknown)}." if unknown else ""))
     gone = [name for name in names if not (folder / name).is_dir()]
-    more = sorted(path.name for path in folder.iterdir() if path.is_dir() and path.name.rpartition("-")[0] in {*kinds, "round"} and path.name not in names)
+    more = sorted(path.name for path in folder.iterdir() if path.is_dir() and path.name.startswith(tuple(f"{kind}-" for kind in (*kinds, "round"))) and path.name not in names)
     if gone or more:
         refuse(f"The plan has {many} rounds, and {len(names) - len(gone)} of the {len(names)} that are named are here. Nothing is counted." +
                (f" Not here: {', '.join(gone)}." if gone else "") + (f" Not in the plan: {', '.join(more)}." if more else ""))
@@ -87,11 +90,12 @@ def whole(folder, names=None, kinds=("round",), files=()):
 
 
 def last_word(done, many):
-    """The last word that count.py said, when it ended with 0 and the round has what it has to have. What stands before another end is no word."""
-    words = done.stdout.split()
-    if done.returncode or not words:
+    """The last line that count.py said, whole: HELD only when it ended with 0 and the round has what it has to have. A program that ended in another
+    way than with 0 (held), 1 (lost) or 2 (not counted), or that said nothing, has no word."""
+    line = (done.stdout.strip().splitlines() or [""])[-1].strip()
+    if done.returncode not in (0, 1, 2) or not line or (done.returncode and line == "HELD"):
         return f"no word, count.py ended with {done.returncode}"
-    return ", ".join(lacks(done.stdout, many)) or words[-1]
+    return line if done.returncode else ", ".join(lacks(done.stdout, many)) or line
 
 
 def lacks(said, many):
@@ -119,11 +123,10 @@ def main(folder):
         if done.returncode not in (0, 1):
             print(f"{path.name}: count.py ended with {done.returncode}: {(done.stderr or done.stdout).strip()}")
             return 2
-        said = done.stdout.splitlines()
-        panics = next(line for line in said if line.startswith("The servers panicked "))
-        missing = lacks(done.stdout, many)
-        held += done.returncode == 0 and not missing
-        print(f"{path.name}: {'LOST: ' + ', '.join(missing) if missing else said[-1]}. {panics}")
+        panics = next(line for line in done.stdout.splitlines() if line.startswith("The servers panicked "))
+        missing, word = lacks(done.stdout, many), last_word(done, many)
+        held += word == "HELD"
+        print(f"{path.name}: {'LOST: ' + ', '.join(missing) if missing else word}. {panics}")
     print(plan)
     print(f"{held} of {len(rounds)} rounds: {'HELD' if held == len(rounds) else 'LOST'}")
     return 0 if held == len(rounds) else 1
