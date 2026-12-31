@@ -38,7 +38,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15]
+        # On a fork the Mac is left out: on 31 December, in both of two runs of a fork, 3 of the 4 Mac jobs got no Mac
+        # ("not acquired by Runner of type hosted even after multiple attempts"), and such a job ends the whole run red
+        # although nothing of ours ran. The Mac checks run in StephenSook/as-you-were itself.
+        os: ${{ fromJSON(github.repository == 'StephenSook/as-you-were' && '["ubuntu-24.04", "macos-15"]' || '["ubuntu-24.04"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: ${{ matrix.os == 'macos-15' && 20 || 240 }}
     defaults:
@@ -71,7 +74,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, windows-2025]
+        # On a fork the Mac is left out, as for the stranger above.
+        os: ${{ fromJSON(github.repository == 'StephenSook/as-you-were' && '["macos-15", "windows-2025"]' || '["windows-2025"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     defaults:
