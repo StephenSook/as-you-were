@@ -4,7 +4,8 @@
 #
 #   start   while the machine starts its program for the first time: its init has the order, and the worker has waited 20 s for the
 #           answer, and AFTER seconds more. So that this lasts long enough to be met, QEMU lets the server read only SLOW bytes a
-#           second from its drive, from before the machine is ordered until the crash: 800,000, as in results/started-twice
+#           second from its drive, from before the machine is ordered until STILL seconds after the crash: 800,000, as in
+#           results/started-twice, and 20. A drive that is slow does not get fast because its server crashed
 #   back    a second time, while the second Linux is on its way back with the machine: it has started the storage server AFTER seconds
 #           ago, and the machine does not run yet. No second Linux is loaded then
 #
@@ -20,6 +21,7 @@ set -euo pipefail
 after=${AFTER:-0}
 up=${AYW_UP_SECONDS:-900} # how long a machine may take until it runs or answers, in seconds, before a crash and after it
 slow=${SLOW:-800000}      # bytes a second
+still=${STILL:-20}
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=/dev/null
 . "$here/../qemu/common.sh"
@@ -119,6 +121,7 @@ run() {
     say "from now on the server reads $slow bytes a second from its drive"
     moments hold "$folder" "$slow"
     counts bytes_a_second "$slow"
+    counts slow_after_the_crash "$still"
   fi
   # shellcheck disable=SC2016 # the server puts these in
   made=$(server ssh "$n" '
@@ -163,7 +166,10 @@ run() {
   counts planted "$([ -n "$calm" ] && echo 0 || echo 1)"
   counts crash_ns "${asked:-$(nanoseconds)}"
   if [ "$kind" = start ]; then
-    [ -n "$calm" ] || moments hold "$folder" 0
+    if [ -z "$calm" ]; then
+      { sleep "$still"; moments hold "$folder" 0; } &
+      others+=($!)
+    fi
   else
     knows not_hit 'the second panic did not come: second.jsonl says what was seen'
     forgets broke_off

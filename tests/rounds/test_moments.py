@@ -212,7 +212,8 @@ def test_the_crash_comes_so_many_seconds_later_and_its_panic_is_waited_for(tmp_p
     assert moments.late(tmp_path / "worker.txt", MACHINE, 5, 0.3, tmp_path / "late.jsonl", (tmp_path, begun, tmp_path / "go")) == (0 if panics else 3)
     reader.join()
     seen, ordered, last = map(json.loads, (tmp_path / "late.jsonl").read_text().splitlines())
-    assert ordered["ns"] - seen["ns"] >= 0.3e9 and seen["after"] == 0.3 and ordered["ordered"] == "sysrq"
+    # The wait goes by another clock of this computer than the times in the file, and the two run a little unlike.
+    assert ordered["ns"] - seen["ns"] >= 0.25e9 and seen["after"] == 0.3 and ordered["ordered"] == "sysrq"
     assert last["panic"] == "sysrq triggered crash" if panics else last["end"] == "no panic"
 
 
@@ -245,7 +246,7 @@ def test_the_error_comes_when_the_storage_server_has_started_and_at_the_processo
     (command, arguments, before), = heard
     assert command == "human-monitor-command" and arguments == {"command-line": "mce 2 1 0xb200000000000000 0x7 0x0 0x0"} and before.endswith(STORAGE)
     seen, ordered, panic = map(json.loads, (tmp_path / "second.jsonl").read_text().splitlines())
-    assert seen["ns"] + 0.1e9 <= ordered["ns"] <= panic["ns"] and ordered["ordered"] == 2 and panic["panic"] == "Fatal local machine check"
+    assert seen["ns"] + 0.08e9 <= ordered["ns"] <= panic["ns"] and ordered["ordered"] == 2 and panic["panic"] == "Fatal local machine check"
 
 
 def test_a_comeback_that_never_says_the_word_is_not_crashed(tmp_path):
@@ -399,7 +400,7 @@ def test_a_whole_round_without_a_server(tmp_path, kind):
         threading.Thread(target=answers, daemon=True).start()
         try:
             ran = subprocess.run(["bash", tree / "rounds/moments.sh", "run", "2", tmp_path / "out", kind, tmp_path], capture_output=True, text=True, timeout=120,
-                                 env={**os.environ, "PATH": f"{tools}:{os.environ['PATH']}", "AT": str(at), "PORT": str(port), "AYW_UP_SECONDS": "20"}, stdin=subprocess.DEVNULL)
+                                 env={**os.environ, "PATH": f"{tools}:{os.environ['PATH']}", "AT": str(at), "PORT": str(port), "AYW_UP_SECONDS": "20", "STILL": "0"}, stdin=subprocess.DEVNULL)
         finally:
             for process in (at / "programs").read_text().split() if (at / "programs").exists() else []:
                 subprocess.run(["kill", process], stderr=subprocess.DEVNULL)

@@ -149,12 +149,12 @@ jobs:
           worst=0
           for kind in "${kinds[@]}"; do
             code=0
-            # start@4+2/400000: the crash comes 4 s after its line, and 0, 2, 4, 6 or 8 s more by the number of the computer. Until then the
-            # server reads 400,000 bytes a second. calm is a start without a crash.
-            [[ $kind =~ ^(start|back|calm)(@([0-9.]+)\+([0-9.]+))?(/([0-9]+))?$ ]]
+            # start@4+2/400000~20: the crash comes 4 s after its line, and 0, 2, 4, 6 or 8 s more by the number of the computer. The server
+            # reads 400,000 bytes a second until 20 s after the crash. calm is a start without a crash.
+            [[ $kind =~ ^(start|back|calm)(@([0-9.]+)\+([0-9.]+))?(/([0-9]+))?(~([0-9]+))?$ ]]
             AFTER=$(awk -v from="${BASH_REMATCH[3]:-0}" -v step="${BASH_REMATCH[4]:-0}" -v n="$COMPUTER" 'BEGIN { print from + step * (n % 5) }')
-            SLOW=${BASH_REMATCH[6]:-800000}
-            export AFTER SLOW
+            SLOW=${BASH_REMATCH[6]:-800000} STILL=${BASH_REMATCH[8]:-20}
+            export AFTER SLOW STILL
             kind=${BASH_REMATCH[1]}
             out=$RUNNER_TEMP/new/raw/$kind
             how=("$kind" release)
