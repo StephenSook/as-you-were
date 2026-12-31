@@ -1,0 +1,54 @@
+[   28.741028] virtax_host: this kernel goes over to the second one, as it was told to
+[    0.000000] Linux version 7.0.0-44-generic (buildd@lcy02-amd64-109) (x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #44~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Tue Nov 10 20:33:11 UTC 2 (Ubuntu 7.0.0-44.44~24.04.1-generic 7.0.14)
+[    0.006057] Kernel command line: elfcorehdr=0x1d0000000 memmap=2048M$0x100000000 memmap=1024M!0x180000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=c21f3300f3cd484d@0x101200000 raise.boot=2d0bb030-f943-4624-b6a5-d70433d09060
+raise-first: all 4 processors of the dead Linux stopped, 551 ms ago; processor 0 was told to change to this Linux
+raise-first: 32 MiB of the kept disk are free for what is written now
+raise-first: virtax's module found 1 regions and 1 layers of the dead Linux again, with 143360 bytes
+raise-next:    626 ms the worker is told of 1 machines
+raise-next:    627 ms this program's place among those that are ended when memory runs out: -999
+raise-next:    633 ms 0 of the server's 4 processors ran one of a machine when they stopped
+raise-next:    696 ms the server's own drives are there
+raise-next:    753 ms the storage server is started
+raise-next:   1058 ms the network is there
+raise-next:   1081 ms machine mch_32aec6c99c9a1eebe972 runs, and waits for its disks: boot
+raise-next:   1086 ms machine mch_32aec6c99c9a1eebe972 goes on
+raise-next:   1087 ms of this crash no machine is known to be the cause
+raise-next:   1087 ms 4 processors run
+raise-next:   1089 ms the dead Linux said nothing of a panic
+raise-next:   2393 ms card 0000:00:1f.2 (8086:2922) offers no reset: it has its driver now, ahci
+raise-next:   2393 ms card 0000:00:1f.3 (8086:2930) has no driver here and never had the bus in the dead Linux: nothing to forget
+raise-next:   2394 ms loaded: Linux 7.0.0-44-generic and /usr/lib/raise/second-7.0.0-44-generic.img, 5 cards that can write
+raise-next:   2395 ms line: memmap=2048M$0x100000000 memmap=1024M!0x180000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=5b2fefca2ff833d5@0x101200000 raise.boot=7d7671c8-892b-46a9-81c2-9728935787f5
+raise-next:   2395 ms note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+raise-next:   2396 ms note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+raise-next:   2396 ms this Linux has 3681 MiB and 4 processors, before it had 2145 MiB; the dead one had 3897 more
+raise-next:   2397 ms 0 pieces with 0 bytes stay away because they are in use
+raise-next:   2398 ms 127 MiB at 0x0 stay away since an earlier crash: this Linux woke in a part of it
+raise-next:   2398 ms 15 MiB at 0x78000000 stay away since an earlier crash: this Linux woke in a part of it
+raise-next:   2399 ms 112 MiB at 0x78000000 stay away since an earlier crash: Reserved is in it
+raise-next:   2400 ms 335 ms: looked
+raise-next:   2400 ms 335 ms: marked
+raise-next:   2401 ms 427 ms: place
+raise-next:   2402 ms 427 ms: enough
+raise-next:   2402 ms 1006 ms: loaded
+raise-next:   2403 ms 1051 ms: memory
+raise-next:   2403 ms 1301 ms: checked
+raise-first: it went on in a second Linux with 1 of 1 machines
+raise-first: the server's own system starts beside the machines
+[    2.311815] systemd-journald[325]: Received client request to flush runtime journal.
+[    2.318580] systemd-journald[325]: /var/log/journal/aaf711466d0a400d9fbe0e97c9cfee4f/system.journal: Journal file uses a different sequence number ID, rotating.
+[    2.318858] systemd-journald[325]: Rotating system journal.
+[    2.448245] EXT4-fs (vda16): mounted filesystem 57ca1e72-7b1f-4185-ac6f-14411cb96695 r/w with ordered data mode. Quota mode: none.
+[    2.673530] i801_smbus 0000:00:1f.3: SMBus using PCI interrupt
+[    2.674138] i2c i2c-0: Memory type 0x07 not supported yet, not instantiating SPD
+[    2.712681] input: VirtualPS/2 VMware VMMouse as /devices/platform/i8042/serio1/input/input4
+[    2.722854] input: VirtualPS/2 VMware VMMouse as /devices/platform/i8042/serio1/input/input3
+[    3.383621] cfg80211: Loading compiled-in X.509 certificates for regulatory database
+[    3.383909] Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+[    3.384144] Loaded X.509 cert 'wens: (hash)'
+[    3.450208] audit: type=1400 audit(1798411418.744:118): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="rsyslogd" pid=676 comm="apparmor_parser"
+[    3.520731] NET: Registered PF_QIPCRTR protocol family
+
+Ubuntu 24.04.5 LTS ayw185-1 ttyS0
+
+ayw185-1 login: 

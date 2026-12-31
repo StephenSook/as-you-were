@@ -1,0 +1,75 @@
+series.sh, as it was played. It begins with the next line.
+#!/bin/bash
+# series.sh <commit of the tests> <id of the release> <part>: the rounds of results/change/PLAN.md, in the half, each part with a server of its own.
+#   part one    server 1, a kept region of 2 GiB: ten changes in turn, then what is refused, what ends the machine, and a crash
+# PRACTICE=1: outside of the half, on a small server and with other names. It is no result.
+#   part eight  server 2, a kept region of 8 GiB: one change each way
+# Stops at the first round that is not as the plan says.
+. /pool/ayw/patch/env.sh
+if [ "${APART:-}" != yes ]; then
+  $P/apart.sh start > /dev/null; APART=yes exec $P/apart.sh run bash /pool/ayw/patch/series.sh "$@"
+fi
+commit=$1 id=$2 part=$3 pre=${PRACTICE:+p}${AGAIN:+again-}; cd $P/rig || exit 1
+git checkout -q -f --detach "$commit" && [ -z "$(git status --porcelain -- . ':!results')" ] || { echo 'the clone is not that commit'; exit 2; }
+build=$P/builds/r-$id new=7.0.0-56-generic old=7.0.0-44-generic; out=$P/out/series$pre-$id-$part; mkdir -p "$out" || exit 2
+export LINUX=/pool/ayw/kernels/linux-44 AYW_SERVER=$PWD/tests/qemu/server.sh AYW_BUILD=$P/releases/$id/release.txt
+export AYW_ORDERS=$out/orders.jsonl GOCACHE=$P/tmp/gocache LISTENER=$P/tmp/listener
+say() { echo "$(date -u +%T) $*"; }
+on() { bash "$AYW_SERVER" ssh "$n" "$@" < /dev/null; }
+stop() { say "STOPPED: $*"; bash "$AYW_SERVER" down "$n"; exit 1; }
+about() { on 'echo "Linux $(uname -r), module made from $(modinfo -F virtax_source virtax_host), srcversion $(cat /sys/module/virtax_host/srcversion)"; /usr/lib/raise/raise status | grep -E "^protected against a crash|^NOT|^comebacks"'; }
+play() { # play <name> <suite> <version, or -> <how it ends: 0 as planned, 1 not> <words that the line of the round has>
+  set -- "$pre$1" "${@:2}"
+  local code to=(--to "$3"); [ "$3" != - ] || to=()
+  about > "$out/$1.before.txt"
+  python3 tests/rounds/run.py --run "$1" --rig qemu --suite "$2" --rounds 1 --takeover "${to[@]}" --server "$n" > "$out/$1.txt" 2>&1; code=$?
+  # It makes itself ready for the next crash behind the machine.
+  on 'for i in $(seq 60); do /usr/lib/raise/raise loaded > /dev/null && break; sleep 1; done'
+  on 'cat /run/raise/steps.txt' > "$out/$1.steps.txt" 2> /dev/null
+  about > "$out/$1.after.txt"; cp "$P/state/ayw185-$n/change.txt" "$out/$1.change.txt" 2> /dev/null
+  say "$1: $(grep -E '^1-' "$out/$1.txt" | tr '\n' ';') code $code; $(head -1 "$out/$1.after.txt" | cut -c1-60)"
+  if [ "$2 $4" = 'O 0' ]; then
+    grep -q "^Linux $3," "$out/$1.after.txt" && grep -q "^protected against a crash of this server's Linux: yes" "$out/$1.after.txt" || stop "after $1 it is not that Linux, or not protected"
+    grep -q " 0 of the server's [0-9]* processors ran one of a machine" "$out/$1.steps.txt" || stop "in $1 a processor ran one of a machine at the stop"
+  fi
+  [ "$code" = "$4" ] && grep -qE "$5" "$out/$1.txt" || stop "$1 is not as planned: $(tail -3 "$out/$1.txt")"
+}
+module() { # module <folder> <version> [list]: that Linux gets this module, and with the word the list of what belongs together names it
+  $P/other-module.sh "$n" "$1" "$2" "${3:-}" > "$out/module-$(basename "$1").txt" 2>&1 || stop "the module of $1"
+  grep '^for \|^running' "$out/module-$(basename "$1").txt" | cut -c1-140
+}
+small() { [ -z "${PRACTICE:-}" ] || export MEM=6144 REGION=1; }
+begin() { small; # a new server that runs the newer Linux and has room for the second one
+  say "a new server $n"; bash tests/rounds/next.sh ready "$n" "$build" > "$out/ready.txt" 2>&1 || { tail -5 "$out/ready.txt"; stop 'not ready'; }
+  local was=$(on cat /proc/sys/kernel/random/boot_id) now
+  on 'rm /etc/default/grub.d/90-another.cfg && update-grub 2> /dev/null; sync; systemctl reboot'
+  for _ in $(seq 240); do now=$(on cat /proc/sys/kernel/random/boot_id 2> /dev/null); [ -n "$now" ] && [ "$now" != "$was" ] && break; sleep 0.5; done
+  bash "$AYW_SERVER" wait "$n"; bash tests/rounds/next.sh placed "$n" >> "$out/ready.txt" 2>&1 || stop 'no place'
+  [ "$(on uname -r)" = $new ] || stop 'not the newer Linux'
+}
+{ date -u; uptime; echo "tests $(git rev-parse HEAD)"; cat "$AYW_BUILD"; df -h /pool | tail -1; free -g | sed -n 2p; } | tee "$out/begun.txt"
+went='PASS change_survived'
+controls() {
+  V=$P/variants/$id
+  module $V/format5 $old; play refused-1 N $old 0 'PASS no_crash_continuous'; grep -q 'format 005 064' "$out/${pre}refused-1.change.txt" || stop 'refused for something else'
+  module $V/second $old list; play second-1 O $old 0 "$went"
+  [ "$(grep -o 'made from [0-9a-f]*' "$out/${pre}second-1.before.txt")" != "$(grep -o 'made from [0-9a-f]*' "$out/${pre}second-1.after.txt")" ] || stop 'the same module after second-1'
+  play after-1 A - 0 'PASS crash_survived'
+  module $V/lying $new list; play lying-1 O $new 1 'FAIL guest_restarted'
+}
+if [ "$part" = controls ] && [ -n "${PRACTICE:-}" ]; then
+  n=1; begin; controls
+elif [ "$part" = one ]; then
+  n=1; export REGION=2; begin
+  for i in 1 3 5 7 9; do play change-$i O $old 0 "$went"; play change-$((i + 1)) O $new 0 "$went"; done
+  play fresh-1 O $new 0 "$went"
+  CRASH=change:$old bash tests/rounds/cpu/installed.sh $n "$build" "$out/odd-1" > "$out/odd-1.txt" 2>&1; say "odd-1: $(grep -E '^(RIGHT|WRONG|IN)' "$out/odd-1.txt")"
+  grep -q ^RIGHT "$out/odd-1.txt" || stop odd-1
+  # The machine of that round is no Linux, and it goes along in the next one.
+  play odd-2 O $new 0 "$went"
+  controls
+else
+  n=2; export REGION=8; begin
+  play eight-1 O $old 0 "$went"; play eight-2 O $new 0 "$went"
+fi
+bash "$AYW_SERVER" faults "$n" | tail -2; bash "$AYW_SERVER" down "$n"; date -u; df -h /pool | tail -1; say "OVER: as planned"

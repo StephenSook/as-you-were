@@ -1,0 +1,8 @@
+planted=change
+to=7.0.0-44-generic
+asked_ns=418952621277441
+panic_after_ns=418955233991700
+seen_ns=418955265267091
+console_from=4811740
+boot_before=2d0bb030-f943-4624-b6a5-d70433d09060
+panic=[   28.741028] virtax_host: this kernel goes over to the second one, as it was told to
