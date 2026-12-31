@@ -1,0 +1,18 @@
+# What tests/rounds/how_long.py 600 says of the 118 rounds, without its line for each round: these are in list.txt.
+
+Went on: the first caller was answered until 600 s after the crash or longer
+all: rounds 118, judged crashes 64: went on 64, lost 0, silent without a crash 0, no verdict 54
+AMD EPYC 7763 64-Core Processor: rounds 46, judged crashes 0: went on 0, lost 0, silent without a crash 0, no verdict 46
+AMD EPYC 9V45 96-Core Processor: rounds 28, judged crashes 28: went on 28, lost 0, silent without a crash 0, no verdict 0
+AMD EPYC 9V74 80-Core Processor: rounds 44, judged crashes 36: went on 36, lost 0, silent without a crash 0, no verdict 8
+
+# The last two lines of ./try check over the same rounds.
+
+64 rounds with our build of commit 969a6ec05115, armed by what its installer put there: 64 carried on, 0 did not carry on
+54 rounds have no result, and the line of each says why: 54 incomplete, 0 invalid
+
+FACT {"id": "github-long-went-on", "value": 64, "unit": "crashes planted with the released build on public computers of GitHub and judged, after which the machine and its first caller's connection went on, and that caller was answered until 600 s after the crash or longer", "n": 64, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "python3 -I tests/rounds/how_long.py 600 <the 118 rounds>, see results/github-long/README.md"}
+FACT {"id": "github-long-no-verdict", "value": 54, "unit": "of the rounds with the released build on public computers of GitHub, those that ended without a verdict", "n": 118, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "python3 -I tests/rounds/how_long.py 600 <the 118 rounds>, see results/github-long/README.md"}
+FACT {"id": "github-long-no-verdict-crashed", "value": 10, "unit": "of the crashes planted there, those that the judge gave no verdict for, because new connections had no answer or a late one already before the crash", "n": 74, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "python3 -I tests/rounds/how_long.py 600 <the 118 rounds>, see results/github-long/README.md"}
+FACT {"id": "github-long-7763-judged", "value": 0, "unit": "of the rounds on an AMD EPYC 7763 there, those with a judged crash", "n": 46, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "python3 -I tests/rounds/how_long.py 600 <the 118 rounds>, see results/github-long/README.md"}
+FACT {"id": "github-long-not-played", "value": 82, "unit": "of the public computers of GitHub in this series, those with a processor by Intel, on which nothing was played", "n": 200, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "python3 -I tests/rounds/how_long.py 600 <the 118 rounds>, see results/github-long/README.md"}

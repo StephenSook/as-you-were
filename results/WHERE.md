@@ -247,7 +247,7 @@ Some records leave the host open. Others cover more than one place or have no ru
 | [`behind-0.1.19-crash`](behind-0.1.19-crash/) | The crash log names the leader but gives no host. | [behind.jsonl](behind-0.1.19-crash/behind.jsonl) | `ctl-2` |
 | [`behind-0.1.19-held`](behind-0.1.19-held/) | The wait log identifies the leader but gives no host. | [behind.jsonl](behind-0.1.19-held/behind.jsonl) | `ctl-2` |
 | [`burst-1`](burst-1/) | The load reading leaves the host unnamed. | [server.txt](burst-1/server.txt) | `computer under the server` |
-| [`github-long`](github-long/) | The plan names GitHub but records no run. | [PLAN.md](github-long/PLAN.md) | `Nothing below has a result yet` |
+| [`github-long`](github-long/) | Each round ran on a public computer of GitHub, and the crash log of one identifies QEMU. | [README.md](github-long/README.md)<br>[console-1.txt](github-long/try-25/ours-20261231T035343Z/console-1.txt) | `public computers`<br>`Hardware name: QEMU` |
 | [`hold-1`](hold-1/) | The log gives two loads but no host name. | [server.txt](hold-1/server.txt) | `computer under the server` |
 | [`hold-control-1`](hold-control-1/) | The log gives two loads but no host name. | [server.txt](hold-control-1/server.txt) | `computer under the server` |
 | [`silence-1`](silence-1/) | The load reading leaves the host unnamed. | [server.txt](silence-1/server.txt) | `computer under the server` |

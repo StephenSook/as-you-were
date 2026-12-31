@@ -1,0 +1,109 @@
+image: virtax/ here is not what our build was made from. It is taken all the same: name a folder with your own build to try that
+image: downloading as-you-were-969a6ec05115-x86_64.tar.xz
+07:36:05 a new server of 8448 MiB
+image: downloading ubuntu-24.04-server-cloudimg-amd64.img, 608 MB
+image: downloading 47 packages of Ubuntu, 259 MB
+image: making the disk, a minute or two (log: /home/runner/.cache/as-you-were/making.sz6aVa/console.txt)
+image: downloading virtax 0.1.19, 93 MB
+image: putting virtax-control virtax-worker virtax-vmm virtax-ingress virtax-install vx virtax-host-dkms_0.1.19+ayw.3957f02277f4_all.deb into virtax 0.1.19
+server 2: installing, a minute or two
+│ Waiting for the disk dsk_cbcd8db29104f59a9399…
+server 2: installed, after 61 s
+server 2: starting
+server 2: it is up at 198.18.88.12, virtax: virtax-ours-0d54466d345b
+tar: ./tree/raise/net/image.sh: time stamp 2026-12-31 07:39:09 is 0.615675209 s in the future
+tar: ./tree/raise/net/raise-net.service: time stamp 2026-12-31 07:39:09 is 0.615606431 s in the future
+tar: ./tree/raise/net: time stamp 2026-12-31 07:39:09 is 0.615585862 s in the future
+tar: ./tree/raise/storage/keep.conf: time stamp 2026-12-31 07:39:09 is 0.615497678 s in the future
+tar: ./tree/raise/storage: time stamp 2026-12-31 07:39:09 is 0.615477189 s in the future
+tar: ./tree/raise/install/packages.sh: time stamp 2026-12-31 07:39:09 is 0.615390798 s in the future
+tar: ./tree/raise/install/raise-remember.service: time stamp 2026-12-31 07:39:09 is 0.61533271 s in the future
+tar: ./tree/raise/install/virtax-worker.conf: time stamp 2026-12-31 07:39:09 is 0.615291733 s in the future
+tar: ./tree/raise/install/remove.sh: time stamp 2026-12-31 07:39:09 is 0.615241569 s in the future
+tar: ./tree/raise/install/names.sh: time stamp 2026-12-31 07:39:09 is 0.615198098 s in the future
+tar: ./tree/raise/install/restart.sh: time stamp 2026-12-31 07:39:09 is 0.615156671 s in the future
+tar: ./tree/raise/install/apic.sh: time stamp 2026-12-31 07:39:09 is 0.615110675 s in the future
+tar: ./tree/raise/install/panic.conf: time stamp 2026-12-31 07:39:09 is 0.615070229 s in the future
+tar: ./tree/raise/install/raise-arm.service: time stamp 2026-12-31 07:39:09 is 0.615030075 s in the future
+tar: ./tree/raise/install/raise-watchdog.service: time stamp 2026-12-31 07:39:09 is 0.614985782 s in the future
+tar: ./tree/raise/install/arm.sh: time stamp 2026-12-31 07:39:09 is 0.614884373 s in the future
+tar: ./tree/raise/install/names.rules: time stamp 2026-12-31 07:39:09 is 0.614832396 s in the future
+tar: ./tree/raise/install/raise-keep.service: time stamp 2026-12-31 07:39:09 is 0.614790978 s in the future
+tar: ./tree/raise/install/raise-watch.timer: time stamp 2026-12-31 07:39:09 is 0.614682816 s in the future
+tar: ./tree/raise/install/start.sh: time stamp 2026-12-31 07:39:09 is 0.614630859 s in the future
+tar: ./tree/raise/install/raise-came-up.service: time stamp 2026-12-31 07:39:09 is 0.614589562 s in the future
+tar: ./tree/raise/install/watchdog.sh: time stamp 2026-12-31 07:39:09 is 0.614546271 s in the future
+tar: ./tree/raise/install/processor.sh: time stamp 2026-12-31 07:39:09 is 0.614500205 s in the future
+tar: ./tree/raise/install/keep.sh: time stamp 2026-12-31 07:39:09 is 0.614443009 s in the future
+tar: ./tree/raise/install/boot.sh: time stamp 2026-12-31 07:39:09 is 0.614397674 s in the future
+tar: ./tree/raise/install/list.sh: time stamp 2026-12-31 07:39:09 is 0.614345156 s in the future
+tar: ./tree/raise/install/watchdog.conf: time stamp 2026-12-31 07:39:09 is 0.614293579 s in the future
+tar: ./tree/raise/install/menu.sh: time stamp 2026-12-31 07:39:09 is 0.614242013 s in the future
+tar: ./tree/raise/install/place.sh: time stamp 2026-12-31 07:39:09 is 0.614181921 s in the future
+tar: ./tree/raise/install/size.sh: time stamp 2026-12-31 07:39:09 is 0.614128421 s in the future
+tar: ./tree/raise/install/generator.sh: time stamp 2026-12-31 07:39:09 is 0.614070984 s in the future
+tar: ./tree/raise/install/writes.sh: time stamp 2026-12-31 07:39:09 is 0.614025479 s in the future
+tar: ./tree/raise/install/install.sh: time stamp 2026-12-31 07:39:09 is 0.611032651 s in the future
+tar: ./tree/raise/install/menu-without.sh: time stamp 2026-12-31 07:39:09 is 0.610975034 s in the future
+tar: ./tree/raise/install/keep.mount: time stamp 2026-12-31 07:39:09 is 0.610879365 s in the future
+tar: ./tree/raise/install/kept.sh: time stamp 2026-12-31 07:39:09 is 0.610831957 s in the future
+tar: ./tree/raise/install/came-up.sh: time stamp 2026-12-31 07:39:09 is 0.608239126 s in the future
+tar: ./tree/raise/install/preflight.sh: time stamp 2026-12-31 07:39:09 is 0.608164837 s in the future
+tar: ./tree/raise/install/raise-watch.service: time stamp 2026-12-31 07:39:09 is 0.608104985 s in the future
+tar: ./tree/raise/install/dumps.sh: time stamp 2026-12-31 07:39:09 is 0.608050013 s in the future
+tar: ./tree/raise/install/role.sh: time stamp 2026-12-31 07:39:09 is 0.608003867 s in the future
+tar: ./tree/raise/install/any-card.conf: time stamp 2026-12-31 07:39:09 is 0.607349194 s in the future
+tar: ./tree/raise/install: time stamp 2026-12-31 07:39:09 is 0.607322945 s in the future
+tar: ./tree/raise/image/devices: time stamp 2026-12-31 07:39:09 is 0.607227367 s in the future
+tar: ./tree/raise/image/build.sh: time stamp 2026-12-31 07:39:09 is 0.607171222 s in the future
+tar: ./tree/raise/image: time stamp 2026-12-31 07:39:09 is 0.607151646 s in the future
+tar: ./tree/raise: time stamp 2026-12-31 07:39:09 is 0.607134223 s in the future
+tar: ./tree: time stamp 2026-12-31 07:39:09 is 0.607119666 s in the future
+tar: ./server.sh: time stamp 2026-12-31 07:39:09 is 0.607071736 s in the future
+tar: ./programs/release: time stamp 2026-12-31 07:39:09 is 0.606985956 s in the future
+tar: ./programs/raise-first: time stamp 2026-12-31 07:39:09 is 0.505123711 s in the future
+tar: ./programs/virtax-install: time stamp 2026-12-31 07:39:09 is 0.372860147 s in the future
+tar: ./programs/raise-next: time stamp 2026-12-31 07:39:09 is 0.335142288 s in the future
+ok    keeps         machines
+ok    kernel        7.0.0-56-generic (machines are kept on: 7.0.0-56-generic, 7.0.0-44-generic, 6.17.0-42-generic)
+ok    options       missing: none
+ok    lockdown      [none] (wanted: none, kept memory is read by its address)
+ok    secure boot   not there (wanted: 0 or not there, it locks kept memory)
+ok    crash path    crash_kexec_post_notifiers is N (wanted: N, nothing may run before the second Linux)
+ok    /dev/kvm      there
+ok    processor     AMD EPYC 7763 64-Core Processor
+ok    encryption    not switched on (wanted: off, the second Linux has another key)
+ok    virtax        0.1.19+ayw.0d54466d345b (wanted: 0.1.19, or our build of it)
+ok    one build     virtax and these programs were made together
+ok    crash dumps   as it has to be
+ok    interrupts    as it has to be
+ok    own system    its drive can be brought back after a crash
+ok    boot menu     GRUB with /etc/default/grub.d, and python3
+ok    way back      GRUB notes on ext2 that a start failed
+ok    memory        wants 2 GiB for the kept areas, 1824 MiB for the second Linux and 2 GiB for this one; has 7 GiB
+ok    kernel line   areas of others on it: none
+ok    second Linux  1824 MiB (at least 1824 MiB: 576 for the tables of virtax's network + 768 for Linux, its own programs and virtax's + 64 for 4 processors + 16 for a kept disk of 1 GiB + 4 for a region of 1 GiB + 128 for 4 machines + 256 to spare)
+failures: 0
+/etc/modprobe.d/zz-raise-kvm.conf switches it off. It counts from the next load of KVM on, at the latest after a restart.
+At the next start 1 GiB at 0x100000000 and 1 GiB at 0x140000000 are kept, and 1824 MiB are set aside for the second Linux.
+Restart this server now. The kept disk is made then.
+If that start does not come up, press reset once: the start after it is as before the installation.
+starts without room for the second Linux: 0
+07:39:30 the server gets its second Linux ready by itself
+loaded: /boot/vmlinuz-7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, as written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 0 now
+Linux 7.0.0-56-generic started 2026-12-31T07:39:19Z, in the usual way
+since then it was 13.7 s without a second Linux
+whole looks of raise-watch since then: 1, the last one because it was the first time since the start
+no crash is written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+07:39:37 server 2 is ready and keeps machines
+│ Creating machine mch_c3f0750b352af9b726ab
+round: the caller is connected, and hands over a value that the machine keeps in memory only
+INCOMPLETE ours-20261231T073601Z: the round broke off: the second port did not pass both checks before the crash. 391 answers came, the last question had none for 1 s, and the connection ended with TimeoutError: no answer; no crash was ordered
+1 rounds have no result, and the line of each says why: 1 incomplete, 0 invalid

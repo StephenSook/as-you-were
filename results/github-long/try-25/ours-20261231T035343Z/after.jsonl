@@ -1,0 +1,8 @@
+{"ns": 997155959559, "end": "TimeoutError: timed out"}
+{"ns": 997396316090, "asked": {"q": 1}}
+{"ns": 998397837421, "end": "TimeoutError: timed out"}
+{"ns": 998602727211, "asked": {"q": 2}}
+{"ns": 999603873623, "end": "TimeoutError: timed out"}
+{"ns": 999824005563, "asked": {"q": 3}}
+{"ns": 999878909037, "answer": {"q": 3, "count": 344, "boot": "c4c22aca-403b-484a-b5a2-4c3877e26e20", "proof": "ad21bf59e780fb206e6eeceef59294f986f2375950a9cf571223efe36e8fe296"}}
+{"ns": 999878949142, "end": "answered"}

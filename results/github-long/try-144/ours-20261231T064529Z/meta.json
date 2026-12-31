@@ -1,0 +1,1 @@
+{"broke_off":"the machine runs, but its program gave no answer within 900 seconds","processor":"AMD EPYC 7763 64-Core Processor","ours":{"commit":"969a6ec051156c0d8bfe14d3482b19eb4f185a34","manifest_sha256":"19855e07cb9462c6e15fbfeba8990b44ba9c06932f4cc32af242b25767c67d16","armed_by":"/run/systemd/generator/raise-arm.service"}}

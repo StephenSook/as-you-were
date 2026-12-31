@@ -1,0 +1,516 @@
+﻿2026-12-31T05:04:27.9785651Z Current runner version: '2.338.2'
+2026-12-31T05:04:27.9824291Z ##[group]Runner Image Provisioner
+2026-12-31T05:04:27.9825891Z Hosted Compute Agent
+2026-12-31T05:04:27.9826951Z Version: 20261111.635
+2026-12-31T05:04:27.9828055Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-31T05:04:27.9829563Z Build Date: 2026-11-11T01:49:01Z
+2026-12-31T05:04:27.9831108Z Worker ID: {bf12120d-e902-429f-84f5-59784d192b22}
+2026-12-31T05:04:27.9832519Z Region: northcentralus
+2026-12-31T05:04:27.9833569Z Cloud: Azure
+2026-12-31T05:04:27.9834534Z ##[endgroup]
+2026-12-31T05:04:27.9837051Z ##[group]Operating System
+2026-12-31T05:04:27.9838194Z Ubuntu
+2026-12-31T05:04:27.9839425Z 24.04.5
+2026-12-31T05:04:27.9840387Z LTS
+2026-12-31T05:04:27.9841569Z ##[endgroup]
+2026-12-31T05:04:27.9842684Z ##[group]Runner Image
+2026-12-31T05:04:27.9843837Z Image: ubuntu-24.04
+2026-12-31T05:04:27.9845340Z Version: 20261129.29.1
+2026-12-31T05:04:27.9847765Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-31T05:04:27.9851055Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2026-12-31T05:04:27.9852785Z ##[endgroup]
+2026-12-31T05:04:27.9854206Z ##[group]GITHUB_TOKEN Permissions
+2026-12-31T05:04:27.9856506Z Contents: read
+2026-12-31T05:04:27.9857126Z Metadata: read
+2026-12-31T05:04:27.9857857Z ##[endgroup]
+2026-12-31T05:04:27.9860016Z Secret source: Actions
+2026-12-31T05:04:27.9861411Z Cache mode: write
+2026-12-31T05:04:27.9862412Z Prepare workflow directory
+2026-12-31T05:04:28.0571066Z Prepare all required actions
+2026-12-31T05:04:28.0648084Z Getting action download info
+2026-12-31T05:04:28.3812191Z Download action repository 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+2026-12-31T05:04:28.5198058Z Download action repository 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9' (SHA:cf430e030ddbb5b0abf93d22962f4752f3646cd9)
+2026-12-31T05:04:28.6959287Z Complete job name: try (85)
+2026-12-31T05:04:28.7848131Z ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+2026-12-31T05:04:28.7849241Z with:
+2026-12-31T05:04:28.7849698Z   persist-credentials: false
+2026-12-31T05:04:28.7850240Z   repository: StephenSook/as-you-were
+2026-12-31T05:04:28.7854407Z   token: ***
+2026-12-31T05:04:28.7854846Z   ssh-strict: true
+2026-12-31T05:04:28.7855282Z   ssh-user: git
+2026-12-31T05:04:28.7855711Z   clean: true
+2026-12-31T05:04:28.7856164Z   sparse-checkout-cone-mode: true
+2026-12-31T05:04:28.7856690Z   fetch-depth: 1
+2026-12-31T05:04:28.7857118Z   fetch-tags: false
+2026-12-31T05:04:28.7857561Z   show-progress: true
+2026-12-31T05:04:28.7858011Z   lfs: false
+2026-12-31T05:04:28.7858420Z   submodules: false
+2026-12-31T05:04:28.7858873Z   set-safe-directory: true
+2026-12-31T05:04:28.7859387Z   allow-unsafe-pr-checkout: false
+2026-12-31T05:04:28.7860171Z env:
+2026-12-31T05:04:28.7860571Z   ASK: 600
+2026-12-31T05:04:28.7861118Z ##[endgroup]
+2026-12-31T05:04:29.0897556Z Syncing repository: StephenSook/as-you-were
+2026-12-31T05:04:29.0900946Z ##[group]Getting Git version info
+2026-12-31T05:04:29.0902554Z Working directory is '/home/runner/work/as-you-were/as-you-were'
+2026-12-31T05:04:29.0903683Z [command]/usr/bin/git version
+2026-12-31T05:04:29.1043967Z git version 2.56.1
+2026-12-31T05:04:29.1070460Z ##[endgroup]
+2026-12-31T05:04:29.1083497Z Temporarily overriding HOME='/home/runner/work/_temp/84d00c24-56a0-4be7-9b35-5dac64930b31' before making global git config changes
+2026-12-31T05:04:29.1085869Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-31T05:04:29.1090877Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/as-you-were/as-you-were
+2026-12-31T05:04:29.1152684Z Deleting the contents of '/home/runner/work/as-you-were/as-you-were'
+2026-12-31T05:04:29.1157876Z ##[group]Determining repository object format
+2026-12-31T05:04:29.1159502Z ##[endgroup]
+2026-12-31T05:04:29.1160800Z ##[group]Initializing the repository
+2026-12-31T05:04:29.1164940Z [command]/usr/bin/git init /home/runner/work/as-you-were/as-you-were
+2026-12-31T05:04:29.1347155Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-31T05:04:29.1348332Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-31T05:04:29.1349787Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-31T05:04:29.1351213Z hint: call:
+2026-12-31T05:04:29.1351858Z hint:
+2026-12-31T05:04:29.1352684Z hint: 	git config --global init.defaultBranch <name>
+2026-12-31T05:04:29.1353679Z hint:
+2026-12-31T05:04:29.1354601Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-31T05:04:29.1356068Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-31T05:04:29.1357371Z hint:
+2026-12-31T05:04:29.1358042Z hint: 	git branch -m <name>
+2026-12-31T05:04:29.1358807Z hint:
+2026-12-31T05:04:29.1359835Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-31T05:04:29.1367800Z Initialized empty Git repository in /home/runner/work/as-you-were/as-you-were/.git/
+2026-12-31T05:04:29.1381679Z [command]/usr/bin/git remote add origin https://github.com/StephenSook/as-you-were
+2026-12-31T05:04:29.1458647Z ##[endgroup]
+2026-12-31T05:04:29.1460083Z ##[group]Disabling automatic garbage collection
+2026-12-31T05:04:29.1463581Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-31T05:04:29.1505749Z ##[endgroup]
+2026-12-31T05:04:29.1507472Z ##[group]Setting up auth
+2026-12-31T05:04:29.1508516Z Removing SSH command configuration
+2026-12-31T05:04:29.1515574Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-31T05:04:29.1568228Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-31T05:04:29.2055421Z Removing HTTP extra header
+2026-12-31T05:04:29.2062356Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-31T05:04:29.2109674Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-31T05:04:29.2357077Z Removing includeIf entries pointing to credentials config files
+2026-12-31T05:04:29.2364192Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-31T05:04:29.2421638Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-31T05:04:29.2680077Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-36f0507d-dd14-494a-bc6a-6acc49f94af8.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-31T05:04:29.2733322Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/as-you-were/as-you-were/.git.path /home/runner/work/_temp/git-credentials-36f0507d-dd14-494a-bc6a-6acc49f94af8.config
+2026-12-31T05:04:29.2779791Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/as-you-were/as-you-were/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-36f0507d-dd14-494a-bc6a-6acc49f94af8.config
+2026-12-31T05:04:29.2828356Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-36f0507d-dd14-494a-bc6a-6acc49f94af8.config
+2026-12-31T05:04:29.2875042Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-36f0507d-dd14-494a-bc6a-6acc49f94af8.config
+2026-12-31T05:04:29.2921545Z ##[endgroup]
+2026-12-31T05:04:29.2922867Z ##[group]Fetching the repository
+2026-12-31T05:04:29.2929186Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +fead4a5fc5fd1b25ac151ae6fe4ef6c1b36f50f2:refs/remotes/origin/try/release
+2026-12-31T05:04:37.8445015Z From https://github.com/StephenSook/as-you-were
+2026-12-31T05:04:37.8447080Z  * [new ref]           fead4a5fc5fd1b25ac151ae6fe4ef6c1b36f50f2 -> origin/try/release
+2026-12-31T05:04:37.8458586Z [command]/usr/bin/git branch --list --remote origin/try/release
+2026-12-31T05:04:37.8508698Z   origin/try/release
+2026-12-31T05:04:37.8518541Z [command]/usr/bin/git rev-parse refs/remotes/origin/try/release
+2026-12-31T05:04:37.8556881Z fead4a5fc5fd1b25ac151ae6fe4ef6c1b36f50f2
+2026-12-31T05:04:37.8569537Z ##[endgroup]
+2026-12-31T05:04:37.8572140Z ##[group]Determining the checkout info
+2026-12-31T05:04:37.8574589Z ##[endgroup]
+2026-12-31T05:04:37.8575900Z [command]/usr/bin/git sparse-checkout disable
+2026-12-31T05:04:37.8649485Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-31T05:04:37.8699566Z ##[group]Checking out the ref
+2026-12-31T05:04:37.8704813Z [command]/usr/bin/git checkout --progress --force -B try/release refs/remotes/origin/try/release
+2026-12-31T05:04:38.9121884Z Updating files:  46% (13893/29927)
+2026-12-31T05:04:38.9265290Z Updating files:  47% (14066/29927)
+2026-12-31T05:04:38.9412118Z Updating files:  48% (14365/29927)
+2026-12-31T05:04:38.9551935Z Updating files:  49% (14665/29927)
+2026-12-31T05:04:38.9697607Z Updating files:  50% (14964/29927)
+2026-12-31T05:04:38.9835668Z Updating files:  51% (15263/29927)
+2026-12-31T05:04:38.9980227Z Updating files:  52% (15563/29927)
+2026-12-31T05:04:39.0118144Z Updating files:  53% (15862/29927)
+2026-12-31T05:04:39.0261704Z Updating files:  54% (16161/29927)
+2026-12-31T05:04:39.0405990Z Updating files:  55% (16460/29927)
+2026-12-31T05:04:39.0547889Z Updating files:  56% (16760/29927)
+2026-12-31T05:04:39.0692485Z Updating files:  57% (17059/29927)
+2026-12-31T05:04:39.0832934Z Updating files:  58% (17358/29927)
+2026-12-31T05:04:39.0973772Z Updating files:  59% (17657/29927)
+2026-12-31T05:04:39.1116783Z Updating files:  60% (17957/29927)
+2026-12-31T05:04:39.1257415Z Updating files:  61% (18256/29927)
+2026-12-31T05:04:39.1413588Z Updating files:  62% (18555/29927)
+2026-12-31T05:04:39.1559332Z Updating files:  63% (18855/29927)
+2026-12-31T05:04:39.1721536Z Updating files:  64% (19154/29927)
+2026-12-31T05:04:39.1885936Z Updating files:  65% (19453/29927)
+2026-12-31T05:04:39.2026054Z Updating files:  66% (19752/29927)
+2026-12-31T05:04:39.2293350Z Updating files:  67% (20052/29927)
+2026-12-31T05:04:39.2535887Z Updating files:  68% (20351/29927)
+2026-12-31T05:04:39.2703539Z Updating files:  69% (20650/29927)
+2026-12-31T05:04:39.2980339Z Updating files:  70% (20949/29927)
+2026-12-31T05:04:39.3258646Z Updating files:  71% (21249/29927)
+2026-12-31T05:04:39.4196578Z Updating files:  72% (21548/29927)
+2026-12-31T05:04:39.4347117Z Updating files:  73% (21847/29927)
+2026-12-31T05:04:39.4815417Z Updating files:  74% (22146/29927)
+2026-12-31T05:04:39.4980341Z Updating files:  75% (22446/29927)
+2026-12-31T05:04:39.5132256Z Updating files:  76% (22745/29927)
+2026-12-31T05:04:39.5287517Z Updating files:  77% (23044/29927)
+2026-12-31T05:04:39.5443927Z Updating files:  78% (23344/29927)
+2026-12-31T05:04:39.5584185Z Updating files:  79% (23643/29927)
+2026-12-31T05:04:39.5787391Z Updating files:  80% (23942/29927)
+2026-12-31T05:04:39.5920009Z Updating files:  81% (24241/29927)
+2026-12-31T05:04:39.6170399Z Updating files:  82% (24541/29927)
+2026-12-31T05:04:39.6472323Z Updating files:  83% (24840/29927)
+2026-12-31T05:04:39.6669710Z Updating files:  84% (25139/29927)
+2026-12-31T05:04:39.7267908Z Updating files:  85% (25438/29927)
+2026-12-31T05:04:39.7568186Z Updating files:  86% (25738/29927)
+2026-12-31T05:04:39.7827450Z Updating files:  87% (26037/29927)
+2026-12-31T05:04:39.7997987Z Updating files:  88% (26336/29927)
+2026-12-31T05:04:39.8232217Z Updating files:  89% (26636/29927)
+2026-12-31T05:04:39.8473142Z Updating files:  90% (26935/29927)
+2026-12-31T05:04:39.8735012Z Updating files:  91% (27234/29927)
+2026-12-31T05:04:39.8968233Z Updating files:  92% (27533/29927)
+2026-12-31T05:04:39.9004711Z Updating files:  93% (27833/29927)
+2026-12-31T05:04:39.9132456Z Updating files:  93% (27881/29927)
+2026-12-31T05:04:39.9336130Z Updating files:  94% (28132/29927)
+2026-12-31T05:04:39.9589378Z Updating files:  95% (28431/29927)
+2026-12-31T05:04:39.9789717Z Updating files:  96% (28730/29927)
+2026-12-31T05:04:40.0089252Z Updating files:  97% (29030/29927)
+2026-12-31T05:04:40.0401301Z Updating files:  98% (29329/29927)
+2026-12-31T05:04:40.0717100Z Updating files:  99% (29628/29927)
+2026-12-31T05:04:40.0718113Z Updating files: 100% (29927/29927)
+2026-12-31T05:04:40.0718603Z Updating files: 100% (29927/29927), done.
+2026-12-31T05:04:40.1020172Z Switched to a new branch 'try/release'
+2026-12-31T05:04:40.1026832Z branch 'try/release' set up to track 'origin/try/release'.
+2026-12-31T05:04:40.1125801Z ##[endgroup]
+2026-12-31T05:04:40.1195763Z [command]/usr/bin/git log -1 --format=%H
+2026-12-31T05:04:40.1238699Z fead4a5fc5fd1b25ac151ae6fe4ef6c1b36f50f2
+2026-12-31T05:04:40.1251003Z ##[group]Removing auth
+2026-12-31T05:04:40.1251389Z Removing SSH command configuration
+2026-12-31T05:04:40.1255432Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-31T05:04:40.1305174Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-31T05:04:40.1609081Z Removing HTTP extra header
+2026-12-31T05:04:40.1613611Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-31T05:04:40.1662289Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-31T05:04:40.1957645Z Removing includeIf entries pointing to credentials config files
+2026-12-31T05:04:40.1963034Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-31T05:04:40.2008396Z includeif.gitdir:/home/runner/work/as-you-were/as-you-were/.git.path
+2026-12-31T05:04:40.2009206Z includeif.gitdir:/home/runner/work/as-you-were/as-you-were/.git/worktrees/*.path
+2026-12-31T05:04:40.2009697Z includeif.gitdir:/github/workspace/.git.path
+2026-12-31T05:04:40.2010072Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+2026-12-31T05:04:40.2027035Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/as-you-were/as-you-were/.git.path
+2026-12-31T05:04:40.2064895Z /home/runner/work/_temp/git-credentials-36f0507d-dd14-494a-bc6a-6acc49f94af8.config
+2026-12-31T05:04:40.2076555Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/as-you-were/as-you-were/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-36f0507d\-dd14\-494a\-bc6a\-6acc49f94af8\.config
+2026-12-31T05:04:40.2125267Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/as-you-were/as-you-were/.git/worktrees/*.path
+2026-12-31T05:04:40.2165462Z /home/runner/work/_temp/git-credentials-36f0507d-dd14-494a-bc6a-6acc49f94af8.config
+2026-12-31T05:04:40.2174987Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/as-you-were/as-you-were/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-36f0507d\-dd14\-494a\-bc6a\-6acc49f94af8\.config
+2026-12-31T05:04:40.2224999Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+2026-12-31T05:04:40.2264546Z /github/runner_temp/git-credentials-36f0507d-dd14-494a-bc6a-6acc49f94af8.config
+2026-12-31T05:04:40.2277438Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-36f0507d\-dd14\-494a\-bc6a\-6acc49f94af8\.config
+2026-12-31T05:04:40.2331022Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+2026-12-31T05:04:40.2370397Z /github/runner_temp/git-credentials-36f0507d-dd14-494a-bc6a-6acc49f94af8.config
+2026-12-31T05:04:40.2380156Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-36f0507d\-dd14\-494a\-bc6a\-6acc49f94af8\.config
+2026-12-31T05:04:40.2430833Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-31T05:04:40.2725581Z Removing credentials config '/home/runner/work/_temp/git-credentials-36f0507d-dd14-494a-bc6a-6acc49f94af8.config'
+2026-12-31T05:04:40.2741866Z ##[endgroup]
+2026-12-31T05:04:40.3044783Z ##[group]Run processor=$(sed -n '/^model name/ {s/^[^:]*: //p;q}' "${SEEN:-}/proc/cpuinfo")
+2026-12-31T05:04:40.3045500Z [36;1mprocessor=$(sed -n '/^model name/ {s/^[^:]*: //p;q}' "${SEEN:-}/proc/cpuinfo")[0m
+2026-12-31T05:04:40.3046222Z [36;1mecho "$processor, $(nproc) processors, $(free -m | awk '/^Mem/ {print $2}') MiB, Linux $(uname -r)" | tee -a "$GITHUB_STEP_SUMMARY"[0m
+2026-12-31T05:04:40.3046841Z [36;1mls -l /dev/kvm[0m
+2026-12-31T05:04:40.3047338Z [36;1m# A folder that is not there yet, so that what lies in it afterwards is of this run. And not in the checkout: a round[0m
+2026-12-31T05:04:40.3047966Z [36;1m# says which state of it ran, and whether anything in it was changed.[0m
+2026-12-31T05:04:40.3048415Z [36;1mecho "AYW_STATE=$RUNNER_TEMP/new/state" >> "$GITHUB_ENV"[0m
+2026-12-31T05:04:40.3048979Z [36;1m# Which rounds have to be there in the end: ./try alone does not say whether it left one out for a good reason.[0m
+2026-12-31T05:04:40.3049511Z [36;1mhalves=try[0m
+2026-12-31T05:04:40.3049729Z [36;1mif [ -n "$ASK" ]; then[0m
+2026-12-31T05:04:40.3050260Z [36;1m  # What results/github-long/PLAN.md says, written before the first of these rounds. The slow processor below is not left[0m
+2026-12-31T05:04:40.3051365Z [36;1m  # out here: the lost round of results/github-ours was on one. Its machine had as much time to start as this gives.[0m
+2026-12-31T05:04:40.3051929Z [36;1m  echo "AYW_UP_SECONDS=900" >> "$GITHUB_ENV"[0m
+2026-12-31T05:04:40.3052338Z [36;1m  if why=$(bash raise/install/processor.sh check); then halves=ours[0m
+2026-12-31T05:04:40.3052700Z [36;1m  else[0m
+2026-12-31T05:04:40.3052892Z [36;1m    halves=''[0m
+2026-12-31T05:04:40.3053198Z [36;1m    echo "::notice title=not played::${why#NOT PROTECTED: }"[0m
+2026-12-31T05:04:40.3053533Z [36;1m  fi[0m
+2026-12-31T05:04:40.3053853Z [36;1melif [ ! -f tests/qemu/release.txt ]; then why='it is not published yet'[0m
+2026-12-31T05:04:40.3054302Z [36;1melif [ "$GITHUB_EVENT_NAME" = schedule ]; then[0m
+2026-12-31T05:04:40.3054909Z [36;1m  why='not played in the run of each day. Its rounds on such computers are counted in results/github-ours and results/github-long'[0m
+2026-12-31T05:04:40.3055501Z [36;1m  echo "LEFT_OUT=$why" >> "$GITHUB_ENV"[0m
+2026-12-31T05:04:40.3055868Z [36;1melif ! why=$(bash raise/install/processor.sh check); then :[0m
+2026-12-31T05:04:40.3056244Z [36;1melif [[ $processor == *'EPYC 7763'* ]]; then[0m
+2026-12-31T05:04:40.3056793Z [36;1m  # On this one a machine of our build is often not there in the time that ./try gives it (docs/LIMITS.md). It is left[0m
+2026-12-31T05:04:40.3057564Z [36;1m  # out before the round and not excused after it: whatever is played here is judged, and is red when it went wrong.[0m
+2026-12-31T05:04:40.3058129Z [36;1m  why="no result, this processor ($processor)"[0m
+2026-12-31T05:04:40.3058465Z [36;1m  echo "LEFT_OUT=$why" >> "$GITHUB_ENV"[0m
+2026-12-31T05:04:40.3058767Z [36;1melse halves='try ours'; fi[0m
+2026-12-31T05:04:40.3059055Z [36;1mecho "HALVES=$halves" >> "$GITHUB_ENV"[0m
+2026-12-31T05:04:40.3059637Z [36;1mif [ "$halves" = try ]; then echo "Without the half with our build: ${why#NOT PROTECTED: }" | tee -a "$GITHUB_STEP_SUMMARY"; fi[0m
+2026-12-31T05:04:40.3108397Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-31T05:04:40.3108756Z env:
+2026-12-31T05:04:40.3108946Z   ASK: 600
+2026-12-31T05:04:40.3109129Z ##[endgroup]
+2026-12-31T05:04:40.3398192Z AMD EPYC 7763 64-Core Processor, 4 processors, 15983 MiB, Linux 7.0.0-1020-azure
+2026-12-31T05:04:40.3415380Z crw-rw---- 1 root kvm 10, 232 Dec 31 05:04 /dev/kvm
+2026-12-31T05:04:40.3555461Z ##[group]Run code=0
+2026-12-31T05:04:40.3555774Z [36;1mcode=0[0m
+2026-12-31T05:04:40.3556003Z [36;1mhow=(${LEFT_OUT:+plain} --yes)[0m
+2026-12-31T05:04:40.3556340Z [36;1m[ -z "$ASK" ] || how=(ours --yes --ask "$ASK")[0m
+2026-12-31T05:04:40.3556667Z [36;1mmkdir "$(dirname "$AYW_STATE")"[0m
+2026-12-31T05:04:40.3557206Z [36;1mreceived() { cat "/sys/class/net/$(ip route show default | sed -n 's/.* dev \([^ ]*\).*/\1/p;q')/statistics/rx_bytes"; }[0m
+2026-12-31T05:04:40.3557727Z [36;1mbefore=$(received)[0m
+2026-12-31T05:04:40.3558165Z [36;1m./try "${how[@]}" 2>&1 | python3 tests/qemu/record.py "$(dirname "$AYW_STATE")/try.cast" || code=$?[0m
+2026-12-31T05:04:40.3558835Z [36;1mecho "Loaded meanwhile: $((($(received) - before) / 1000000)) MB" | tee -a "$GITHUB_STEP_SUMMARY"[0m
+2026-12-31T05:04:40.3559316Z [36;1mjudged=''[0m
+2026-12-31T05:04:40.3559529Z [36;1mcase $code in[0m
+2026-12-31T05:04:40.3560211Z [36;1m  0) said="notice title=0, the control ran::A server with plain virtax crashed, and its machine lost everything, as it has to.${LEFT_OUT:+ With our build: $LEFT_OUT.}"[0m
+2026-12-31T05:04:40.3561181Z [36;1m     [ "$HALVES" = try ] ||[0m
+2026-12-31T05:04:40.3561784Z [36;1m       said='notice title=0, both halves ran::With plain virtax the machine lost everything. With our build it went on, on the same connection.'[0m
+2026-12-31T05:04:40.3562745Z [36;1m     [ -z "$ASK" ] || said="notice title=0, our half ran::With our build the machine went on, and its first caller was asked for $ASK s after the crash." ;;[0m
+2026-12-31T05:04:40.3563613Z [36;1m  1) # Why, in the words of the judge. A sentence of ours stood here once, and in run 52303743223 it said that the machine[0m
+2026-12-31T05:04:40.3564392Z [36;1m     # of the control had not lost everything, where it had lost it and only the one that was started anew fell silent later.[0m
+2026-12-31T05:04:40.3565062Z [36;1m     said='error title=1, a half failed::What ./try check says of the round:'[0m
+2026-12-31T05:04:40.3565633Z [36;1m     [ -z "$ASK" ] || said='error title=1, our half failed::What ./try check says of the round:'[0m
+2026-12-31T05:04:40.3566079Z [36;1m     shopt -s nullglob[0m
+2026-12-31T05:04:40.3566408Z [36;1m     for round in "$AYW_STATE"/try-*Z "$AYW_STATE"/ours-*Z; do[0m
+2026-12-31T05:04:40.3567032Z [36;1m       judged+="$(./try check "$round" 2>&1)"$'\n' || true # ignored: it ends with 1 for such a round, and its words are what is wanted[0m
+2026-12-31T05:04:40.3567559Z [36;1m     done[0m
+2026-12-31T05:04:40.3567771Z [36;1m     shopt -u nullglob[0m
+2026-12-31T05:04:40.3568098Z [36;1m     judged=${judged:-No round of this run is there.$'\n'} ;;[0m
+2026-12-31T05:04:40.3568769Z [36;1m  2) said='error title=2, no result::This computer lacks something, or the round is not complete. It says nothing about virtax.' ;;[0m
+2026-12-31T05:04:40.3569648Z [36;1m  3) said='error title=3, no result::The server died of the computer under it. It says nothing about virtax.' ;;[0m
+2026-12-31T05:04:40.3570300Z [36;1m  *) said="error title=$code::./try ended in a way that it does not know itself." ;;[0m
+2026-12-31T05:04:40.3570897Z [36;1mesac[0m
+2026-12-31T05:04:40.3571306Z [36;1m# A message of the runner is one line: its own way of writing a new line is %0A, and of writing % is %25.[0m
+2026-12-31T05:04:40.3571780Z [36;1mnote=${judged%$'\n'}[0m
+2026-12-31T05:04:40.3572018Z [36;1mnote=${note//'%'/%25}[0m
+2026-12-31T05:04:40.3572254Z [36;1mnote=${note//$'\r'/%0D}[0m
+2026-12-31T05:04:40.3572500Z [36;1mnote=${note//$'\n'/%0A}[0m
+2026-12-31T05:04:40.3572748Z [36;1mecho "::$said${note:+%0A$note}"[0m
+2026-12-31T05:04:40.3573167Z [36;1mecho "$said" | sed 's/^[a-z]* title=/.\/try ended with /' >> "$GITHUB_STEP_SUMMARY"[0m
+2026-12-31T05:04:40.3573750Z [36;1m# shellcheck disable=SC2016 # the marks of a block of Markdown, and no command[0m
+2026-12-31T05:04:40.3574535Z [36;1mif [ -n "$judged" ]; then printf '```\n%s```\n' "$judged" >> "$GITHUB_STEP_SUMMARY"; fi[0m
+2026-12-31T05:04:40.3575103Z [36;1mexit "$code"[0m
+2026-12-31T05:04:40.3619976Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-31T05:04:40.3620340Z env:
+2026-12-31T05:04:40.3620527Z   ASK: 600
+2026-12-31T05:04:40.3620995Z   AYW_STATE: /home/runner/work/_temp/new/state
+2026-12-31T05:04:40.3621296Z   AYW_UP_SECONDS: 900
+2026-12-31T05:04:40.3621510Z   HALVES: ours
+2026-12-31T05:04:40.3621699Z ##[endgroup]
+2026-12-31T05:04:40.5615220Z ./try plain is the one for this computer. It is a virtual one with an AMD EPYC 7763, and on GitHub's public computers with that processor a machine of our build was mostly not in time: it gets 5 minutes to start, and 5 more for its answer (docs/LIMITS.md). What you asked for runs all the same. If the machine is too late, ./try says so and takes its servers down.
+2026-12-31T05:04:40.5616719Z 
+2026-12-31T05:04:40.5616888Z   fine     a virtual computer can run virtual ones itself
+2026-12-31T05:04:40.5617379Z   fine     9.4 GB of memory are needed, 15.6 GB are free
+2026-12-31T05:04:40.5617822Z   fine     8.5 GB of disk are needed, 90.3 GB are free at /home/runner
+2026-12-31T05:04:40.5618227Z   missing  qemu-system-x86_64 is not installed
+2026-12-31T05:04:40.5618554Z   missing  qemu-img is not installed
+2026-12-31T05:04:40.5618870Z   missing  the user runner may not open /dev/kvm
+2026-12-31T05:04:40.5619352Z   not yet  whether KVM runs a virtual processor: only a member of the group kvm can see that
+2026-12-31T05:04:40.5619725Z 
+2026-12-31T05:04:40.5619831Z This one line repairs all of it:
+2026-12-31T05:04:40.5620011Z 
+2026-12-31T05:04:40.5620561Z   sudo apt-get update -q && sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils && sudo usermod -aG kvm -- runner
+2026-12-31T05:04:40.5621494Z 
+2026-12-31T05:04:40.5621678Z   now          running that line (0:21 on a boxd machine)
+2026-12-31T05:04:55.9026382Z   done  0:15   running that line
+2026-12-31T05:04:56.2060089Z   fine     all programs that it calls are installed
+2026-12-31T05:04:56.2060972Z   fine     KVM runs a virtual processor
+2026-12-31T05:04:56.2061590Z   fine     a virtual computer can run virtual ones itself
+2026-12-31T05:04:56.2062262Z   fine     9.4 GB of memory are needed, 15.6 GB are free
+2026-12-31T05:04:56.2062967Z   fine     8.5 GB of disk are needed, 90.2 GB are free at /home/runner
+2026-12-31T05:04:56.2063388Z 
+2026-12-31T05:04:56.2064449Z A server with our build of virtax v0.1.19 is going to crash. This takes about 14.5 min and the time to load our build. It loads 1 GB, and only this once: the next time it takes about 12.5 min.
+2026-12-31T05:04:56.2065425Z 
+2026-12-31T05:04:56.2065607Z   now          looking over what is here already (0:11 on a boxd machine)
+2026-12-31T05:04:56.2066031Z                what was loaded before is checked against its hash again
+2026-12-31T05:04:56.4596742Z   done  0:00   looking over what is here already
+2026-12-31T05:04:56.4599598Z   now          loading our build of virtax (not timed yet)
+2026-12-31T05:04:56.4600351Z                its hash stands in this repository, and so does its source
+2026-12-31T05:05:00.5439157Z   done  0:04   loading our build of virtax
+2026-12-31T05:05:00.5442174Z   now          loading Ubuntu 24.04 from its makers (0:02 on a boxd machine)
+2026-12-31T05:05:00.5443151Z                the server is a virtual computer, so that its Linux can really crash while yours stays up
+2026-12-31T05:05:04.5538680Z   done  0:04   loading Ubuntu 24.04 from its makers
+2026-12-31T05:05:04.5540995Z   now          loading Linux 7.0 and what goes with it, from Ubuntu (0:09 on a boxd machine)
+2026-12-31T05:05:04.5542025Z                virtax wants Linux 7.0, and Ubuntu's disk comes with an older one
+2026-12-31T05:05:04.5543082Z                each package is checked against the hash that we wrote down: you get the disk that we tested
+2026-12-31T05:05:08.5716953Z   done  0:04   loading Linux 7.0 and what goes with it, from Ubuntu
+2026-12-31T05:05:08.5718475Z   now          making the server's disk, with Linux 7.0 (1:33 on a boxd machine)
+2026-12-31T05:05:08.5719721Z                Ubuntu's own tools put it onto the disk now, and nothing is loaded for it any more
+2026-12-31T05:05:08.5720245Z                this is done once
+2026-12-31T05:05:28.6802142Z         0:20   0.03 GB written so far
+2026-12-31T05:05:48.7831408Z         0:40   0.43 GB written so far
+2026-12-31T05:06:08.8855350Z         1:00   0.70 GB written so far
+2026-12-31T05:06:28.9896719Z         1:20   0.81 GB written so far
+2026-12-31T05:06:37.1115083Z   done  1:28   making the server's disk, with Linux 7.0
+2026-12-31T05:06:37.1118309Z   now          loading virtax v0.1.19 from its makers (0:01 on a boxd machine)
+2026-12-31T05:06:37.1119181Z                unchanged, and each file is checked against the hash that we wrote down
+2026-12-31T05:06:51.3917676Z   done  0:14   loading virtax v0.1.19 from its makers
+2026-12-31T05:06:51.3920173Z   now          installing our build on a server of its own (1:02 on a boxd machine)
+2026-12-31T05:06:51.3921538Z                the same installer of virtax does it, and all but our parts is virtax's own release
+2026-12-31T05:07:11.4641623Z         0:20   still at it
+2026-12-31T05:07:31.5315433Z         0:40   still at it
+2026-12-31T05:07:51.3911880Z   done  0:59   installing our build on a server of its own
+2026-12-31T05:07:51.3913887Z   now          starting the server and waiting for virtax (0:13 on a boxd machine)
+2026-12-31T05:07:51.3915171Z                both of its nodes have to say that they are alive, and KVM has to run a processor in it
+2026-12-31T05:08:04.1097545Z   done  0:12   starting the server and waiting for virtax
+2026-12-31T05:08:04.1101978Z   now          setting memory aside on it, for machines and for a second Linux (0:08 on a boxd machine)
+2026-12-31T05:08:04.1103344Z                the machines' memory gets a place that the next Linux leaves alone
+2026-12-31T05:08:10.4673223Z   done  0:06   setting memory aside on it, for machines and for a second Linux
+2026-12-31T05:08:10.4674929Z   now          starting it again, so that this counts (0:15 on a boxd machine)
+2026-12-31T05:08:25.3377425Z   done  0:14   starting it again, so that this counts
+2026-12-31T05:08:25.3384345Z   now          putting the second Linux into its place (0:08 on a boxd machine)
+2026-12-31T05:08:25.3385922Z                the server does it by itself at every start. It lies ready in memory and does nothing until the first one crashes
+2026-12-31T05:08:33.0976424Z   done  0:07   putting the second Linux into its place
+2026-12-31T05:08:33.0979284Z   now          starting a virtax machine on it (0:08 on a boxd machine)
+2026-12-31T05:08:33.0986598Z                a small program that counts, and answers whoever asks over TCP
+2026-12-31T05:08:53.1581951Z         0:20   still at it
+2026-12-31T05:09:13.2273972Z         0:40   still at it
+2026-12-31T05:09:33.3094208Z         1:00   still at it
+2026-12-31T05:09:53.3786023Z         1:20   still at it
+2026-12-31T05:10:13.4512906Z         1:40   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:10:33.5209578Z         2:00   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:10:53.6348802Z         2:20   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:11:13.7092085Z         2:40   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:11:33.7862495Z         3:00   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:11:53.8635313Z         3:20   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:12:13.9354663Z         3:40   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:12:34.0046279Z         4:00   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:12:54.0784560Z         4:20   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:13:14.1484493Z         4:41   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:13:34.2161093Z         5:01   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:13:54.2926807Z         5:21   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:14:14.3648734Z         5:41   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:14:34.4393441Z         6:01   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:14:54.5071016Z         6:21   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:15:14.5832256Z         6:41   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:15:34.6544191Z         7:01   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:15:54.7267704Z         7:21   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:16:14.8002004Z         7:41   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:16:34.8689138Z         8:01   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:16:54.9388306Z         8:21   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:17:15.0111078Z         8:41   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:17:35.0849928Z         9:01   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:17:55.1621306Z         9:22   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:18:15.2314667Z         9:42   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:18:35.3008461Z        10:02   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:18:55.3690768Z        10:22   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:19:15.4406283Z        10:42   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:19:35.5108645Z        11:02   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:19:55.5807390Z        11:22   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:20:15.6582058Z        11:42   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:20:35.7313555Z        12:02   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:20:55.8046799Z        12:22   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:21:15.8775030Z        12:42   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:21:35.9498637Z        13:02   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:21:56.0232721Z        13:22   Much longer than it should take. If nothing comes, it gives up by itself
+2026-12-31T05:22:02.8637042Z   done 13:29   starting a virtax machine on it
+2026-12-31T05:22:02.8639449Z   now          a caller outside talks to the machine (0:06 on a boxd machine)
+2026-12-31T05:22:02.8673646Z                one connection, a question every 50 ms, and a value that is only in the machine's memory
+2026-12-31T05:22:22.8969643Z         0:20   the machine counts 86
+2026-12-31T05:22:42.9254073Z         0:40   the machine counts 180
+2026-12-31T05:22:49.3375910Z   off   0:46   a caller outside talks to the machine
+2026-12-31T05:22:49.3429939Z 
+2026-12-31T05:22:49.3432862Z It broke off. The last lines of /home/runner/work/_temp/new/state/ours-20261231T050456Z.log:
+2026-12-31T05:22:49.3433677Z 
+2026-12-31T05:22:49.3434213Z   Linux 7.0.0-56-generic started 2026-12-31T05:08:15Z, in the usual way
+2026-12-31T05:22:49.3435070Z   since then it was 13.6 s without a second Linux
+2026-12-31T05:22:49.3436047Z   whole looks of raise-watch since then: 1, the last one because it was the first time since the start
+2026-12-31T05:22:49.3436657Z   no crash is written down
+2026-12-31T05:22:49.3437443Z   note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+2026-12-31T05:22:49.3438367Z   note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+2026-12-31T05:22:49.3439021Z   05:08:33 server 2 is ready and keeps machines
+2026-12-31T05:22:49.3439693Z   │ Creating machine mch_34599714960c3518df2f
+2026-12-31T05:22:49.3442241Z   │ Waiting for: init in the machine has not begun its command after 10 tries in 135 s; the worker keeps asking: init did not answer within 20s
+2026-12-31T05:22:49.3443525Z   round: the caller is connected, and hands over a value that the machine keeps in memory only
+2026-12-31T05:22:49.3445824Z   INCOMPLETE ours-20261231T050456Z: the round broke off: the second port did not pass both checks before the crash. 210 answers came, the last question had none for 1 s, and the connection ended with TimeoutError: no answer; no crash was ordered
+2026-12-31T05:22:49.3448483Z   1 rounds have no result, and the line of each says why: 1 incomplete, 0 invalid
+2026-12-31T05:22:49.3449015Z 
+2026-12-31T05:22:49.3449648Z This computer: AMD EPYC 7763 64-Core Processor, and it is a virtual one itself. A machine in a server in it is slow, see docs/LIMITS.md.
+2026-12-31T05:22:49.3450479Z 
+2026-12-31T05:22:49.3450858Z The server is down.
+2026-12-31T05:22:49.3451081Z 
+2026-12-31T05:22:49.3451661Z The servers' disks are in /home/runner/work/_temp/new/state, what they were made from in /home/runner/.cache/as-you-were.
+2026-12-31T05:22:49.3452609Z ./try forget takes the servers and their disks away.
+2026-12-31T05:22:49.3657242Z Loaded meanwhile: 1083 MB
+2026-12-31T05:22:49.3684482Z ##[error]This computer lacks something, or the round is not complete. It says nothing about virtax.
+2026-12-31T05:22:49.3694221Z ##[error]Process completed with exit code 2.
+2026-12-31T05:22:49.3758881Z ##[group]Run shopt -s nullglob
+2026-12-31T05:22:49.3759209Z [36;1mshopt -s nullglob[0m
+2026-12-31T05:22:49.3759457Z [36;1mrounds=("$AYW_STATE"/ours-*Z)[0m
+2026-12-31T05:22:49.3759943Z [36;1mif [ "${#rounds[@]}" != 1 ]; then echo "::error::${#rounds[@]} rounds of ours are there, and not one"; exit 1; fi[0m
+2026-12-31T05:22:49.3760606Z [36;1mpython3 -I tests/rounds/how_long.py "$ASK" "${rounds[0]}" | tee -a "$GITHUB_STEP_SUMMARY"[0m
+2026-12-31T05:22:49.3805225Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-31T05:22:49.3805563Z env:
+2026-12-31T05:22:49.3805740Z   ASK: 600
+2026-12-31T05:22:49.3805957Z   AYW_STATE: /home/runner/work/_temp/new/state
+2026-12-31T05:22:49.3806241Z   AYW_UP_SECONDS: 900
+2026-12-31T05:22:49.3806454Z   HALVES: ours
+2026-12-31T05:22:49.3806644Z ##[endgroup]
+2026-12-31T05:22:49.4309943Z round | processor | what ./try check says | last answer to the first caller, s after the crash | its longest wait, s | how long the machine had answered before the crash, s
+2026-12-31T05:22:49.4312554Z ours-20261231T050456Z | AMD EPYC 7763 64-Core Processor | INCOMPLETE ours-20261231T050456Z: the round broke off: the second port did not pass both checks before the crash. 210 answers came, the last question had none for 1 s, and the connection ended with TimeoutError: no answer; no crash was ordered | - | - | -
+2026-12-31T05:22:49.4314055Z 
+2026-12-31T05:22:49.4314317Z Went on: the first caller was answered until 600 s after the crash or longer
+2026-12-31T05:22:49.4315010Z all: rounds 1, judged crashes 0: went on 0, lost 0, silent without a crash 0, no verdict 1
+2026-12-31T05:22:49.4315878Z AMD EPYC 7763 64-Core Processor: rounds 1, judged crashes 0: went on 0, lost 0, silent without a crash 0, no verdict 1
+2026-12-31T05:22:49.4369633Z ##[error]Process completed with exit code 2.
+2026-12-31T05:22:49.4414823Z ##[group]Run shopt -s nullglob
+2026-12-31T05:22:49.4415152Z [36;1mshopt -s nullglob[0m
+2026-12-31T05:22:49.4415577Z [36;1mraw=$RUNNER_TEMP/new/raw[0m
+2026-12-31T05:22:49.4415828Z [36;1mmkdir "$raw"[0m
+2026-12-31T05:22:49.4416287Z [36;1mfor left in "$AYW_STATE"/try-* "$AYW_STATE"/ours-* "$RUNNER_TEMP/new/try.cast"; do cp -R "$left" "$raw/"; done[0m
+2026-12-31T05:22:49.4416876Z [36;1mfor key in "$AYW_STATE/key" "$AYW_STATE"/*/ssh_host_ed25519_key; do[0m
+2026-12-31T05:22:49.4417317Z [36;1m  if [ -f "$key" ]; then bash tests/ci/keys.sh "$key" "$raw"; fi[0m
+2026-12-31T05:22:49.4417652Z [36;1mdone[0m
+2026-12-31T05:22:49.4461428Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-31T05:22:49.4461779Z env:
+2026-12-31T05:22:49.4461961Z   ASK: 600
+2026-12-31T05:22:49.4462180Z   AYW_STATE: /home/runner/work/_temp/new/state
+2026-12-31T05:22:49.4462473Z   AYW_UP_SECONDS: 900
+2026-12-31T05:22:49.4462683Z   HALVES: ours
+2026-12-31T05:22:49.4462874Z ##[endgroup]
+2026-12-31T05:22:49.5141049Z key files: 1, of them without a line to search for: 0. Lines to search for: 4
+2026-12-31T05:22:49.5141800Z planted: 20, found: 20
+2026-12-31T05:22:49.5142379Z files: 9, links: 0, archives opened: none. Searched: 489,102 bytes, with what was packed
+2026-12-31T05:22:49.5143055Z not opened or not read to the end: 0
+2026-12-31T05:22:49.5143454Z HITS: 0 lines, in 0 files
+2026-12-31T05:22:49.5143801Z no line of these keys is in this folder
+2026-12-31T05:22:49.5787507Z key files: 1, of them without a line to search for: 0. Lines to search for: 4
+2026-12-31T05:22:49.5788072Z planted: 20, found: 20
+2026-12-31T05:22:49.5788557Z files: 9, links: 0, archives opened: none. Searched: 489,102 bytes, with what was packed
+2026-12-31T05:22:49.5789123Z not opened or not read to the end: 0
+2026-12-31T05:22:49.5789462Z HITS: 0 lines, in 0 files
+2026-12-31T05:22:49.5789775Z no line of these keys is in this folder
+2026-12-31T05:22:49.5978157Z ##[group]Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+2026-12-31T05:22:49.5978601Z with:
+2026-12-31T05:22:49.5978797Z   name: try-85
+2026-12-31T05:22:49.5979013Z   path: /home/runner/work/_temp/new/raw
+2026-12-31T05:22:49.5979307Z   if-no-files-found: warn
+2026-12-31T05:22:49.5979537Z   retention-days: 14
+2026-12-31T05:22:49.5979752Z   compression-level: 6
+2026-12-31T05:22:49.5979961Z   overwrite: false
+2026-12-31T05:22:49.5980171Z   include-hidden-files: false
+2026-12-31T05:22:49.5980401Z   archive: true
+2026-12-31T05:22:49.5980586Z env:
+2026-12-31T05:22:49.5981068Z   ASK: 600
+2026-12-31T05:22:49.5981291Z   AYW_STATE: /home/runner/work/_temp/new/state
+2026-12-31T05:22:49.5981588Z   AYW_UP_SECONDS: 900
+2026-12-31T05:22:49.5981797Z   HALVES: ours
+2026-12-31T05:22:49.5981986Z ##[endgroup]
+2026-12-31T05:22:49.7744862Z With the provided path, there will be 9 files uploaded
+2026-12-31T05:22:49.7746333Z Artifact name is valid!
+2026-12-31T05:22:49.7747118Z Root directory input is valid!
+2026-12-31T05:22:50.0639019Z Uploading artifact: try-85.zip
+2026-12-31T05:22:50.0681910Z Beginning upload of artifact content to blob storage
+2026-12-31T05:22:50.2899872Z Uploaded bytes 97225
+2026-12-31T05:22:50.3233635Z Finished uploading artifact content to blob storage!
+2026-12-31T05:22:50.3235000Z SHA256 digest of uploaded artifact is d3a5cec80604d792e2e2da30a6bdd3002e259230c544a06d8f0a69680da615de
+2026-12-31T05:22:50.3236232Z Finalizing artifact upload
+2026-12-31T05:22:50.7171827Z Artifact try-85 successfully finalized. Artifact ID 18305972469
+2026-12-31T05:22:50.7172927Z Artifact try-85 has been successfully uploaded! Final size is 97225 bytes. Artifact ID is 18305972469
+2026-12-31T05:22:50.7174214Z Artifact download URL: https://github.com/StephenSook/as-you-were/actions/runs/52894611644/artifacts/18305972469
+2026-12-31T05:22:50.7409758Z Post job cleanup.
+2026-12-31T05:22:50.8333298Z [command]/usr/bin/git version
+2026-12-31T05:22:50.8384900Z git version 2.56.1
+2026-12-31T05:22:50.8423724Z Temporarily overriding HOME='/home/runner/work/_temp/c4ab5841-a1e7-47aa-9507-d6dd3c3d2639' before making global git config changes
+2026-12-31T05:22:50.8425076Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-31T05:22:50.8428553Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/as-you-were/as-you-were
+2026-12-31T05:22:50.8467876Z Removing SSH command configuration
+2026-12-31T05:22:50.8475508Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-31T05:22:50.8517579Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-31T05:22:50.8872569Z Removing HTTP extra header
+2026-12-31T05:22:50.8873478Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-31T05:22:50.8923170Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-31T05:22:50.9237645Z Removing includeIf entries pointing to credentials config files
+2026-12-31T05:22:50.9246113Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-31T05:22:50.9315271Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-31T05:22:50.9798968Z Cleaning up orphan processes
