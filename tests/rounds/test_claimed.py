@@ -528,8 +528,9 @@ SPOILED = [
     (dict(gap=dict(start=1.0, end=2.0, before=3)), "its longest silence is not at a crash of this round"), (dict(gap=None), "its files cannot be read (TypeError)"),
     (dict(gap=dict(start=1798672760.9239318, end=1798672760.8, before=582)), "its longest silence is not at a crash of this round"),
     (dict(gap=dict(start=1798672760.9239318, end=1798672775.3488054, before=5000)), "its longest silence is not at a crash of this round"),
-    (lambda load: (with_rows(lambda rows: [dict(rows[0], confirmed=1, mib=16), dict(rows[-1], confirmed=2, mib=16)])(load), with_counts(2, 16)(load)), "its count of each second does not fit"),
-    (lambda load: (with_rows(lambda rows: [dict(row, confirmed=number + 1, mib=16) for number, row in enumerate(rows)])(load), with_counts(len(lines(load / "rows.jsonl")), 16)(load), halved(load)), "its count of each second is not what its rounds.txt says"),
+    (dict(gap=dict(start=1798672760.9239318, end=1798672959.0, before=582)), "its longest silence is not at a crash of this round"),
+    (lambda load: (with_rows(lambda rows: [dict(rows[0], confirmed=1, mib=16), dict(rows[-1], confirmed=2, mib=16)])(load), with_counts(2, 16)(load), halved(load)), "its count of each second does not fit"),
+    (lambda load: (with_rows(lambda rows: [dict(row, confirmed=number + 1, mib=16) for number, row in enumerate(rows)])(load), with_counts(len(lines(load / "rows.jsonl")), 16)(load), halved(load)), "its count of each second is not what the loop read of it"),
     (lambda load: ((load / "ask.json").unlink(), (load / "ask.json.gz").write_bytes(bytes.fromhex("1f8b08000000000000ff07"))), "its files cannot be read (error)"),
     (lambda load: (load / "ask.json").write_text("{}", encoding="utf-8"), "its files cannot be read (KeyError)"),
     (lambda load: (load / "ask.json").write_text("[" * 200000 + "]" * 200000, encoding="utf-8"), "its files cannot be read (RecursionError)"),
@@ -648,13 +649,62 @@ def test_a_round_of_the_series_before_is_not_held_where_only_the_whole_series_ha
     assert "not held, the asked machine: its series says that it was played at another time" in line and less["rented-12-oops-held"] == 1
 
 
-def test_a_round_that_its_series_calls_lost_is_not_held(tmp_path):
+HELD, AT = "round-2 ended: HELD", "2026-12-30T23:22:47Z"
+
+
+@pytest.mark.parametrize("words, held", [
+    ("round-2 ended: LOST", False), (f"{HELD}\n{AT} round-2 ended: LOST", False), (f"round-2 ended: LOST\n{AT} {HELD}", False), (f"{HELD}\n{AT} {HELD}", False),
+    (f"{HELD}, or not", False), (f"round-2 ended: NOT BEGUN: no yes\n{AT} round-2 begins\n{AT} {HELD}", None), ("round-2 ended: NOT BEGUN: no yes\n2026-12-30T23:18:54Z round-2 begins\n" + f"{AT} {HELD}", True)])
+def test_a_round_is_held_only_when_the_last_word_of_its_series_says_so_and_no_other_speaks_against_it(tmp_path, words, held):
+    """None: it says so, but of a start after the crashes."""
     planted("rented-15", tmp_path)
     series = (tmp_path / "series.txt").read_text(encoding="utf-8")
+    assert series.count(f"{AT} {HELD}\n") == 1
     (tmp_path / "series.txt").unlink()
-    (tmp_path / "series.txt").write_text(series.replace("round-2 ended: HELD", "round-2 ended: LOST"), encoding="utf-8")
-    line, less = one_word_of_it("round-2", said(RESULTS / "rented-15/counted.py", tmp_path))
-    assert line.endswith(". Its files: the asked machine: its series does not say when it was played, and that it was held") and less == {"rented-15-rounds-held": 1}
+    (tmp_path / "series.txt").write_text(series.replace(HELD, words), encoding="utf-8")
+    again = said(RESULTS / "rented-15/counted.py", tmp_path)
+    line, less = one_word_of_it("round-2", again)
+    why = "its series says that it was played at another time" if held is None else "its series does not say when it was played, and that it was held"
+    assert again == (RESULTS / "rented-15/counted.txt").read_text(encoding="utf-8") if held else line.endswith(f". Its files: the asked machine: {why}") and less == {"rented-15-rounds-held": 1}
+
+
+def test_the_line_endings_of_windows_change_no_count(tmp_path):
+    """git gives this repository's files with those of Linux. With the others in series.txt no round was held."""
+    round_ = planted("rented-15", tmp_path, "round-2") / "round-2"
+    for path in (tmp_path / "series.txt", *(round_ / name for name in ("word.txt", "panics.txt", "meta.json", "rounds.jsonl", "rounds.txt", "third-count.txt", "load/ask.json", "load/rows.jsonl", "load/word.txt"))):
+        whole = path.read_bytes()
+        assert b"\n" in whole and b"\r" not in whole or path.name in ("ask.json", "meta.json")
+        path.unlink()
+        path.write_bytes(whole.replace(b"\n", b"\r\n"))
+    assert said(RESULTS / "rented-15/counted.py", tmp_path) == (RESULTS / "rented-15/counted.txt").read_text(encoding="utf-8")
+    assert said(ROOT / "tests/hundred/rounds.py", tmp_path).splitlines()[-1] == "5 of 5 rounds: HELD"
+
+
+def test_a_load_history_of_two_samples_is_not_held(tmp_path):
+    """They stood 20 s apart, over a crash after which the longest silence was that of 4 s."""
+    round_ = planted("rented-12", tmp_path, "oops-3") / "oops-3"
+    (round_ / "load/rows.jsonl").write_text("".join(json.dumps(dict(at=at, confirmed=confirmed, mib=mib)) + "\n" for at, confirmed, mib in ((1798529338.743385, 659, 688), (1798529358.743385, 2638, 2752))), encoding="utf-8")
+    line, less = one_word_of_it("oops-3", said(RESULTS / "rented-12/counted.py", tmp_path))
+    assert "not held, the loaded machine: its count of each second does not fit" in line and less["rented-12-oops-held"] == 1
+
+
+def test_a_foreign_capture_is_not_held_when_one_record_was_changed_to_fit_it(tmp_path):
+    round_ = planted("rented-15", tmp_path, "round-1") / "round-1"
+    instead(round_, RESULTS / "rented-13/round-34", "listens.pcap.xz")
+    meta = json.loads((round_ / "meta.json").read_text(encoding="utf-8"))
+    meta["connections"][1] = 37751
+    (round_ / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+    line, less = one_word_of_it("round-1", said(RESULTS / "rented-15/counted.py", tmp_path))
+    assert line.endswith(". Its files: the asked machine: its meta.json, its rounds.jsonl and its third-count.txt have not the same two connections") and less == {"rented-15-rounds-held": 1}
+
+
+def test_a_raw_file_that_breaks_the_second_counter_ends_both_counts_with_its_last_words(tmp_path):
+    """count.py stays as it is, because the live crashes are played with it."""
+    round_ = planted("rented-15", tmp_path, "round-2") / "round-2"
+    (round_ / "numbers.txt.gz").write_bytes(bytes.fromhex("1f8b08000000000000ff07"))
+    assert re.fullmatch(r"round-2: count\.py ended with 1: zlib\.error: [^\n]+", said(ROOT / "tests/hundred/rounds.py", tmp_path, code=2).splitlines()[-1])
+    done = subprocess.run([sys.executable, "-B", RESULTS / "rented-15/counted.py", tmp_path], capture_output=True, text=True, encoding="utf-8")
+    assert done.returncode == 1 and re.fullmatch(r"round-2: its word is HELD, and the raw files say no word, count\.py ended with 1: zlib\.error: [^\n]+", done.stderr.strip())
 
 
 def test_a_series_that_does_not_say_when_it_was_played_has_no_round_that_is_held(tmp_path):
