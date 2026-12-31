@@ -97,6 +97,7 @@ One round is a usual start of the server, a crash on a drawn processor under loa
 | [`starts.txt`](starts.txt), [`order.txt`](order.txt) | every start of a part, and the draw of the processors |
 | `round-1/` to `round-5/`, [`series.txt`](series.txt) | part 3: each round, and the ledger with the time of each begin and each word |
 | `try-1/` | the trial before the five rounds |
+| [`counted.py`](counted.py), [`counted.txt`](counted.txt) | the numbers of this page that other pages name, made from the files again. Written after the series |
 | [`counted-again.txt`](counted-again.txt) | what the recount and the look through the logs gave |
 
 Addresses, keys, ids and the provider's name are left out, with a word in brackets in their place.
