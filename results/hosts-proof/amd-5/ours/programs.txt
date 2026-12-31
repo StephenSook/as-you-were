@@ -1,0 +1,4 @@
+virtax-console 836b10f7b2c201f034a55184abcfec02a4871fa3143dd83cc2eba8e0c59c2a59 as in the release
+virtax-control 73e330e867f7fc07a9b8324d1fc1fb52cfaca05521e142d4ab9fde62b94da614 as in the release
+virtax-vmm 48ec9a1b94448c1c510d6b4ca04f43eb9546d4356c726ce5cef87f053918c1ba as in the release
+virtax-worker aea4093fe788397ee63bfef8faf6d7fd90e26cb36409011733271481a6657025 as in the release

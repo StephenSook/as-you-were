@@ -20,6 +20,12 @@ COMMIT = "969a6ec051156c0d8bfe14d3482b19eb4f185a34"
 NAMES = {"plain": "virtax alone", "ours": "my build"}
 VERDICT = re.compile(r"PASS|FAIL \(\d+\)")
 LINE = re.compile(r"\d\d:\d\d:\d\d (ok|FAILED|known): (.*)")
+KINDS = (  # of the checks that failed, by the words of the script
+    ("a new size is not seen inside in 15 s", r"resized to \d"),
+    ("a machine is not there or does not answer, and the script ends", r"no machine m\d"),
+    ("the first try at a public port is refused", r"public port \d+ of m1 answers: curl: \(7\)"),
+    ("the machine's count is empty or not there after a wake or in a machine from a point", r".*: note \w*, counter "),
+)
 RUN = "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md"
 
 
@@ -91,9 +97,15 @@ def series(rows, seen, name, title, fact):
         for kind in sorted({kinds[one] for one in play}):
             here = [one for one in judged if kinds[one] == kind]
             print(f"      {kind + ':':28} PASS {sum(one in passed for one in here)} of {len(here)}")
-        maker = [one for one in judged if kinds[one].startswith("Intel")]
-        if maker and len(maker) < len(judged):
-            put(f"{which}-passed-intel", sum(one in passed for one in maker), len(maker), f"of these runs {of[which]}, those on a processor by Intel that said PASS")
+        for tail, words, those in (("intel", "Intel", "a processor by Intel"), ("9v45", "AMD EPYC 9V45", "an AMD EPYC 9V45"), ("9v74", "AMD EPYC 9V74", "an AMD EPYC 9V74")):
+            here = [one for one in judged if kinds[one].startswith(words)]
+            if here and len(here) < len(judged):
+                put(f"{which}-passed-{tail}", sum(one in passed for one in here), len(here), f"of these runs {of[which]}, those on {those} that said PASS")
+    print("  Which checks failed, and in how many of the runs with a verdict:")
+    for what, words in (*KINDS, ("something else", None)):
+        has = {which: sum(any(re.match(words, one) if words else not any(re.match(of, one) for _, of in KINDS) for one in seen[name, which]["failed"]) for name in play if seen[name, which]["verdict"])
+               for which in NAMES}
+        print(f"      {what}: virtax alone {has['plain']}, my build {has['ours']}")
     lost = sum(not seen[one, which]["verdict"] for one in play for which in NAMES)
     put("no-result", lost, 2 * len(play), "of the runs of the makers' own proof on the computers that played, in both arms, those without a verdict")
     print("  The storage server's end, when the script had stopped virtax's control plane before it:")
@@ -125,7 +137,7 @@ def main(here):
         for which, said in NAMES.items():
             verdict, ok, failed, out = arm(here / name / which)
             end, read = (ending(here / name / which), programs(here / name / which)) if verdict else (None, 0)
-            seen[name, which] = {"verdict": verdict, "end": end}
+            seen[name, which] = {"verdict": verdict, "end": end, "failed": failed}
             print(f"  {said:12}  {verdict or 'no result'}, {len(ok)} ok, {len(failed)} failed, {len(out)} left out")
             for what in failed:
                 print(f"                FAILED: {what}")

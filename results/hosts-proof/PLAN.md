@@ -93,3 +93,11 @@ Everything above stands as it was. [Run 53021021678](https://github.com/StephenS
 - Twenty computers are asked for in one run. One with another processor plays nothing, and it is listed as not played. When fewer than five of the twenty played, twenty more are asked for, once. It ends by these numbers and never by what the verdicts say.
 - Before it there is one trial of the changed wrapper, on whatever processor comes. It is listed and not counted.
 - **What I expect:** I do not know. On an EPYC 9V74 a machine of my build needed 2.72 times as long to its first answer as one of virtax alone ([the limits](../../docs/LIMITS.md)), and the script gives some of its steps 15 s. So it can fail there where virtax alone passes, and then this page and the limits say that.
+
+## Added on 31 December 2026, 22:54 UTC, after the second series
+
+Everything above stands as it was. [Run 53037933075](https://github.com/StephenSook/as-you-were/actions/runs/53037933075) was the trial of the changed wrapper, with `PASS` in both arms, and [run 53039014869](https://github.com/StephenSook/as-you-were/actions/runs/53039014869) the second series, both on commit 1f043f49e7d3. Of its twenty computers fourteen played, and five were asked for. So it ends here, and nothing is played after it.
+
+What came out is in [README.md](README.md): on an EPYC 9V45 `PASS` in 3 of 4 with virtax alone and in 4 of 4 with my build, on an EPYC 9V74 in 3 of 9 and in 1 of 10.
+
+**One sentence above is wrong:** the program of the ingress node was not missed because of its name, and looking for it by its file did not find it either. The programs are read as soon as the first machine's process is there, and the ingress node comes after that. So four of the five were read to the end, and nothing was played again for the fifth.
