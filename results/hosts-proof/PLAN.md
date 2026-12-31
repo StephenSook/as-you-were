@@ -53,3 +53,20 @@ Every run is listed, with its number on GitHub, its processor and what the scrip
 - A virtual server on a virtual computer. No time that the script prints is a measurement.
 - A small system in the machines (`busybox`), for some minutes.
 - A check that passes in ten runs can still fail in one of a hundred.
+
+## Added on 31 December 2026, 18:07 UTC, after two trials and before the count
+
+Everything above stands as it was before the first run. This is what the two trials showed, what is changed because of them, and what is listed beside the verdicts from here on.
+
+**The trials.** Both had an Intel processor.
+
+- [Run 53010444292](https://github.com/StephenSook/as-you-were/actions/runs/53010444292), pings as they are, virtax alone first: `FAIL (1)` in both arms, 27 lines with `ok:` in each. The one line that failed is `it does not reach the outside`, in both. The computer's own two pings had no answer either.
+- [Run 53012429916](https://github.com/StephenSook/as-you-were/actions/runs/53012429916), pings answered by the computer under the server, my build first: `PASS` in both arms, 28 lines with `ok:` in each.
+
+**My guess about GitHub's network was too wide.** The second computer let its own two pings out, and the first one did not. So the rule of the firewall is not for all computers of the count: each one sends its two pings first, and the rule is set only where none gets an answer. The list says for each computer which it was.
+
+**Which programs ran** is now read from the server while the script uses it: the SHA-256 of each running program of virtax is held against the file of the release that the arm is about. When one differs, the arm played the wrong build and is no result. The trials did not look at that.
+
+**One thing that the script does not judge, and that differs.** At its end the script stops virtax's control plane first and its storage server after it. What the storage server has not yet brought to the pool then finds no room there, because the control plane gives it out, and virtax's own limit for this wait is 100 s (`push_before_stop_seconds`). In both trials the storage server of my build waited for about 100 s, and that of virtax alone ended in about a second. The script says `ok` to both. From here on the list says for each arm how long that took and whether something was left. It decides nothing about `PASS` or `FAIL`, and I tell it whatever it shows. Why it is so is not known.
+
+**What comes now:** one more trial, because the workflow was changed. When it needs no change, the ten computers of the count follow, on the same commit.
