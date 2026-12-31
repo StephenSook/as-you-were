@@ -71,7 +71,8 @@ def whole(folder, names=None, kinds=("round",), files=()):
         refuse(f"{folder}: the plan (before.md) says {' and '.join(map(str, many))} rounds, so nothing is counted")
     many, = many
     ours = [f"{kind}-{count}" for kind in kinds for count in range(1, many // len(kinds) + 1)]
-    names = names or ours
+    if names is None:
+        names = ours
     twice, unnamed, unknown = sorted({name for name in names if names.count(name) > 1}), sorted(set(ours) - set(names)), sorted(set(names) - set(ours))
     if twice or unnamed or unknown or len(names) != many:
         refuse(f"The plan has {many} rounds, and the order has {len(names)}. Nothing is counted." + (f" Named twice: {', '.join(twice)}." if twice else "") +

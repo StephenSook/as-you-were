@@ -345,6 +345,15 @@ def test_an_order_that_names_a_round_twice_ends_the_count_with_two(tmp_path, fol
     assert said(RESULTS / folder / "counted.py", tmp_path, code=2).strip() == "The plan has 25 rounds, and the order has 25. Nothing is counted. Named twice: lockup-1. Not named: lockup-2."
 
 
+@pytest.mark.parametrize("folder", ["rented-10", "rented-12"])
+def test_an_order_that_names_no_round_ends_the_count_with_two(tmp_path, folder):
+    """An empty order was taken for none, and then all 25 folders were in it."""
+    planted(folder, tmp_path)
+    (tmp_path / "order.txt").unlink()
+    (tmp_path / "order.txt").write_text("# the draw\n", encoding="utf-8")
+    assert said(RESULTS / folder / "counted.py", tmp_path, code=2).startswith("The plan has 25 rounds, and the order has 0. Nothing is counted. Not named: ")
+
+
 def test_a_plan_that_says_two_numbers_ends_the_count_with_two(tmp_path):
     planted("rented-13", tmp_path)
     plan = (RESULTS / "rented-13/before.md").read_text(encoding="utf-8")
