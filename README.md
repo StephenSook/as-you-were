@@ -221,6 +221,8 @@ python3 tests/hundred/count.py results/rented-11/round-9
 python3 tests/hundred/count.py /tmp/planted
 ```
 
+`count.py` alone says `HELD` of a round without a crash too. So read its line `The servers panicked 2 times` as well. `rounds.py` asks for the crashes itself. <!-- not a result: what the commands say, held by tests/rounds/test_readme.py -->
+
 [Those of the earlier builds too, and a third count](docs/NUMBERS.md#count-the-crashes-again)
 
 ## How I built it
