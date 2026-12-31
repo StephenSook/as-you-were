@@ -31,7 +31,7 @@ The first line loads the file of the release and virtax v0.1.19 from its makers,
 
 1. Take the `cluster.toml` of your servers. For one server that has no virtax yet, `./virtax-install init --example single-node` makes one, and its first lines say what to fill in.
 2. Set `url = "http://<address>:8000"` and `version` to what `ls` printed.
-3. `./virtax-install up cluster.toml` brings virtax to the server, or changes the one that is there to this one. Stop the machines of a server that has virtax already before that, as [below](#a-newer-release-over-this-one).
+3. `./virtax-install up cluster.toml` brings virtax to the server, or changes the one that is there to this one. Stop the machines of a server that has virtax already before that, as [below](#a-newer-release-over-this-one), with the `vx` that you have from its installation. If you have none, call step 4 before this one, in the folder with that installation's `cluster.toml` and `.virtax-state`. I have not tried that order.
 4. `virtax-install` does not bring virtax's own command, `vx`, and this page calls it further down. In the folder with `cluster.toml`, with what `ls` printed in place of `<version>`:
 
 ```sh
