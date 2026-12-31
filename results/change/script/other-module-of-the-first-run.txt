@@ -1,0 +1,12 @@
+other-module-of-the-first-run.sh, as it was played. It begins with the next line.
+#!/bin/bash
+# other-module.sh <n> <folder with a package of the module> <kernel> [list]: server n gets that module for that kernel alone, by DKMS, and the running
+# one stays. With `list` the list of what belongs together names it too, as a release with that module would.
+. /pool/ayw/patch/env.sh; deb=$(ls $2/*.deb) S="$P/on.sh"
+$P/apart.sh run bash -c "bash $P/rig/tests/qemu/server.sh ssh $1 'cat > /root/other.deb' < $deb"
+$S ssh $1 "set -e; k=$3; at=\$(mktemp -d); dpkg-deb -x /root/other.deb \$at; new=\$(ls \$at/usr/src); [ -d /usr/src/\$new ] || cp -r \$at/usr/src/\$new /usr/src/
+old=\$(dkms status -k \$k virtax-host | cut -d, -f1 | cut -d/ -f2)
+dkms uninstall virtax-host/\$old -k \$k > /root/other.txt 2>&1; dkms install virtax-host/\${new#virtax-host-} -k \$k --force >> /root/other.txt 2>&1 || { tail -20 /root/other.txt; exit 1; }
+dkms status virtax-host; echo \"for \$k: made from \$(modinfo -k \$k -F virtax_source virtax_host), format \$(modinfo -k \$k -F virtax_keep_format virtax_host)\"
+echo \"running: made from \$(modinfo -F virtax_source virtax_host), format \$(cat /sys/module/virtax_host/parameters/keep_format)\"
+if [ '${4:-}' = list ]; then sed -i \"s/^[0-9a-f]* \\( *virtax_host\\)\$/\$(modinfo -k \$k -F virtax_source virtax_host) \\1/\" /usr/lib/raise/release; tail -2 /usr/lib/raise/release; fi"

@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Counts the recorded rounds in which a server got another Linux while its machine ran, from the files of each round alone.
+
+  change_sum.py <folder>                reads every run in it, asks both judges about each round of it once more, holds it
+                                        against what results/change/PLAN.md wants of it, and writes summary.txt there: what
+                                        was played, and the numbers that a text may name, as tests/facts.py wants them
+  change_sum.py --check <folder>        ends with 1 if summary.txt says something else
+  change_sum.py --pack <from> <to>      packs each run into the folder <to>, and writes summary.txt there
+
+A run is a folder that run.py wrote, or a packed one (<run>.tar.xz), with what the server said beside it: before.txt and
+after.txt, where it was told to change what raise patch said (change.txt), and where another Linux came what that one did
+(steps.txt). The round under odd registers is a folder of cpu/installed.sh, and cpu/count.py judges it."""
+import json
+from pathlib import Path
+import re
+import statistics
+import subprocess
+import sys
+import tarfile
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import cluster_sum  # noqa: E402
+from cluster_sum import name_of, plain, runs, with_numbers  # noqa: E402
+import record  # noqa: E402
+
+MARK = "rounds.jsonl"
+NEW, OLD = "7.0.0-56-generic", "7.0.0-44-generic"
+WENT_ON, LOST = {"change": ("PASS", "change_survived")}, {"change": ("FAIL", "guest_restarted")}
+REFUSED = {"live": ("PASS", "no_crash_continuous")}
+CRASH = dict(REFUSED, panic=("PASS", "crash_survived"), restart=("FAIL", "guest_restarted"))
+ODD = "odd-1"
+# The runs of a part in their order, as PLAN.md has them: the Linux that runs after it, and what both judges have to say.
+ONE = {**{f"change-{i}": (OLD if i % 2 else NEW, WENT_ON) for i in range(1, 11)}, "fresh-1": (NEW, WENT_ON), ODD: (OLD, None),
+       "odd-2": (NEW, WENT_ON), "refused-1": (NEW, REFUSED), "second-1": (OLD, WENT_ON), "after-1": (OLD, CRASH), "lying-1": (NEW, LOST)}
+PLAN = {"one": ONE, "again": {name if name == ODD else "again-" + name: what for name, what in ONE.items()},
+        "eight": {"eight-1": (OLD, WENT_ON), "eight-2": (NEW, WENT_ON)}}
+
+
+def searched(root):
+    """Refuses a run in whose rounds run.py did not search for the keys of the server, or found one."""
+    if any(row.get("key_scan") != "checked" for row in record.rows(root / MARK)):
+        raise ValueError(f"{root}: it was not searched for the keys of its server, or holds one. Keep this folder private")
+
+
+def odd(folder):
+    """Whether the machine that held an odd value in each register went on."""
+    said = subprocess.run([sys.executable, "-I", HERE / "cpu/count.py", folder], capture_output=True, text=True, timeout=60).stdout
+    hit = re.search(r"^1-odd-installed: 1 rounds, (\d) as it has to be", said, re.M)
+    if not hit:
+        raise ValueError(f"{folder} cannot be judged: {said}")
+    return hit[1] == "1"
+
+
+def beside(root, linux, wanted):
+    """What the server said has to fit too. Everything that does not, in words."""
+    said = {name: (root / f"{name}.txt").read_text() if (root / f"{name}.txt").is_file() else "" for name in ("before", "after", "change", "steps")}
+    wrong = []
+    if not said["after"].startswith(f"Linux {linux},"):
+        wrong.append(f"after it the server does not run {linux}")
+    if wanted is not LOST and "\nprotected against a crash of this server's Linux: yes\n" not in said["after"]:
+        wrong.append("after it the server is not protected")
+    if wanted is WENT_ON and not re.search(r" 0 of the server's \d+ processors ran one of a machine when they stopped$", said["steps"], re.M):
+        wrong.append("a processor ran one of a machine when it stopped")
+    if wanted is REFUSED and not re.search(r"^NOT CHANGED: .* format 005 064, and that of this server has format 004 064$", said["change"], re.M):
+        wrong.append("raise patch does not name the format")
+    made = [re.search(r"made from ([0-9a-f]{64})", said[name])[1] for name in ("before", "after")]
+    if root.name.endswith("second-1") and made[0] == made[1]:
+        wrong.append("the module after it is the one from before")
+    return wrong
+
+
+def look(root, linux, wanted, checker):
+    """The line of each round of a run, what does not fit, and its longest silence when both judges say that all went on."""
+    rows, lines, wrong, silence = record.rows(root / MARK), [], beside(root, linux, wanted), None
+    if sorted(row["case"] for row in rows) != sorted(wanted):
+        raise ValueError(f"{root.name} has other rounds than the plan")
+    for row in rows:
+        answers = record.ask(root / f"{row['round']}-{row['case']}", checker)
+        if not all(record.fits(row, answer) and (answer["verdict"], answer["reasons"][0]) == (row["verdict"], row["observed"]) for answer in answers):
+            raise ValueError(f"{root.name}: the judges say something else now than in {MARK}")
+        found = row["verdict"], row["observed"]
+        if found != wanted[row["case"]]:
+            wrong.append(f"{row['case']} is {' '.join(found)}")
+        elif wanted is WENT_ON:
+            silence = row["silence_ms"]
+        times = f", silent for {row['silence_ms']} ms" if row["case"] in ("change", "panic") else ""
+        disk = "" if row["on_disk"] is None else f", {row['confirmed']} numbers confirmed and {row['on_disk']} on the disk"
+        lines.append(f"  {row['case']}: {' '.join(found)}, seed {row['seed']}{times}{disk}")
+    return lines, wrong, silence
+
+
+def summary(folder):
+    plan, name = PLAN[folder.name], name_of(folder)
+    commit = re.search(r"^commit ([0-9a-f]{40})$", (folder / "begun.txt").read_text(), re.M)[1]
+    lines, silences, good, changes, fits = [f"{name}: a server gets another Linux while its machine runs, release of commit {commit}", ""], [], 0, 0, 0
+    with runs(folder, MARK) as roots, tempfile.TemporaryDirectory() as d:
+        there, checker = {root.name: root for root in roots}, record.build(Path(d) / "recheck")
+        if (folder / ODD).is_dir():
+            there[ODD] = folder / ODD
+        if strangers := there.keys() - plan.keys():
+            raise ValueError(f"{folder}: the plan has no {', '.join(sorted(strangers))}")
+        for run, (linux, wanted) in plan.items():
+            if run not in there:
+                lines.append(f"{run}: not played")
+                continue
+            if run == ODD:
+                went = odd(there[run])
+                rounds, wrong, silence = [f"  all of it went on: {'yes' if went else 'no'}"], [] if went else ["a register is not the same"], None
+            else:
+                searched(there[run])
+                rounds, wrong, silence = look(there[run], linux, wanted, checker)
+            lines += [f"{run}, {linux} after it: " + ("; ".join(wrong) or "as the plan says"), *rounds]
+            fits += not wrong
+            if wanted in (None, WENT_ON):
+                changes += 1
+                good += not wrong
+            if silence is not None:
+                silences.append(silence)
+    numbers = {"went-on": (good, "changes of the server's Linux", changes, None),
+               "silence-ms": (statistics.median(silences), "ms", len(silences), max(silences))}
+    lines += ["", f"{fits} of {len(there)} runs are as the plan says", ""]
+    return with_numbers(lines, ["FACT " + json.dumps(dict(id=f"{name}-{key}", value=value, unit=unit, n=n, worst=worst, commit=commit, run=name))
+                                for key, (value, unit, n, worst) in numbers.items()])
+
+
+def pack(source, target):
+    with runs(source, MARK) as found:
+        for run in found:
+            searched(run)
+        target.mkdir(parents=True, exist_ok=True)
+        for run in found:
+            with tarfile.open(target / (run.name + ".tar.xz"), "x:xz") as tar:
+                tar.add(run, run.name, filter=plain)
+
+
+if __name__ == "__main__":
+    raise SystemExit(cluster_sum.main(sys.argv[1:], pack, summary, __doc__))

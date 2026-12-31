@@ -1,0 +1,6 @@
+82ab564c99e6f03642af962452508addf9ed814c22ef7442142f013184e2a80d  -
+/usr/local/bin/virtax-vmm --orders /run/virtax/vmm/raised-mch_32aec6c99c9a1eebe972.sock --storage /run/virtax/storage/blocks.sock 
+82ab564c99e6f03642af962452508addf9ed814c22ef7442142f013184e2a80d  -
+/usr/local/bin/virtax-vmm --orders /run/virtax/vmm/vmm.18f53da872a42615.sock --storage /run/virtax/storage/blocks.sock 
+82ab564c99e6f03642af962452508addf9ed814c22ef7442142f013184e2a80d  -
+/usr/local/bin/virtax-vmm --orders /run/virtax/vmm/vmm.18f53da87402e45c.sock --storage /run/virtax/storage/blocks.sock 

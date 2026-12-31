@@ -156,6 +156,8 @@ An older build, `de53afe1b208`, on another rented server, with a restart before 
 
 **Kubernetes,** on virtual servers and with that older build. A server crashed under a small Kubernetes in two of its machines. In [3 of 3 rounds](results/k3s/README.md) its open sessions went on, and it saw no change of a node or a pod. <!-- fact: k3s-went-on-ours, k3s-kubernetes-saw-nothing-ours --> With virtax alone it was 0 of 3. <!-- fact: k3s-went-on-plain, k3s-kubernetes-saw-nothing-plain --> A driver for volumes must not move anything when a server goes silent, because its machines may still run. Here they do run on.
 
+**A side build, not the one that I hand in:** [`raise patch`](results/change/README.md) gives a virtual server another Linux while its machine runs on. The machine went on in 14 of 14 changes: 13 to the other Ubuntu kernel version, and one a fresh start of the same one. <!-- fact: change-again-went-on --> I tried it on virtual servers of one computer only, never on a real one. Its code is [one commit on a branch of its own](https://github.com/StephenSook/as-you-were/commit/1e70cd4f973304c25e3d9027a77208f792531929).
+
 [A database's COMMIT, a cluster, a row of a hundred](docs/MORE-TESTS.md) | [A real server beside virtax alone](docs/EARLIER-BUILDS.md#on-a-real-server) | [All tests](docs/TESTS.md) | [All pictures](docs/pictures/README.md) | [Claims with their evidence](CLAIMS.md)
 
 ## History: the earlier builds

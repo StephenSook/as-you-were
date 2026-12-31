@@ -769,6 +769,66 @@
     "value": 10,
     "worst": 10
   },
+  "change-again-silence-ms": {
+    "commit": "0eca1af5444effce1a4f11d12a8657031a9d2650",
+    "n": 13,
+    "run": "change-again",
+    "source_line": "results/change/again/summary.txt:43",
+    "source_sha256": "85919c55142a5a5419496986889fd34bea7354214368f8b9196056f4a1fbee28",
+    "unit": "ms",
+    "value": 1267,
+    "worst": 3291
+  },
+  "change-again-went-on": {
+    "commit": "0eca1af5444effce1a4f11d12a8657031a9d2650",
+    "n": 14,
+    "run": "change-again",
+    "source_line": "results/change/again/summary.txt:42",
+    "source_sha256": "85919c55142a5a5419496986889fd34bea7354214368f8b9196056f4a1fbee28",
+    "unit": "changes of the server's Linux",
+    "value": 14,
+    "worst": null
+  },
+  "change-eight-silence-ms": {
+    "commit": "0eca1af5444effce1a4f11d12a8657031a9d2650",
+    "n": 2,
+    "run": "change-eight",
+    "source_line": "results/change/eight/summary.txt:11",
+    "source_sha256": "070b2b694401bd473384ae7e5b6c2ccc23f8ea564855d7b3f2e40227724b9cbb",
+    "unit": "ms",
+    "value": 2646.0,
+    "worst": 3712
+  },
+  "change-eight-went-on": {
+    "commit": "0eca1af5444effce1a4f11d12a8657031a9d2650",
+    "n": 2,
+    "run": "change-eight",
+    "source_line": "results/change/eight/summary.txt:10",
+    "source_sha256": "070b2b694401bd473384ae7e5b6c2ccc23f8ea564855d7b3f2e40227724b9cbb",
+    "unit": "changes of the server's Linux",
+    "value": 2,
+    "worst": null
+  },
+  "change-one-silence-ms": {
+    "commit": "0eca1af5444effce1a4f11d12a8657031a9d2650",
+    "n": 13,
+    "run": "change-one",
+    "source_line": "results/change/one/summary.txt:42",
+    "source_sha256": "82e394d11b7a437bdbb3eb8b39bfc671cf11032ed12239b2a93937f29d3874ad",
+    "unit": "ms",
+    "value": 1225,
+    "worst": 3555
+  },
+  "change-one-went-on": {
+    "commit": "0eca1af5444effce1a4f11d12a8657031a9d2650",
+    "n": 14,
+    "run": "change-one",
+    "source_line": "results/change/one/summary.txt:41",
+    "source_sha256": "82e394d11b7a437bdbb3eb8b39bfc671cf11032ed12239b2a93937f29d3874ad",
+    "unit": "changes of the server's Linux",
+    "value": 14,
+    "worst": null
+  },
   "cloud-init-off-ping-silent": {
     "commit": "none, the programs are in results/metal/rig",
     "n": 1,
