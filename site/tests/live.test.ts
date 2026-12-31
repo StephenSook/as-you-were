@@ -90,9 +90,9 @@ test('the headline says that I crash a server as long as I do, and that I did on
   expect([view(undefined, end - 1).headline, view(undefined, end).headline]).toEqual([crashes, crashed])
 })
 
-test('that later results are only on this page is said until a stop before 3 January, 00:00 UTC, and not after it', () => {
-  const line = 'Crashes from 3 January, 00:00 UTC, come after the hand-in: their results are only on this page and in its data file.'
-  const [first, before] = [Date.parse('2027-01-03T00:00:00Z'), Date.parse('2027-01-02T22:00:00Z')]
+test('that later results are only on this page is said until a stop before 2 January, 22:00 UTC, and not after it', () => {
+  const line = 'The hand-in closes on 2 January at 22:59 UTC. Crashes from 22:00 UTC on that day are not in the commit that is judged: their results are only on this page and in its data file.'
+  const [first, before] = [Date.parse('2027-01-02T22:00:00Z'), Date.parse('2027-01-02T20:00:00Z')]
   // The news go on after a stop, so their own time does not say when it was. The last crash that was played does.
   const stop = (last: number, now: number, more: object = {}): Its =>
     its({ at_utc: utc(now), state: 'ended', stopped: 'three rounds were lost', playing: null, lost: 0, rounds: [{ ...example.rounds[0], slot_utc: utc(last), files: `results/live-1/round-${slots.indexOf(last) + 1}` }], ...more })
