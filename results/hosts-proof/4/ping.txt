@@ -1,0 +1,8 @@
+PING 1.1.1.1 (1.1.1.1) 56(84) bytes of data.
+64 bytes from 1.1.1.1: icmp_seq=1 ttl=56 time=6.35 ms
+64 bytes from 1.1.1.1: icmp_seq=2 ttl=56 time=5.85 ms
+
+--- 1.1.1.1 ping statistics ---
+2 packets transmitted, 2 received, 0% packet loss, time 1001ms
+rtt min/avg/max/mdev = 5.850/6.102/6.354/0.252 ms
+ping ended with 0

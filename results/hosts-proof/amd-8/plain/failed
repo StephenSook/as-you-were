@@ -1,0 +1,4 @@
+resized to 2, but inside: online 0, MemTotal 1511212 kB (was 986924) after 15 s
+resized to 4, but inside: online 0-1, MemTotal  kB (was 1642284) after 15 s
+memory resized after a wake with plugged devices, but MemTotal stays 986924 kB (the fault #1620 fixes)
+the machine from the point: note kept, counter  -> 124

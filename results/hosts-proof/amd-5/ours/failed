@@ -1,0 +1,7 @@
+public port 30078 of m1 answers: curl: (7) Failed to connect to 192.168.88.12 port 30078 after 3 ms: Couldn't connect to server
+resized to 2, but inside: online 0-1, MemTotal 1511212 kB (was 986924) after 15 s
+resized to 4, but inside: online , MemTotal  kB (was 1511212) after 15 s
+resized to 1, but inside: online , MemTotal  kB (was ) after 15 s
+a running machine, after hibernate and wake: note , counter  -> 
+the machine from the point: note , counter  -> 
+the plugged disk and net are not there

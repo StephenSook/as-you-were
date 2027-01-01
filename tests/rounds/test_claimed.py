@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """What rows of CLAIMS.md say and no other test counts again: each is read here from the raw files."""
 import gzip
+import hashlib
 import json
 import lzma
 from pathlib import Path
@@ -240,6 +241,40 @@ def test_the_corrected_pages_were_followed_as_written_and_who_may_read_what(tmp_
     assert (other.pop("install-untold"), other.pop("keep-opens")) == ((1, 20), (1, 18)) and other == {name: value for name, value in here.items() if name in other}
     (series / "round-3").unlink()
     assert "4 of the 5 that are named are here. Nothing is counted. Not here: round-3." in said(folder / "counted.py", series, code=2)
+
+
+def test_the_makers_own_proof_is_counted_from_what_it_printed(tmp_path):
+    """counted.py of hosts-proof reads the printed lines of each run. A run that failed, one without a verdict and a wrong program each turn the count."""
+    folder = RESULTS / "hosts-proof"
+    assert said(folder / "counted.py") == (folder / "counted.txt").read_text(encoding="utf-8")
+    facts = lambda text: {fact["id"].removeprefix("hosts-proof-"): (fact["value"], fact["n"]) for fact in (json.loads(line[5:]) for line in text.splitlines() if line.startswith("FACT "))}
+    here = facts((folder / "counted.txt").read_text(encoding="utf-8"))
+    # Where my build did worse than virtax alone, the three pages say so with both numbers.
+    assert (here["amd-ours-passed-9v74"], here["amd-plain-passed-9v74"]) == ((1, 10), (3, 9))
+    for name in ("results/hosts-proof/README.md", "docs/TESTS.md", "docs/LIMITS.md"):
+        page = next(line for line in (ROOT / name).read_text(encoding="utf-8").splitlines() if "hosts-proof-amd-ours-passed-9v74" in line)
+        assert "1 of 10" in page and "3 of 9" in page and "9V74" in page, name
+    # The script is the one of the makers, and each run says so of the one that it played.
+    script = hashlib.sha256((ROOT / "virtax/installer/try/hosts-proof").read_bytes()).hexdigest()
+    arms = sorted(folder.glob("*/*/arm.json"))
+    assert arms and {json.loads(arm.read_text(encoding="utf-8"))["script_sha256"] for arm in arms} == {script}
+    series = tmp_path / "series"
+    shutil.copytree(folder, series, ignore=shutil.ignore_patterns("__pycache__"))
+    ours = series / "4/ours"
+    printed, passed = (ours / "printed.txt").read_text(encoding="utf-8"), here["ours-passed"]
+    assert printed.endswith("\nPASS\n")
+    (ours / "printed.txt").write_text(printed.removesuffix("PASS\n"), encoding="utf-8")
+    other = facts(said(folder / "counted.py", series))
+    assert (other["ours-passed"], other["no-result"][0]) == ((passed[0] - 1, passed[1] - 1), here["no-result"][0] + 1)
+    failed = printed.replace(" ok: it finds names", " FAILED: it finds no names").removesuffix("PASS\n") + "FAIL (1)\n"
+    (ours / "printed.txt").write_text(failed, encoding="utf-8")
+    assert "4/ours: arm.json does not say what printed.txt says" in said(folder / "counted.py", series, code=2)
+    arm = json.loads((ours / "arm.json").read_text(encoding="utf-8"))
+    (ours / "arm.json").write_text(json.dumps(dict(arm, last="FAIL (1)", ok=arm["ok"] - 1, failed=1)), encoding="utf-8")
+    assert facts(said(folder / "counted.py", series))["ours-passed"] == (passed[0] - 1, passed[1])
+    programs = (ours / "programs.txt").read_text(encoding="utf-8")
+    (ours / "programs.txt").write_text(programs.replace(" as in the release", f" NOT as in the release, which has {'0' * 64}", 1), encoding="utf-8")
+    assert "NOT as in the release" in said(folder / "counted.py", series, code=2)
 
 
 def test_the_planted_interrupts_are_counted_from_their_files(tmp_path):

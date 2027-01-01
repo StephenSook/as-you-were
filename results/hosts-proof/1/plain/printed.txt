@@ -1,0 +1,22 @@
+19:25:35 known: no PROOF_BLINK_OCI: the blink host service is left out
+      virtax-node[worker]: this host forwards packets already: left as it is
+      virtax-node[ingress]: this host forwards packets already: left as it is
+    Virtax 0.1.19 is up!
+figure: up_seconds 38
+NAME       KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        10.255.255.251                                 f4b34be023851dd2  5-9
+ingress-0  ingress                10.255.255.250  serving                alive
+worker-0   worker   x86-64        10.255.255.249  serving     included   alive   f4b34be023851dd2  5-9
+│ Waiting for the disk dsk_8cacf46ba2e9d985363c…
+│ Creating machine mch_ea5b3aa629f8a94b9085
+figure: cold_boot_ms 69428
+cannot run sh -c echo 'page of m1' > /index.html: cannot start the command
+19:27:29 FAILED: no machine m1
+cat: /tmp/tmp.CXVoEVNs99/runs/single-20261231T192530-YbF3iP/machine.m1: No such file or directory
+  [SINGLE] taken down: 0 units, 0 vmms left
+19:27:39 ok: SINGLE is as it was before (packages 706 -> 706)
+19:27:39 figures:
+  up_seconds 38
+  cold_boot_ms 69428
+19:27:39 run's files: /tmp/tmp.CXVoEVNs99/runs/single-20261231T192530-YbF3iP
+FAIL (1)

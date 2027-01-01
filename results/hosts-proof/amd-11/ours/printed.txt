@@ -1,0 +1,90 @@
+21:40:43 known: no PROOF_BLINK_OCI: the blink host service is left out
+      virtax-node[worker]: this host forwards packets already: left as it is
+      virtax-node[ingress]: this host forwards packets already: left as it is
+    Virtax 0.1.19+ayw.0d54466d345b is up!
+figure: up_seconds 36
+NAME       KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        10.255.255.251                                 f4b34be023851dd2  5-9
+ingress-0  ingress                10.255.255.250  serving                alive
+worker-0   worker   x86-64        10.255.255.249  serving     included   alive   f4b34be023851dd2  5-9
+│ Waiting for the disk dsk_8e3537743e60df759d9f…
+│ Creating machine mch_103198a09c5a941d3bed
+figure: cold_boot_ms 20585
+│ Waiting for the disk dsk_56631035f4889da3c3b8…
+│ Creating machine mch_58e0102d80bbbd4cd2ef
+21:42:17 ok: the machine runs x86_64
+21:42:17 ok: its PID 1 is its own command
+figure: guest_kernel_x86-64 6.18.66
+figure: guest_config_y_x86-64 0
+figure: guest_config_m_x86-64 0
+21:42:18 ok: it finds names
+21:42:19 ok: it reaches the outside
+21:42:19 FAILED: public port 30771 of m1 answers: curl: (7) Failed to connect to 192.168.88.12 port 30771 after 0 ms: Couldn't connect to server
+21:42:30 ok: resized to 2 processors and 2 GiB: online 0-1, MemTotal 986924 -> 2035500 kB, seen in 10 s
+figure: resize_x86-64_to_2_seconds 10
+21:42:55 ok: resized to 4 processors and 4 GiB: online 0-3, MemTotal 2035500 -> 3870508 kB, seen in 19 s
+figure: resize_x86-64_to_4_seconds 19
+21:43:21 ok: resized to 1 processors and 1 GiB: online 0, MemTotal 4001580 -> 986924 kB, seen in 19 s
+figure: resize_x86-64_to_1_seconds 19
+│ Hibernating machine mch_103198a09c5a941d3bed
+│ Waking machine mch_103198a09c5a941d3bed
+figure: hibernate_ms_a_running_machine 915
+figure: wake_ms_a_running_machine 245
+21:43:29 ok: a running machine, after hibernate and wake: the note is kept and the counter goes on (3 -> 5)
+│ Waiting for the point pnt_a253bfee711fcd5bbc1a…
+│ Waiting for the disk dsk_e4df6f9686e947853fd7…
+│ Creating machine mch_ef869240f082cb47a75b
+21:43:36 ok: the machine from the point: the note is kept and the counter goes on (6 -> 8)
+│ Waiting for the disk dsk_01fae23d91d00556c9e6…
+figure: plug_disk_mounted_seconds 3
+21:43:48 ok: a disk plugged into a running machine, written, unplugged and plugged into another running machine: the same sum fc5e46e1a95c
+21:43:55 ok: the plugged net's address 10.64.0.5 appears
+21:43:55 m1 is on worker-0: its taps are counted on SINGLE
+21:43:56 ok: the host has a tap more (3 -> 4): virtax-x9fbd77f carries the plugged net
+21:44:02 ok: ping both ways over the plugged net
+21:44:03 ok: a page fetched in over the plugged net, to its address
+21:44:03 ok: a page fetched out over the plugged net, sent from its address
+21:44:04 ok: unplugged: eth1 and its address are gone inside
+21:44:10 ok: the host's tap virtax-x9fbd77f is gone 6 s after
+21:44:13 ok: the old address no longer answers
+│ Waiting for the disk dsk_593b99b7bb7eaa4e0d8e…
+│ Waiting for the disk dsk_704df77c32735a215019…
+figure: plug_after_create_ms 37
+21:44:14 while it starts, vx shows:  Name: quick; Phase: stopped → running; quick block dsk_704df77c32735a215019 /quick;
+21:45:17 ok: the disk plugged at create is there and writable
+│ Waiting for the disk dsk_fcec2f3c3b055bcfb03b…
+│ Hibernating machine mch_103198a09c5a941d3bed
+│ Waking machine mch_103198a09c5a941d3bed
+figure: hibernate_ms_with_a_plugged_disk_and_net 482
+figure: wake_ms_with_a_plugged_disk_and_net 203
+21:45:32 ok: with a plugged disk and net, after hibernate and wake: the note is kept and the counter goes on (104 -> 106)
+21:45:37 ok: the plugged disk keeps its file across the wake (0035d2c591ea)
+21:45:39 ok: the plugged net carries a page after the wake
+21:45:56 ok: memory resized after a wake with plugged devices: MemTotal 986924 -> 1904428 kB in 16 s
+21:45:56 known: the public port of a machine with a second net plugged (its default route may follow the plugged net): page of m1
+│ Waiting for the point pnt_82e435d7933c78c3d569…
+│ Waiting for the disk dsk_666437cd63301a38634b…
+│ Waiting for the disk dsk_41b7c616bada2e3944c4…
+│ Creating machine mch_ce83a605abc9efdec7aa
+21:46:24 ok: the machine from the point: the note is kept and the counter goes on (125 -> 126)
+21:46:35 ok: the machine from the point has the plugged disk's file
+21:46:42 ok: the machine from the point answers over its second net
+  [SINGLE] taken down: 0 units, 0 vmms left
+21:47:05 ok: SINGLE is as it was before (packages 706 -> 706)
+21:47:05 figures:
+  up_seconds 36
+  cold_boot_ms 20585
+  guest_kernel_x86-64 6.18.66
+  guest_config_y_x86-64 0
+  guest_config_m_x86-64 0
+  resize_x86-64_to_2_seconds 10
+  resize_x86-64_to_4_seconds 19
+  resize_x86-64_to_1_seconds 19
+  hibernate_ms_a_running_machine 915
+  wake_ms_a_running_machine 245
+  plug_disk_mounted_seconds 3
+  plug_after_create_ms 37
+  hibernate_ms_with_a_plugged_disk_and_net 482
+  wake_ms_with_a_plugged_disk_and_net 203
+21:47:05 run's files: /tmp/tmp.UVPswV2aR9/runs/single-20261231T214039-xkPvFN
+FAIL (1)

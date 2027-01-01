@@ -1,0 +1,70 @@
+19:42:48 known: no PROOF_BLINK_OCI: the blink host service is left out
+      virtax-node[worker]: this host forwards packets already: left as it is
+      virtax-node[ingress]: this host forwards packets already: left as it is
+    Virtax 0.1.19 is up!
+figure: up_seconds 37
+NAME       KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        10.255.255.251                                 f4b34be023851dd2  5-9
+ingress-0  ingress                10.255.255.250  serving                alive
+worker-0   worker   x86-64        10.255.255.249  serving     included   alive   f4b34be023851dd2  5-9
+│ Waiting for the disk dsk_efb28d311be436d1d603…
+│ Creating machine mch_d67417347e3649dbd110
+figure: cold_boot_ms 33830
+│ Waiting for the disk dsk_3eafec6c675257fc256f…
+│ Creating machine mch_0239a8adca65599b00a6
+│ Waiting for: init in the machine has not begun its command after 10 tries in 142 s; the worker keeps asking: init did not answer within 20s
+│ Waiting for: init in the machine has not begun its command after 11 tries in 188 s; the worker keeps asking: init did not answer within 20s
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_d67417347e3649dbd110
+19:48:24 FAILED: a machine of x86-64 runs nothing
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_d67417347e3649dbd110
+19:48:36 FAILED: its PID 1 is unknown
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_d67417347e3649dbd110
+figure: guest_kernel_x86-64 ?
+figure: guest_config_y_x86-64 ?
+figure: guest_config_m_x86-64 ?
+19:48:57 FAILED: it finds no names
+19:49:23 ok: it reaches the outside
+19:49:24 ok: public port 31243 answers from here: page of m1
+19:50:31 FAILED: resized to 2, but inside: online 0-1, MemTotal 1380140 kB (was 986924) after 15 s
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_d67417347e3649dbd110
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_d67417347e3649dbd110
+19:51:56 FAILED: resized to 4, but inside: online 0-1, MemTotal  kB (was 1642284) after 15 s
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_d67417347e3649dbd110
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_d67417347e3649dbd110
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_d67417347e3649dbd110
+19:52:33 FAILED: resized to 1, but inside: online , MemTotal  kB (was ) after 15 s
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_d67417347e3649dbd110
+│ Hibernating machine mch_d67417347e3649dbd110
+│ Waking machine mch_d67417347e3649dbd110
+figure: hibernate_ms_a_running_machine 5856
+figure: wake_ms_a_running_machine 378
+cat: can't open '/tmp/count': No such file or directory
+cat: can't open '/tmp/count': No such file or directory
+cat: can't open '/tmp/note': No such file or directory
+cat: can't open '/tmp/note': No such file or directory
+19:53:42 FAILED: a running machine, after hibernate and wake: note , counter  -> 
+│ Waiting for the point pnt_1c210b72bc802e51a8b0…
+│ Waiting for the disk dsk_d12b8bbf7937ced61aa0…
+│ Creating machine mch_24a1020f526601ff9310
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_24a1020f526601ff9310
+cat: can't open '/tmp/count': No such file or directory
+cat: can't open '/tmp/note': No such file or directory
+cat: can't open '/tmp/note': No such file or directory
+19:55:06 FAILED: the machine from the point: note , counter  -> 
+│ Waiting for the disk dsk_1c373d03587404543592…
+19:55:52 FAILED: the plugged disk is not mounted at /data in 30 s
+19:56:30 FAILED: the plugged net has no address inside in 15 s
+│ Waiting for the disk dsk_4b31b5e88180bd1da757…
+│ Waiting for the disk dsk_8cf39559b73f303cc109…
+figure: plug_after_create_ms 92
+19:56:33 while it starts, vx shows:  Name: quick; Phase: stopped → running; quick block dsk_8cf39559b73f303cc109 /quick;

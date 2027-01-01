@@ -1,0 +1,6 @@
+2026-12-31T19:48:30.107103+00:00 ayw88-1 systemd[1]: Stopping virtax-control.service - Virtax control plane...
+2026-12-31T19:48:30.115437+00:00 ayw88-1 systemd[1]: Stopped virtax-control.service - Virtax control plane.
+2026-12-31T19:48:30.809258+00:00 ayw88-1 systemd[1]: Stopping virtax-storage.service - Virtax worker storage server...
+2026-12-31T19:50:05.821874+00:00 ayw88-1 virtax-worker[4914]: 2026-12-31T19:50:05.821774Z  WARN virtax_storage: stopping with layers not yet in the pool; they are on this worker's disk and are pushed when their volume is warm here again left=[LayerName("lyr_c7d66836b15198e9dedd"), LayerName("lyr_4076585618636c9e0422"), LayerName("lyr_6836ed3dd1100684e7f9")]
+2026-12-31T19:50:10.809862+00:00 ayw88-1 virtax-worker[4914]: 2026-12-31T19:50:10.809759Z  WARN virtax_storage::engine::engine: the engine stops with what was written when the stop was told not all in the pool; it is on this worker's disk and is pushed when opened here again deadline=4.973263311s
+2026-12-31T19:50:11.185304+00:00 ayw88-1 systemd[1]: Stopped virtax-storage.service - Virtax worker storage server.

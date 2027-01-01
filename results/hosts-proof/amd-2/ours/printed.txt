@@ -1,0 +1,24 @@
+21:14:48 known: no PROOF_BLINK_OCI: the blink host service is left out
+      virtax-node[worker]: this host forwards packets already: left as it is
+      virtax-node[ingress]: this host forwards packets already: left as it is
+    Virtax 0.1.19+ayw.0d54466d345b is up!
+figure: up_seconds 36
+NAME       KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        10.255.255.251                                 f4b34be023851dd2  5-9
+ingress-0  ingress                10.255.255.250  serving                alive
+worker-0   worker   x86-64        10.255.255.249  serving     included   alive   f4b34be023851dd2  5-9
+│ Waiting for the disk dsk_d04a407c5ada54d14e98…
+│ Creating machine mch_9b891afe41e03f58295e
+figure: cold_boot_ms 44081
+│ Waiting for the disk dsk_e0829e23481f99b4edc3…
+│ Creating machine mch_753b98d8d703a4f33914
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_753b98d8d703a4f33914
+21:17:38 FAILED: no machine m3
+  [SINGLE] taken down: 0 units, 0 vmms left
+21:17:53 ok: SINGLE is as it was before (packages 706 -> 706)
+21:17:53 figures:
+  up_seconds 36
+  cold_boot_ms 44081
+21:17:53 run's files: /tmp/tmp.SUkiGKGHuG/runs/single-20261231T211444-on0vAX
+FAIL (1)

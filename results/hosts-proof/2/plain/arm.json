@@ -1,0 +1,13 @@
+{
+  "arm": "plain",
+  "version": "0.1.19",
+  "manifest_sha256": "177936fe58057e4002139ad91097735218948c67977692e5927db4bfcc59ac05",
+  "script_sha256": "d638521c52782b43f73d7fdd1e45841c3961f925228afec0503fd154d9e3885e",
+  "ping": "here",
+  "last": "neither: 19:43:01 while it starts, vx shows:  Name: quick; Phase: stopped → running; quick block dsk_06f4c5d942fc3d446247 /quick;",
+  "code": 124,
+  "ok": 17,
+  "failed": 2,
+  "left_out": 1,
+  "seconds": 2700
+}

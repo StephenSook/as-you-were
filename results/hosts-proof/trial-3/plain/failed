@@ -1,0 +1,3 @@
+resized to 2, but inside: online 0, MemTotal 1642284 kB (was 986924) after 15 s
+resized to 4, but inside: online 0-3, MemTotal 2559788 kB (was 1773356) after 15 s
+the plugged disk and net are not there

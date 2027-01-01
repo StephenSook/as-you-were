@@ -1,0 +1,282 @@
+trial-1: Intel Xeon Platinum 8573C, Linux 7.0.0-1020-azure; pings: as it is
+  virtax alone  FAIL (1), 27 ok, 1 failed, 1 left out
+                FAILED: it does not reach the outside
+                programs read while they ran: none; the storage server's end: 0.0 s
+  my build      FAIL (1), 27 ok, 1 failed, 1 left out
+                FAILED: it does not reach the outside
+                programs read while they ran: none; the storage server's end: 100.0 s, with something left that was not in the pool yet
+trial-2: Intel Xeon 6975P-C, Linux 7.0.0-1018-aws; pings: here
+  virtax alone  PASS, 28 ok, 0 failed, 1 left out
+                programs read while they ran: none; the storage server's end: 1.0 s
+  my build      PASS, 28 ok, 0 failed, 1 left out
+                programs read while they ran: none; the storage server's end: 100.0 s, with something left that was not in the pool yet
+trial-3: AMD EPYC 7763, Linux 7.0.0-1020-azure; pings: here
+  virtax alone  FAIL (3), 19 ok, 3 failed, 1 left out
+                FAILED: resized to 2, but inside: online 0, MemTotal 1642284 kB (was 986924) after 15 s
+                FAILED: resized to 4, but inside: online 0-3, MemTotal 2559788 kB (was 1773356) after 15 s
+                FAILED: the plugged disk and net are not there
+                programs read while they ran: 4; the storage server's end: 1.2 s
+  my build      FAIL (1), 1 ok, 1 failed, 1 left out
+                FAILED: no machine m1
+                programs read while they ran: 4; the storage server's end: 0.6 s
+1: AMD EPYC 7763, Linux 7.0.0-1020-azure; pings: here
+  virtax alone  FAIL (1), 1 ok, 1 failed, 1 left out
+                FAILED: no machine m1
+                programs read while they ran: 4; the storage server's end: 0.6 s
+  my build      FAIL (8), 20 ok, 8 failed, 1 left out
+                FAILED: resized to 2, but inside: online 0-1, MemTotal 1380140 kB (was 986924) after 15 s
+                FAILED: resized to 4, but inside: online 0-1, MemTotal 1642284 kB (was 1511212) after 15 s
+                FAILED: resized to 1, but inside: online , MemTotal  kB (was 1773356) after 15 s
+                FAILED: a running machine, after hibernate and wake: note , counter  -> 
+                FAILED: the machine from the point: note , counter  -> 
+                FAILED: the disk plugged at create is not there
+                FAILED: with a plugged disk and net, after hibernate and wake: note , counter  -> 
+                FAILED: the machine from the point: note , counter  -> 
+                programs read while they ran: 4; the storage server's end: 1.0 s
+2: AMD EPYC 7763, Linux 7.0.0-1020-azure; pings: here; virtax alone was still waiting for a machine to run when my limit of 45 minutes ended it
+  virtax alone  no result, 17 ok, 2 failed, 1 left out
+                FAILED: resized to 2, but inside: online , MemTotal  kB (was 986924) after 15 s
+                FAILED: resized to 4, but inside: online , MemTotal 2690860 kB (was 1904428) after 15 s
+  my build      FAIL (1), 1 ok, 1 failed, 1 left out
+                FAILED: no machine m3
+                programs read while they ran: 4; the storage server's end: 0.6 s
+3: Intel Xeon Platinum 8573C, Linux 7.0.0-1020-azure; pings: here
+  virtax alone  FAIL (1), 27 ok, 1 failed, 1 left out
+                FAILED: public port 31222 of m1 answers: curl: (7) Failed to connect to 192.168.88.11 port 31222 after 1 ms: Couldn't connect to server
+                programs read while they ran: 4; the storage server's end: 1.4 s
+  my build      FAIL (1), 27 ok, 1 failed, 1 left out
+                FAILED: the machine from the point: note kept, counter  -> 9
+                programs read while they ran: 4; the storage server's end: 0.6 s
+4: Intel Xeon 6975P-C, Linux 7.0.0-1018-aws; pings: as it is
+  virtax alone  PASS, 28 ok, 0 failed, 1 left out
+                programs read while they ran: 4; the storage server's end: 100.9 s, with something left that was not in the pool yet
+  my build      PASS, 28 ok, 0 failed, 1 left out
+                programs read while they ran: 4; the storage server's end: 100.0 s, with something left that was not in the pool yet
+5: Intel Xeon 6975P-C, Linux 7.0.0-1018-aws; pings: as it is
+  virtax alone  PASS, 28 ok, 0 failed, 1 left out
+                programs read while they ran: 4; the storage server's end: 0.9 s
+  my build      PASS, 28 ok, 0 failed, 1 left out
+                programs read while they ran: 4; the storage server's end: 100.0 s, with something left that was not in the pool yet
+6: Intel Xeon 6975P-C, Linux 7.0.0-1018-aws; pings: as it is
+  virtax alone  PASS, 28 ok, 0 failed, 1 left out
+                programs read while they ran: 4; the storage server's end: 0.7 s
+  my build      PASS, 28 ok, 0 failed, 1 left out
+                programs read while they ran: 4; the storage server's end: 100.0 s, with something left that was not in the pool yet
+7: Intel Xeon Platinum 8573C, Linux 7.0.0-1020-azure; pings: here
+  virtax alone  PASS, 28 ok, 0 failed, 1 left out
+                programs read while they ran: 4; the storage server's end: 0.8 s
+  my build      PASS, 28 ok, 0 failed, 1 left out
+                programs read while they ran: 4; the storage server's end: 0.6 s
+8: Intel Xeon 6975P-C, Linux 7.0.0-1018-aws; pings: as it is
+  virtax alone  PASS, 28 ok, 0 failed, 1 left out
+                programs read while they ran: 4; the storage server's end: 0.9 s
+  my build      PASS, 28 ok, 0 failed, 1 left out
+                programs read while they ran: 4; the storage server's end: 0.6 s
+9: AMD EPYC 7763, Linux 7.0.0-1020-azure; pings: here; virtax alone was still waiting for a machine to run when my limit of 45 minutes ended it, and my build never began: the web server that the ended script had left behind held its port, a fault of my wrapper
+  virtax alone  no result, 2 ok, 10 failed, 1 left out
+                FAILED: a machine of x86-64 runs nothing
+                FAILED: its PID 1 is unknown
+                FAILED: it finds no names
+                FAILED: resized to 2, but inside: online 0-1, MemTotal 1380140 kB (was 986924) after 15 s
+                FAILED: resized to 4, but inside: online 0-1, MemTotal  kB (was 1642284) after 15 s
+                FAILED: resized to 1, but inside: online , MemTotal  kB (was ) after 15 s
+                FAILED: a running machine, after hibernate and wake: note , counter  -> 
+                FAILED: the machine from the point: note , counter  -> 
+                FAILED: the plugged disk is not mounted at /data in 30 s
+                FAILED: the plugged net has no address inside in 15 s
+  my build      no result, 0 ok, 0 failed, 0 left out
+10: Intel Xeon 6975P-C, Linux 7.0.0-1018-aws; pings: as it is
+  virtax alone  PASS, 28 ok, 0 failed, 1 left out
+                programs read while they ran: 4; the storage server's end: 100.4 s, with something left that was not in the pool yet
+  my build      PASS, 28 ok, 0 failed, 1 left out
+                programs read while they ran: 4; the storage server's end: 0.5 s
+trial-4: Intel Xeon Platinum 8573C, Linux 7.0.0-1020-azure; pings: here
+  virtax alone  PASS, 28 ok, 0 failed, 1 left out
+                programs read while they ran: 4; the storage server's end: 0.9 s
+  my build      PASS, 28 ok, 0 failed, 1 left out
+                programs read while they ran: 4; the storage server's end: 0.6 s
+amd-1: AMD EPYC 9V45, Linux 7.0.0-1020-azure; pings: here
+  virtax alone  FAIL (2), 26 ok, 2 failed, 1 left out
+                FAILED: public port 32317 of m1 answers: curl: (7) Failed to connect to 192.168.88.11 port 32317 after 0 ms: Couldn't connect to server
+                FAILED: resized to 4, but inside: online 0-3, MemTotal 4132652 kB (was 2035500) after 15 s
+                programs read while they ran: 4; the storage server's end: 0.9 s
+  my build      PASS, 28 ok, 0 failed, 1 left out
+                programs read while they ran: 4; the storage server's end: 0.6 s
+amd-2: AMD EPYC 9V74, Linux 7.0.0-1020-azure; pings: here
+  virtax alone  FAIL (9), 19 ok, 9 failed, 1 left out
+                FAILED: resized to 4, but inside: online 0-1, MemTotal 2821928 kB (was 2035496) after 15 s
+                FAILED: a running machine, after hibernate and wake: note kept, counter  -> 6
+                FAILED: with a plugged disk and net, after hibernate and wake: note , counter  -> 
+                FAILED: the plugged disk's file: 6ac63413beda before,  after
+                FAILED: the plugged net carries nothing after the wake
+                FAILED: memory resized after a wake with plugged devices, but MemTotal stays  kB (the fault #1620 fixes)
+                FAILED: the machine from the point: note , counter  -> 
+                FAILED: the machine from the point lacks the plugged disk's file
+                FAILED: the machine from the point does not answer over its second net
+                programs read while they ran: 4; the storage server's end: 1.0 s
+  my build      FAIL (1), 1 ok, 1 failed, 1 left out
+                FAILED: no machine m3
+                programs read while they ran: 4; the storage server's end: 0.6 s
+amd-3: Intel Xeon Platinum 8370C, Linux 7.0.0-1020-azure; not played
+amd-4: AMD EPYC 9V74, Linux 7.0.0-1020-azure; pings: here
+  virtax alone  PASS, 28 ok, 0 failed, 1 left out
+                programs read while they ran: 4; the storage server's end: 1.0 s
+  my build      FAIL (2), 26 ok, 2 failed, 1 left out
+                FAILED: resized to 4, but inside: online 0-3, MemTotal 3084076 kB (was 2035500) after 15 s
+                FAILED: the machine from the point: note kept, counter  -> 99
+                programs read while they ran: 4; the storage server's end: 0.8 s
+amd-5: AMD EPYC 9V74, Linux 7.0.0-1020-azure; pings: here
+  virtax alone  FAIL (1), 1 ok, 1 failed, 1 left out
+                FAILED: no machine m1
+                programs read while they ran: 4; the storage server's end: 0.9 s
+  my build      FAIL (7), 15 ok, 7 failed, 1 left out
+                FAILED: public port 30078 of m1 answers: curl: (7) Failed to connect to 192.168.88.12 port 30078 after 3 ms: Couldn't connect to server
+                FAILED: resized to 2, but inside: online 0-1, MemTotal 1511212 kB (was 986924) after 15 s
+                FAILED: resized to 4, but inside: online , MemTotal  kB (was 1511212) after 15 s
+                FAILED: resized to 1, but inside: online , MemTotal  kB (was ) after 15 s
+                FAILED: a running machine, after hibernate and wake: note , counter  -> 
+                FAILED: the machine from the point: note , counter  -> 
+                FAILED: the plugged disk and net are not there
+                programs read while they ran: 4; the storage server's end: 0.9 s
+amd-6: AMD EPYC 9V74, Linux 7.0.0-1020-azure; pings: here
+  virtax alone  FAIL (2), 26 ok, 2 failed, 1 left out
+                FAILED: resized to 4, but inside: online 0-3, MemTotal 3346220 kB (was 2035500) after 15 s
+                FAILED: the machine from the point: note kept, counter  -> 115
+                programs read while they ran: 4; the storage server's end: 1.1 s
+  my build      FAIL (3), 25 ok, 3 failed, 1 left out
+                FAILED: resized to 2, but inside: online 0-1, MemTotal 1773356 kB (was 986924) after 15 s
+                FAILED: resized to 4, but inside: online 0-3, MemTotal 2821932 kB (was 1773356) after 15 s
+                FAILED: resized to 1, but inside: online 0, MemTotal 986924 kB (was 2953004) after 15 s
+                programs read while they ran: 4; the storage server's end: 0.8 s
+amd-7: AMD EPYC 9V45, Linux 7.0.0-1020-azure; pings: here
+  virtax alone  PASS, 28 ok, 0 failed, 1 left out
+                programs read while they ran: 4; the storage server's end: 0.8 s
+  my build      PASS, 28 ok, 0 failed, 1 left out
+                programs read while they ran: 4; the storage server's end: 0.6 s
+amd-8: AMD EPYC 9V74, Linux 7.0.0-1020-azure; pings: here
+  virtax alone  FAIL (4), 24 ok, 4 failed, 1 left out
+                FAILED: resized to 2, but inside: online 0, MemTotal 1511212 kB (was 986924) after 15 s
+                FAILED: resized to 4, but inside: online 0-1, MemTotal  kB (was 1642284) after 15 s
+                FAILED: memory resized after a wake with plugged devices, but MemTotal stays 986924 kB (the fault #1620 fixes)
+                FAILED: the machine from the point: note kept, counter  -> 124
+                programs read while they ran: 4; the storage server's end: 1.0 s
+  my build      FAIL (1), 27 ok, 1 failed, 1 left out
+                FAILED: resized to 4, but inside: online 0-3, MemTotal 4001580 kB (was 2035500) after 15 s
+                programs read while they ran: 4; the storage server's end: 0.9 s
+amd-9: AMD EPYC 9V74, Linux 7.0.0-1020-azure; pings: here; virtax alone was still waiting for a machine to run when my limit of 45 minutes ended it
+  virtax alone  no result, 16 ok, 3 failed, 1 left out
+                FAILED: resized to 2, but inside: online 0-1, MemTotal 1380140 kB (was 986924) after 15 s
+                FAILED: resized to 4, but inside: online , MemTotal  kB (was 1380140) after 15 s
+                FAILED: resized to 1, but inside: online 0, MemTotal 986924 kB (was ) after 15 s
+  my build      FAIL (8), 14 ok, 8 failed, 1 left out
+                FAILED: public port 31572 of m1 answers: curl: (7) Failed to connect to 192.168.88.12 port 31572 after 0 ms: Couldn't connect to server
+                FAILED: resized to 2, but inside: online 0, MemTotal 1249068 kB (was 986924) after 15 s
+                FAILED: resized to 4, but inside: online , MemTotal  kB (was 1249068) after 15 s
+                FAILED: resized to 1, but inside: online , MemTotal  kB (was ) after 15 s
+                FAILED: a running machine, after hibernate and wake: note , counter  -> 
+                FAILED: the machine from the point: note , counter  -> 
+                FAILED: the disk plugged at create is not there
+                FAILED: the plugged disk and net are not there
+                programs read while they ran: 4; the storage server's end: 0.8 s
+amd-10: Intel Xeon 6975P-C, Linux 7.0.0-1018-aws; not played
+amd-11: AMD EPYC 9V74, Linux 7.0.0-1020-azure; pings: here
+  virtax alone  PASS, 28 ok, 0 failed, 1 left out
+                programs read while they ran: 4; the storage server's end: 100.3 s, with something left that was not in the pool yet
+  my build      FAIL (1), 27 ok, 1 failed, 1 left out
+                FAILED: public port 30771 of m1 answers: curl: (7) Failed to connect to 192.168.88.12 port 30771 after 0 ms: Couldn't connect to server
+                programs read while they ran: 4; the storage server's end: 0.9 s
+amd-12: AMD EPYC 9V45, Linux 7.0.0-1020-azure; pings: here
+  virtax alone  PASS, 28 ok, 0 failed, 1 left out
+                programs read while they ran: 4; the storage server's end: 1.5 s
+  my build      PASS, 28 ok, 0 failed, 1 left out
+                programs read while they ran: 4; the storage server's end: 0.6 s
+amd-13: AMD EPYC 9V45, Linux 7.0.0-1020-azure; pings: here
+  virtax alone  PASS, 28 ok, 0 failed, 1 left out
+                programs read while they ran: 4; the storage server's end: 1.2 s
+  my build      PASS, 28 ok, 0 failed, 1 left out
+                programs read while they ran: 4; the storage server's end: 0.6 s
+amd-14: Intel Xeon Platinum 8573C, Linux 7.0.0-1020-azure; not played
+amd-15: Intel Xeon 6975P-C, Linux 7.0.0-1018-aws; not played
+amd-16: AMD EPYC 9V74, Linux 7.0.0-1020-azure; pings: here
+  virtax alone  PASS, 28 ok, 0 failed, 1 left out
+                programs read while they ran: 4; the storage server's end: 1.6 s
+  my build      FAIL (2), 26 ok, 2 failed, 1 left out
+                FAILED: resized to 2, but inside: online 0-1, MemTotal 1773352 kB (was 986920) after 15 s
+                FAILED: resized to 4, but inside: online 0-3, MemTotal 3346216 kB (was 1904424) after 15 s
+                programs read while they ran: 4; the storage server's end: 0.7 s
+amd-17: AMD EPYC 9V74, Linux 7.0.0-1020-azure; pings: here
+  virtax alone  FAIL (2), 26 ok, 2 failed, 1 left out
+                FAILED: resized to 2, but inside: online 0-1, MemTotal 1904428 kB (was 986924) after 15 s
+                FAILED: resized to 4, but inside: online 0-2, MemTotal 3477292 kB (was 2035500) after 15 s
+                programs read while they ran: 4; the storage server's end: 1.6 s
+  my build      FAIL (8), 20 ok, 8 failed, 1 left out
+                FAILED: resized to 2, but inside: online 0-1, MemTotal 1642280 kB (was 986920) after 15 s
+                FAILED: resized to 4, but inside: online 0-1, MemTotal 3084072 kB (was 1773352) after 15 s
+                FAILED: with a plugged disk and net, after hibernate and wake: note kept, counter  -> 113
+                FAILED: the plugged net carries nothing after the wake
+                FAILED: memory resized after a wake with plugged devices, but MemTotal stays  kB (the fault #1620 fixes)
+                FAILED: the machine from the point: note kept, counter  -> 
+                FAILED: the machine from the point lacks the plugged disk's file
+                FAILED: the machine from the point does not answer over its second net
+                programs read while they ran: 4; the storage server's end: 0.9 s
+amd-18: AMD EPYC 9V74, Linux 7.0.0-1020-azure; pings: here
+  virtax alone  FAIL (1), 27 ok, 1 failed, 1 left out
+                FAILED: resized to 4, but inside: online 0-3, MemTotal 3870508 kB (was 2035500) after 15 s
+                programs read while they ran: 4; the storage server's end: 1.3 s
+  my build      PASS, 28 ok, 0 failed, 1 left out
+                programs read while they ran: 4; the storage server's end: 0.9 s
+amd-19: Intel Xeon Platinum 8573C, Linux 7.0.0-1020-azure; not played
+amd-20: Intel Xeon 6975P-C, Linux 7.0.0-1018-aws; not played
+
+The count (the trials are not in it): 10 computers, 10 of them played, 8 with a verdict in both arms.
+  virtax alone  PASS 6 of 8, no result 2
+      AMD EPYC 7763:               PASS 0 of 1
+      Intel Xeon 6975P-C:          PASS 5 of 5
+      Intel Xeon Platinum 8573C:   PASS 1 of 2
+  my build      PASS 6 of 9, no result 1
+      AMD EPYC 7763:               PASS 0 of 2
+      Intel Xeon 6975P-C:          PASS 5 of 5
+      Intel Xeon Platinum 8573C:   PASS 1 of 2
+  Which checks failed, and in how many of the runs with a verdict:
+      a new size is not seen inside in 15 s: virtax alone 0, my build 1
+      a machine is not there or does not answer, and the script ends: virtax alone 1, my build 1
+      the first try at a public port is refused: virtax alone 1, my build 0
+      the machine's count is empty or not there after a wake or in a machine from a point: virtax alone 0, my build 2
+      something else: virtax alone 0, my build 1
+  The storage server's end, when the script had stopped virtax's control plane before it:
+  virtax alone  something was left in 2 of 8, the longest end took 100.9 s, the shortest 0.6 s
+  my build      something was left in 3 of 9, the longest end took 100.0 s, the shortest 0.5 s
+
+The second series, on two kinds of AMD processor alone: 20 computers, 14 of them played, 13 with a verdict in both arms.
+  virtax alone  PASS 6 of 13, no result 1
+      AMD EPYC 9V45:               PASS 3 of 4
+      AMD EPYC 9V74:               PASS 3 of 9
+  my build      PASS 5 of 14, no result 0
+      AMD EPYC 9V45:               PASS 4 of 4
+      AMD EPYC 9V74:               PASS 1 of 10
+  Which checks failed, and in how many of the runs with a verdict:
+      a new size is not seen inside in 15 s: virtax alone 6, my build 7
+      a machine is not there or does not answer, and the script ends: virtax alone 1, my build 1
+      the first try at a public port is refused: virtax alone 1, my build 3
+      the machine's count is empty or not there after a wake or in a machine from a point: virtax alone 3, my build 4
+      something else: virtax alone 2, my build 3
+  The storage server's end, when the script had stopped virtax's control plane before it:
+  virtax alone  something was left in 1 of 13, the longest end took 100.3 s, the shortest 0.8 s
+  my build      something was left in 0 of 14, the longest end took 0.9 s, the shortest 0.6 s
+
+FACT {"id": "hosts-proof-plain-passed", "value": 6, "n": 8, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md", "unit": "runs of the makers' own proof of a release that gave a verdict, with virtax v0.1.19 alone, those that said PASS"}
+FACT {"id": "hosts-proof-plain-passed-intel", "value": 6, "n": 7, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md", "unit": "of these runs with virtax v0.1.19 alone, those on a processor by Intel that said PASS"}
+FACT {"id": "hosts-proof-ours-passed", "value": 6, "n": 9, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md", "unit": "runs of the makers' own proof of a release that gave a verdict, with the virtax of the build that I hand in, those that said PASS"}
+FACT {"id": "hosts-proof-ours-passed-intel", "value": 6, "n": 7, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md", "unit": "of these runs with the virtax of the build that I hand in, those on a processor by Intel that said PASS"}
+FACT {"id": "hosts-proof-no-result", "value": 3, "n": 20, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md", "unit": "of the runs of the makers' own proof on the computers that played, in both arms, those without a verdict"}
+FACT {"id": "hosts-proof-plain-left-at-stop", "value": 2, "n": 8, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md", "unit": "of these runs with virtax v0.1.19 alone, those in which the storage server ended with something that was not in the pool yet"}
+FACT {"id": "hosts-proof-ours-left-at-stop", "value": 3, "n": 9, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md", "unit": "of these runs with the virtax of the build that I hand in, those in which the storage server ended with something that was not in the pool yet"}
+FACT {"id": "hosts-proof-amd-plain-passed", "value": 6, "n": 13, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md", "unit": "runs of the makers' own proof of a release that gave a verdict, with virtax v0.1.19 alone, those that said PASS"}
+FACT {"id": "hosts-proof-amd-plain-passed-9v45", "value": 3, "n": 4, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md", "unit": "of these runs with virtax v0.1.19 alone, those on an AMD EPYC 9V45 that said PASS"}
+FACT {"id": "hosts-proof-amd-plain-passed-9v74", "value": 3, "n": 9, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md", "unit": "of these runs with virtax v0.1.19 alone, those on an AMD EPYC 9V74 that said PASS"}
+FACT {"id": "hosts-proof-amd-ours-passed", "value": 5, "n": 14, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md", "unit": "runs of the makers' own proof of a release that gave a verdict, with the virtax of the build that I hand in, those that said PASS"}
+FACT {"id": "hosts-proof-amd-ours-passed-9v45", "value": 4, "n": 4, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md", "unit": "of these runs with the virtax of the build that I hand in, those on an AMD EPYC 9V45 that said PASS"}
+FACT {"id": "hosts-proof-amd-ours-passed-9v74", "value": 1, "n": 10, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md", "unit": "of these runs with the virtax of the build that I hand in, those on an AMD EPYC 9V74 that said PASS"}
+FACT {"id": "hosts-proof-amd-no-result", "value": 1, "n": 28, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md", "unit": "of the runs of the makers' own proof on the computers that played, in both arms, those without a verdict"}
+FACT {"id": "hosts-proof-amd-plain-left-at-stop", "value": 1, "n": 13, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md", "unit": "of these runs with virtax v0.1.19 alone, those in which the storage server ended with something that was not in the pool yet"}
+FACT {"id": "hosts-proof-amd-ours-left-at-stop", "value": 0, "n": 14, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md", "unit": "of these runs with the virtax of the build that I hand in, those in which the storage server ended with something that was not in the pool yet"}

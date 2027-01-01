@@ -1,0 +1,8 @@
+public port 31572 of m1 answers: curl: (7) Failed to connect to 192.168.88.12 port 31572 after 0 ms: Couldn't connect to server
+resized to 2, but inside: online 0, MemTotal 1249068 kB (was 986924) after 15 s
+resized to 4, but inside: online , MemTotal  kB (was 1249068) after 15 s
+resized to 1, but inside: online , MemTotal  kB (was ) after 15 s
+a running machine, after hibernate and wake: note , counter  -> 
+the machine from the point: note , counter  -> 
+the disk plugged at create is not there
+the plugged disk and net are not there

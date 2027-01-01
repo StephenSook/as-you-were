@@ -1,0 +1,36 @@
+# Every computer that was asked to play, in the order of its start. Five fields with a tab between them: its name here, its run and job on GitHub,
+# its processor and the kernel of the computer, what answered the two pings to 1.1.1.1 (see PLAN.md), and a note, or - for none.
+trial-1	53010444292/164138658061	Intel Xeon Platinum 8573C, Linux 7.0.0-1020-azure	as it is	-
+trial-2	53012429916/164145313477	Intel Xeon 6975P-C, Linux 7.0.0-1018-aws	here	-
+trial-3	53021021678/164174038412	AMD EPYC 7763, Linux 7.0.0-1020-azure	here	-
+1	53024640927/164186010546	AMD EPYC 7763, Linux 7.0.0-1020-azure	here	-
+2	53024640927/164186010295	AMD EPYC 7763, Linux 7.0.0-1020-azure	here	virtax alone was still waiting for a machine to run when my limit of 45 minutes ended it
+3	53024640927/164186010816	Intel Xeon Platinum 8573C, Linux 7.0.0-1020-azure	here	-
+4	53024640927/164186010571	Intel Xeon 6975P-C, Linux 7.0.0-1018-aws	as it is	-
+5	53024640927/164186010673	Intel Xeon 6975P-C, Linux 7.0.0-1018-aws	as it is	-
+6	53024640927/164186010610	Intel Xeon 6975P-C, Linux 7.0.0-1018-aws	as it is	-
+7	53024640927/164186010593	Intel Xeon Platinum 8573C, Linux 7.0.0-1020-azure	here	-
+8	53024640927/164186010608	Intel Xeon 6975P-C, Linux 7.0.0-1018-aws	as it is	-
+9	53024640927/164186010646	AMD EPYC 7763, Linux 7.0.0-1020-azure	here	virtax alone was still waiting for a machine to run when my limit of 45 minutes ended it, and my build never began: the web server that the ended script had left behind held its port, a fault of my wrapper
+10	53024640927/164186010776	Intel Xeon 6975P-C, Linux 7.0.0-1018-aws	as it is	-
+trial-4	53037933075/164230043469	Intel Xeon Platinum 8573C, Linux 7.0.0-1020-azure	here	-
+amd-1	53039014869/164233599581	AMD EPYC 9V45, Linux 7.0.0-1020-azure	here	-
+amd-2	53039014869/164233599472	AMD EPYC 9V74, Linux 7.0.0-1020-azure	here	-
+amd-3	53039014869/164233599202	Intel Xeon Platinum 8370C, Linux 7.0.0-1020-azure	-	not played
+amd-4	53039014869/164233599487	AMD EPYC 9V74, Linux 7.0.0-1020-azure	here	-
+amd-5	53039014869/164233599461	AMD EPYC 9V74, Linux 7.0.0-1020-azure	here	-
+amd-6	53039014869/164233599536	AMD EPYC 9V74, Linux 7.0.0-1020-azure	here	-
+amd-7	53039014869/164233599513	AMD EPYC 9V45, Linux 7.0.0-1020-azure	here	-
+amd-8	53039014869/164233599594	AMD EPYC 9V74, Linux 7.0.0-1020-azure	here	-
+amd-9	53039014869/164233599575	AMD EPYC 9V74, Linux 7.0.0-1020-azure	here	virtax alone was still waiting for a machine to run when my limit of 45 minutes ended it
+amd-10	53039014869/164233599569	Intel Xeon 6975P-C, Linux 7.0.0-1018-aws	-	not played
+amd-11	53039014869/164233599608	AMD EPYC 9V74, Linux 7.0.0-1020-azure	here	-
+amd-12	53039014869/164233599548	AMD EPYC 9V45, Linux 7.0.0-1020-azure	here	-
+amd-13	53039014869/164233599537	AMD EPYC 9V45, Linux 7.0.0-1020-azure	here	-
+amd-14	53039014869/164233599568	Intel Xeon Platinum 8573C, Linux 7.0.0-1020-azure	-	not played
+amd-15	53039014869/164233599745	Intel Xeon 6975P-C, Linux 7.0.0-1018-aws	-	not played
+amd-16	53039014869/164233601809	AMD EPYC 9V74, Linux 7.0.0-1020-azure	here	-
+amd-17	53039014869/164233601950	AMD EPYC 9V74, Linux 7.0.0-1020-azure	here	-
+amd-18	53039014869/164233601905	AMD EPYC 9V74, Linux 7.0.0-1020-azure	here	-
+amd-19	53039014869/164233601962	Intel Xeon Platinum 8573C, Linux 7.0.0-1020-azure	-	not played
+amd-20	53039014869/164233601932	Intel Xeon 6975P-C, Linux 7.0.0-1018-aws	-	not played
