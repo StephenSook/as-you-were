@@ -113,7 +113,7 @@ The idea is older than this project: Otherworld (2010) restarted a crashed kerne
 
 ## Built on virtax
 
-virtax's guest kernel and first program are unchanged. [My changes](docs/HOOKS.md#what-i-changed-in-it) span 311 virtax files, 123 of them new. <!-- not a result: counted with git diff --numstat against the import --> Of virtax's own 5,270 Rust tests, 5,225 stand [unchanged](docs/TESTS.md#tests-i-kept-from-virtax). <!-- not a result: what tests/ci/theirs.py prints -->
+virtax's guest kernel and first program are unchanged. [My changes](docs/HOOKS.md#what-i-changed-in-it) span 311 virtax files, 123 of them new. <!-- not a result: counted with git diff --numstat against the import --> By lines that is 72,293 added and 1,564 taken away: 33,584 of the added ones are code and 38,709 are tests, by [the count of that page](docs/HOOKS.md#what-i-changed-in-it). Outside virtax, [`raise/`](raise/) has 89 Rust files with 31,880 lines and 26 shell scripts with 2,139, its tests among them. <!-- not a result: counted with git diff --numstat against the import, and with wc -l over raise/ --> Of virtax's own 5,270 Rust tests, 5,225 stand [unchanged](docs/TESTS.md#tests-i-kept-from-virtax). <!-- not a result: what tests/ci/theirs.py prints -->
 
 - **Its kernel module** takes [a machine's pages](virtax/worker/kernel/c/page.c) from kept memory and writes down [each processor's state](virtax/worker/kernel/c/crash.c) at the panic.
 - **Its monitor** keeps [a record](virtax/worker/vmm/src/keep/record.rs) of each device, and a [new one](virtax/worker/vmm/src/vm/mod.rs) goes on from it.

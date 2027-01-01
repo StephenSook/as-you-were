@@ -18,7 +18,7 @@ Today the first line has to be my build of virtax.
 
 ## What I changed in it
 
-From the import commit (`34a012b4f`, see [`VIRTAX-IMPORT.md`](VIRTAX-IMPORT.md)) to commit `59704e324`: 267 files, 103 of them new. <!-- not a result: counted with git diff --numstat --> The table below is of that commit. This tree has changed 311 files, 123 of them new: the same command with `HEAD` in the place of `59704e324` counts it. <!-- not a result: counted with git diff --numstat -->
+From the import commit (`34a012b4f`, see [`VIRTAX-IMPORT.md`](VIRTAX-IMPORT.md)) to commit `59704e324`: 267 files, 103 of them new. <!-- not a result: counted with git diff --numstat --> The table below is of that commit. This tree has changed 311 files, 123 of them new: the same command with `HEAD` in the place of `59704e324` counts it. <!-- not a result: counted with git diff --numstat --> For this tree it counts 72,293 lines added and 1,564 taken away. Of the added ones 33,584 are code and 38,709 are tests. They are in 81 files of the kernel module, 66 of the monitor, 52 of the storage server, 77 of the worker, 6 of the network and 29 of the rest. <!-- not a result: counted with git diff --numstat -->
 
 | Part | What for | Files | Lines of code added | Lines of tests added | Lines taken away |
 |---|---|---:|---:|---:|---:|
