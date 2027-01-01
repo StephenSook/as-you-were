@@ -7,8 +7,8 @@
 ./try doctor                 only says what this computer lacks, all at once, with one line that repairs it
 ./try check [<folder>...]    counts the named rounds again from their raw files. Without a folder it checks results/plain-*,
                              try-*, ours-*, github-ours/job-?, vx and the 8 real-server crashes in docs/EARLIER-BUILDS.md.
-                             It also runs counted.py of rented-11, rented-12 and rented-13, which asks one of their three
-                             counters again of the raw files, and compares each output with its counted.txt.
+                             It also runs counted.py of rented-11, rented-12, rented-13 and rented-15, which asks one of their
+                             three counters again of the raw files, and compares each output with its counted.txt.
                              It says which counts it skips. The two judges for vx need Linux, Python 3.12 and Go
 ./try forget                 takes the server and its disk away
 
