@@ -21,9 +21,9 @@ I made a rented virtax server's own Linux panic, the one under all its machines.
 
 | Question | Where the answer is |
 | --- | --- |
-| What does it do with virtax? | [Step by step](docs/DESIGN.md#how-a-comeback-goes), and [what I changed in virtax](docs/HOOKS.md#what-i-changed-in-it) |
-| How hard is the problem? | [The hard parts](docs/DESIGN.md#the-hard-parts) |
-| How well is it built? | [The tests](docs/TESTS.md), and the plans with their outcomes, for [this build](#the-final-test-the-build-that-i-hand-in) and for [those before it](docs/EARLIER-BUILDS.md) |
+| What does it do with virtax? | When a virtax server's own Linux panics, the machines on it go on where they were, on the same server, with their memory and their open connections, but for the cases in [the limits](#limits). [Step by step](docs/DESIGN.md#how-a-comeback-goes), and [what I changed in virtax](docs/HOOKS.md#what-i-changed-in-it) |
+| How hard is the problem? | One Linux has to hand running machines to the next, and ten things go wrong there. Each has its cause, what I do, and its test: [the hard parts](docs/DESIGN.md#the-hard-parts) |
+| How well is it built? | The plans were public before their runs, a series that fails keeps its row, and three counting programs of mine count the crashes of this build. [The tests](docs/TESTS.md), and the plans with their outcomes, for [this build](#the-final-test-the-build-that-i-hand-in) and for [those before it](docs/EARLIER-BUILDS.md) |
 | What does it cost on a day without a crash? | [The price](#the-price) |
 | How do I run it? | [Try it](#try-it), or [install it](docs/INSTALL.md) |
 | Did I find faults in virtax? | [Eleven](#faults-i-found-in-virtax), ten in tests and one by reading. virtax's engineers confirmed all eleven. Nine are repaired in virtax's releases, 2172 in part, and the eleventh was not yet on 1 January 2027 |
