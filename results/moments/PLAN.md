@@ -90,3 +90,34 @@ If it comes otherwise, the page of the results says so. A loss is told as a loss
 - Another kind of crash. The first one is a panic that was ordered, the second one an error that QEMU reports.
 - virtax alone in the same moments. It is not played here.
 - How long anything takes on a real server. No time of these rounds is a measurement of my build.
+
+## Fixed before the first counted round
+
+Added on 1 January 2027, 00:08 UTC. Nothing above this heading was changed. No round was counted until now. The practice rounds below are not counted, and the part above was public before the first of them: GitHub has its push at 22:01:52 UTC on 31 December 2026 (commit 99058c1a2a4760e5ae587e9808ebace36eb62435).
+
+**Practice until now**
+
+| Run | Computers | What came |
+|---|---|---|
+| [53045291501](https://github.com/StephenSook/as-you-were/actions/runs/53045291501) | 901 to 910, 3 of them played | `back` 3 times: started from its disk. `start` 3 times: no crash came in one. In the two others the program was started once, and the test said "did not go on", which was wrong |
+| [53052025123](https://github.com/StephenSook/as-you-were/actions/runs/53052025123) | 911 to 924, 6 of them played | `back` 6 times: started from its disk in 5. In the sixth the machine gave no answer for 900 s before any crash, so it has no verdict. `start` 6 times: started once. 6 starts without a crash |
+| [53054447347](https://github.com/StephenSook/as-you-were/actions/runs/53054447347) | none | I ended it before its first job. It waited for the run before it |
+| [53056846818](https://github.com/StephenSook/as-you-were/actions/runs/53056846818) | 925 to 936, 4 of them played | `start` 4 times: started once |
+
+So the practice does not show what I expected of `start`. I leave that expectation above as it is.
+
+**What was changed in the test, and why**
+
+1. The crash of `start` is ordered by a login that is there before the drive is held. A new login took more than 20 s then, and one crash never came.
+2. The machine's log does not say that the machine came back. So the test goes by the machine's own clock: a machine that began before the crash is the one that went on, and a machine that began after it was started again from its disk. Without this the two rounds above were called "did not go on". The order that init has started the program is told as so many seconds before or after the crash, by the same clock.
+3. virtax calls a machine stopped until init has answered its first order. The test took that for a machine that had ended, and asked too early.
+4. The crash comes at more than one point. In `start` it comes 0, 8, 16, 24 or 32 s after the worker has waited its 20 s, by the number of the computer. In the starts without a crash init answered 33 to 68 s after that point, so these five points lie in the whole of it. In `back` it comes 0, 0.2, 0.4, 0.6 or 0.8 s after the line of the storage server.
+5. In `start` the drive stays slow for 20 s after the crash. Before, it was as fast as it can be from the crash on, and what init still had to read came at once. A slow drive does not get fast because its server crashed. This gives a second start more time to happen.
+6. In `start` the program's line on the disk and the lines of init's own log are both counted. More than one in either is "started twice".
+7. A server that gives no login after a crash is no gap in a round. What the caller outside heard decides then.
+
+**The count**
+
+- The programs are those of the commit that adds this part. `moments` is `start@0+8/800000~20 back@0+0.2`, `at_once` is at most 16.
+- One more run of practice with exactly this comes before it, with the numbers from 941 on. If nothing has to be changed after it, the count begins with computer 1. If something has to be changed, there is one more dated part here first.
+- The rest is as the part above says: 60 computers, then 20 more each time, until both kinds have 20 rounds with a verdict or 200 computers are reached.
