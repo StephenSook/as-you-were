@@ -97,7 +97,7 @@ The picture shows [an older build](docs/EARLIER-BUILDS.md), `59704e324c85`: its 
 - **A machine can run twice** just after `vx machine back --silent`, until its server hears from the cluster.
 - **Only AMD, and three kernel builds** of Ubuntu 24.04. Secure Boot, encrypted machines, crash dump tools and AVIC have to be off. virtax's installer switches AVIC on, and mine switches it off, so [the price](docs/NUMBERS.md#avic-in-the-price) has that in it too. What it costs alone I have not measured. <!-- not a result: what raise status asks for -->
 - **The memory for kept machines has a fixed size,** set at the installation, which takes a restart. When it is full, a machine that needs one more page stands still, and [is shown as running](docs/LIMITS.md#what-to-know-first).
-- **It is virtax v0.1.19,** with [known faults of it](docs/LIMITS.md#faults-of-virtax-v0119-in-this-tree). Ten releases came after it, and most of their repairs are not here.
+- **It is virtax v0.1.19,** with [known faults of it](docs/LIMITS.md#faults-of-virtax-v0119-in-this-tree). By 1 January 2027 ten releases had come after it, v0.1.20 to v0.1.29, and most of their repairs are not here.
 
 **After a comeback, and on a larger server**
 
