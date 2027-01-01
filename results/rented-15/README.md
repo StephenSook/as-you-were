@@ -57,7 +57,7 @@ This is what came of [the plan](before.md) that was public before the system of 
 
 ## Part 3: five rounds of two crashes
 
-**5 of 5 rounds are held, by all three counters.** That is 10 crashes, from 23:10 to 23:49 UTC on 30 December. In each round both machines went on after both crashes, on the same three connections, and the checks of their memory found no wrong page. No round broke off and none was started twice.
+**5 of 5 rounds are held, by all three counters.** That is 10 crashes, from 23:10 to 23:49 UTC on 30 December. In each round both machines went on after both crashes, on the same three connections, and the checks of the asked machine's memory found no wrong page. The three counters look at the asked machine alone. That the loaded one went on is the word of one check, from the record of its connection and its disk (`load/word.txt`). No round broke off and none was started twice.
 
 One round is a usual start of the server, a crash on a drawn processor under load, and then one on processor 0. The processors came from round 35289505 of the public beacon drand, which was named in public six minutes before it was due ([`order.txt`](order.txt), [`starts.txt`](starts.txt)). A trial without a crash went before them, on its first try.
 

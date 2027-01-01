@@ -53,8 +53,8 @@ class Moved(unittest.TestCase):
         self.assertEqual(len(self.faults()), 1)
 
     def test_a_changed_line_whose_new_words_go_is_seen(self):
-        self.change("docs/LIMITS.md", "Ten releases came after v0.1.19", "Some releases came after v0.1.19")
-        self.assertRegex(" ".join(self.faults()), r"^moved\.txt: line \d+: docs/LIMITS\.md does not say: Ten releases")
+        self.change("docs/LIMITS.md", "Eleven releases came after v0.1.19", "Some releases came after v0.1.19")
+        self.assertRegex(" ".join(self.faults()), r"^moved\.txt: line \d+: docs/LIMITS\.md does not say: Eleven releases")
 
     def test_the_list_cannot_name_a_line_that_stands_or_give_no_reason(self):
         with (self.root / "tests/ci/moved.txt").open("a", encoding="utf-8") as out:
