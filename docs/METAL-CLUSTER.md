@@ -1,6 +1,6 @@
 # Three rented servers crash at once: the hour
 
-[CLUSTER-TEST.md](CLUSTER-TEST.md) crashes three virtual servers. This page is for the same test on real ones: what to rent, what is another there, and each step in its order. No such run was made yet, so there is no result on this page.
+[CLUSTER-TEST.md](CLUSTER-TEST.md) crashes three virtual servers. This page is for the same test on real ones: what to rent, what is another there, and each step in its order. No run of three was made. A smaller one, with two rented servers of one cluster, was played on 28 December 2026 and did not pass ([the run](../results/rented-cluster/README.md)). So there is no result on this page.
 
 ## What to rent
 
