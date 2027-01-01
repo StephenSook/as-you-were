@@ -32,6 +32,7 @@ The build of a release is made once. Rounds were played while I built, so the nu
 | The power cuts | 231908b2ee70, with programs built from 3862bc7ddb6c. In both, `virtax/` and `raise/` are those of 59704e324c85 | - | `results/disk-forgets-2` |
 | The crashes with my build on computers of GitHub | 9f075e0ac7ff | v0.1.19 in most of them | `results/github-ours` |
 | The longer look with the build that I hand in, on 200 computers of GitHub | 969a6ec05115 | - | `results/github-long` | <!-- not a result: a row that names a folder -->
+| A crash while a program starts, and a second crash during the comeback, on computers of GitHub | 969a6ec05115 | - | `results/moments` |
 | `./try` with both halves on a computer of GitHub, one round each | 969a6ec05115 | v0.1.19 | `results/github-both-halves` |
 | Ten jobs on computers of GitHub, and the boxd machine | - | v0.1.18 | `results/ten-github-2.txt`, `results/try-boxd-3` |
 

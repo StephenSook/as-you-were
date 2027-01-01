@@ -30,6 +30,7 @@ import test_kernels
 import test_late_stop
 import test_machine_check
 import test_missed_freeze
+import test_moments
 import test_move_crash
 import test_node_line
 import test_nudge
@@ -317,7 +318,7 @@ def test_every_archive_is_of_a_series_that_is_judged_again():
              *test_points_sum.RECORDED, test_started_sum.RECORDED, test_late_stop.KEPT, test_machine_check.RECORDED, test_hardware_refusal.RECORDED,
              test_broken_pages.RECORDED,
              test_move_crash.RECORDED, test_move_crash.HELD, test_missed_freeze.RECORDED, test_node_line.RECORDED, test_kernels.RECORDED,
-             test_dozens.RECORDED, test_images.RECORDED,
+             test_dozens.RECORDED, test_images.RECORDED, test_moments.RECORDED,
              test_registers.PAGES["registers"], results / "stock", results / "k3s"}
     # Rounds of a side build. Its judges know them and those here do not: the page of the rounds says how they are asked again.
     known |= {*test_change_page.PACKED}

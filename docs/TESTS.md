@@ -112,6 +112,13 @@ The computer may explain the difference. On the same computer the older build wa
 | [virtax v0.1.24 alone](../results/github-plain-0.1.24/README.md), the newest of 27 December 2026 | Machine started again and lost its memory and connection in 4 of 4 <!-- fact: plain-0.1.24-lost --> | 0 <!-- fact: plain-0.1.24-not-judged --> |
 | [virtax v0.1.29 alone](../results/github-plain-0.1.29/README.md), the newest when I played it on 31 December 2026 | Machine started again and lost its memory and connection in 5 of 5 <!-- fact: plain-0.1.29-lost --> | 0 <!-- fact: plain-0.1.29-not-judged --> |
 
+Two moments that no round had met before, also on GitHub's computers and with the build that I hand in. The test and not `./try` played them.
+
+| When the server crashed | What came | Rounds without a verdict |
+| --- | --- | --- |
+| [While a machine started its program for the first time](../results/moments/README.md), with the drive held so that it took long | The machine went on and its program was started once, after 21 of 21 crashes <!-- fact: moments-start-once --> | 1 <!-- fact: moments-start-not-judged --> |
+| [Again, while the second Linux was bringing its machine back](../results/moments/README.md) | No machine went on, as [the limits](LIMITS.md#what-to-know-first) say. After 22 of 22 it was started again from its disk, with the last question on it that it had confirmed <!-- fact: moments-back-from-its-disk, moments-back-kept-its-memory, moments-back-lost-a-write --> | 0 <!-- fact: moments-back-not-judged --> |
+
 In the lost round of the earlier build the machine went on. Its old connection gave its last answer 19.7 s after the crash. I do not know why it stopped. <!-- fact: ours-public-lost, ours-public-lost-silent-after --> That was on an AMD EPYC 7763. Of the rounds with the build that I hand in 0 of 46 on that processor were judged, so they say nothing about it. <!-- fact: github-long-7763-judged -->
 
 In the rounds of the earlier build that passed, the latest answer I recorded was 20.8 s after the crash. A later loss would not have shown. [How long I watched](NUMBERS.md#the-crashes-with-my-build-on-computers-of-github). <!-- fact: ours-public-last-answer-longest -->
