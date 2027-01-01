@@ -101,3 +101,7 @@ Everything above stands as it was. [Run 53037933075](https://github.com/StephenS
 What came out is in [README.md](README.md): on an EPYC 9V45 `PASS` in 3 of 4 with virtax alone and in 4 of 4 with my build, on an EPYC 9V74 in 3 of 9 and in 1 of 10.
 
 **One sentence above is wrong:** the program of the ingress node was not missed because of its name, and looking for it by its file did not find it either. The programs are read as soon as the first machine's process is there, and the ingress node comes after that. So four of the five were read to the end, and nothing was played again for the fifth.
+
+## Added on 1 January 2027, 01:13 UTC, after an outside recount
+
+In the part of 22:54 UTC, "Of its twenty computers fourteen played, and five were asked for" is wrong in its last words. Twenty were asked for, as the part of 20:38 UTC says, and at least five had to play. Nothing else above changes.
