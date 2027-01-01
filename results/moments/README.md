@@ -5,6 +5,8 @@ My pages said of two moments that no round was in them. I played both with the b
 - **The server crashes while a machine starts its program for the first time: the machine went on, and its program was started once, in 21 of 21 crashes.** It was never started twice. One more round has no verdict: init had answered before the crash was due, so none was ordered (computer 24).
 - **The server crashes again while the second Linux is bringing its machine back: no machine went on, in 22 of 22.** That is what [the limits](../../docs/LIMITS.md#what-to-know-first) say: no other Linux waits at that moment. Each machine was started again from its disk without help, with the last question on it that the machine had confirmed.
 
+**If you open the run on GitHub, 22 of its 60 jobs are red, and that was expected.** It is run [53065988843](https://github.com/StephenSook/as-you-were/actions/runs/53065988843). A computer that played has one round of each kind in one job, and the job is green only when the machine went on in both. In `back` no machine is expected to go on. It is started again from its disk, and that makes the job red. The 38 green jobs are the computers on which nothing was played.
+
 `start`, by processor:
 
 | Processor | Computers | Rounds | Started once | Started twice | Did not go on | No verdict |
@@ -52,7 +54,7 @@ I had expected another result. The plan says: "the program is started twice in m
 2. **Practice,** uncounted: five runs, with the numbers from 901 to 952. 17 of these computers played, and one of the runs I ended before its first job. [`practice.txt`](practice.txt) has a line for each round, by the program of its own commit. It showed faults of my test, and the test was changed. The part of the plan from 1 January says what was changed and why. In the first run two rounds are called "did not go on" there. That was one of these faults: the program had been started once in both.
 3. **The count.** All of it is from commit bc42b6d34b44ab46802a1953f15198574cc3eab7 of that branch. Nothing was changed until it had ended. Run [53065988843](https://github.com/StephenSook/as-you-were/actions/runs/53065988843) played the computers 1 to 60, from 01:00:05 to 01:43:01 UTC on 1 January 2027. Then both kinds had 20 rounds with a verdict or more, and the count ended there, as the plan says. I read some rounds while others were still running. That changed nothing.
 
-GitHub shows that run as red: a job is green only when its machine went on, and in `back` none did.
+The practice runs that have `back` in them are red for the same reason as the count.
 
 ## The files
 
