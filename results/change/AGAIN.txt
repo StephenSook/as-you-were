@@ -1,0 +1,11 @@
+# Why part one is played twice
+
+Written on 27 December 2026, after the first run of part one stopped and before the second one began. [`PLAN.md`](PLAN.md) stays as it was.
+
+The first run played seventeen rounds, `change-1` to `after-1`, and each was as the plan says. Then the script stopped at 22:45:42 UTC, before `lying-1`: it could not put the module of that round on the server. So this control was not played, and part one is not complete.
+
+The fault was in the script. It asked DKMS which module Linux `7.0.0-56-generic` has, took the first name on the list and wanted to remove that one. The list also names modules that are only there for the other Linux, and here one of those stood first. In the practice rounds the right one had stood first. Now the script takes the one that is called `installed`. Nothing else in it is changed but the names of the rounds, and nothing of the release or the judges.
+
+All of part one is played again from its beginning, on a new server, as the plan asks for a part that did not come to its end. The rounds are called `again-change-1` and so on. This happens once.
+
+The page of the results shows both runs, and it does not add them together.

@@ -1,0 +1,13 @@
+{
+  "arm": "ours",
+  "version": "0.1.19+ayw.0d54466d345b",
+  "manifest_sha256": "8da1898ca974a50dbc7d750d365787b0467a1046924d24e3e72da20d7be903bd",
+  "script_sha256": "d638521c52782b43f73d7fdd1e45841c3961f925228afec0503fd154d9e3885e",
+  "ping": "here",
+  "last": "PASS",
+  "code": 0,
+  "ok": 28,
+  "failed": 0,
+  "left_out": 1,
+  "seconds": 113
+}

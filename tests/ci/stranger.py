@@ -39,6 +39,7 @@ REPAIR = 'Shall I run it now? [Y/n]'
 OURS = ('./', 'python3 ', 'tests/', 'raise/', 'virtax/', 'cp -r results/', 'xzcat /tmp/planted/')  # So begins a command that needs our files.
 RULES = {
     'raise status': 'needs a server with raise installed',
+    'raise patch': 'only a side build has it, and this tree does not',
     'git rev-parse fb0fea232^{tree}': 'asks the history of a clone, and tests/ci/test_one_crash.py holds its answer',
     CHECK: Type(900),
     'python3 results/rented-4/count.py': Type(120),

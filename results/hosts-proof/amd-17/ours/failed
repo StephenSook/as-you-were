@@ -1,0 +1,8 @@
+resized to 2, but inside: online 0-1, MemTotal 1642280 kB (was 986920) after 15 s
+resized to 4, but inside: online 0-1, MemTotal 3084072 kB (was 1773352) after 15 s
+with a plugged disk and net, after hibernate and wake: note kept, counter  -> 113
+the plugged net carries nothing after the wake
+memory resized after a wake with plugged devices, but MemTotal stays  kB (the fault #1620 fixes)
+the machine from the point: note kept, counter  -> 
+the machine from the point lacks the plugged disk's file
+the machine from the point does not answer over its second net

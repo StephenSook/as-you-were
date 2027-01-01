@@ -45,7 +45,7 @@ connections went on through the one crash. After it I changed the test and wrote
 - A real server, or how often it goes so. Each moment was played once.
 - The time after the new list is written and before the server says "yes". I did not plant a panic there.
 - A panic in the short moments in which the kernel writes its own list for the Linux that waits. [`tests/rounds/still/steps.txt`](../../../tests/rounds/still/steps.txt) has those, without a machine.
-- A second panic in the first moments of the second Linux, before the machine runs again. It was not tried with a machine.
+- A second panic in the first moments of the second Linux, before the machine runs again. It was not tried with a machine here. [Later rounds](../../moments/README.md) have it, with another build.
 
 ## The files
 

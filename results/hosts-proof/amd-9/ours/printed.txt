@@ -1,0 +1,87 @@
+22:17:43 known: no PROOF_BLINK_OCI: the blink host service is left out
+      virtax-node[worker]: this host forwards packets already: left as it is
+      virtax-node[ingress]: this host forwards packets already: left as it is
+    Virtax 0.1.19+ayw.0d54466d345b is up!
+figure: up_seconds 40
+NAME       KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        10.255.255.251                                 f4b34be023851dd2  5-9
+ingress-0  ingress                10.255.255.250  serving                dead
+worker-0   worker   x86-64        10.255.255.249  serving     included   alive   f4b34be023851dd2  5-9
+│ Waiting for the disk dsk_b13d3ed1b09a3a0fdc3b…
+│ Creating machine mch_2257ddf11d950d513e5f
+figure: cold_boot_ms 85926
+│ Waiting for the disk dsk_ac014f85369480f736f7…
+│ Creating machine mch_70058826a57002c7c660
+22:21:59 ok: the machine runs x86_64
+22:22:04 ok: its PID 1 is its own command
+figure: guest_kernel_x86-64 6.18.66
+figure: guest_config_y_x86-64 0
+figure: guest_config_m_x86-64 0
+22:22:30 ok: it finds names
+22:22:38 ok: it reaches the outside
+22:22:38 FAILED: public port 31572 of m1 answers: curl: (7) Failed to connect to 192.168.88.12 port 31572 after 0 ms: Couldn't connect to server
+22:23:13 FAILED: resized to 2, but inside: online 0, MemTotal 1249068 kB (was 986924) after 15 s
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_2257ddf11d950d513e5f
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_2257ddf11d950d513e5f
+22:23:59 FAILED: resized to 4, but inside: online , MemTotal  kB (was 1249068) after 15 s
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_2257ddf11d950d513e5f
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_2257ddf11d950d513e5f
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_2257ddf11d950d513e5f
+22:25:07 FAILED: resized to 1, but inside: online , MemTotal  kB (was ) after 15 s
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_2257ddf11d950d513e5f
+│ Hibernating machine mch_2257ddf11d950d513e5f
+│ Waking machine mch_2257ddf11d950d513e5f
+figure: hibernate_ms_a_running_machine 10875
+figure: wake_ms_a_running_machine 390
+cat: can't open '/tmp/count': No such file or directory
+cat: can't open '/tmp/count': No such file or directory
+cat: can't open '/tmp/note': No such file or directory
+cat: can't open '/tmp/note': No such file or directory
+22:26:00 FAILED: a running machine, after hibernate and wake: note , counter  -> 
+│ Waiting for the point pnt_daaa40f6077db93756ae…
+│ Waiting for the disk dsk_c7d92c4ea89c0ac74247…
+│ Creating machine mch_202735123edc1cf509d9
+cat: can't open '/tmp/count': No such file or directory
+cat: can't open '/tmp/count': No such file or directory
+cat: can't open '/tmp/note': No such file or directory
+cat: can't open '/tmp/note': No such file or directory
+22:26:11 FAILED: the machine from the point: note , counter  -> 
+│ Waiting for the disk dsk_06f72efe16b05bb30dba…
+figure: plug_disk_mounted_seconds 7
+22:26:38 ok: a disk plugged into a running machine, written, unplugged and plugged into another running machine: the same sum fef92b2076fa
+22:26:46 ok: the plugged net's address 10.64.0.5 appears
+22:26:46 m1 is on worker-0: its taps are counted on SINGLE
+22:26:47 ok: the host has a tap more (3 -> 4): virtax-xcf8f9d8 carries the plugged net
+22:26:59 ok: ping both ways over the plugged net
+22:27:05 ok: a page fetched in over the plugged net, to its address
+22:27:12 ok: a page fetched out over the plugged net, sent from its address
+22:27:14 ok: unplugged: eth1 and its address are gone inside
+22:27:19 ok: the host's tap virtax-xcf8f9d8 is gone 5 s after
+22:27:23 ok: the old address no longer answers
+│ Waiting for the disk dsk_414f0fc46c09d19e6d00…
+│ Waiting for the disk dsk_ba092e8265b51670a49a…
+figure: plug_after_create_ms 49
+22:27:23 while it starts, vx shows:  Name: quick; Phase: stopped → running; quick block dsk_ba092e8265b51670a49a /quick;
+22:51:43 FAILED: the disk plugged at create is not there
+│ Waiting for the disk dsk_18a6a0d487a3d84ef9f8…
+22:52:16 FAILED: the plugged disk and net are not there
+  [SINGLE] taken down: 0 units, 0 vmms left
+22:52:38 ok: SINGLE is as it was before (packages 706 -> 706)
+22:52:38 figures:
+  up_seconds 40
+  cold_boot_ms 85926
+  guest_kernel_x86-64 6.18.66
+  guest_config_y_x86-64 0
+  guest_config_m_x86-64 0
+  hibernate_ms_a_running_machine 10875
+  wake_ms_a_running_machine 390
+  plug_disk_mounted_seconds 7
+  plug_after_create_ms 49
+22:52:38 run's files: /tmp/tmp.3vSw5LuJl3/runs/single-20261231T221738-M8PREF
+FAIL (8)

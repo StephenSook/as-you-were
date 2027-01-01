@@ -12,9 +12,10 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 LOST = re.compile(r"plain virtax v(\S+): connection (reset|silent), boot id different, value gone")
 
 
-# The commit of each release, and what ./try check ends with: 2 after a round without a verdict, 1 after one that was silent later.
+# The commit of each release, and what ./try check ends with: 2 after a round without a verdict, 1 after one that was silent later, else 0.
 @pytest.mark.parametrize("release, commit, ends", [("0.1.21", "defc4b89c7bf02fb8206424f1e828d8444fabe9f", 2),
-                                                   ("0.1.24", "f7e1cdbd367136525934cd8ce0f84f4637a5a61b", 1)])
+                                                   ("0.1.24", "f7e1cdbd367136525934cd8ce0f84f4637a5a61b", 1),
+                                                   ("0.1.29", "9b72aa87b587c453deee2bed14985a1e7dbb6124", 0)])
 def test_the_rounds_of_a_newer_release_say_what_stands_beside_them(release, commit, ends):
     folder = ROOT / f"results/github-plain-{release}"
     jobs = sorted(folder.glob("job-?"))

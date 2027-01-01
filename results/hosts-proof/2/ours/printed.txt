@@ -1,0 +1,26 @@
+19:27:27 known: no PROOF_BLINK_OCI: the blink host service is left out
+      virtax-node[worker]: this host forwards packets already: left as it is
+      virtax-node[ingress]: this host forwards packets already: left as it is
+    Virtax 0.1.19+ayw.0d54466d345b is up!
+figure: up_seconds 40
+NAME       KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        10.255.255.251                                 f4b34be023851dd2  5-9
+ingress-0  ingress                10.255.255.250  serving                dead
+worker-0   worker   x86-64        10.255.255.249  serving     included   alive   f4b34be023851dd2  5-9
+│ Waiting for the disk dsk_ada276cc03bdfc86c1d1…
+│ Creating machine mch_b1969a1cfe6026c04a11
+figure: cold_boot_ms 104079
+│ Waiting for the disk dsk_3e53ea4475c4e6518bfd…
+│ Creating machine mch_11c7918755afe07c67a0
+│ Waiting for: init in the machine has not begun its command after 10 tries in 135 s; the worker keeps asking: init did not answer within 20s
+│ Waiting for: init in the machine has not begun its command after 11 tries in 181 s; the worker keeps asking: init did not answer within 20s
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_11c7918755afe07c67a0
+19:34:17 FAILED: no machine m3
+  [SINGLE] taken down: 0 units, 0 vmms left
+19:34:43 ok: SINGLE is as it was before (packages 706 -> 706)
+19:34:43 figures:
+  up_seconds 40
+  cold_boot_ms 104079
+19:34:43 run's files: /tmp/tmp.ydyB8N1ZS8/runs/single-20261231T192723-ObLR2I
+FAIL (1)

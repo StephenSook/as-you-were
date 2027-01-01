@@ -1,0 +1,104 @@
+21:54:23 known: no PROOF_BLINK_OCI: the blink host service is left out
+      virtax-node[worker]: this host forwards packets already: left as it is
+      virtax-node[ingress]: this host forwards packets already: left as it is
+    Virtax 0.1.19+ayw.0d54466d345b is up!
+figure: up_seconds 35
+NAME       KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        10.255.255.251                                 f4b34be023851dd2  5-9
+ingress-0  ingress                10.255.255.250  serving                alive
+worker-0   worker   x86-64        10.255.255.249  serving     included   alive   f4b34be023851dd2  5-9
+│ Waiting for the disk dsk_e5f15cec4b057f523cc3…
+│ Creating machine mch_6e9bec4d0d60352149d7
+figure: cold_boot_ms 26655
+│ Waiting for the disk dsk_4a728f6229d8c314ff0f…
+│ Creating machine mch_6bb344263002ccc46ed2
+21:56:24 ok: the machine runs x86_64
+21:56:25 ok: its PID 1 is its own command
+figure: guest_kernel_x86-64 6.18.66
+figure: guest_config_y_x86-64 0
+figure: guest_config_m_x86-64 0
+21:56:30 ok: it finds names
+21:56:34 ok: it reaches the outside
+21:56:35 ok: public port 30908 answers from here: page of m1
+21:56:58 FAILED: resized to 2, but inside: online 0-1, MemTotal 1642280 kB (was 986920) after 15 s
+21:57:27 FAILED: resized to 4, but inside: online 0-1, MemTotal 3084072 kB (was 1773352) after 15 s
+21:57:58 ok: resized to 1 processors and 1 GiB: online 0, MemTotal 3215144 -> 986920 kB, seen in 17 s
+figure: resize_x86-64_to_1_seconds 17
+│ Hibernating machine mch_6e9bec4d0d60352149d7
+│ Waking machine mch_6e9bec4d0d60352149d7
+figure: hibernate_ms_a_running_machine 2055
+figure: wake_ms_a_running_machine 118
+21:58:11 ok: a running machine, after hibernate and wake: the note is kept and the counter goes on (2 -> 4)
+│ Waiting for the point pnt_ffdf20d8e0471f2aac5b…
+│ Waiting for the disk dsk_205dc15006745720d154…
+│ Creating machine mch_af2798b2e1d091d9b29c
+21:58:19 ok: the machine from the point: the note is kept and the counter goes on (6 -> 8)
+│ Waiting for the disk dsk_39b9d45c4b9f0e584ef0…
+figure: plug_disk_mounted_seconds 6
+21:58:37 ok: a disk plugged into a running machine, written, unplugged and plugged into another running machine: the same sum 43331cecd7a1
+21:58:45 ok: the plugged net's address 10.64.0.5 appears
+21:58:45 m1 is on worker-0: its taps are counted on SINGLE
+21:58:45 ok: the host has a tap more (3 -> 4): virtax-x4b9dfec carries the plugged net
+21:58:51 ok: ping both ways over the plugged net
+21:58:52 ok: a page fetched in over the plugged net, to its address
+21:58:53 ok: a page fetched out over the plugged net, sent from its address
+21:58:54 ok: unplugged: eth1 and its address are gone inside
+21:59:00 ok: the host's tap virtax-x4b9dfec is gone 6 s after
+21:59:03 ok: the old address no longer answers
+│ Waiting for the disk dsk_3941c217f9b096ddfb16…
+│ Waiting for the disk dsk_355f6b5ebf46439011ed…
+figure: plug_after_create_ms 24
+21:59:03 while it starts, vx shows:  Name: quick; Phase: stopped → running; quick block dsk_355f6b5ebf46439011ed /quick;
+22:00:57 ok: the disk plugged at create is there and writable
+│ Waiting for the disk dsk_053678d5cff8d897afd9…
+│ Hibernating machine mch_6e9bec4d0d60352149d7
+│ Waking machine mch_6e9bec4d0d60352149d7
+figure: hibernate_ms_with_a_plugged_disk_and_net 450
+figure: wake_ms_with_a_plugged_disk_and_net 177
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_6e9bec4d0d60352149d7
+22:01:57 FAILED: with a plugged disk and net, after hibernate and wake: note kept, counter  -> 113
+22:02:44 ok: the plugged disk keeps its file across the wake (b16089f89114)
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_6bb344263002ccc46ed2
+22:02:54 FAILED: the plugged net carries nothing after the wake
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_6e9bec4d0d60352149d7
+22:03:30 FAILED: memory resized after a wake with plugged devices, but MemTotal stays  kB (the fault #1620 fixes)
+22:03:35 known: the public port of a machine with a second net plugged (its default route may follow the plugged net): curl: (28) Operation timed out after 5001 milliseconds with 
+│ Waiting for the point pnt_aebf47237b3892a6ba2c…
+│ Waiting for the disk dsk_575895e71f5dcf76052b…
+│ Waiting for the disk dsk_26d37b22fa4d7b20740a…
+│ Creating machine mch_db260388248c9103bbb7
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_db260388248c9103bbb7
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_db260388248c9103bbb7
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_db260388248c9103bbb7
+22:05:27 FAILED: the machine from the point: note kept, counter  -> 
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_db260388248c9103bbb7
+22:07:24 FAILED: the machine from the point lacks the plugged disk's file
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_db260388248c9103bbb7
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_6bb344263002ccc46ed2
+22:07:40 FAILED: the machine from the point does not answer over its second net
+  [SINGLE] taken down: 0 units, 0 vmms left
+22:08:02 ok: SINGLE is as it was before (packages 706 -> 706)
+22:08:02 figures:
+  up_seconds 35
+  cold_boot_ms 26655
+  guest_kernel_x86-64 6.18.66
+  guest_config_y_x86-64 0
+  guest_config_m_x86-64 0
+  resize_x86-64_to_1_seconds 17
+  hibernate_ms_a_running_machine 2055
+  wake_ms_a_running_machine 118
+  plug_disk_mounted_seconds 6
+  plug_after_create_ms 24
+  hibernate_ms_with_a_plugged_disk_and_net 450
+  wake_ms_with_a_plugged_disk_and_net 177
+22:08:02 run's files: /tmp/tmp.CaVku4FAR6/runs/single-20261231T215419-im5zqb
+FAIL (8)

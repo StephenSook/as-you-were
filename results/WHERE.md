@@ -5,8 +5,8 @@ This page says of each folder here whether its server was a real one or a virtua
 | Where | Folders |
 | --- | ---: |
 | [A real server](#a-real-server) | 28 |
-| [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 23 |
-| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 137 |
+| [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 26 |
+| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 138 |
 | [No server at all](#no-server-at-all) | 12 |
 | [The files do not say](#the-files-do-not-say) | 9 |
 
@@ -62,6 +62,9 @@ The last column gives exact text to find in each linked file.
 | [`github-both-halves`](github-both-halves/) | The run's page names GitHub, and the console identifies QEMU. | [README.md](github-both-halves/README.md)<br>[console-1.txt](github-both-halves/ours/console-1.txt) | `public computer of GitHub`<br>`QEMU` |
 | [`github-plain-0.1.21`](github-plain-0.1.21/) | The GitHub control's console identifies QEMU. | [README.md](github-plain-0.1.21/README.md)<br>[console-1.txt](github-plain-0.1.21/job-2/console-1.txt) | `public computers of GitHub`<br>`QEMU` |
 | [`github-plain-0.1.24`](github-plain-0.1.24/) | The GitHub control's console identifies QEMU. | [README.md](github-plain-0.1.24/README.md)<br>[console-1.txt](github-plain-0.1.24/job-2/console-1.txt) | `public computers of GitHub`<br>`QEMU` |
+| [`github-plain-0.1.29`](github-plain-0.1.29/) | The GitHub control's console identifies QEMU. | [README.md](github-plain-0.1.29/README.md)<br>[console-1.txt](github-plain-0.1.29/job-2/console-1.txt) | `public computers of GitHub`<br>`QEMU` |
+| [`hosts-proof`](hosts-proof/) | Each run was on a public computer of GitHub, and the server's Linux found QEMU. Nothing crashed. | [README.md](hosts-proof/README.md)<br>[server.txt](hosts-proof/4/plain/server.txt) | `GitHub's public computers`<br>`QEMU Standard PC` |
+| [`moments`](moments/) | Each round ran on a public computer of GitHub, on a virtual server in it. | [README.md](moments/README.md) | `public computers` |
 | [`nested-answers`](nested-answers/) | A virtual server ran inside a GitHub virtual computer. | [README.md](nested-answers/README.md) | `GitHub's public computers` |
 | [`silent`](silent/) | The packet trace comes from job 10 of the GitHub series. | [README.md](silent/README.md)<br>[docs/NUMBERS.md](../docs/NUMBERS.md) | `ten-github-2.txt`<br>`Ten jobs on computers of GitHub` |
 | [`silent-before`](silent-before/) | The virtual server fell silent inside a GitHub job. | [README.md](silent-before/README.md) | `GitHub's public computers` |
@@ -92,6 +95,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`broken-pages`](broken-pages/) | QEMU reported the errors to one server of a virtual cluster. | [README.md](broken-pages/README.md) | `three virtual servers` |
 | [`callers-pauses`](callers-pauses/) | QEMU ran the server of each row. | [README.md](callers-pauses/README.md) | `virtual servers, 969a6ec05115` |
 | [`card-taken-away`](card-taken-away/) | The card belonged to a virtual server on an EPYC 4345P. | [README.md](card-taken-away/README.md) | `virtual server` |
+| [`change`](change/) | A virtual server was told to go over to another Linux. | [README.md](change/README.md) | `was told to a virtual server` |
 | [`cluster-ours`](cluster-ours/) | The cluster ran in QEMU on an EPYC 4245P. | [meta.json](cluster-ours/1/1-live/meta.json) | `"rig":"qemu"` |
 | [`cluster-ours-22907e04d`](cluster-ours-22907e04d/) | The crash log puts server 62 in QEMU. | [1.log](cluster-ours-22907e04d/1.log) | `planted crash on server 62, qemu` |
 | [`cluster-ours-one-normal`](cluster-ours-one-normal/) | The crash log puts server 61 in QEMU. | [1.log](cluster-ours-one-normal/1.log) | `planted crash on server 61, qemu` |

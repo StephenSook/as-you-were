@@ -1,0 +1,26 @@
+memory free at the start: 42 GB
+Sun Dec 27 10:56:43 PM UTC 2026
+Mem:           61870       18322       25920        1251       19561       43548
+b5976b631ab9d8b32932746ef4bd9f7a4d2fea928322a0bf7339672b799e2c1c  rig/results/change/PLAN.md
+ayw185-3.session
+key
+key.pub
+Sun Dec 27 10:57:37 PM UTC 2026
+ 22:57:37 up 4 days, 20:36, 28 users,  load average: 5.08, 6.51, 6.38
+tests 9e711e748481ccd7e963eeb5e1719e8ea76a1fc3
+# Made by tests/qemu/release.sh. <SHA-256> <length> <file>
+commit 0eca1af5444effce1a4f11d12a8657031a9d2650
+virtax 6226ff96e8fa4dfbe06563b6c9ca5d72b15f990b
+glibc 2.39-0ubuntu8.14
+from https://github.com/StephenSook/as-you-were/releases/download/build-0eca1af5444e
+file 0d4a756b966ce9715f9c240f28d48a9ab3ce134d214a7fc39e240562677c40d3 46614972 as-you-were-0eca1af5444e-x86_64.tar.xz
+file bd13f2793745c2ef8be773191ea369ed1f05031a4e05678d81a13889901f3b54 114669007 as-you-were-0eca1af5444e-source.tar.gz
+file 278390fa557eca32a931dadf6aa7831444d96d36829c1c38989d6e768b2213c7 19066880 as-you-were-0eca1af5444e-glibc-2.39-0ubuntu8.14-source.tar
+/dev/nvme0n1    1.8T  799G  990G  45% /pool
+Mem:              60          20          26           1          15          40
+22:57:37 a new server 2
+22:59:35 eight-1: 1-change PASS change_survived silent for 3712 ms, met a request hits 1; code 0; Linux 7.0.0-44-generic, module made from 513695451d14d2f0795
+23:00:02 eight-2: 1-change PASS change_survived silent for 1580 ms, met a guest_line hits 1; code 0; Linux 7.0.0-56-generic, module made from 513695451d14d2f0795
+Sun Dec 27 11:00:08 PM UTC 2026
+/dev/nvme0n1    1.8T  801G  988G  45% /pool
+23:00:08 OVER: as planned

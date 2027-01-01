@@ -707,6 +707,7 @@ const elsewhere: Record<string, string> = {
   'images-1-went-on': 'six other images, one crash each, and no round of them is on the page',
   'images-plain-1-went-on': 'six other images, one crash each, and no round of them is on the page',
   'plain-0.1.24-lost': 'the same crash with a later release of virtax, and the page has the one of v0.1.21',
+  'plain-0.1.29-lost': 'the same crash with a later release of virtax, and the page has the one of v0.1.21',
   'points-again-10s-list-went-on': 'beside virtax\'s saved points, and the page has no round with them',
   'points-again-10s-list-connection-went-on': 'beside virtax\'s saved points, and the page has no round with them',
   'points-rounds-ours-went-on': 'beside virtax\'s saved points, and the page has no round with them',
@@ -714,6 +715,9 @@ const elsewhere: Record<string, string> = {
   'points-again-ours-went-on': 'beside virtax\'s saved points, and the page has no round with them',
   'points-again-ours-connection-went-on': 'beside virtax\'s saved points, and the page has no round with them',
   'github-long-went-on': 'the long series on GitHub\'s computers, asked 600 s after each crash, and the page has no round of it',
+  'change-again-went-on': 'a side build that is not the one handed in, and the page has no round of it',
+  'change-one-went-on': 'a side build that is not the one handed in, and the page has no round of it',
+  'change-eight-went-on': 'a side build that is not the one handed in, and the page has no round of it',
 }
 type Facts = Record<string, { value: number; n: number; unit: string; source_line: string }>
 // A sentence can say it in words when all of them went on: "after our three crashes", "after each of the 3 crashes", "in one Postgres test",
