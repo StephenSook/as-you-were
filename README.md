@@ -175,7 +175,7 @@ virtax's makers prove a release with [a script of their own](virtax/installer/tr
 - **On real servers I ran one to nine small machines at a time.** [Dozens](docs/LIMITS.md#in-short-and-where-i-tested) were not tried there. <!-- not a result: how the tests were made -->
 - **A card can still write** where the dead Linux had told it to, until the second Linux takes the bus from it. [One that no IOMMU holds back](docs/LIMITS.md#cards-in-the-second-linux) can write to all memory.
 
-[Full limits](docs/LIMITS.md) include [when `raise status` wrongly says yes](docs/LIMITS.md#where-raise-status-says-yes-and-should-say-no).
+Begin with [what to know first](docs/LIMITS.md#what-to-know-first). [Full limits](docs/LIMITS.md) include [when `raise status` wrongly says yes](docs/LIMITS.md#where-raise-status-says-yes-and-should-say-no).
 
 ## The price
 
@@ -302,4 +302,4 @@ python3 tests/hundred/count.py /tmp/planted
 
 ## How I built it
 
-During the hackathon, from 21 December 2026 on, with AI coding agents under my direction. Changes had to pass tests, many written to fail first, and a second AI model reviewed the riskier ones. My work is what lies outside `virtax/`, and [my changes](docs/VIRTAX-IMPORT.md) in it. Not mine are virtax v0.1.19 by boxd in `virtax/`, three fonts, and lines of virtax that some files quote (`REUSE.toml`). [Licences](LICENSE)
+During the hackathon, from 21 December 2026 on, with AI coding agents under my direction. The first commit of this repository is from 23 December. Changes had to pass tests, many written to fail first, and a second AI model reviewed the riskier ones. My work is what lies outside `virtax/`, and [my changes](docs/VIRTAX-IMPORT.md) in it. Not mine are virtax v0.1.19 by boxd in `virtax/`, three fonts, and lines of virtax that some files quote (`REUSE.toml`). [Licences](LICENSE)
