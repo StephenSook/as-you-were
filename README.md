@@ -242,6 +242,19 @@ The machines with virtax's own tests had 7 GiB of memory. <!-- not a result: set
 
 [Plans, two counting programs, controls and planted faults](docs/MORE-TESTS.md#how-it-was-tested) | [Take one part out, and this happens](docs/MORE-TESTS.md#without-this-part-this-happens)
 
+## Where things are
+
+| Folder | What is in it |
+| --- | --- |
+| [`virtax/`](virtax/) | virtax v0.1.19 by boxd, with my changes in 311 of its files: [where it comes from](docs/VIRTAX-IMPORT.md), and [what I changed](docs/HOOKS.md#what-i-changed-in-it) <!-- not a result: counted with git diff --numstat against the import --> |
+| [`raise/`](raise/) | My own programs for the way back, from the start of the second Linux to a machine that goes on: [each part](docs/RAISE-PARTS.md) |
+| [`tests/`](tests/) | [The tests](tests/README.md): the programs that play a crash and count what came of it, and the checks of this repository |
+| [`results/`](results/) | [The raw files of the rounds](results/README.md), which are most of the files here |
+| [`docs/`](docs/) | The pages behind this one: [what to read next](docs/README.md) |
+| [`models/`](models/) | Two TLA+ models of a takeover by another server, which is not part of this tree: [what they check](docs/MODELS.md) |
+| [`site/`](site/) | [The website](https://stephensook.github.io/as-you-were/) and the live page |
+| [`tools/`](tools/) | Git hooks that can stop a commit or a push with private text in it |
+
 ## Try it
 
 ```sh
