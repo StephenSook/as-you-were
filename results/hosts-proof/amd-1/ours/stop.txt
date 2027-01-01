@@ -1,0 +1,6 @@
+2026-12-31T21:22:23.649579+00:00 ayw88-2 systemd[1]: Stopping virtax-control.service - Virtax control plane...
+2026-12-31T21:22:23.669559+00:00 ayw88-2 systemd[1]: Stopped virtax-control.service - Virtax control plane.
+2026-12-31T21:22:24.648497+00:00 ayw88-2 systemd[1]: Stopping virtax-storage.service - Virtax worker storage server...
+2026-12-31T21:22:24.653206+00:00 ayw88-2 virtax-worker[4965]: 2026-12-31T21:22:24.650867Z  INFO virtax_storage: everything written is in the pool took=14.322µs
+2026-12-31T21:22:25.217357+00:00 ayw88-2 virtax-worker[4965]: 2026-12-31T21:22:25.217299Z  INFO virtax_storage::engine::engine: what was written when the stop was told is in the pool; the engine stops took=19.97µs
+2026-12-31T21:22:25.259237+00:00 ayw88-2 systemd[1]: Stopped virtax-storage.service - Virtax worker storage server.

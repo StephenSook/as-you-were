@@ -1,0 +1,56 @@
+21:31:50 known: no PROOF_BLINK_OCI: the blink host service is left out
+      virtax-node[worker]: this host forwards packets already: left as it is
+      virtax-node[ingress]: this host forwards packets already: left as it is
+    Virtax 0.1.19 is up!
+figure: up_seconds 39
+NAME       KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        10.255.255.251                                 f4b34be023851dd2  5-9
+ingress-0  ingress                10.255.255.250  serving                dead
+worker-0   worker   x86-64        10.255.255.249  serving     included   alive   f4b34be023851dd2  5-9
+│ Waiting for the disk dsk_260de94333c8f722a355…
+│ Creating machine mch_d5260f0fbfe55246affe
+figure: cold_boot_ms 46649
+│ Waiting for the disk dsk_8e2e9906b8ebc70c19f9…
+│ Creating machine mch_1895343f7ebc86398b1e
+21:34:11 ok: the machine runs x86_64
+21:34:12 ok: its PID 1 is its own command
+figure: guest_kernel_x86-64 6.18.66
+figure: guest_config_y_x86-64 0
+figure: guest_config_m_x86-64 0
+21:34:14 ok: it finds names
+21:34:16 ok: it reaches the outside
+21:34:16 ok: public port 30727 answers from here: page of m1
+21:34:48 FAILED: resized to 2, but inside: online 0-1, MemTotal 1380140 kB (was 986924) after 15 s
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_d5260f0fbfe55246affe
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_d5260f0fbfe55246affe
+21:35:26 FAILED: resized to 4, but inside: online , MemTotal  kB (was 1380140) after 15 s
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_d5260f0fbfe55246affe
+21:36:00 FAILED: resized to 1, but inside: online 0, MemTotal 986924 kB (was ) after 15 s
+│ Hibernating machine mch_d5260f0fbfe55246affe
+│ Waking machine mch_d5260f0fbfe55246affe
+figure: hibernate_ms_a_running_machine 747
+figure: wake_ms_a_running_machine 212
+21:36:14 ok: a running machine, after hibernate and wake: the note is kept and the counter goes on (3 -> 5)
+│ Waiting for the point pnt_aeee8e548e1efc67ea38…
+│ Waiting for the disk dsk_642ce28209ee12ae2c75…
+│ Creating machine mch_c740aaf657c3d3db5a6c
+21:36:26 ok: the machine from the point: the note is kept and the counter goes on (7 -> 9)
+│ Waiting for the disk dsk_ee108779d99e305c6559…
+figure: plug_disk_mounted_seconds 5
+21:36:52 ok: a disk plugged into a running machine, written, unplugged and plugged into another running machine: the same sum d5bdbfff0bf0
+21:37:07 ok: the plugged net's address 10.64.0.5 appears
+21:37:07 m1 is on worker-0: its taps are counted on SINGLE
+21:37:08 ok: the host has a tap more (3 -> 4): virtax-x6192cb9 carries the plugged net
+21:37:15 ok: ping both ways over the plugged net
+21:37:18 ok: a page fetched in over the plugged net, to its address
+21:37:22 ok: a page fetched out over the plugged net, sent from its address
+21:37:24 ok: unplugged: eth1 and its address are gone inside
+21:37:29 ok: the host's tap virtax-x6192cb9 is gone 5 s after
+21:37:33 ok: the old address no longer answers
+│ Waiting for the disk dsk_22f2720d04a4561d482c…
+│ Waiting for the disk dsk_741fb3cf7ef59fac9c0a…
+figure: plug_after_create_ms 27
+21:37:34 while it starts, vx shows:  Name: quick; Phase: stopped → running; quick block dsk_741fb3cf7ef59fac9c0a /quick;

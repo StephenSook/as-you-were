@@ -1,0 +1,2 @@
+Intel(R) Xeon(R) 6975P-C, 4 processors, 15701 MiB, Linux 7.0.0-1018-aws
+commit 978509405c9b50c27f3fa9674b545ed32584bb30, run 53012429916

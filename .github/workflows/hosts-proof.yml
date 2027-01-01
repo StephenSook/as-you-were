@@ -1,0 +1,123 @@
+name: hosts-proof
+
+# The proof that virtax's makers run for a release, played with virtax alone and with our build, on one computer after the other.
+# results/hosts-proof/PLAN.md says what is played and what counts, written before the first run. It says nothing about a change, so no
+# merge waits for it. It is started by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      computers:
+        description: A number for each new computer, as [1,2,3]. On an odd one virtax alone comes first, on an even one our build
+        type: string
+        default: '[1]'
+      ping:
+        description: What answers the two pings of a machine to 1.1.1.1 (see the plan)
+        type: choice
+        options: ['here where none gets out', 'as it is']
+        default: 'here where none gets out'
+      only:
+        description: Play only where the name of the processor has these words, as EPYC 9V (empty for all). The others end at once and are listed
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  proof:
+    name: proof (${{ matrix.computer }})
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        computer: ${{ fromJSON(inputs.computers) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: This computer
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/new/raw"
+          echo "AYW_STATE=$RUNNER_TEMP/new/state" >> "$GITHUB_ENV"
+          processor=$(sed -n '/^model name/ {s/^[^:]*: //p;q}' /proc/cpuinfo)
+          {
+            echo "$processor, $(nproc) processors, $(free -m | awk '/^Mem/ {print $2}') MiB, Linux $(uname -r)"
+            echo "commit $(git rev-parse HEAD), run $GITHUB_RUN_ID"
+          } | tee "$RUNNER_TEMP/new/raw/computer.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ $processor != *"$ONLY"* ]]; then
+            echo "not played: only a processor with the words '$ONLY'" | tee -a "$RUNNER_TEMP/new/raw/computer.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::notice title=not played::$processor"
+            exit
+          fi
+          echo "PLAYS=yes" >> "$GITHUB_ENV"
+          df -h / "$RUNNER_TEMP"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils > /dev/null
+          sudo chmod 666 /dev/kvm
+      # Else it would be a proof of ours and not of theirs.
+      - name: The script is the one of virtax v0.1.19
+        if: env.PLAYS == 'yes'
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            https://raw.githubusercontent.com/boxd-sh/virtax/v0.1.19/installer/try/hosts-proof --output "$RUNNER_TEMP/theirs"
+          cmp "$RUNNER_TEMP/theirs" virtax/installer/try/hosts-proof
+      # The same two pings that a machine will send. No answer is an answer here.
+      - name: Does a ping get out of this computer?
+        if: env.PLAYS == 'yes'
+        run: |
+          code=0
+          ping -c 2 -W 2 1.1.1.1 > "$RUNNER_TEMP/new/raw/ping.txt" 2>&1 || code=$?
+          echo "ping ended with $code" | tee -a "$RUNNER_TEMP/new/raw/ping.txt"
+          cat "$RUNNER_TEMP/new/raw/ping.txt"
+      - name: The two arms
+        if: env.PLAYS == 'yes'
+        env:
+          PING: ${{ inputs.ping }}
+          COMPUTER: ${{ matrix.computer }}
+        run: |
+          # Some of GitHub's computers let a ping out and some do not. Where it gets out, nothing is put in its way.
+          if [ "$PING" = 'here where none gets out' ]; then
+            if [ "$(tail -n 1 "$RUNNER_TEMP/new/raw/ping.txt")" = 'ping ended with 0' ]; then PING='as it is'; else PING=here; fi
+          fi
+          echo "pings: $PING" | tee -a "$RUNNER_TEMP/new/raw/computer.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+          arms=(plain ours)
+          if [ $((COMPUTER % 2)) = 0 ]; then arms=(ours plain); fi
+          bad=0
+          for arm in "${arms[@]}"; do
+            code=0
+            bash tests/qemu/hosts-proof.sh "$arm" "$RUNNER_TEMP/new/raw/$arm" || code=$?
+            said="$arm: no result (ended with $code)"
+            if [ "$code" -lt 2 ]; then
+              said=$(jq -r '"\(.arm), virtax \(.version): \(.last), \(.ok) ok, \(.failed) failed, \(.left_out) left out, \(.seconds) s"' "$RUNNER_TEMP/new/raw/$arm/arm.json")
+            fi
+            echo "::notice title=computer $COMPUTER::$said"
+            echo "$said" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$code" != 0 ]; then bad=1; fi
+          done
+          exit "$bad"
+      # Everybody can load what is given out here, so no key of a server or of its cluster must be in it.
+      - name: No key in what is given out
+        id: keys
+        if: always() && env.PLAYS == 'yes'
+        run: |
+          shopt -s nullglob
+          looked=0
+          for key in "$AYW_STATE/key" "$AYW_STATE"/*/ssh_host_ed25519_key "$AYW_STATE"/keys-*/*; do
+            if [ -f "$key" ]; then bash tests/ci/keys.sh "$key" "$RUNNER_TEMP/new/raw"; looked=$((looked + 1)); fi
+          done
+          echo "$looked keys looked for"
+      # What it left. It is the only thing that says why a check failed.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && (steps.keys.outcome == 'success' || env.PLAYS != 'yes')
+        with:
+          name: proof-${{ matrix.computer }}
+          path: ${{ runner.temp }}/new/raw
+          if-no-files-found: warn
+          retention-days: 14

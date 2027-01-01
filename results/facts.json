@@ -3880,6 +3880,166 @@
     "value": 41798.4,
     "worst": 42533.6
   },
+  "hosts-proof-amd-no-result": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 28,
+    "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md",
+    "source_line": "results/hosts-proof/counted.txt:280",
+    "source_sha256": "e2b3c12f4a497d9030aece8a193ff34b23b1a00cdb25194ed3929fcda8e439bd",
+    "unit": "of the runs of the makers' own proof on the computers that played, in both arms, those without a verdict",
+    "value": 1,
+    "worst": null
+  },
+  "hosts-proof-amd-ours-left-at-stop": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 14,
+    "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md",
+    "source_line": "results/hosts-proof/counted.txt:282",
+    "source_sha256": "e2b3c12f4a497d9030aece8a193ff34b23b1a00cdb25194ed3929fcda8e439bd",
+    "unit": "of these runs with the virtax of the build that I hand in, those in which the storage server ended with something that was not in the pool yet",
+    "value": 0,
+    "worst": null
+  },
+  "hosts-proof-amd-ours-passed": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 14,
+    "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md",
+    "source_line": "results/hosts-proof/counted.txt:277",
+    "source_sha256": "e2b3c12f4a497d9030aece8a193ff34b23b1a00cdb25194ed3929fcda8e439bd",
+    "unit": "runs of the makers' own proof of a release that gave a verdict, with the virtax of the build that I hand in, those that said PASS",
+    "value": 5,
+    "worst": null
+  },
+  "hosts-proof-amd-ours-passed-9v45": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 4,
+    "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md",
+    "source_line": "results/hosts-proof/counted.txt:278",
+    "source_sha256": "e2b3c12f4a497d9030aece8a193ff34b23b1a00cdb25194ed3929fcda8e439bd",
+    "unit": "of these runs with the virtax of the build that I hand in, those on an AMD EPYC 9V45 that said PASS",
+    "value": 4,
+    "worst": null
+  },
+  "hosts-proof-amd-ours-passed-9v74": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 10,
+    "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md",
+    "source_line": "results/hosts-proof/counted.txt:279",
+    "source_sha256": "e2b3c12f4a497d9030aece8a193ff34b23b1a00cdb25194ed3929fcda8e439bd",
+    "unit": "of these runs with the virtax of the build that I hand in, those on an AMD EPYC 9V74 that said PASS",
+    "value": 1,
+    "worst": null
+  },
+  "hosts-proof-amd-plain-left-at-stop": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 13,
+    "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md",
+    "source_line": "results/hosts-proof/counted.txt:281",
+    "source_sha256": "e2b3c12f4a497d9030aece8a193ff34b23b1a00cdb25194ed3929fcda8e439bd",
+    "unit": "of these runs with virtax v0.1.19 alone, those in which the storage server ended with something that was not in the pool yet",
+    "value": 1,
+    "worst": null
+  },
+  "hosts-proof-amd-plain-passed": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 13,
+    "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md",
+    "source_line": "results/hosts-proof/counted.txt:274",
+    "source_sha256": "e2b3c12f4a497d9030aece8a193ff34b23b1a00cdb25194ed3929fcda8e439bd",
+    "unit": "runs of the makers' own proof of a release that gave a verdict, with virtax v0.1.19 alone, those that said PASS",
+    "value": 6,
+    "worst": null
+  },
+  "hosts-proof-amd-plain-passed-9v45": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 4,
+    "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md",
+    "source_line": "results/hosts-proof/counted.txt:275",
+    "source_sha256": "e2b3c12f4a497d9030aece8a193ff34b23b1a00cdb25194ed3929fcda8e439bd",
+    "unit": "of these runs with virtax v0.1.19 alone, those on an AMD EPYC 9V45 that said PASS",
+    "value": 3,
+    "worst": null
+  },
+  "hosts-proof-amd-plain-passed-9v74": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 9,
+    "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md",
+    "source_line": "results/hosts-proof/counted.txt:276",
+    "source_sha256": "e2b3c12f4a497d9030aece8a193ff34b23b1a00cdb25194ed3929fcda8e439bd",
+    "unit": "of these runs with virtax v0.1.19 alone, those on an AMD EPYC 9V74 that said PASS",
+    "value": 3,
+    "worst": null
+  },
+  "hosts-proof-no-result": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 20,
+    "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md",
+    "source_line": "results/hosts-proof/counted.txt:271",
+    "source_sha256": "e2b3c12f4a497d9030aece8a193ff34b23b1a00cdb25194ed3929fcda8e439bd",
+    "unit": "of the runs of the makers' own proof on the computers that played, in both arms, those without a verdict",
+    "value": 3,
+    "worst": null
+  },
+  "hosts-proof-ours-left-at-stop": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 9,
+    "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md",
+    "source_line": "results/hosts-proof/counted.txt:273",
+    "source_sha256": "e2b3c12f4a497d9030aece8a193ff34b23b1a00cdb25194ed3929fcda8e439bd",
+    "unit": "of these runs with the virtax of the build that I hand in, those in which the storage server ended with something that was not in the pool yet",
+    "value": 3,
+    "worst": null
+  },
+  "hosts-proof-ours-passed": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 9,
+    "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md",
+    "source_line": "results/hosts-proof/counted.txt:269",
+    "source_sha256": "e2b3c12f4a497d9030aece8a193ff34b23b1a00cdb25194ed3929fcda8e439bd",
+    "unit": "runs of the makers' own proof of a release that gave a verdict, with the virtax of the build that I hand in, those that said PASS",
+    "value": 6,
+    "worst": null
+  },
+  "hosts-proof-ours-passed-intel": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 7,
+    "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md",
+    "source_line": "results/hosts-proof/counted.txt:270",
+    "source_sha256": "e2b3c12f4a497d9030aece8a193ff34b23b1a00cdb25194ed3929fcda8e439bd",
+    "unit": "of these runs with the virtax of the build that I hand in, those on a processor by Intel that said PASS",
+    "value": 6,
+    "worst": null
+  },
+  "hosts-proof-plain-left-at-stop": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 8,
+    "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md",
+    "source_line": "results/hosts-proof/counted.txt:272",
+    "source_sha256": "e2b3c12f4a497d9030aece8a193ff34b23b1a00cdb25194ed3929fcda8e439bd",
+    "unit": "of these runs with virtax v0.1.19 alone, those in which the storage server ended with something that was not in the pool yet",
+    "value": 2,
+    "worst": null
+  },
+  "hosts-proof-plain-passed": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 8,
+    "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md",
+    "source_line": "results/hosts-proof/counted.txt:267",
+    "source_sha256": "e2b3c12f4a497d9030aece8a193ff34b23b1a00cdb25194ed3929fcda8e439bd",
+    "unit": "runs of the makers' own proof of a release that gave a verdict, with virtax v0.1.19 alone, those that said PASS",
+    "value": 6,
+    "worst": null
+  },
+  "hosts-proof-plain-passed-intel": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 7,
+    "run": "virtax/installer/try/hosts-proof single, see results/hosts-proof/README.md",
+    "source_line": "results/hosts-proof/counted.txt:268",
+    "source_sha256": "e2b3c12f4a497d9030aece8a193ff34b23b1a00cdb25194ed3929fcda8e439bd",
+    "unit": "of these runs with virtax v0.1.19 alone, those on a processor by Intel that said PASS",
+    "value": 6,
+    "worst": null
+  },
   "hundred-asks-silent-s": {
     "commit": "56b716047fa7d9220ab708bf66078172541d99a5",
     "n": 100,

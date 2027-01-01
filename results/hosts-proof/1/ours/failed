@@ -1,0 +1,8 @@
+resized to 2, but inside: online 0-1, MemTotal 1380140 kB (was 986924) after 15 s
+resized to 4, but inside: online 0-1, MemTotal 1642284 kB (was 1511212) after 15 s
+resized to 1, but inside: online , MemTotal  kB (was 1773356) after 15 s
+a running machine, after hibernate and wake: note , counter  -> 
+the machine from the point: note , counter  -> 
+the disk plugged at create is not there
+with a plugged disk and net, after hibernate and wake: note , counter  -> 
+the machine from the point: note , counter  -> 

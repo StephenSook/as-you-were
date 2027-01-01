@@ -1,0 +1,107 @@
+19:28:29 known: no PROOF_BLINK_OCI: the blink host service is left out
+      virtax-node[worker]: this host forwards packets already: left as it is
+      virtax-node[ingress]: this host forwards packets already: left as it is
+    Virtax 0.1.19+ayw.0d54466d345b is up!
+figure: up_seconds 39
+NAME       KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        10.255.255.251                                 f4b34be023851dd2  5-9
+ingress-0  ingress                10.255.255.250  serving                dead
+worker-0   worker   x86-64        10.255.255.249  serving     included   alive   f4b34be023851dd2  5-9
+│ Waiting for the disk dsk_a2966bd3db41fc67fdbb…
+│ Creating machine mch_a6d0052f18a9f8955145
+figure: cold_boot_ms 125587
+│ Waiting for the disk dsk_ec76bd23a5a180cab204…
+│ Creating machine mch_824e260d56a039c12c7d
+│ Waiting for: init in the machine has not begun its command after 10 tries in 135 s; the worker keeps asking: init did not answer within 20s
+19:34:53 ok: the machine runs x86_64
+19:35:09 ok: its PID 1 is its own command
+figure: guest_kernel_x86-64 6.18.66
+figure: guest_config_y_x86-64 0
+figure: guest_config_m_x86-64 0
+19:36:00 ok: it finds names
+19:36:16 ok: it reaches the outside
+19:36:20 ok: public port 30622 answers from here: page of m1
+19:37:48 FAILED: resized to 2, but inside: online 0-1, MemTotal 1380140 kB (was 986924) after 15 s
+19:38:21 FAILED: resized to 4, but inside: online 0-1, MemTotal 1642284 kB (was 1511212) after 15 s
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_a6d0052f18a9f8955145
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_a6d0052f18a9f8955145
+19:39:06 FAILED: resized to 1, but inside: online , MemTotal  kB (was 1773356) after 15 s
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_a6d0052f18a9f8955145
+│ Hibernating machine mch_a6d0052f18a9f8955145
+│ Waking machine mch_a6d0052f18a9f8955145
+figure: hibernate_ms_a_running_machine 5882
+figure: wake_ms_a_running_machine 596
+cat: can't open '/tmp/count': No such file or directory
+cat: can't open '/tmp/count': No such file or directory
+cat: can't open '/tmp/note': No such file or directory
+cat: can't open '/tmp/note': No such file or directory
+19:40:06 FAILED: a running machine, after hibernate and wake: note , counter  -> 
+│ Waiting for the point pnt_decff5ff08b85d771a03…
+│ Waiting for the disk dsk_4cb229ae39c71a2cd766…
+│ Creating machine mch_a924b8992f45be0bb22e
+cat: can't open '/tmp/count': No such file or directory
+cat: can't open '/tmp/count': No such file or directory
+cat: can't open '/tmp/note': No such file or directory
+cat: can't open '/tmp/note': No such file or directory
+19:40:19 FAILED: the machine from the point: note , counter  -> 
+│ Waiting for the disk dsk_29b64b6f095c15979ae4…
+figure: plug_disk_mounted_seconds 11
+19:41:00 ok: a disk plugged into a running machine, written, unplugged and plugged into another running machine: the same sum 69adb6a23be6
+19:42:10 ok: the plugged net's address 10.64.0.5 appears
+19:42:10 m1 is on worker-0: its taps are counted on SINGLE
+19:42:13 ok: the host has a tap more (3 -> 4): virtax-x01017fd carries the plugged net
+19:43:00 ok: ping both ways over the plugged net
+19:43:43 ok: a page fetched in over the plugged net, to its address
+19:43:47 ok: a page fetched out over the plugged net, sent from its address
+19:43:49 ok: unplugged: eth1 and its address are gone inside
+19:43:55 ok: the host's tap virtax-x01017fd is gone 6 s after
+19:44:20 ok: the old address no longer answers
+│ Waiting for the disk dsk_18c3410641bb4c50d12a…
+│ Waiting for the disk dsk_511bd73216f58e448286…
+figure: plug_after_create_ms 82
+19:44:22 while it starts, vx shows:  Name: quick; Phase: stopped → running; quick block dsk_511bd73216f58e448286 /quick;
+20:10:59 FAILED: the disk plugged at create is not there
+│ Waiting for the disk dsk_2b6d540cfd5dd195eb9c…
+│ Hibernating machine mch_a6d0052f18a9f8955145
+│ Waking machine mch_a6d0052f18a9f8955145
+figure: hibernate_ms_with_a_plugged_disk_and_net 373
+figure: wake_ms_with_a_plugged_disk_and_net 250
+cat: can't open '/tmp/count': No such file or directory
+cat: can't open '/tmp/count': No such file or directory
+cat: can't open '/tmp/note': No such file or directory
+cat: can't open '/tmp/note': No such file or directory
+20:11:16 FAILED: with a plugged disk and net, after hibernate and wake: note , counter  -> 
+20:11:18 ok: the plugged disk keeps its file across the wake (7217581fe579)
+20:11:19 ok: the plugged net carries a page after the wake
+20:11:30 ok: memory resized after a wake with plugged devices: MemTotal 986924 -> 1904428 kB in 10 s
+20:11:30 known: the public port of a machine with a second net plugged (its default route may follow the plugged net): page of m1
+│ Waiting for the point pnt_3544759e0e8ac40d6ba0…
+│ Waiting for the disk dsk_9e2d706c3f546367006d…
+│ Waiting for the disk dsk_2957f86affd5ad58ff89…
+│ Creating machine mch_92d556457143c24f9bc8
+cat: can't open '/tmp/count': No such file or directory
+cat: can't open '/tmp/count': No such file or directory
+cat: can't open '/tmp/note': No such file or directory
+cat: can't open '/tmp/note': No such file or directory
+20:11:43 FAILED: the machine from the point: note , counter  -> 
+20:11:45 ok: the machine from the point has the plugged disk's file
+20:11:47 ok: the machine from the point answers over its second net
+  [SINGLE] taken down: 0 units, 0 vmms left
+20:12:10 ok: SINGLE is as it was before (packages 706 -> 706)
+20:12:10 figures:
+  up_seconds 39
+  cold_boot_ms 125587
+  guest_kernel_x86-64 6.18.66
+  guest_config_y_x86-64 0
+  guest_config_m_x86-64 0
+  hibernate_ms_a_running_machine 5882
+  wake_ms_a_running_machine 596
+  plug_disk_mounted_seconds 11
+  plug_after_create_ms 82
+  hibernate_ms_with_a_plugged_disk_and_net 373
+  wake_ms_with_a_plugged_disk_and_net 250
+20:12:10 run's files: /tmp/tmp.VtefDlptC6/runs/single-20261231T192825-8UPASZ
+FAIL (8)
