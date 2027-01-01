@@ -22,8 +22,8 @@ on:
         description: With the two above, how many of them play at the same time
         type: string
         default: '10'
-  schedule:
-    - cron: '17 4 * * *'
+  # No run of each day any more. It ended for the deadline of 2 January 2027, so that no run marks the judged commit after it.
+  # The days that were played and have a page keep it: results/github-daily-silent-later, -before and -a-while.
 
 permissions:
   contents: read

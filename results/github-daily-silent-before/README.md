@@ -1,6 +1,6 @@
 # The run of each day on 29 December 2026: silent before the crash
 
-The workflow `try` runs once a day on a computer of GitHub, with virtax v0.1.19 as its makers publish it and nothing of mine. On 29 December 2026 GitHub shows that run as red: <https://github.com/StephenSook/as-you-were/actions/runs/52523537675>, job `try (1)`, commit df138489a02418ff1077b248e35e840dd9dc6e4d. <!-- not a result: the run and its commit -->
+Until 1 January 2027 the workflow `try` ran once a day on a computer of GitHub, with virtax v0.1.19 as its makers publish it and nothing of mine. On 29 December 2026 GitHub shows that run as red: <https://github.com/StephenSook/as-you-were/actions/runs/52523537675>, job `try (1)`, commit df138489a02418ff1077b248e35e840dd9dc6e4d. <!-- not a result: the run and its commit -->
 
 ## What came
 

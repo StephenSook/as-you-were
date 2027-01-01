@@ -12,7 +12,7 @@
 61	docs/EARLIER-BUILDS.md	[Older ones survived](x) in a longer test	what limits this number stands in its cell now
 63	docs/EARLIER-BUILDS.md	ran beside `16489dd1d84f`, and both machines were lost each time.	the build handed in is another one now
 83	docs/EARLIER-BUILDS.md	a virtax flush can return before the write reaches the drive | 920 of 920. With `/keep`, As You Were waits for the drive	what limits this number stands in its cell now
-157	README.md	virtax's engineers confirmed all ten. I've seen them only in tests.	a tenth report was confirmed on 29 December
+157	README.md	virtax's engineers confirmed all eleven. Ten I've seen, and only in tests.	a tenth report was confirmed on 29 December, and an eleventh on 31 December
 168	docs/FAULTS.md	My build ends the old copy in two of three cases, [not in the third](x).	virtax repaired it in v0.1.26
 169	docs/FAULTS.md	[My tree still has it](x).	virtax repaired it in v0.1.26
 171	docs/FAULTS.md	I did not see [eight again](x), six on v0.1.25 and two on v0.1.26.	the others of the nine were played too
@@ -30,6 +30,6 @@
 266	docs/MORE-TESTS.md	[Plan and second count](x) | [A lost connection](x) | [Evidence for the main claims](x)	I wrote both counts myself, so the second one is not independent
 277	README.md	[All costs](x)	the page of the numbers would have led to itself
 286	README.md	On virtual servers with one small machine each, [4 of 5 rounds](x) were held	the first round counts too, in which my own program stopped
-297	docs/LIMITS.md	Ten releases came after v0.1.19, and the newest is [v0.1.29](x) of 31 December.	virtax had three more releases since
+297	docs/LIMITS.md	Ten releases came after v0.1.19 by 1 January 2027, and the newest of them is [v0.1.29](x) of 31 December.	virtax had three more releases since, and the line has its date now
 308	docs/NUMBERS.md	If something is missing, `./try` shows one line that installs QEMU and adds you to the group `kvm`, and asks before it runs that line	the build is published now, so what stood here of the time before is gone
 310	docs/NUMBERS.md	Then the build right before it and its eight crashes in a row, out of the raw files alone.	the build that I hand in is counted first now

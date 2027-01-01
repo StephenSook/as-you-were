@@ -1,11 +1,11 @@
 # A crash while a program starts, and a second crash during the comeback: started once in 21 of 21, and no machine kept in 22 of 22
 
-My pages said of two moments that no round was in them. I played both with the build that I hand in, `build-969a6ec05115`, on GitHub's public computers. [The plan](https://github.com/StephenSook/as-you-were/blob/bc42b6d34b44ab46802a1953f15198574cc3eab7/results/moments/PLAN.md) was public before the first round.
+My pages said of two moments that no round was in them. I played both with the build that I hand in, `build-969a6ec05115`, on GitHub's public computers. [The plan](PLAN.md) was public before the first round. It is a copy, byte for byte, of [the plan in the commit that the count was played from](https://github.com/StephenSook/as-you-were/blob/bc42b6d34b44ab46802a1953f15198574cc3eab7/results/moments/PLAN.md).
 
 - **The server crashes while a machine starts its program for the first time: the machine went on, and its program was started once, in 21 of 21 crashes.** It was never started twice. One more round has no verdict: init had answered before the crash was due, so none was ordered (computer 24).
 - **The server crashes again while the second Linux is bringing its machine back: no machine went on, in 22 of 22.** That is what [the limits](../../docs/LIMITS.md#what-to-know-first) say: no other Linux waits at that moment. Each machine was started again from its disk without help, with the last question on it that the machine had confirmed.
 
-**If you open the run on GitHub, 22 of its 60 jobs are red, and that was expected.** It is run [53065988843](https://github.com/StephenSook/as-you-were/actions/runs/53065988843). A computer that played has one round of each kind in one job, and the job is green only when the machine went on in both. In `back` no machine is expected to go on. It is started again from its disk, and that makes the job red. The 38 green jobs are the computers on which nothing was played.
+**If you open the run on GitHub, 22 of its 60 `moments` jobs are red, and that was expected.** It is run [53065988843](https://github.com/StephenSook/as-you-were/actions/runs/53065988843). A computer that played has one round of each kind in one job, and the job is green only when the machine went on in both. In `back` no machine is expected to go on. It is started again from its disk, and that makes the job red. The 38 green jobs are the computers on which nothing was played. Three other jobs of the workflow stand there as skipped.
 
 `start`, by processor:
 

@@ -295,5 +295,9 @@ def test_the_public_run_with_both_halves_is_what_its_page_and_the_front_page_say
     assert 16 < (max(x["ns"] for x in old if "answer" in x) - meta["crash_ns"]) / 1e9 < 17 and "a good 16 s after the order" in page
     assert "Minutes that it took: 5:07 with virtax alone, 4:16 with our build." in (folder / "try.cast").read_text(encoding="utf-8")
     assert "5:07 minutes with virtax alone, which lost everything, and 4:16 with the build that I hand in, which carried on" in (root / "README.md").read_text(encoding="utf-8")
-    assert "That took 5:07 and 4:16 minutes." in (root / "docs/NUMBERS.md").read_text(encoding="utf-8")
+    numbers = (root / "docs/NUMBERS.md").read_text(encoding="utf-8")
+    assert "That took 5:07 and 4:16 minutes." in numbers
+    table = numbers.split("\n### What should be the same in your run, and what will differ\n")[1].split("\n## ")[0]
+    for words in ("`lost everything`: ", "it was 37.4 s after the order to crash", "`carried on`: ", "It was 2.8 s in that run.", "it was 5:07 minutes with virtax alone and 4:16 with my build"):
+        assert words in table, words
     assert [line.split(":")[0] for line in (folder / "refused.txt").read_text().splitlines()] == ["INCOMPLETE damaged-try", "INCOMPLETE damaged-ours"]

@@ -69,6 +69,14 @@ def test_group_counts():
     assert totals == {group: len(rows) for group, rows in groups.items()}
 
 
+def test_the_front_page_has_the_same_numbers():
+    totals, _ = tables()
+    front = (RESULTS.parent / "README.md").read_text(encoding="utf-8")
+    line, = (line for line in front.splitlines() if line.startswith("[Where each series ran](results/WHERE.md): "))
+    real, github, lab = (totals[group] for group in ("A real server", "Virtual servers on GitHub's computers", "Virtual servers on test computers"))
+    assert f": {real} folders of results are from a real server, {github} from virtual ones on GitHub's computers, and {lab} from virtual ones on test computers." in line
+
+
 def test_evidence():
     _, groups = tables()
     for rows in groups.values():
@@ -94,9 +102,10 @@ ROW = "| [`rented-3`](rented-3/) |"
     (test_each_folder_once, lambda page: re.sub(r"(?m)^(%s.*)$" % re.escape(ROW), r"\1\n\1", page)),
     (test_each_folder_once, lambda page: page.replace("[`rented-3`](rented-3/)", "[`rented-9`](rented-9/)")),
     (test_group_counts, lambda page: re.sub(r"(\(#a-real-server\) \| )\d+", r"\g<1>1", page)),
+    (test_the_front_page_has_the_same_numbers, lambda page: re.sub(r"(\(#a-real-server\) \| )\d+", r"\g<1>1", page)),
     (test_evidence, lambda page: page.replace("`crash of the rented server`", "`crash of the lent server`")),
     (test_evidence, lambda page: page.replace("(rented-traps-2/README.md)", "(rented-traps-2/READ.md)")),
-], ids=["a row is missing", "a row stands twice", "a folder that is not there", "a wrong number", "a wrong word", "no such file"])
+], ids=["a row is missing", "a row stands twice", "a folder that is not there", "a wrong number", "another number than the front page", "a wrong word", "no such file"])
 def test_a_wrong_page_is_seen(tmp_path, monkeypatch, test, change):
     page = PAGE.read_text(encoding="utf-8")
     wrong = change(page)

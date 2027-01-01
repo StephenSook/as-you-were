@@ -15,7 +15,7 @@ public at 06:02 UTC on 26 December 2026. The three panics came at 07:01:31, 07:0
 that was planned was played, and the programs were not changed in between.
 
 The files name the commit `b6d82fbcc8fc` for the three rounds and `bf7f6e2a8740` for the control. Both are public, on the branch
-[`wip/disks`](https://github.com/StephenSook/as-you-were/commits/wip/disks) of this repository, and not in the history that
+[`wip/disks`](https://github.com/StephenSook/as-you-were/commits/84f9c188dc9b72a62e5a180d45f595af62400adc) of this repository, and not in the history that
 this page belongs to.
 
 The server is a virtual one. It was made new for these rounds, and all three ran in one QEMU process, started once at 07:00:51. Before

@@ -45,7 +45,7 @@ The picture shows an [earlier build](#which-build). Raw files: [virtax alone](..
 
 The controls ran beside this build, and none beside the 100-round build. [Three more](../results/rented-9/README.md#the-control-that-has-to-fail) ran beside `16489dd1d84f`, and both machines were lost each time.
 
-With virtax v0.1.24 alone a machine was lost as well, in [4 of 4 judged rounds](../results/github-plain-0.1.24/README.md) on virtual servers, <!-- fact: plain-0.1.24-lost --> and with v0.1.25 in [one crash](https://github.com/StephenSook/as-you-were/blob/355b43b9f483222e79af3ac27fbfe2ea2d7b5105/results/lab-plain-0.1.25/README.md). With v0.1.26 alone it was lost in [one crash](../results/lab-plain-0.1.26/README.md) too. <!-- not a result: one round each of a control, on their own pages -->
+With virtax v0.1.24 alone a machine was lost as well, in [4 of 4 judged rounds](../results/github-plain-0.1.24/README.md) on virtual servers, <!-- fact: plain-0.1.24-lost --> and with v0.1.25 in [one crash](https://github.com/StephenSook/as-you-were/blob/355b43b9f483222e79af3ac27fbfe2ea2d7b5105/results/lab-plain-0.1.25/README.md). With v0.1.26 alone it was lost in [one crash](../results/lab-plain-0.1.26/README.md) too. <!-- not a result: one round each of a control, on their own pages --> With v0.1.29 alone, the newest on 31 December 2026, it was lost in [5 of 5 judged crashes](../results/github-plain-0.1.29/README.md) on GitHub's computers. <!-- fact: plain-0.1.29-lost -->
 
 In ten rounds of the 100-round build another machine had a connection from before the crash. [10 of 10](../results/rented-4/README.md#the-old-connections) still answered ten minutes later. <!-- fact: rented-4-old-went-on -->
 

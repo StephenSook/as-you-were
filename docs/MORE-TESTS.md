@@ -1,6 +1,6 @@
 # More tests
 
-What stands here was played with earlier builds, and each part names its own. [The front page](../README.md) has the tests of the build that I hand in and of the one right before it. A "judged" machine or round is one that my two counting programs looked at.
+What stands here was played mostly with earlier builds, and each part names its own. [The front page](../README.md) has the tests of the build that I hand in and of the one right before it. A "judged" machine or round is one that my two counting programs looked at.
 
 **What a panic costs today.** virtax's page on [a failed worker](https://docs.virtax.dev/setup/worker-failure) says: "Its machines can't be started on another worker, so you bring the worker back, and it starts its machines again." They start from their disks. What was only in memory is gone, and their callers' connections break. With my changes, in one Postgres test, an open [transaction](../results/rented-commit-1/README.md) committed after such a panic. <!-- fact: rented-commit-1-went-on -->
 
@@ -15,7 +15,7 @@ With the build that I hand in I recorded [such a COMMIT for the film](../results
 
 **Virtual cluster.** When all three nodes panicked within one second, 24 of 24 machines went on with the build `59704e324c85`, and all three control nodes then [named the same cluster](CLUSTER-TEST.md#with-my-build-what-the-crash-does) as before. With virtax alone, 0 of 24 did. The fourth server, with shared storage, stayed up. [The controls ran on another computer](TESTS.md#a-cluster-of-three). <!-- fact: three-59704e324-all-went-on, cluster-plain-old-went-on -->
 
-**virtax's own tests.** They kept running through five crashes of the server under them, and all 4,703 passed. I played that twice, on a virtual server: [4,703 of 4,703 both times](../results/virtax-suite/README.md). <!-- not a result: counted on its own page -->
+**virtax's own tests.** They kept running through five crashes of the server under them, and all 4,703 passed. I played that twice, on a virtual server: [4,703 of 4,703 both times](../results/virtax-suite/README.md). By its plan the first pair did not pass: one test failed in the run with no crash, so the two runs were not the same ([the page](../results/virtax-suite/README.md#the-test-that-failed-with-no-panic)). In a second try they were. <!-- not a result: counted on its own page -->
 
 **A hundred crashes in a row.** In [that series](../results/hundred/README.md) ([what it is](EARLIER-BUILDS.md#on-virtual-servers)), with both servers on one computer, the machine was silent for 3.057 s at the longest. <!-- fact: hundred-listens-silent-s -->
 

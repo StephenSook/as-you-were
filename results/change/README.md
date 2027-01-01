@@ -1,6 +1,6 @@
 # Another Linux under a running machine: a side build
 
-**This is not in the build that I hand in.** That one is [`build-969a6ec05115`](https://github.com/StephenSook/as-you-were/releases/tag/build-969a6ec05115). `raise patch` is a side build of 27 December 2026. Its code is [one commit, `1e70cd4f9733`](https://github.com/StephenSook/as-you-were/commit/1e70cd4f973304c25e3d9027a77208f792531929), on the branch [`side/patch-day`](https://github.com/StephenSook/as-you-were/tree/side/patch-day). It is not in `main`, and no test of the build that I hand in says anything about it.
+**This is not in the build that I hand in.** That one is [`build-969a6ec05115`](https://github.com/StephenSook/as-you-were/releases/tag/build-969a6ec05115). `raise patch` is a side build of 27 December 2026. Its code is [one commit, `1e70cd4f9733`](https://github.com/StephenSook/as-you-were/commit/1e70cd4f973304c25e3d9027a77208f792531929), on the branch [`side/patch-day`](https://github.com/StephenSook/as-you-were/tree/1e70cd4f973304c25e3d9027a77208f792531929). It is not in `main`, and no test of the build that I hand in says anything about it.
 
 - **Virtual servers only,** all on one computer. I never tried it on a real server.
 - **One small machine** of 512 MiB on the server, and in some rounds the machine of the register test beside it.
