@@ -275,9 +275,21 @@ In a fork, enable **Actions**, choose **try**, then **Run workflow**. It uses no
 
 **On this repository** both halves ran on 31 December 2026 ([run 52880081522](https://github.com/StephenSook/as-you-were/actions/runs/52880081522)), one round each on an AMD EPYC 9V45: with virtax v0.1.19 alone the machine lost everything, and with the build that I hand in it went on, on the same connection. That took 5:07 and 4:16 minutes. The files are in [`results/github-both-halves`](../results/github-both-halves/README.md), because GitHub deletes them on 14 January. Two runs before it got an Intel processor and played virtax alone, [the first](https://github.com/StephenSook/as-you-were/actions/runs/52361907869) before my build was published, and [the second](https://github.com/StephenSook/as-you-were/actions/runs/52852826052) after it. My build runs there only on an AMD processor that it was tried on. On an AMD EPYC 7763 the workflow leaves it out, unless `ask` is filled in, because a machine of it is often not there in time ([why](LIMITS.md#what-try-does-and-does-not-show)). The rounds of an earlier build of mine on such computers, the lost one too, are in [`results/github-ours`](../results/github-ours/README.md). <!-- not a result: what a log of GitHub says -->
 
+### What should be the same in your run, and what will differ
+
+`./try` plays one crash with virtax v0.1.19 alone and one with the build that I hand in. The words in backquotes are those of `./try check`.
+
+| | This should be the same | This will differ |
+| --- | --- | --- |
+| The half with virtax alone | `lost everything`: the machine starts anew, and the value that was only in its memory is gone. The open connection is reset or falls silent | How long a new connection waits for its answer. In [one run on GitHub](../results/github-both-halves/README.md) it was 37.4 s after the order to crash <!-- not a result: one round, held by tests/rounds/test_judge.py --> |
+| The half with my build | `carried on`: the same machine goes on with that value and on the same connection, and it has counted each question once | The longest silence on that connection. It was 2.8 s in that run. Callers waited 1.9 to 4.0 s in [the trial](../results/rented-11/README.md#the-rounds) on a real server <!-- not a result: one round, and the shortest and the longest of 20 crashes, rounded --> |
+| Which halves run | The one with virtax alone, always. Mine needs an AMD processor. On Intel it is left out, and `./try` says why | Mine may get no verdict on a slow computer. On an AMD EPYC 7763 of GitHub 0 of 46 rounds had one, <!-- fact: github-long-7763-judged --> so the workflow leaves my half out there |
+| The time | | With virtax alone 4.2 to 13.3 minutes in [ten jobs on GitHub](#the-ten-jobs-on-computers-of-github). <!-- fact: try-public-shortest, try-public-longest --> In the one run of both halves it was 5:07 minutes with virtax alone and 4:16 with my build <!-- not a result: one round of each, held by tests/rounds/test_judge.py --> |
+| The code at the end | 0 | 2 or 3 is no result, and 1 is a half that did not come out so. On GitHub both can come with virtax alone too ([what was seen](LIMITS.md#what-try-does-and-does-not-show)) |
+
 ## Count the crashes again
 
-Without a server, count crashes again from their saved files, on any computer with Python 3.12. On my PC each of these counts takes 5 seconds or less. First the build that I hand in, out of the raw files: the ten rounds of its trial, two crashes in each. This is one of the three counting programs. [`counted.py`](../results/rented-11/counted.py) beside the rounds asks it as well, and reads what the other two wrote down. The one here ends with `HELD`. How many rounds there have to be it reads from the plan, and when one is missing it counts nothing and ends with 2: <!-- not a result: times of one PC, and what the command counts -->
+Without a server, count crashes again from their saved files, on any computer with Python 3.12. Each of these counts takes some seconds. First the build that I hand in, out of the raw files: the ten rounds of its trial, two crashes in each. This is one of the three counting programs. [`counted.py`](../results/rented-11/counted.py) beside the rounds asks it as well, and reads what the other two wrote down. The one here ends with `HELD`. How many rounds there have to be it reads from the plan, and when one is missing it counts nothing and ends with 2: <!-- not a result: what the command counts -->
 
 ```sh
 python3 tests/hundred/rounds.py results/rented-11
