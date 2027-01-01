@@ -82,7 +82,7 @@ The picture shows [an older build](docs/EARLIER-BUILDS.md), `59704e324c85`: its 
 | How hard is the problem? | [The hard parts](docs/DESIGN.md#the-hard-parts) |
 | How well is it built? | [The tests](docs/TESTS.md), and the plans with their outcomes, for [this build](#the-final-test-the-build-that-i-hand-in) and for [those before it](docs/EARLIER-BUILDS.md) |
 | How do I run it? | [Try it](#try-it), or [install it](docs/INSTALL.md) |
-| Did I find faults in virtax? | [Ten](#faults-i-found-in-virtax). virtax's engineers confirmed all ten. Nine are repaired in virtax's releases, and 2172 in part |
+| Did I find faults in virtax? | [Eleven](#faults-i-found-in-virtax), ten in tests and one by reading. virtax's engineers confirmed all eleven. Nine are repaired in virtax's releases, 2172 in part, and the eleventh was not yet on 1 January 2027 |
 | What else is there? | [What to read next](docs/README.md) |
 
 ## Limits
@@ -136,15 +136,15 @@ virtax's guest kernel and first program are unchanged. [My changes](docs/HOOKS.m
 
 ## Faults I found in virtax
 
-virtax's engineers confirmed all ten. I've seen them only in tests. On this one they wrote: ["Thank you for a precise report, with the cause. Confirmed with a test of our own: on main it read an older write in 6 to 25 of 160 places a run."](https://github.com/boxd-sh/virtax/issues/2024#issuecomment-8049487522) <!-- not a result: the words of virtax's makers -->
+virtax's engineers confirmed all eleven. Ten I've seen, and only in tests. One I've only read in the code. On this one they wrote: ["Thank you for a precise report, with the cause. Confirmed with a test of our own: on main it read an older write in 6 to 25 of 160 places a run."](https://github.com/boxd-sh/virtax/issues/2024#issuecomment-8049487522) <!-- not a result: the words of virtax's makers -->
 
 | Report | What went wrong | Repair in virtax |
 | --- | --- | --- |
 | [2024](https://github.com/boxd-sh/virtax/issues/2024) | When small writes to one disk wait for pool space, an older write can overwrite a newer confirmed one. | v0.1.21, [#2035](https://github.com/boxd-sh/virtax/pull/2035). I have [my own fix](virtax/worker/storage/src/engine/layer.rs#L1705). |
 
-[All ten, with their repairs](docs/FAULTS.md). Nine are repaired in virtax's releases, and 2172 in part. The last one is ["After a server restart, a capture of one machine freezes and saves another machine's memory: region names start over and the worker keeps the old ones"](https://github.com/boxd-sh/virtax/issues/2966). It was repaired in [v0.1.27](https://github.com/boxd-sh/virtax/releases/tag/v0.1.27) of 30 December, the day after virtax's makers confirmed it, and [v0.1.28](https://github.com/boxd-sh/virtax/releases/tag/v0.1.28) closed a way that was left in v0.1.27. This tree has neither repair, and I did not test a capture after a restart with my build. I played the other nine again and [did not see eight again](results/reports-replayed/README.md), six on v0.1.25 and two on v0.1.26. With 2172 the connection is no longer reset, but a download still stops. The first seven were not played on v0.1.26, and none on v0.1.27 or a later one. <!-- not a result: uncounted runs, their files are in that folder -->
+[All eleven, with their repairs](docs/FAULTS.md). Nine are repaired in virtax's releases, 2172 in part, and the eleventh was not yet on 1 January 2027. The tenth is ["After a server restart, a capture of one machine freezes and saves another machine's memory: region names start over and the worker keeps the old ones"](https://github.com/boxd-sh/virtax/issues/2966). It was repaired in [v0.1.27](https://github.com/boxd-sh/virtax/releases/tag/v0.1.27) of 30 December, the day after virtax's makers confirmed it, and [v0.1.28](https://github.com/boxd-sh/virtax/releases/tag/v0.1.28) closed a way that was left in v0.1.27. This tree has neither repair, and I did not test a capture after a restart with my build. I played the nine before it again and [did not see eight again](results/reports-replayed/README.md), six on v0.1.25 and two on v0.1.26. With 2172 the connection is no longer reset, but a download still stops. The first seven were not played on v0.1.26, and none on v0.1.27 or a later one. <!-- not a result: uncounted runs, their files are in that folder -->
 
-An eleventh I found by reading virtax's code, and not in a test: on x86-64 a saved machine loses its shadow stack pointer ([3274](https://github.com/boxd-sh/virtax/issues/3274)). virtax's engineers [confirmed it](https://github.com/boxd-sh/virtax/issues/3274#issuecomment-8266893311) on 31 December 2026, and it is being mended. This tree has it too ([more](docs/FAULTS.md#an-eleventh-found-by-reading)).
+An eleventh I reported from reading virtax's code, and not from a test: on x86-64 a saved machine loses its shadow stack pointer ([3274](https://github.com/boxd-sh/virtax/issues/3274)). Another entry of this hackathon saw it happen in a machine and has a fix of its own, and my report names it. virtax's engineers [confirmed it](https://github.com/boxd-sh/virtax/issues/3274#issuecomment-8266893311) on 31 December 2026, and by their word of that day it is being mended. This tree has it too ([more](docs/FAULTS.md#an-eleventh-found-by-reading)).
 
 ## The final test: the build that I hand in
 

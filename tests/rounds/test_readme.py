@@ -257,7 +257,12 @@ def test_the_faults_in_the_table_of_questions_are_those_of_their_page():
     faults = re.findall(r"^\| \[\d+\]\(https://github\.com/boxd-sh/virtax/issues/\d+\) \| .* \| (.*) \|$", page, re.M)
     parts = [repair for repair in faults if repair.startswith("First step in ")]
     assert (len(faults), len(parts)) == (10, 1) and all(re.match(r"\[?v0\.1\.2\d", repair) for repair in faults if repair not in parts)
+    # The eleventh was found by reading. It has a part of its own there and no row, so no row can say that it was repaired.
+    read, = re.findall(r"^\[(\d+)\]\(https://github\.com/boxd-sh/virtax/issues/\1\): ", page.split("\n## An eleventh, found by reading\n")[1], re.M)
+    assert read == "3274" and f"| [{read}](" not in page
     row, = re.findall(r"^\| Did I find faults in virtax\? \| (.*) \|$", front.split("\n## Limits")[0], re.M)
-    assert row == "[Ten](#faults-i-found-in-virtax). virtax's engineers confirmed all ten. Nine are repaired in virtax's releases, and 2172 in part"
+    state = "Nine are repaired in virtax's releases, 2172 in part, and the eleventh was not yet on 1 January 2027"
+    assert row == f"[Eleven](#faults-i-found-in-virtax), ten in tests and one by reading. virtax's engineers confirmed all eleven. {state}"
     said = front.split("\n## Faults I found in virtax\n")[1].split("\n## ")[0]
-    assert "virtax's engineers confirmed all ten." in said and "Nine are repaired in virtax's releases, and 2172 in part." in said
+    assert "virtax's engineers confirmed all eleven." in said and f"{state}." in said and f"[{read}](https://github.com/boxd-sh/virtax/issues/{read})" in said
+    assert "virtax's engineers confirmed all eleven: the ten of this table," in page and state.replace("virtax's releases", "their releases").split(", ")[0] in page
