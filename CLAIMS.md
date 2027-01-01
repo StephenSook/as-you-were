@@ -7,7 +7,7 @@ What this project says it does, and how far each sentence is shown. Of the sente
 - SPIKE: not shown yet.
 - CUT: given up.
 
-`python3 tests/claims.py` checks all tables on every pull request and on every push to `main`, and each measured number in a PROVEN sentence against `results/facts.json`, which `python3 tests/facts.py` makes from the result files. The same holds for a measured number in `README.md`, in `docs/` or in the page. Each sentence names the kind of server and how many rounds there were. The headings and the sentences say which build it was.
+`python3 tests/claims.py` checks all tables on every pull request and on every push to `main`, and each measured number in a PROVEN sentence against `results/facts.json`, which `python3 tests/facts.py` makes from the result files. The same holds for a measured number in `README.md`, in `docs/` or in the page. Each sentence names the kind of server and how many rounds there were. The headings and the sentences say which build it was. When a row says that a machine went on with its memory, or kept it, the machine's own program looked at a part of that memory, or at a value in it, and not at all of it.
 
 ## Shown on a real server, with 969a6ec05115, the build that I hand in
 
