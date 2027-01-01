@@ -1,6 +1,6 @@
 # 25 crashes of a real server that died in five other ways: 24 held, 1 not
 
-Every crash that I had ordered on a real server before was ordered in the same way: `echo c > /proc/sysrq-trigger`. Servers die in other ways. So here one died in five others, five times each. **24 of 25 rounds are held:** both machines went on, with the same memory and on the same three connections, and the server was ready for the next crash by itself. **One round of `write` is not held.** My own test stopped it too early, so whether the server was whole is not known. [More on that round](#the-round-that-was-not-held).
+Every crash that I had ordered on a real server before was ordered in the same way: `echo c > /proc/sysrq-trigger`. Servers die in other ways. So here one died in five others, five times each. **24 of 25 rounds are held:** both machines went on, on the same three connections, the checks of the asked machine's memory found no wrong page, and the server was ready for the next crash by itself. **One round of `write` is not held.** My own test stopped it too early, so whether the server was whole is not known. [More on that round](#the-round-that-was-not-held).
 
 When the server's Linux crashes, a second Linux that waits in its memory takes over and runs the virtual machines on. I call that a comeback.
 
@@ -87,7 +87,7 @@ All times are UTC on 29 December 2026.
 | 24 | `oops-5` | 03:44:32 | held | 2,026 and 1,794 ms | 9.3 s | - |
 | 25 | `vcpu-5` | 03:49:29 | held | 2,013 and 1,904 ms | 8.8 s | - |
 
-Three programs count each round: the loop that asks, `tests/hundred/count.py`, which reads only the raw files, and a third one that was written without sight of the other two. They agree in all 24 held rounds. For round 7 the second one says NOT COUNTED and the third one NOT KNOWN, because the loop had stopped before it wrote all files. **Changed on 30 December 2026, 23:25 UTC:** until then [`counted.py`](counted.py) did not read what the third one says, and [the plan](before.md#what-counts-as-held) asks for all of them. Now it does. No number changed by it, because the third one says "HELD through 1" in all 24.
+Three programs count each round: the loop that asks, `tests/hundred/count.py`, which reads only the raw files, and a third one that was written without sight of the other two. They agree in all 24 held rounds. For round 7 the second one says NOT COUNTED and the third one NOT KNOWN, because the loop had stopped before it wrote all files. All three look at the asked machine alone. That the loaded one went on is the word of one check, from the record of its connection and its disk (`load/word.txt`). **Changed on 30 December 2026, 23:25 UTC:** until then [`counted.py`](counted.py) did not read what the third one says, and [the plan](before.md#what-counts-as-held) asks for all of them. Now it does. No number changed by it, because the third one says "HELD through 1" in all 24.
 
 ## The files
 
