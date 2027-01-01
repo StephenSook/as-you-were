@@ -1,0 +1,24 @@
+# What ./try check results/github-plain-0.1.29/job-? says, word for word. It ended with 0. Below it are the facts that a page may
+# name, and tests/rounds/test_newest.py counts both again from the raw files.
+
+CONTROL plain virtax v0.1.29: connection reset, boot id different, value gone
+  job-2: over the open connection the machine answered 113 questions before the crash was ordered and 7 after it until the server's Linux had stopped; the server has started anew; a new connection was answered 32.6 s after the order, and there the machine counts from 1 (it had been at 121)
+  each of the machine's 2 processors was still counting when we last looked, 99 s after the crash, and 96 of 96 new connections were answered, which came in on processors 0, 1
+CONTROL plain virtax v0.1.29: connection reset, boot id different, value gone
+  job-3: over the open connection the machine answered 114 questions before the crash was ordered and 8 after it until the server's Linux had stopped; the server has started anew; a new connection was answered 31.3 s after the order, and there the machine counts from 1 (it had been at 123)
+  each of the machine's 2 processors was still counting when we last looked, 97 s after the crash, and 96 of 96 new connections were answered, which came in on processors 0, 1
+CONTROL plain virtax v0.1.29: connection reset, boot id different, value gone
+  job-6: over the open connection the machine answered 116 questions before the crash was ordered and 8 after it until the server's Linux had stopped; the server has started anew; a new connection was answered 31.7 s after the order, and there the machine counts from 1 (it had been at 125)
+  each of the machine's 2 processors was still counting when we last looked, 98 s after the crash, and 96 of 96 new connections were answered, which came in on processors 0, 1
+CONTROL plain virtax v0.1.29: connection reset, boot id different, value gone
+  job-7: over the open connection the machine answered 113 questions before the crash was ordered and 5 after it until the server's Linux had stopped; the server has started anew; a new connection was answered 30.0 s after the order, and there the machine counts from 1 (it had been at 119)
+  each of the machine's 2 processors was still counting when we last looked, 96 s after the crash, and 96 of 96 new connections were answered, which came in on processors 0, 1
+CONTROL plain virtax v0.1.29: connection reset, boot id different, value gone
+  job-8: over the open connection the machine answered 114 questions before the crash was ordered and 7 after it until the server's Linux had stopped; the server has started anew; a new connection was answered 33.4 s after the order, and there the machine counts from 1 (it had been at 122)
+  each of the machine's 2 processors was still counting when we last looked, 99 s after the crash, and 96 of 96 new connections were answered, which came in on processors 0, 1
+5 rounds with virtax v0.1.29: 5 lost everything, 0 did not
+
+FACT {"id": "plain-0.1.29-lost", "value": 5, "unit": "crashes planted with virtax v0.1.29 alone on public computers of GitHub and judged, in which the connection was reset or fell silent, the machine started anew and the value in its memory was gone", "n": 5, "worst": 5, "commit": "3827513a1d81fb7a155818a93fe0bd6f0907b5bb", "run": "./try plain --yes, in run 53042360034"}
+FACT {"id": "plain-0.1.29-silent-later", "value": 0, "unit": "of these crashes, after which the machine that was started anew gave no answer at the last look", "n": 5, "worst": 0, "commit": "3827513a1d81fb7a155818a93fe0bd6f0907b5bb", "run": "./try plain --yes, in run 53042360034"}
+FACT {"id": "plain-0.1.29-not-judged", "value": 0, "unit": "rounds with virtax v0.1.29 alone on public computers of GitHub that ended without a verdict", "n": 5, "worst": 0, "commit": "3827513a1d81fb7a155818a93fe0bd6f0907b5bb", "run": "./try plain --yes, in run 53042360034"}
+FACT {"id": "plain-0.1.29-not-played", "value": 3, "unit": "public computers of GitHub with a processor by Intel, on which no round was played", "n": 8, "worst": 3, "commit": "3827513a1d81fb7a155818a93fe0bd6f0907b5bb", "run": "./try plain --yes, in run 53042360034"}

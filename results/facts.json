@@ -6140,6 +6140,46 @@
     "value": 1,
     "worst": 1
   },
+  "plain-0.1.29-lost": {
+    "commit": "3827513a1d81fb7a155818a93fe0bd6f0907b5bb",
+    "n": 5,
+    "run": "./try plain --yes, in run 53042360034",
+    "source_line": "results/github-plain-0.1.29/counted.txt:21",
+    "source_sha256": "719347936fee0b48a8b1f63457bad1e2d3645f6a27ac9c4d3d033a576a6d11df",
+    "unit": "crashes planted with virtax v0.1.29 alone on public computers of GitHub and judged, in which the connection was reset or fell silent, the machine started anew and the value in its memory was gone",
+    "value": 5,
+    "worst": 5
+  },
+  "plain-0.1.29-not-judged": {
+    "commit": "3827513a1d81fb7a155818a93fe0bd6f0907b5bb",
+    "n": 5,
+    "run": "./try plain --yes, in run 53042360034",
+    "source_line": "results/github-plain-0.1.29/counted.txt:23",
+    "source_sha256": "719347936fee0b48a8b1f63457bad1e2d3645f6a27ac9c4d3d033a576a6d11df",
+    "unit": "rounds with virtax v0.1.29 alone on public computers of GitHub that ended without a verdict",
+    "value": 0,
+    "worst": 0
+  },
+  "plain-0.1.29-not-played": {
+    "commit": "3827513a1d81fb7a155818a93fe0bd6f0907b5bb",
+    "n": 8,
+    "run": "./try plain --yes, in run 53042360034",
+    "source_line": "results/github-plain-0.1.29/counted.txt:24",
+    "source_sha256": "719347936fee0b48a8b1f63457bad1e2d3645f6a27ac9c4d3d033a576a6d11df",
+    "unit": "public computers of GitHub with a processor by Intel, on which no round was played",
+    "value": 3,
+    "worst": 3
+  },
+  "plain-0.1.29-silent-later": {
+    "commit": "3827513a1d81fb7a155818a93fe0bd6f0907b5bb",
+    "n": 5,
+    "run": "./try plain --yes, in run 53042360034",
+    "source_line": "results/github-plain-0.1.29/counted.txt:22",
+    "source_sha256": "719347936fee0b48a8b1f63457bad1e2d3645f6a27ac9c4d3d033a576a6d11df",
+    "unit": "of these crashes, after which the machine that was started anew gave no answer at the last look",
+    "value": 0,
+    "worst": 0
+  },
   "planted-faults-ours-hardware-as-promised": {
     "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
     "n": 2,
