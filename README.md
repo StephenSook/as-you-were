@@ -2,6 +2,8 @@
 
 I made a rented virtax server's own Linux panic, the one under all its machines. **The virtual machine on it kept its memory, and a caller on another server got its next answer on the same TCP connection.** Of the machine's 512 MiB of memory its own program looks at 80, and it found no wrong page. <!-- not a result: settings of the machine and of its program --> The server's own Ubuntu kernel, loaded a second time with `kexec`, took over and let the machine go on. There is no kernel patch: my code in the kernel is in virtax's own module. The rest is [mostly in virtax's worker](docs/HOOKS.md#what-i-changed-in-it) and in my programs in [`raise/`](raise/). It is for KVM on AMD, and installing it takes a restart.
 
+<!-- picture slot: the poster of the film, with a link to the film -->
+
 <a href="https://stephensook.github.io/as-you-were/">
 <picture>
 <source media="(max-width: 640px)" srcset="docs/pictures/moving-narrow.svg">
@@ -9,7 +11,7 @@ I made a rented virtax server's own Linux panic, the one under all its machines.
 </picture>
 </a>
 
-The picture shows [an older build](docs/EARLIER-BUILDS.md), `59704e324c85`: its caller waited 1,931 ms. With the build that I hand in the one who asks waited 1,988 to 3,972 ms in [the trial](results/rented-11/README.md#the-rounds) on the second server, and longer on the third. <!-- not a result: read from the files of both, held by tests/pictures/moving.py and tests/rounds/test_readme.py -->
+*The picture shows [an older build](docs/EARLIER-BUILDS.md), `59704e324c85`: its caller waited 1,931 ms. With the build that I hand in the one who asks waited 1,988 to 3,972 ms in [the trial](results/rented-11/README.md#the-rounds) on the second server, and longer on the third.* <!-- not a result: read from the files of both, held by tests/pictures/moving.py and tests/rounds/test_readme.py -->
 
 [The website](https://stephensook.github.io/as-you-were/) replays one such crash at real speed, from its recording.
 
@@ -69,6 +71,8 @@ Each machine on a rented server in this table, and in that of the earlier tests,
 
 From 1 January 2027, 12:00 UTC, until 4 January I crash a rented server every two hours, and [the live page](https://stephensook.github.io/as-you-were/live/) shows each time what became of the machines on it. It is the third server of the table above. The 33 crashes were [planned in public](results/live-1/before.md) before the first one, and each comes after a usual start. Before the hand-in, what came of crashes 1 to 12 comes into [`results/live-1`](results/live-1/) too, and that of 1 to 17 if the tests of this repository are green in time. The others stand on the live page only until the judging is over ([why](results/live-1/changes.txt)). <!-- not a result: a plan with its dates -->
 
+<!-- picture slot: a still of the live page, with its day and time -->
+
 ## Without my build
 
 In virtax's own words on [a worker that fails](https://docs.virtax.dev/setup/worker-failure): "Its machines can't be started on another worker, so you bring the worker back, and it starts its machines again."
@@ -81,6 +85,8 @@ virtax can ["Move a running VM to another server; its IP addresses and open conn
 
 ## How it works
 
+<!-- picture slot: a strip in three dimensions of how it works, said to be a drawing -->
+
 <!-- made by tests/pictures/draw.py -->
 
 <picture>
@@ -89,6 +95,8 @@ virtax can ["Move a running VM to another server; its IP addresses and open conn
 </picture>
 
 <!-- end of what draw.py made -->
+
+*A drawing, not a recording: the server's Linux panics, the second Linux takes over, and the memory with the machines in it stays where it is.*
 
 If a processor does not report that it stopped, no machine is brought back.
 
