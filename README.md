@@ -69,9 +69,9 @@ I made a rented virtax server's own Linux panic, the one under all its machines.
 
 Each machine on a rented server in this table, and in that of the earlier tests, had 512 MiB of memory. Under load there were two: one was asked, and one wrote about 25 MiB a second to its disk: [a setting](results/rented-9/programs/loads.py#L36), and 24.9 to 25.2 by its own count between the silences. <!-- not a result: settings of the tests, from their plans and programs, and a rate held by tests/rounds/test_claimed.py -->
 
-## See it run
+## The live page
 
-From 1 January 2027, 12:00 UTC, until 4 January I crash a rented server every two hours, and [the live page](https://stephensook.github.io/as-you-were/live/) shows each time what became of the machines on it. It is the third server of the table above. The 33 crashes were [planned in public](results/live-1/before.md) before the first one, and each comes after a usual start. Before the hand-in, what came of crashes 1 to 12 comes into [`results/live-1`](results/live-1/) too, and that of 1 to 17 if the tests of this repository are green in time. The others stand on the live page only until the judging is over ([why](results/live-1/changes.txt)). <!-- not a result: a plan with its dates -->
+**See it run:** from 1 January 2027, 12:00 UTC, until 4 January I crash a rented server every two hours, and [the live page](https://stephensook.github.io/as-you-were/live/) shows each time what became of the machines on it. It is the third server of the table above. The 33 crashes were [planned in public](results/live-1/before.md) before the first one, and each comes after a usual start. Before the hand-in, what came of crashes 1 to 12 comes into [`results/live-1`](results/live-1/) too, and that of 1 to 17 if the tests of this repository are green in time. The others stand on the live page only until the judging is over ([why](results/live-1/changes.txt)). <!-- not a result: a plan with its dates -->
 
 <!-- picture slot: a still of the live page, with its day and time -->
 
