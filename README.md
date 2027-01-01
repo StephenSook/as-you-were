@@ -48,7 +48,14 @@ The picture shows [an older build](docs/EARLIER-BUILDS.md), `59704e324c85`: its 
 
 **On the third server the 50 rounds, 100 crashes, are all held, and the callers waited longer.** After the first crash of a round the one who asks heard nothing for 14.4 s in the middle, and the one who only listens for 7.9 s. <!-- fact: rented-13-rounds-held, rented-13-crashes-held, rented-13-first-asks-half-s, rented-13-first-listens-half-s --> [The second Linux waits 5 s there](results/rented-13/README.md#why-the-first-silence-is-longer-here) for a USB controller that no longer answers. <!-- not a result: what its kernel says --> That controller is away until the next crash. After that one it worked again in 50 of 50 rounds, with no usual start between. <!-- fact: rented-13-second-back --> No stuck interrupt came, so these rounds show nothing about that repair. <!-- not a result: the fact rented-13-stale is 0 -->
 
-[One square for each of these 145 crashes](docs/pictures/squares.svg) of the build that I hand in, coloured by the longer silence of the two callers. The third server's 100 are a group of their own. The two with an outline are the hangs that are not held. <!-- not a result: drawn from the files of each round by tests/pictures/squares.py -->
+<a href="docs/pictures/README.md#squares">
+<picture>
+<source media="(max-width: 640px)" srcset="docs/pictures/squares-narrow.svg">
+<img alt="One square for each of the 145 crashes of the build that I hand in, on two rented servers, in three groups: the trial, the counted series, and the third server. Each square has the longer silence of its two callers, in seconds. The two squares with an outline are the hangs that are not held." src="docs/pictures/squares.svg" width="640"> <!-- not a result: drawn from the files of each round by tests/pictures/squares.py -->
+</picture>
+</a>
+
+*[One square for each of these 145 crashes](docs/pictures/squares.svg) of the build that I hand in, coloured by the longer silence of the two callers. The third server's 100 are a group of their own. The two with an outline are the hangs that are not held.* <!-- not a result: drawn from the files of each round by tests/pictures/squares.py -->
 
 **Raw lines of its trial,** round 9: [the second panic](results/rented-11/round-9/console-A.txt#L98), [the interrupt that was left, and ended](results/rented-11/round-9/console-A.txt#L142), [both machines went on](results/rented-11/round-9/console-A.txt#L190), and [the count of the caller that asks](results/rented-11/round-9/own-count.txt#L1).
 
