@@ -2,6 +2,17 @@
 
 I made a rented virtax server's own Linux panic, the one under all its machines. **The virtual machine on it kept its memory, and a caller on another server got its next answer on the same TCP connection.** Of the machine's 512 MiB of memory its own program looks at 80, and it found no wrong page. <!-- not a result: settings of the machine and of its program --> The server's own Ubuntu kernel, loaded a second time with `kexec`, took over and let the machine go on. There is no kernel patch: my code in the kernel is in virtax's own module. The rest is [mostly in virtax's worker](docs/HOOKS.md#what-i-changed-in-it) and in my programs in [`raise/`](raise/). It is for KVM on AMD, and installing it takes a restart.
 
+<a href="https://stephensook.github.io/as-you-were/">
+<picture>
+<source media="(max-width: 640px)" srcset="docs/pictures/moving-narrow.svg">
+<img alt="Two panics of a real server's Linux, seen by a caller on another server. With virtax v0.1.19 alone the connection is lost: answer 672 is the last, the caller waits 68,465 ms, and a TCP reset comes later. With As You Were, build 59704e324c85, answer 637 comes 1,931 ms after answer 636, on the same TCP connection. The VM keeps running." src="docs/pictures/moving.svg"> <!-- not a result: read from the raw files of the two rounds by tests/pictures/moving.py -->
+</picture>
+</a>
+
+The picture shows [an older build](docs/EARLIER-BUILDS.md), `59704e324c85`: its caller waited 1,931 ms. With the build that I hand in the one who asks waited 1,988 to 3,972 ms in [the trial](results/rented-11/README.md#the-rounds) on the second server, and longer on the third. <!-- not a result: read from the files of both, held by tests/pictures/moving.py and tests/rounds/test_readme.py -->
+
+[The website](https://stephensook.github.io/as-you-were/) replays one such crash at real speed, from its recording.
+
 **See it run:** from 1 January 2027, 12:00 UTC, until 4 January I crash a rented server every two hours, and [the live page](https://stephensook.github.io/as-you-were/live/) shows each time what became of the machines on it. It is the third server of the table below. The 33 crashes were [planned in public](results/live-1/before.md) before the first one, and each comes after a usual start. Before the hand-in, what came of crashes 1 to 12 comes into [`results/live-1`](results/live-1/) too, and that of 1 to 17 if the tests of this repository are green in time. The others stand on the live page only until the judging is over ([why](results/live-1/changes.txt)). <!-- not a result: a plan with its dates -->
 
 **Without my build,** in virtax's own words on [a worker that fails](https://docs.virtax.dev/setup/worker-failure): "Its machines can't be started on another worker, so you bring the worker back, and it starts its machines again."
@@ -58,17 +69,6 @@ virtax can ["Move a running VM to another server; its IP addresses and open conn
 | Its clock | Steps forward by the pause |
 | The server until its restart | Lacks up to [612.5 MiB](results/rented-11/README.md#the-rounds), and [one processor](docs/LIMITS.md#the-server-after-a-comeback) if it crashed on another than its first. A drive takes 64 requests at a time in each queue, not 1,023 <!-- not a result: from the page of the trial, and from the limits --> |
 | Connections of `vx run`, `vx ssh` and `vx host` | [End](docs/LIMITS.md#in-short-and-where-i-tested) |
-
-<a href="https://stephensook.github.io/as-you-were/">
-<picture>
-<source media="(max-width: 640px)" srcset="docs/pictures/moving-narrow.svg">
-<img alt="Two panics of a real server's Linux, seen by a caller on another server. With virtax v0.1.19 alone the connection is lost: answer 672 is the last, the caller waits 68,465 ms, and a TCP reset comes later. With As You Were, build 59704e324c85, answer 637 comes 1,931 ms after answer 636, on the same TCP connection. The VM keeps running." src="docs/pictures/moving.svg"> <!-- not a result: read from the raw files of the two rounds by tests/pictures/moving.py -->
-</picture>
-</a>
-
-The picture shows [an older build](docs/EARLIER-BUILDS.md), `59704e324c85`: its caller waited 1,931 ms. With the build that I hand in the one who asks waited 1,988 to 3,972 ms in [the trial](results/rented-11/README.md#the-rounds) on the second server, and longer on the third. <!-- not a result: read from the files of both, held by tests/pictures/moving.py and tests/rounds/test_readme.py -->
-
-[The website](https://stephensook.github.io/as-you-were/) replays one such crash at real speed, from its recording.
 
 **The first crash of that trial,** in ms from the NMI that stops the other processors ([its steps](results/rented-11/round-1/second-linux.txt)): 904 the second kernel is up and the machine is written down for virtax's worker, 1,218 the drives are there, 1,759 the network card, 1,789 the machine runs in its new monitor. The worker itself starts some seconds later. The caller had its next answer 2,094 ms after the last one. <!-- not a result: one crash, held to its files by tests/rounds/test_readme.py -->
 
