@@ -13,6 +13,17 @@ The picture shows [an older build](docs/EARLIER-BUILDS.md), `59704e324c85`: its 
 
 [The website](https://stephensook.github.io/as-you-were/) replays one such crash at real speed, from its recording.
 
+**Judging this? One minute:** the table below, and [one crash of an older build, replayed](https://stephensook.github.io/as-you-were/). **Three more:** [the limits](#limits), [the code, step by step](docs/DESIGN.md#how-a-comeback-goes), and [one command](#count-its-crashes-again) that counts the crashes of this build again.
+
+| Question | Where the answer is |
+| --- | --- |
+| What does it do with virtax? | [Step by step](docs/DESIGN.md#how-a-comeback-goes), and [what I changed in virtax](docs/HOOKS.md#what-i-changed-in-it) |
+| How hard is the problem? | [The hard parts](docs/DESIGN.md#the-hard-parts) |
+| How well is it built? | [The tests](docs/TESTS.md), and the plans with their outcomes, for [this build](#the-final-test-the-build-that-i-hand-in) and for [those before it](docs/EARLIER-BUILDS.md) |
+| How do I run it? | [Try it](#try-it), or [install it](docs/INSTALL.md) |
+| Did I find faults in virtax? | [Eleven](#faults-i-found-in-virtax), ten in tests and one by reading. virtax's engineers confirmed all eleven. Nine are repaired in virtax's releases, 2172 in part, and the eleventh was not yet on 1 January 2027 |
+| What else is there? | [What to read next](docs/README.md) |
+
 **See it run:** from 1 January 2027, 12:00 UTC, until 4 January I crash a rented server every two hours, and [the live page](https://stephensook.github.io/as-you-were/live/) shows each time what became of the machines on it. It is the third server of the table below. The 33 crashes were [planned in public](results/live-1/before.md) before the first one, and each comes after a usual start. Before the hand-in, what came of crashes 1 to 12 comes into [`results/live-1`](results/live-1/) too, and that of 1 to 17 if the tests of this repository are green in time. The others stand on the live page only until the judging is over ([why](results/live-1/changes.txt)). <!-- not a result: a plan with its dates -->
 
 **Without my build,** in virtax's own words on [a worker that fails](https://docs.virtax.dev/setup/worker-failure): "Its machines can't be started on another worker, so you bring the worker back, and it starts its machines again."
@@ -20,8 +31,6 @@ The picture shows [an older build](docs/EARLIER-BUILDS.md), `59704e324c85`: its 
 virtax's makers also name this gap as one reason to pick [VMware vSphere](https://virtax.dev/blog/virtax-vs-vmware/#when-vmware-vsphere-is-the-better-fit) instead: "Fault Tolerance survives a host failure without dropping a connection". My build closes one part of it: when the server's Linux crashes, its machines and their connections go on, but for the cases in the table "After the crash" and in [the limits](#limits) below, on the same server and without a second one. It does not help when the power fails or the server never comes back. Fault Tolerance does, because it keeps a second copy of the machine in step on another host.
 
 **The price without a crash:** a synced write of 4096 bytes, one at a time, takes 1.8 times as long as with virtax alone, <!-- fact: rented-cost-1-write-bytes, rented-cost-1-write-ratio --> and 13,120 MiB of 32 GiB are set aside at boot: 8 GiB that the kept machines run in, 2 GiB for their records in `/keep`, and 2,880 MiB for the second Linux. That was measured with an older build, `59704e324c85`, not with the one that I hand in. With [a later one](results/rented-cost-2/README.md) it was 1.7 times. <!-- not a result: server settings in server.txt, and a rounded ratio that docs/NUMBERS.md has in full --> With [the build that I hand in](results/rented-14/README.md), on the third server, a synced write takes 1.521 times as long, and one time out of the machine and in again (`cpuid`) 1.06 times. <!-- fact: rented-14-write-ratio, rented-14-exit-ratio --> The larger number stands first, because [the plan](results/rented-14/before.md) says so. In a question and its answer, the start of a small program and counting no difference was seen. A database notices it: with 8 clients of `pgbench`, virtax alone gets 1.702 times as many transactions through as my build, and [1.72 times](results/rented-13/README.md#pgbench-beside-it) in a measurement before. With one client no difference was seen in either. <!-- fact: rented-14-pgbench-8-ratio, rented-13-pgbench-8-ratio --> The two do not promise the same: with mine a synced write is on the server's own drive before it is answered.
-
-**Judging this? One minute:** the table below, and [one crash of an older build, replayed](https://stephensook.github.io/as-you-were/). **Three more:** [the limits](#limits), [the code, step by step](docs/DESIGN.md#how-a-comeback-goes), and [one command](#count-its-crashes-again) that counts the crashes of this build again.
 
 **In kernel terms.** The guest's pages lie in RAM that `memmap=` keeps from the server's Linux, so they cross the `kexec` where they are, with the guest's TCP sockets and virtio rings in them. At the panic the other processors save their registers in the NMI that stops them. The one that panicked saves its own and copies into that RAM what KVM holds of each vCPU, such as the VMCB and the local APIC. The state of the devices was written there while the guest ran. The second kernel checks that each processor stopped, and a new monitor puts that state into new vCPUs over the same pages. While it rebuilds the way to the caller, it [lets no TCP reset out](raise/net/src/taps.rs#L454), so the caller's connection stays open. [The limits](docs/LIMITS.md#network-after-a-crash) have the cases in which one is lost all the same.
 
@@ -77,15 +86,6 @@ virtax can ["Move a running VM to another server; its IP addresses and open conn
 - **Second Linux:** the server's own kernel once more. It waits in memory set aside, and starts when the first one dies.
 - **`raise`:** my tool. It loads the second Linux and says whether the server is protected.
 - **`/keep`:** a file system in memory that a crash leaves alone.
-
-| Question | Where the answer is |
-| --- | --- |
-| What does it do with virtax? | [Step by step](docs/DESIGN.md#how-a-comeback-goes), and [what I changed in virtax](docs/HOOKS.md#what-i-changed-in-it) |
-| How hard is the problem? | [The hard parts](docs/DESIGN.md#the-hard-parts) |
-| How well is it built? | [The tests](docs/TESTS.md), and the plans with their outcomes, for [this build](#the-final-test-the-build-that-i-hand-in) and for [those before it](docs/EARLIER-BUILDS.md) |
-| How do I run it? | [Try it](#try-it), or [install it](docs/INSTALL.md) |
-| Did I find faults in virtax? | [Eleven](#faults-i-found-in-virtax), ten in tests and one by reading. virtax's engineers confirmed all eleven. Nine are repaired in virtax's releases, 2172 in part, and the eleventh was not yet on 1 January 2027 |
-| What else is there? | [What to read next](docs/README.md) |
 
 ## Limits
 
