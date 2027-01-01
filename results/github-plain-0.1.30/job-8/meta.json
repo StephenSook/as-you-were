@@ -1,0 +1,16 @@
+{
+  "kernel": "7.0.0-56-generic",
+  "virtax": "vx 0.1.30, built from ffa62d95155b3dc170f036f0379750c07e4de904.",
+  "processor": "AMD EPYC 9V74 80-Core Processor",
+  "phase_after": "running",
+  "utc": "2027-01-01T07:36:06Z",
+  "tree": "77b3024920404d40a079f5e3175825f90d844293",
+  "planted": 1,
+  "crash_ns": 1046131884827,
+  "value": "e64c5109db3b3c5f346798ce6a0417f5",
+  "server_boot_before": "1ad5e349-713b-408e-b04c-6c16f64e38a2",
+  "server_boot_after": "8378d0d5-477e-4f74-94e2-57a9cf704f88",
+  "looks": "deaf.jsonl",
+  "up_seconds": 17.12,
+  "panic_after_ns": 1046665137399
+}

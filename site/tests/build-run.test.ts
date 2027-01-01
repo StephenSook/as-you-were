@@ -708,6 +708,7 @@ const elsewhere: Record<string, string> = {
   'images-plain-1-went-on': 'six other images, one crash each, and no round of them is on the page',
   'plain-0.1.24-lost': 'the same crash with a later release of virtax, and the page has the one of v0.1.21',
   'plain-0.1.29-lost': 'the same crash with a later release of virtax, and the page has the one of v0.1.21',
+  'plain-0.1.30-lost': 'the same crash with a later release of virtax, and the page has the one of v0.1.21',
   'points-again-10s-list-went-on': 'beside virtax\'s saved points, and the page has no round with them',
   'points-again-10s-list-connection-went-on': 'beside virtax\'s saved points, and the page has no round with them',
   'points-rounds-ours-went-on': 'beside virtax\'s saved points, and the page has no round with them',

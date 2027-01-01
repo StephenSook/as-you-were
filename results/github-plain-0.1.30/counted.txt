@@ -1,0 +1,21 @@
+# What ./try check results/github-plain-0.1.30/job-? says, word for word. It ended with 0. Below it are the facts that a page may
+# name, and tests/rounds/test_newest.py counts both again from the raw files.
+
+CONTROL plain virtax v0.1.30: connection reset, boot id different, value gone
+  job-2: over the open connection the machine answered 112 questions before the crash was ordered and 4 after it until the server's Linux had stopped; the server has started anew; a new connection was answered 29.1 s after the order, and there the machine counts from 1 (it had been at 117)
+  each of the machine's 2 processors was still counting when we last looked, 95 s after the crash, and 96 of 96 new connections were answered, which came in on processors 0, 1
+CONTROL plain virtax v0.1.30: connection reset, boot id different, value gone
+  job-6: over the open connection the machine answered 112 questions before the crash was ordered and 6 after it until the server's Linux had stopped; the server has started anew; a new connection was answered 30.9 s after the order, and there the machine counts from 1 (it had been at 119)
+  each of the machine's 2 processors was still counting when we last looked, 97 s after the crash, and 96 of 96 new connections were answered, which came in on processors 0, 1
+CONTROL plain virtax v0.1.30: connection reset, boot id different, value gone
+  job-7: over the open connection the machine answered 113 questions before the crash was ordered and 6 after it until the server's Linux had stopped; the server has started anew; a new connection was answered 29.5 s after the order, and there the machine counts from 1 (it had been at 120)
+  each of the machine's 2 processors was still counting when we last looked, 96 s after the crash, and 96 of 96 new connections were answered, which came in on processors 0, 1
+CONTROL plain virtax v0.1.30: connection reset, boot id different, value gone
+  job-8: over the open connection the machine answered 111 questions before the crash was ordered and 10 after it until the server's Linux had stopped; the server has started anew; a new connection was answered 36.1 s after the order, and there the machine counts from 1 (it had been at 122)
+  each of the machine's 2 processors was still counting when we last looked, 102 s after the crash, and 96 of 96 new connections were answered, which came in on processors 0, 1
+4 rounds with virtax v0.1.30: 4 lost everything, 0 did not
+
+FACT {"id": "plain-0.1.30-lost", "value": 4, "unit": "crashes planted with virtax v0.1.30 alone on public computers of GitHub and judged, in which the connection was reset or fell silent, the machine started anew and the value in its memory was gone", "n": 4, "worst": 4, "commit": "de79a86dfe21ad31137c83d72cab4160bcd6dce0", "run": "./try plain --yes, in run 53107039488"}
+FACT {"id": "plain-0.1.30-silent-later", "value": 0, "unit": "of these crashes, after which the machine that was started anew gave no answer at the last look", "n": 4, "worst": 0, "commit": "de79a86dfe21ad31137c83d72cab4160bcd6dce0", "run": "./try plain --yes, in run 53107039488"}
+FACT {"id": "plain-0.1.30-not-judged", "value": 0, "unit": "rounds with virtax v0.1.30 alone on public computers of GitHub that ended without a verdict", "n": 4, "worst": 0, "commit": "de79a86dfe21ad31137c83d72cab4160bcd6dce0", "run": "./try plain --yes, in run 53107039488"}
+FACT {"id": "plain-0.1.30-not-played", "value": 4, "unit": "public computers of GitHub with a processor by Intel, on which no round was played", "n": 8, "worst": 4, "commit": "de79a86dfe21ad31137c83d72cab4160bcd6dce0", "run": "./try plain --yes, in run 53107039488"}
