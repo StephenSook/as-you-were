@@ -1,0 +1,26 @@
+# The sums of list.txt, as tests/rounds/moments.py list says them, and the numbers that the pages name.
+
+9 computers, AMD EPYC 9V45 96-Core Processor: played
+13 computers, AMD EPYC 9V74 80-Core Processor: played
+8 computers, AMD EPYC 7763 64-Core Processor: not played
+7 computers, INTEL(R) XEON(R) PLATINUM 8573C: not played
+5 computers, Intel(R) Xeon(R) 6973P-C: not played
+16 computers, Intel(R) Xeon(R) 6975P-C: not played
+2 computers, Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz: not played
+60 computers in all
+
+back, all: 22 rounds, 22 with a verdict: went on 0, started from its disk 22, lost a write 0, did not come back 0, not hit 0, no verdict 0
+back, AMD EPYC 9V45 96-Core Processor: 9 rounds, 9 with a verdict: went on 0, started from its disk 9, lost a write 0, did not come back 0, not hit 0, no verdict 0
+back, AMD EPYC 9V74 80-Core Processor: 13 rounds, 13 with a verdict: went on 0, started from its disk 13, lost a write 0, did not come back 0, not hit 0, no verdict 0
+start, all: 22 rounds, 21 with a verdict: started once 21, started twice 0, did not go on 0, not hit 1, no verdict 0
+start, AMD EPYC 9V45 96-Core Processor: 9 rounds, 9 with a verdict: started once 9, started twice 0, did not go on 0, not hit 0, no verdict 0
+start, AMD EPYC 9V74 80-Core Processor: 13 rounds, 12 with a verdict: started once 12, started twice 0, did not go on 0, not hit 1, no verdict 0
+
+FACT {"id": "moments-start-once", "value": 21, "unit": "crashes of a server while a machine started its program for the first time, on virtual servers on public computers of GitHub, with the released build, after which the machine went on, its program had been started once and it answered", "n": 21, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "python3 -I tests/rounds/moments.py list <the unpacked raw.tar.xz>/raw, see results/moments/README.md"}
+FACT {"id": "moments-start-twice", "value": 0, "unit": "of the same crashes, those after which the machine's program was started a second time", "n": 21, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "python3 -I tests/rounds/moments.py list <the unpacked raw.tar.xz>/raw, see results/moments/README.md"}
+FACT {"id": "moments-start-stayed-away", "value": 0, "unit": "of the same crashes, those after which the machine did not go on, or gave no answer at the end", "n": 21, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "python3 -I tests/rounds/moments.py list <the unpacked raw.tar.xz>/raw, see results/moments/README.md"}
+FACT {"id": "moments-start-not-judged", "value": 1, "unit": "of the rounds with such a crash or for one, those without a verdict", "n": 22, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "python3 -I tests/rounds/moments.py list <the unpacked raw.tar.xz>/raw, see results/moments/README.md"}
+FACT {"id": "moments-back-from-its-disk", "value": 22, "unit": "second crashes of a server while its second Linux was bringing the machine back, on virtual servers on public computers of GitHub, with the released build, after which the machine was started again from its disk without help, with the last question on it that it had confirmed", "n": 22, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "python3 -I tests/rounds/moments.py list <the unpacked raw.tar.xz>/raw, see results/moments/README.md"}
+FACT {"id": "moments-back-kept-its-memory", "value": 0, "unit": "of the same second crashes, those after which the machine went on with its memory", "n": 22, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "python3 -I tests/rounds/moments.py list <the unpacked raw.tar.xz>/raw, see results/moments/README.md"}
+FACT {"id": "moments-back-lost-a-write", "value": 0, "unit": "of the same second crashes, those after which the last question that the machine had confirmed was not on its disk", "n": 22, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "python3 -I tests/rounds/moments.py list <the unpacked raw.tar.xz>/raw, see results/moments/README.md"}
+FACT {"id": "moments-back-not-judged", "value": 0, "unit": "of the rounds with such a second crash or for one, those without a verdict", "n": 22, "worst": null, "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34", "run": "python3 -I tests/rounds/moments.py list <the unpacked raw.tar.xz>/raw, see results/moments/README.md"}

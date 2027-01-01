@@ -1,0 +1,130 @@
+# Run 53045291501, judged by tests/rounds/moments.py of the commit that played it, 97423264386bb9d09cb76dfd5b3c04d515df3b35
+901 | 53045291501 | start | AMD EPYC 9V45 96-Core Processor | DID NOT GO ON | the machine that answers says nothing of a crash, so it was started again from its disk
+901 | 53045291501 | back | AMD EPYC 9V45 96-Core Processor | STARTED FROM ITS DISK | the old connection had 40 answers before the first crash and 0 after it, and ended with TimeoutError: no answer; a new one was answered 75.5 s after the first crash, 73.1 s after the second; the machine had confirmed 47 questions, and its disk had 47
+902 | 53045291501 | start | AMD EPYC 9V74 80-Core Processor | NO VERDICT | it broke off: the server did not panic as it was ordered to
+902 | 53045291501 | back | AMD EPYC 9V74 80-Core Processor | STARTED FROM ITS DISK | the old connection had 40 answers before the first crash and 0 after it, and ended with TimeoutError: no answer; a new one was answered 108.5 s after the first crash, 104.7 s after the second; the machine had confirmed 42 questions, and its disk had 43
+903 | 53045291501 | - | INTEL(R) XEON(R) PLATINUM 8573C | NOT PLAYED | only machines on AMD processors are kept, and this one has no svm: INTEL(R) XEON(R) PLATINUM 8573C
+904 | 53045291501 | - | Intel(R) Xeon(R) 6975P-C | NOT PLAYED | only machines on AMD processors are kept, and this one has no svm: Intel(R) Xeon(R) 6975P-C
+905 | 53045291501 | - | Intel(R) Xeon(R) 6975P-C | NOT PLAYED | only machines on AMD processors are kept, and this one has no svm: Intel(R) Xeon(R) 6975P-C
+906 | 53045291501 | - | Intel(R) Xeon(R) 6975P-C | NOT PLAYED | only machines on AMD processors are kept, and this one has no svm: Intel(R) Xeon(R) 6975P-C
+907 | 53045291501 | - | AMD EPYC 7763 64-Core Processor | NOT PLAYED | on this processor no round of results/github-long had a verdict (AMD EPYC 7763 64-Core Processor)
+908 | 53045291501 | - | AMD EPYC 7763 64-Core Processor | NOT PLAYED | on this processor no round of results/github-long had a verdict (AMD EPYC 7763 64-Core Processor)
+909 | 53045291501 | start | AMD EPYC 9V74 80-Core Processor | DID NOT GO ON | the machine that answers says nothing of a crash, so it was started again from its disk
+909 | 53045291501 | back | AMD EPYC 9V74 80-Core Processor | STARTED FROM ITS DISK | the old connection had 40 answers before the first crash and 1 after it, and ended with TimeoutError: no answer; a new one was answered 98.6 s after the first crash, 94.0 s after the second; the machine had confirmed 42 questions, and its disk had 42
+910 | 53045291501 | - | Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz | NOT PLAYED | only machines on AMD processors are kept, and this one has no svm: Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz
+
+1 computers, AMD EPYC 9V45 96-Core Processor: played
+2 computers, AMD EPYC 9V74 80-Core Processor: played
+2 computers, AMD EPYC 7763 64-Core Processor: not played
+1 computers, INTEL(R) XEON(R) PLATINUM 8573C: not played
+3 computers, Intel(R) Xeon(R) 6975P-C: not played
+1 computers, Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz: not played
+10 computers in all
+
+back, all: 3 rounds, 3 with a verdict: went on 0, started from its disk 3, lost a write 0, did not come back 0, not hit 0, no verdict 0
+back, AMD EPYC 9V45 96-Core Processor: 1 rounds, 1 with a verdict: went on 0, started from its disk 1, lost a write 0, did not come back 0, not hit 0, no verdict 0
+back, AMD EPYC 9V74 80-Core Processor: 2 rounds, 2 with a verdict: went on 0, started from its disk 2, lost a write 0, did not come back 0, not hit 0, no verdict 0
+start, all: 3 rounds, 2 with a verdict: started once 0, started twice 0, did not go on 2, not hit 0, no verdict 1
+start, AMD EPYC 9V45 96-Core Processor: 1 rounds, 1 with a verdict: started once 0, started twice 0, did not go on 1, not hit 0, no verdict 0
+start, AMD EPYC 9V74 80-Core Processor: 2 rounds, 1 with a verdict: started once 0, started twice 0, did not go on 1, not hit 0, no verdict 1
+
+# Run 53052025123, judged by tests/rounds/moments.py of the commit that played it, 731758e049a6cd45910ee815adbcb470ab2a16fc
+911 | 53052025123 | - | AMD EPYC 7763 64-Core Processor | NOT PLAYED | on this processor no round of results/github-long had a verdict (AMD EPYC 7763 64-Core Processor)
+912 | 53052025123 | - | Intel(R) Xeon(R) 6975P-C | NOT PLAYED | only machines on AMD processors are kept, and this one has no svm: Intel(R) Xeon(R) 6975P-C
+913 | 53052025123 | start | AMD EPYC 9V74 80-Core Processor | NO VERDICT | the server runs the same Linux as before
+913 | 53052025123 | start | AMD EPYC 9V74 80-Core Processor | STARTED ONCE | the machine began 49.1 s before the crash, and init started the program 0.3 s after it by the machine's clock; 1 starts of the program are on the disk, and init's log has 1; the first answer came 21.3 s after the crash
+913 | 53052025123 | back | AMD EPYC 9V74 80-Core Processor | STARTED FROM ITS DISK | the old connection had 40 answers before the first crash and 0 after it, and ended with TimeoutError: no answer; a new one was answered 120.5 s after the first crash, 115.6 s after the second; the machine had confirmed 40 questions, and its disk had 40
+914 | 53052025123 | start | AMD EPYC 9V74 80-Core Processor | NO VERDICT | the server runs the same Linux as before
+914 | 53052025123 | start | AMD EPYC 9V74 80-Core Processor | STARTED ONCE | the machine began 52.0 s before the crash, and init started the program 0.6 s after it by the machine's clock; 1 starts of the program are on the disk, and init's log has 1; the first answer came 21.0 s after the crash
+914 | 53052025123 | back | AMD EPYC 9V74 80-Core Processor | STARTED FROM ITS DISK | the old connection had 40 answers before the first crash and 0 after it, and ended with TimeoutError: no answer; a new one was answered 68.9 s after the first crash, 64.1 s after the second; the machine had confirmed 41 questions, and its disk had 42
+915 | 53052025123 | - | Intel(R) Xeon(R) 6975P-C | NOT PLAYED | only machines on AMD processors are kept, and this one has no svm: Intel(R) Xeon(R) 6975P-C
+916 | 53052025123 | - | Intel(R) Xeon(R) 6975P-C | NOT PLAYED | only machines on AMD processors are kept, and this one has no svm: Intel(R) Xeon(R) 6975P-C
+917 | 53052025123 | - | INTEL(R) XEON(R) PLATINUM 8573C | NOT PLAYED | only machines on AMD processors are kept, and this one has no svm: INTEL(R) XEON(R) PLATINUM 8573C
+918 | 53052025123 | start | AMD EPYC 9V74 80-Core Processor | NO VERDICT | the server runs the same Linux as before
+918 | 53052025123 | start | AMD EPYC 9V74 80-Core Processor | STARTED ONCE | the machine began 84.7 s before the crash, and init started the program 1.3 s after it by the machine's clock; 1 starts of the program are on the disk, and init's log has 1; the first answer came 26.3 s after the crash
+918 | 53052025123 | back | AMD EPYC 9V74 80-Core Processor | NO VERDICT | it broke off: the machine gave no answer within 900 seconds
+919 | 53052025123 | - | Intel(R) Xeon(R) 6973P-C | NOT PLAYED | only machines on AMD processors are kept, and this one has no svm: Intel(R) Xeon(R) 6973P-C
+920 | 53052025123 | start | AMD EPYC 9V74 80-Core Processor | NO VERDICT | the server runs the same Linux as before
+920 | 53052025123 | start | AMD EPYC 9V74 80-Core Processor | STARTED ONCE | the machine began 52.8 s before the crash, and init started the program 7.8 s after it by the machine's clock; 1 starts of the program are on the disk, and init's log has 1; the first answer came 17.2 s after the crash
+920 | 53052025123 | back | AMD EPYC 9V74 80-Core Processor | STARTED FROM ITS DISK | the old connection had 40 answers before the first crash and 0 after it, and ended with TimeoutError: no answer; a new one was answered 97.1 s after the first crash, 93.6 s after the second; the machine had confirmed 42 questions, and its disk had 43
+921 | 53052025123 | start | AMD EPYC 9V45 96-Core Processor | NO VERDICT | the server runs the same Linux as before
+921 | 53052025123 | start | AMD EPYC 9V45 96-Core Processor | STARTED ONCE | the machine began 46.0 s before the crash, and init started the program 1.2 s after it by the machine's clock; 1 starts of the program are on the disk, and init's log has 1; the first answer came 7.6 s after the crash
+921 | 53052025123 | back | AMD EPYC 9V45 96-Core Processor | STARTED FROM ITS DISK | the old connection had 40 answers before the first crash and 0 after it, and ended with TimeoutError: no answer; a new one was answered 43.8 s after the first crash, 40.6 s after the second; the machine had confirmed 45 questions, and its disk had 45
+922 | 53052025123 | - | Intel(R) Xeon(R) 6975P-C | NOT PLAYED | only machines on AMD processors are kept, and this one has no svm: Intel(R) Xeon(R) 6975P-C
+923 | 53052025123 | - | Intel(R) Xeon(R) 6975P-C | NOT PLAYED | only machines on AMD processors are kept, and this one has no svm: Intel(R) Xeon(R) 6975P-C
+924 | 53052025123 | start | AMD EPYC 9V45 96-Core Processor | NO VERDICT | the server runs the same Linux as before
+924 | 53052025123 | start | AMD EPYC 9V45 96-Core Processor | STARTED ONCE | the machine began 40.3 s before the crash, and init started the program 1.8 s after it by the machine's clock; 1 starts of the program are on the disk, and init's log has 1; the first answer came 12.2 s after the crash
+924 | 53052025123 | back | AMD EPYC 9V45 96-Core Processor | STARTED FROM ITS DISK | the old connection had 40 answers before the first crash and 0 after it, and ended with TimeoutError: no answer; a new one was answered 63.0 s after the first crash, 60.1 s after the second; the machine had confirmed 45 questions, and its disk had 46
+
+2 computers, AMD EPYC 9V45 96-Core Processor: played
+4 computers, AMD EPYC 9V74 80-Core Processor: played
+1 computers, AMD EPYC 7763 64-Core Processor: not played
+1 computers, INTEL(R) XEON(R) PLATINUM 8573C: not played
+1 computers, Intel(R) Xeon(R) 6973P-C: not played
+5 computers, Intel(R) Xeon(R) 6975P-C: not played
+14 computers in all
+
+back, all: 6 rounds, 5 with a verdict: went on 0, started from its disk 5, lost a write 0, did not come back 0, not hit 0, no verdict 1
+back, AMD EPYC 9V45 96-Core Processor: 2 rounds, 2 with a verdict: went on 0, started from its disk 2, lost a write 0, did not come back 0, not hit 0, no verdict 0
+back, AMD EPYC 9V74 80-Core Processor: 4 rounds, 3 with a verdict: went on 0, started from its disk 3, lost a write 0, did not come back 0, not hit 0, no verdict 1
+start, all: 12 rounds, 6 with a verdict: started once 6, started twice 0, did not go on 0, not hit 0, no verdict 6
+start, AMD EPYC 9V45 96-Core Processor: 4 rounds, 2 with a verdict: started once 2, started twice 0, did not go on 0, not hit 0, no verdict 2
+start, AMD EPYC 9V74 80-Core Processor: 8 rounds, 4 with a verdict: started once 4, started twice 0, did not go on 0, not hit 0, no verdict 4
+
+# Run 53056846818, judged by tests/rounds/moments.py of the commit that played it, 731758e049a6cd45910ee815adbcb470ab2a16fc
+925 | 53056846818 | - | Intel(R) Xeon(R) 6975P-C | NOT PLAYED | only machines on AMD processors are kept, and this one has no svm: Intel(R) Xeon(R) 6975P-C
+926 | 53056846818 | - | INTEL(R) XEON(R) PLATINUM 8573C | NOT PLAYED | only machines on AMD processors are kept, and this one has no svm: INTEL(R) XEON(R) PLATINUM 8573C
+927 | 53056846818 | - | Intel(R) Xeon(R) 6975P-C | NOT PLAYED | only machines on AMD processors are kept, and this one has no svm: Intel(R) Xeon(R) 6975P-C
+928 | 53056846818 | - | AMD EPYC 7763 64-Core Processor | NOT PLAYED | on this processor no round of results/github-long had a verdict (AMD EPYC 7763 64-Core Processor)
+929 | 53056846818 | start | AMD EPYC 9V45 96-Core Processor | STARTED ONCE | the machine began 68.5 s before the crash, and init started the program 1.5 s before it by the machine's clock; 1 starts of the program are on the disk, and init's log has 1; the first answer came 6.6 s after the crash
+930 | 53056846818 | start | AMD EPYC 9V45 96-Core Processor | STARTED ONCE | the machine began 44.4 s before the crash, and init started the program 0.9 s after it by the machine's clock; 1 starts of the program are on the disk, and init's log has 1; the first answer came 7.8 s after the crash
+931 | 53056846818 | - | AMD EPYC 7763 64-Core Processor | NOT PLAYED | on this processor no round of results/github-long had a verdict (AMD EPYC 7763 64-Core Processor)
+932 | 53056846818 | - | AMD EPYC 7763 64-Core Processor | NOT PLAYED | on this processor no round of results/github-long had a verdict (AMD EPYC 7763 64-Core Processor)
+933 | 53056846818 | start | AMD EPYC 9V74 80-Core Processor | STARTED ONCE | the machine began 81.8 s before the crash, and init started the program 1.0 s before it by the machine's clock; 1 starts of the program are on the disk, and init's log has 1; the first answer came 15.4 s after the crash
+934 | 53056846818 | - | Intel(R) Xeon(R) 6975P-C | NOT PLAYED | only machines on AMD processors are kept, and this one has no svm: Intel(R) Xeon(R) 6975P-C
+935 | 53056846818 | start | AMD EPYC 9V74 80-Core Processor | STARTED ONCE | the machine began 54.1 s before the crash, and init started the program 0.9 s after it by the machine's clock; 1 starts of the program are on the disk, and init's log has 1; the first answer came 19.4 s after the crash
+936 | 53056846818 | - | INTEL(R) XEON(R) PLATINUM 8573C | NOT PLAYED | only machines on AMD processors are kept, and this one has no svm: INTEL(R) XEON(R) PLATINUM 8573C
+
+2 computers, AMD EPYC 9V45 96-Core Processor: played
+2 computers, AMD EPYC 9V74 80-Core Processor: played
+3 computers, AMD EPYC 7763 64-Core Processor: not played
+2 computers, INTEL(R) XEON(R) PLATINUM 8573C: not played
+3 computers, Intel(R) Xeon(R) 6975P-C: not played
+12 computers in all
+
+start, all: 4 rounds, 4 with a verdict: started once 4, started twice 0, did not go on 0, not hit 0, no verdict 0
+start, AMD EPYC 9V45 96-Core Processor: 2 rounds, 2 with a verdict: started once 2, started twice 0, did not go on 0, not hit 0, no verdict 0
+start, AMD EPYC 9V74 80-Core Processor: 2 rounds, 2 with a verdict: started once 2, started twice 0, did not go on 0, not hit 0, no verdict 0
+
+# Run 53063611886, judged by tests/rounds/moments.py of the commit that played it, bc42b6d34b44ab46802a1953f15198574cc3eab7
+941 | 53063611886 | start | AMD EPYC 9V45 96-Core Processor | STARTED ONCE | the machine began 42.4 s before the crash, and init started the program 0.4 s after it by the machine's clock; 1 starts of the program are on the disk, and init's log has 1; the first answer came 30.0 s after the crash
+941 | 53063611886 | back | AMD EPYC 9V45 96-Core Processor | STARTED FROM ITS DISK | the old connection had 40 answers before the first crash and 0 after it, and ended with TimeoutError: no answer; a new one was answered 55.4 s after the first crash, 51.9 s after the second; the machine had confirmed 45 questions, and its disk had 45
+942 | 53063611886 | - | Intel(R) Xeon(R) 6975P-C | NOT PLAYED | only machines on AMD processors are kept, and this one has no svm: Intel(R) Xeon(R) 6975P-C
+943 | 53063611886 | - | AMD EPYC 7763 64-Core Processor | NOT PLAYED | on this processor no round of results/github-long had a verdict (AMD EPYC 7763 64-Core Processor)
+944 | 53063611886 | - | Intel(R) Xeon(R) 6975P-C | NOT PLAYED | only machines on AMD processors are kept, and this one has no svm: Intel(R) Xeon(R) 6975P-C
+945 | 53063611886 | start | AMD EPYC 9V74 80-Core Processor | STARTED ONCE | the machine began 52.9 s before the crash, and init started the program 1.6 s after it by the machine's clock; 1 starts of the program are on the disk, and init's log has 1; the first answer came 43.0 s after the crash
+945 | 53063611886 | back | AMD EPYC 9V74 80-Core Processor | STARTED FROM ITS DISK | the old connection had 40 answers before the first crash and 1 after it, and ended with ConnectionResetError: Connection reset by peer; a new one was answered 114.0 s after the first crash, 108.6 s after the second; the machine had confirmed 41 questions, and its disk had 41
+946 | 53063611886 | - | INTEL(R) XEON(R) PLATINUM 8573C | NOT PLAYED | only machines on AMD processors are kept, and this one has no svm: INTEL(R) XEON(R) PLATINUM 8573C
+947 | 53063611886 | - | AMD EPYC 7763 64-Core Processor | NOT PLAYED | on this processor no round of results/github-long had a verdict (AMD EPYC 7763 64-Core Processor)
+948 | 53063611886 | start | AMD EPYC 9V45 96-Core Processor | STARTED ONCE | the machine began 57.9 s before the crash, and init started the program 1.2 s after it by the machine's clock; 1 starts of the program are on the disk, and init's log has 1; the first answer came 26.4 s after the crash
+948 | 53063611886 | back | AMD EPYC 9V45 96-Core Processor | STARTED FROM ITS DISK | the old connection had 40 answers before the first crash and 0 after it, and ended with TimeoutError: no answer; a new one was answered 53.3 s after the first crash, 50.4 s after the second; the machine had confirmed 45 questions, and its disk had 45
+949 | 53063611886 | - | Intel(R) Xeon(R) 6975P-C | NOT PLAYED | only machines on AMD processors are kept, and this one has no svm: Intel(R) Xeon(R) 6975P-C
+950 | 53063611886 | - | Intel(R) Xeon(R) 6975P-C | NOT PLAYED | only machines on AMD processors are kept, and this one has no svm: Intel(R) Xeon(R) 6975P-C
+951 | 53063611886 | start | AMD EPYC 9V74 80-Core Processor | STARTED ONCE | the machine began 96.8 s before the crash, and init started the program 0.4 s after it by the machine's clock; 1 starts of the program are on the disk, and init's log has 1; the first answer came 34.6 s after the crash
+951 | 53063611886 | back | AMD EPYC 9V74 80-Core Processor | STARTED FROM ITS DISK | the old connection had 40 answers before the first crash and 0 after it, and ended with TimeoutError: no answer; a new one was answered 75.4 s after the first crash, 71.7 s after the second; the machine had confirmed 41 questions, and its disk had 41
+952 | 53063611886 | - | Intel(R) Xeon(R) 6975P-C | NOT PLAYED | only machines on AMD processors are kept, and this one has no svm: Intel(R) Xeon(R) 6975P-C
+
+2 computers, AMD EPYC 9V45 96-Core Processor: played
+2 computers, AMD EPYC 9V74 80-Core Processor: played
+2 computers, AMD EPYC 7763 64-Core Processor: not played
+1 computers, INTEL(R) XEON(R) PLATINUM 8573C: not played
+5 computers, Intel(R) Xeon(R) 6975P-C: not played
+12 computers in all
+
+back, all: 4 rounds, 4 with a verdict: went on 0, started from its disk 4, lost a write 0, did not come back 0, not hit 0, no verdict 0
+back, AMD EPYC 9V45 96-Core Processor: 2 rounds, 2 with a verdict: went on 0, started from its disk 2, lost a write 0, did not come back 0, not hit 0, no verdict 0
+back, AMD EPYC 9V74 80-Core Processor: 2 rounds, 2 with a verdict: went on 0, started from its disk 2, lost a write 0, did not come back 0, not hit 0, no verdict 0
+start, all: 4 rounds, 4 with a verdict: started once 4, started twice 0, did not go on 0, not hit 0, no verdict 0
+start, AMD EPYC 9V45 96-Core Processor: 2 rounds, 2 with a verdict: started once 2, started twice 0, did not go on 0, not hit 0, no verdict 0
+start, AMD EPYC 9V74 80-Core Processor: 2 rounds, 2 with a verdict: started once 2, started twice 0, did not go on 0, not hit 0, no verdict 0
+

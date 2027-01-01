@@ -5010,6 +5010,86 @@
     "value": 99,
     "worst": 0
   },
+  "moments-back-from-its-disk": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 22,
+    "run": "python3 -I tests/rounds/moments.py list <the unpacked raw.tar.xz>/raw, see results/moments/README.md",
+    "source_line": "results/moments/counted.txt:23",
+    "source_sha256": "f772694b1fca5945ea840028252ec5ade71bd9aaf519308c64e6b5eb6ff839b3",
+    "unit": "second crashes of a server while its second Linux was bringing the machine back, on virtual servers on public computers of GitHub, with the released build, after which the machine was started again from its disk without help, with the last question on it that it had confirmed",
+    "value": 22,
+    "worst": null
+  },
+  "moments-back-kept-its-memory": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 22,
+    "run": "python3 -I tests/rounds/moments.py list <the unpacked raw.tar.xz>/raw, see results/moments/README.md",
+    "source_line": "results/moments/counted.txt:24",
+    "source_sha256": "f772694b1fca5945ea840028252ec5ade71bd9aaf519308c64e6b5eb6ff839b3",
+    "unit": "of the same second crashes, those after which the machine went on with its memory",
+    "value": 0,
+    "worst": null
+  },
+  "moments-back-lost-a-write": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 22,
+    "run": "python3 -I tests/rounds/moments.py list <the unpacked raw.tar.xz>/raw, see results/moments/README.md",
+    "source_line": "results/moments/counted.txt:25",
+    "source_sha256": "f772694b1fca5945ea840028252ec5ade71bd9aaf519308c64e6b5eb6ff839b3",
+    "unit": "of the same second crashes, those after which the last question that the machine had confirmed was not on its disk",
+    "value": 0,
+    "worst": null
+  },
+  "moments-back-not-judged": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 22,
+    "run": "python3 -I tests/rounds/moments.py list <the unpacked raw.tar.xz>/raw, see results/moments/README.md",
+    "source_line": "results/moments/counted.txt:26",
+    "source_sha256": "f772694b1fca5945ea840028252ec5ade71bd9aaf519308c64e6b5eb6ff839b3",
+    "unit": "of the rounds with such a second crash or for one, those without a verdict",
+    "value": 0,
+    "worst": null
+  },
+  "moments-start-not-judged": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 22,
+    "run": "python3 -I tests/rounds/moments.py list <the unpacked raw.tar.xz>/raw, see results/moments/README.md",
+    "source_line": "results/moments/counted.txt:22",
+    "source_sha256": "f772694b1fca5945ea840028252ec5ade71bd9aaf519308c64e6b5eb6ff839b3",
+    "unit": "of the rounds with such a crash or for one, those without a verdict",
+    "value": 1,
+    "worst": null
+  },
+  "moments-start-once": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 21,
+    "run": "python3 -I tests/rounds/moments.py list <the unpacked raw.tar.xz>/raw, see results/moments/README.md",
+    "source_line": "results/moments/counted.txt:19",
+    "source_sha256": "f772694b1fca5945ea840028252ec5ade71bd9aaf519308c64e6b5eb6ff839b3",
+    "unit": "crashes of a server while a machine started its program for the first time, on virtual servers on public computers of GitHub, with the released build, after which the machine went on, its program had been started once and it answered",
+    "value": 21,
+    "worst": null
+  },
+  "moments-start-stayed-away": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 21,
+    "run": "python3 -I tests/rounds/moments.py list <the unpacked raw.tar.xz>/raw, see results/moments/README.md",
+    "source_line": "results/moments/counted.txt:21",
+    "source_sha256": "f772694b1fca5945ea840028252ec5ade71bd9aaf519308c64e6b5eb6ff839b3",
+    "unit": "of the same crashes, those after which the machine did not go on, or gave no answer at the end",
+    "value": 0,
+    "worst": null
+  },
+  "moments-start-twice": {
+    "commit": "969a6ec051156c0d8bfe14d3482b19eb4f185a34",
+    "n": 21,
+    "run": "python3 -I tests/rounds/moments.py list <the unpacked raw.tar.xz>/raw, see results/moments/README.md",
+    "source_line": "results/moments/counted.txt:20",
+    "source_sha256": "f772694b1fca5945ea840028252ec5ade71bd9aaf519308c64e6b5eb6ff839b3",
+    "unit": "of the same crashes, those after which the machine's program was started a second time",
+    "value": 0,
+    "worst": null
+  },
   "network-busy-in": {
     "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
     "n": 192,
