@@ -32,7 +32,7 @@ If a server check fails or none of its machines can resume, the server restarts.
 
 ## How a comeback goes
 
-[The rented server](TESTS.md#what-i-timed) timed the handover from the stop order. The caller timed the gap between replies.
+[The rented server](TESTS.md#what-i-timed) timed the handover from the stop order. The caller timed the gap between replies. The times below are of an earlier build, `59704e324c85`, on the server of [`rented-2`](../results/rented-2/README.md). [The front page](../README.md#what-was-crashed-and-what-was-held) has those of the build that I hand in.
 
 1. **Reserve memory before the panic.** The installer reserves memory for the machines and a file system called `/keep`. It sets aside separate space for the second Linux. `raise arm` loads the kernel and initramfs, then reads them back.
    - [`raise/arm/src/load.rs::load`](../raise/arm/src/load.rs#L342) and [`raise/arm/src/load.rs::held`](../raise/arm/src/load.rs#L181)
