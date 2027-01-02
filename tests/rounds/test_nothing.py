@@ -50,6 +50,7 @@ FILES = {
     "rounds/signal/judge.py": "asked.jsonl question.txt console.txt where.txt",
     "rounds/uefi/count.py": "look.txt trace.txt",
     "hundred/count.py": "asks.txt listens.txt asks.pcap listens.pcap numbers.txt console-1.txt panics.txt",
+    "hundred-count/count.py": "asks.txt listens.txt asks.pcap listens.pcap numbers.txt.gz panics.txt",
     "k3s-count/count.py": (
         "order.json settings.json old.json kube.jsonl clients.jsonl "
         "watch-nodes.jsonl watch-pods.jsonl psql.txt one.log two.log"
