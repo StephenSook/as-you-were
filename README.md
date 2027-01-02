@@ -303,6 +303,13 @@ python3 tests/hundred/rounds.py results/rented-13
 
 **Or in a browser, with nothing installed:** [the count page](https://stephensook.github.io/as-you-were/count/) counts 100 crashes again in the page itself, from their raw files. They are crashes of two virtual servers with an earlier build, `56b716047fa7`, not of the build that I hand in. [The proof page](https://stephensook.github.io/as-you-were/evidence/) has every count and limit of this build, and [how it works](https://stephensook.github.io/as-you-were/how/) goes through one crash step by step. <!-- not a result: what the pages do -->
 
+**The third counter**, [`tests/hundred-count/count.py`](tests/hundred-count/), was written without sight of the other two, and each round keeps its word in `third-count.txt`. It reads the files unpacked. It ends with `HELD through 2`: <!-- not a result: what the commands say -->
+
+```sh
+cp -r results/rented-11/round-9 /tmp/third && for f in /tmp/third/*.xz; do xz -dk "$f"; done
+python3 tests/hundred-count/count.py /tmp/third
+```
+
 **Plant a mistake.** Copy round 9 of the trial, and take one line out of what the caller wrote down. The count of the round ends with `HELD`, that of the copy with `LOST`: <!-- not a result: what the commands say, held by tests/rounds/test_readme.py -->
 
 ```sh
