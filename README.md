@@ -25,7 +25,7 @@ I made a rented virtax server's own Linux panic, the one under all its machines.
 | How hard is the problem? | One Linux has to hand running machines to the next, and ten things go wrong there. Each has its cause, what I do, and its test: [the hard parts](docs/DESIGN.md#the-hard-parts) |
 | How well is it built? | The plans were public before their runs, a series that fails keeps its row, and three counting programs of mine count the crashes of this build. [The tests](docs/TESTS.md), and the plans with their outcomes, for [this build](#the-final-test-the-build-that-i-hand-in) and for [those before it](docs/EARLIER-BUILDS.md) |
 | What does it cost on a day without a crash? | [The price](#the-price) |
-| How do I run it? | [Try it](#try-it), or [install it](docs/INSTALL.md) |
+| How do I run it? | [Try it](#try-it), or [install it](docs/INSTALL.md); `bash raise/install/remove.sh` [takes it back](docs/INSTALL.md#how-to-take-it-back) |
 | Did I find faults in virtax? | [Eleven](#faults-i-found-in-virtax), ten in tests and one by reading. virtax's engineers confirmed all eleven. Nine are repaired in virtax's releases, 2172 in part, and the eleventh was not yet on 1 January 2027 |
 | What else is there? | [What to read next](docs/README.md) |
 
@@ -43,6 +43,8 @@ I made a rented virtax server's own Linux panic, the one under all its machines.
 **Held:** the machine went on with its memory and its open connections, and my counting programs say so: three for the build that I hand in, two or three for the earlier ones. For the memory they go by the machine's own program, which looks at a part of it. **Counted series:** its plan says before the first crash how many there are and what counts. **Trial:** it has a plan too, and goes into no count.
 
 **This tree is the build that I hand in:** `virtax/` and `raise/` are the files of commit `fb0fea232ff3`, but for [5 files of tests and examples](docs/COMMITS.md#where-this-tree-is-not-the-build-that-i-hand-in). The result pages use lab ids: `969a6ec05115` = `fb0fea232ff3` and `16489dd1d84f` = `4f9ad36f5f32`, [the same trees](docs/COMMITS.md). [Its release](https://github.com/StephenSook/as-you-were/releases/tag/build-969a6ec05115) has the lab id in its name, `build-969a6ec05115`. `git rev-parse fb0fea232^{tree}` says `92ec98fa6e149957a961c156c00c8f9c03e33a6b`. That needs the whole history: a clone made with `--depth 1` lacks the commit and says "unknown revision". The release's [`compared.txt`](https://github.com/StephenSook/as-you-were/releases/download/build-969a6ec05115/compared.txt) holds the programs built from both ids against each other. <!-- not a result: git diff --name-only of the two, held by tests/ci/test_one_crash.py -->
+
+**The servers ran the release itself:** line 2 of [`results/rented-11/what.txt`](results/rented-11/what.txt#L2), and of the same file in `rented-12` to `rented-15`, is the SHA-256 of the release's own [`release.txt`](https://github.com/StephenSook/as-you-were/releases/tag/build-969a6ec05115), which names the archive of programs with its hash. Each crash console names the real board too, for example `Hardware name: Supermicro AS -3015MR-H10TNR` on [line 6 of the first round's console](results/rented-11/round-1/console-A.txt#L6) ([where each series ran](results/WHERE.md)). <!-- not a result: file, line and board names, held by the files linked here -->
 
 **New in this build:** it ends interrupts that waited when Linux died and that the next Linux never ended, goes on when an old timer gives no tick, and starts the ports of a network card in turn.
 
@@ -298,6 +300,8 @@ And the 50 rounds on the third server, with the same program as the first ones. 
 ```sh
 python3 tests/hundred/rounds.py results/rented-13
 ```
+
+**Or in a browser, with nothing installed:** [the count page](https://stephensook.github.io/as-you-were/count/) counts 100 crashes again in the page itself, from their raw files. They are crashes of two virtual servers with an earlier build, `56b716047fa7`, not of the build that I hand in. [The proof page](https://stephensook.github.io/as-you-were/evidence/) has every count and limit of this build, and [how it works](https://stephensook.github.io/as-you-were/how/) goes through one crash step by step. <!-- not a result: what the pages do -->
 
 **Plant a mistake.** Copy round 9 of the trial, and take one line out of what the caller wrote down. The count of the round ends with `HELD`, that of the copy with `LOST`: <!-- not a result: what the commands say, held by tests/rounds/test_readme.py -->
 

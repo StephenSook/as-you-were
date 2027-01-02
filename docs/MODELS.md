@@ -5,7 +5,7 @@ Two small models stand before the code of the second door. A model is a list of 
 - `models/Doors.tla`: one machine, its owner, and the two ways to take it over.
 - `models/OneWay2.tla`: the control log of three servers, carried through memories of crashed servers. <!-- not a result: how large the model is -->
 
-**Read this first.** A search is complete only inside its bounds. The bounds are small. Nothing here says that the code is right: the code has tests of its own. The models say which rules the design needs, and they show a short story for each rule that is left out.
+**Read this first.** No recorded crash was checked against them: they model a takeover by another server, which the build that I hand in does not do. A search is complete only inside its bounds. The bounds are small. Nothing here says that the code is right: the code has tests of its own. The models say which rules the design needs, and they show a short story for each rule that is left out.
 
 ## How to run
 

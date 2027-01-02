@@ -41,6 +41,14 @@ git diff --numstat 34a012b4f189629e1b08e8d0f232e2cc74b2e916 HEAD -- virtax | awk
   END { for (part in files) print part ": " files[part] " files, +" plus[part, "code"] + 0 " code, +" plus[part, "tests"] + 0 " tests, -" minus[part] }' | sort
 ```
 
+To read only what I changed in virtax's own files, without my new ones, take the files that the import already had. For the kernel module, without its tests:
+
+```
+git diff --diff-filter=M 34a012b4f HEAD -- virtax/worker/kernel ':!virtax/worker/kernel/tests'
+```
+
+That is 36 files, 1,085 lines added and 98 taken away. <!-- not a result: counted with git diff --shortstat --> The large new files of the module are `c/keep.c` (1,512 lines), `c/crash.c` (1,320) and `c/still.c` (501). <!-- not a result: counted with wc -l --> For all of virtax, `--diff-filter=M` gives the 188 files that I changed and `--diff-filter=A` the 123 that are new. <!-- not a result: counted with git diff --name-status --> The commands need the whole history: a clone with `--depth 1` has no import commit.
+
 ## The hooks
 
 Six, from the memory up to the worker. A file and line with "stock" before it is one of the import commit: `git show 34a012b4f:virtax/worker/<file>`, or the whole path where it begins with `virtax/`. "Takes out" counts whole files of mine by the same `git diff --numstat`.
