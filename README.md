@@ -4,6 +4,10 @@ I made a rented virtax server's own Linux panic, the one under all its machines.
 
 <!-- picture slot: the poster of the film, with a link to the film -->
 
+<a href="https://youtu.be/usq4B-0tlP0"><img alt="The poster of film 19: As You Were, over a drawing of one server in three dimensions, with the words: The server's Linux crashes. Its machines go on." src="docs/pictures/poster-19.webp" width="960"></a>
+
+*[The film](https://youtu.be/usq4B-0tlP0), 2 minutes 58 seconds: a real crash of my live series, then a drawing of how it works, then the counts and the limits. [What each scene shows, and what it does not](docs/FILM.md).* <!-- not a result: the length of the film file -->
+
 <a href="https://stephensook.github.io/as-you-were/">
 <picture>
 <source media="(max-width: 640px)" srcset="docs/pictures/moving-narrow.svg">
@@ -15,7 +19,7 @@ I made a rented virtax server's own Linux panic, the one under all its machines.
 
 [The website](https://stephensook.github.io/as-you-were/) replays one such crash at real speed, from its recording.
 
-**Judging this? One minute:** [the table below](#what-was-crashed-and-what-was-held), and [one crash of an older build, replayed](https://stephensook.github.io/as-you-were/). **Three more:** [the limits](#limits), [the code, step by step](docs/DESIGN.md#how-a-comeback-goes), and [one command](#count-its-crashes-again) that counts the crashes of this build again.
+**Judging this? One minute:** [the table below](#what-was-crashed-and-what-was-held), [the live page](https://stephensook.github.io/as-you-were/live/) where a real server crashes every two hours, and [one crash of an older build, replayed](https://stephensook.github.io/as-you-were/). **Three more:** [the limits](#limits), [the code, step by step](docs/DESIGN.md#how-a-comeback-goes), and [one command](#count-its-crashes-again) that counts the crashes of this build again.
 
 **Reading the code? Five minutes:** [`virtax/worker/kernel/c/crash.c`](virtax/worker/kernel/c/crash.c), my file in virtax's kernel module that writes down each processor's state at the panic (1,320 lines). Then [`raise/first/src/main.rs`](raise/first/src/main.rs) and [`raise/next/src/main.rs`](raise/next/src/main.rs), the way back from the start of the second Linux to a machine that goes on (579 and 975 lines). <!-- not a result: counted with wc -l --> **The virtax that I changed** is in [`virtax/`](virtax/), whole and as source: virtax v0.1.19 with my changes in 311 of its files ([where it comes from](docs/VIRTAX-IMPORT.md), [what I changed](docs/HOOKS.md#what-i-changed-in-it)). My own programs are in [`raise/`](raise/). <!-- not a result: counted with git diff --numstat against the import -->
 
@@ -25,7 +29,7 @@ I made a rented virtax server's own Linux panic, the one under all its machines.
 | How hard is the problem? | One Linux has to hand running machines to the next, and ten things go wrong there. Each has its cause, what I do, and its test: [the hard parts](docs/DESIGN.md#the-hard-parts) |
 | How well is it built? | The plans were public before their runs, a series that fails keeps its row, and three counting programs of mine count the crashes of this build. [The tests](docs/TESTS.md), and the plans with their outcomes, for [this build](#the-final-test-the-build-that-i-hand-in) and for [those before it](docs/EARLIER-BUILDS.md) |
 | What does it cost on a day without a crash? | [The price](#the-price) |
-| How do I run it? | [Try it](#try-it), or [install it](docs/INSTALL.md) |
+| How do I run it? | [Try it](#try-it), or [install it](docs/INSTALL.md); `bash raise/install/remove.sh` [takes it back](docs/INSTALL.md#how-to-take-it-back) |
 | Did I find faults in virtax? | [Eleven](#faults-i-found-in-virtax), ten in tests and one by reading. virtax's engineers confirmed all eleven. Nine are repaired in virtax's releases, 2172 in part, and the eleventh was not yet on 1 January 2027 |
 | What else is there? | [What to read next](docs/README.md) |
 
@@ -44,6 +48,8 @@ I made a rented virtax server's own Linux panic, the one under all its machines.
 
 **This tree is the build that I hand in:** `virtax/` and `raise/` are the files of commit `fb0fea232ff3`, but for [5 files of tests and examples](docs/COMMITS.md#where-this-tree-is-not-the-build-that-i-hand-in). The result pages use lab ids: `969a6ec05115` = `fb0fea232ff3` and `16489dd1d84f` = `4f9ad36f5f32`, [the same trees](docs/COMMITS.md). [Its release](https://github.com/StephenSook/as-you-were/releases/tag/build-969a6ec05115) has the lab id in its name, `build-969a6ec05115`. `git rev-parse fb0fea232^{tree}` says `92ec98fa6e149957a961c156c00c8f9c03e33a6b`. That needs the whole history: a clone made with `--depth 1` lacks the commit and says "unknown revision". The release's [`compared.txt`](https://github.com/StephenSook/as-you-were/releases/download/build-969a6ec05115/compared.txt) holds the programs built from both ids against each other. <!-- not a result: git diff --name-only of the two, held by tests/ci/test_one_crash.py -->
 
+**The servers ran the release itself:** line 2 of [`results/rented-11/what.txt`](results/rented-11/what.txt#L2), and of the same file in `rented-12` to `rented-15`, is the SHA-256 of the release's own [`release.txt`](https://github.com/StephenSook/as-you-were/releases/tag/build-969a6ec05115), which names the archive of programs with its hash. Each crash console names the real board too, for example `Hardware name: Supermicro AS -3015MR-H10TNR` on [line 6 of the first round's console](results/rented-11/round-1/console-A.txt#L6) ([where each series ran](results/WHERE.md)). <!-- not a result: file, line and board names, held by the files linked here -->
+
 **New in this build:** it ends interrupts that waited when Linux died and that the next Linux never ended, goes on when an old timer gives no tick, and starts the ports of a network card in turn.
 
 [Where each series ran](results/WHERE.md): 28 folders of results are from a real server, 27 from virtual ones on GitHub's computers, and 138 from virtual ones on test computers. <!-- not a result: the first table of that page, held by tests/rounds/test_where.py -->
@@ -55,7 +61,7 @@ I made a rented virtax server's own Linux panic, the one under all its machines.
 <a href="docs/pictures/README.md#squares">
 <picture>
 <source media="(max-width: 640px)" srcset="docs/pictures/squares-narrow.svg">
-<img alt="One square for each of the 145 crashes of the build that I hand in, on two rented servers, in three groups: the trial, the counted series, and the third server. Each square has the longer silence of its two callers, in seconds. The two squares with an outline are the hangs that are not held." src="docs/pictures/squares.svg" width="640"> <!-- not a result: drawn from the files of each round by tests/pictures/squares.py -->
+<img alt="One square for each of the 145 crashes of the build that I hand in, on two rented servers, in three groups: the trial, the counted series, and the third server. Each square has the longer silence of its two callers, in seconds. The two squares with an outline are the hangs that are not held." src="docs/pictures/squares.svg" width="960"> <!-- not a result: drawn from the files of each round by tests/pictures/squares.py -->
 </picture>
 </a>
 
@@ -75,6 +81,12 @@ Each machine on a rented server in this table, and in that of the earlier tests,
 
 <!-- picture slot: a still of the live page, with its day and time -->
 
+<a href="https://stephensook.github.io/as-you-were/live/">
+<img alt="The live page on 2 January 2027 at 01:19 UTC. Its headline says: I crash a real server every two hours. Below it: Live, last news 01:17 UTC, and the next planned crash at 02:00 UTC. The last recorded crash, of 2 January at 00:00 UTC, is HELD, with a longest silence of 14.60 s, 3 of 3 connections open and 0 confirmed numbers missing. Six lines of the server's console stand under it. The count above the schedule says: rounds begun so far 7, HELD 7, NOT HELD 0, LOST 0." src="docs/pictures/live-page.png"> <!-- not a result: what the live page said at that moment, in its own words -->
+</a>
+
+*The live page as it stood on 2 January 2027 at 01:19 UTC, after crash 7. [The page itself](https://stephensook.github.io/as-you-were/live/) has what came since.*
+
 ## Without my build
 
 In virtax's own words on [a worker that fails](https://docs.virtax.dev/setup/worker-failure): "Its machines can't be started on another worker, so you bring the worker back, and it starts its machines again."
@@ -88,6 +100,10 @@ virtax can ["Move a running VM to another server; its IP addresses and open conn
 ## How it works
 
 <!-- picture slot: a strip in three dimensions of how it works, said to be a drawing -->
+
+<img alt="A drawing in three dimensions of one server, in four frames. 1, before: two machines in memory that is set aside at boot, and the second Linux waiting beside them; a box names load, raise/arm/src/load.rs:342. 2, the panic: the rest of memory goes dark, and each processor saves what it holds of the machines; a box names virtax_crash_save, virtax/worker/kernel/c/crash.c:433. 3, kexec: a jump around the firmware into the second Linux, and the machines' memory does not move; a box says kexec, the server's own kernel file. 4, back: the machines are taken back in the same memory; a box names Network::carry, virtax/worker/network/src/network.rs:1897." src="docs/pictures/how-3d.webp" width="960">
+
+*A drawing, not a recording: four frames of scene 4 of [the film](docs/FILM.md), rendered in Blender. Three boxes name a function of the build that I hand in, with its file and line, and one names kexec.*
 
 <!-- made by tests/pictures/draw.py -->
 
@@ -287,6 +303,15 @@ And the 50 rounds on the third server, with the same program as the first ones. 
 
 ```sh
 python3 tests/hundred/rounds.py results/rented-13
+```
+
+**Or in a browser, with nothing installed:** [the count page](https://stephensook.github.io/as-you-were/count/) counts 100 crashes again in the page itself, from their raw files. They are crashes of two virtual servers with an earlier build, `56b716047fa7`, not of the build that I hand in. [The proof page](https://stephensook.github.io/as-you-were/evidence/) has every count and limit of this build, and [how it works](https://stephensook.github.io/as-you-were/how/) goes through one crash step by step. <!-- not a result: what the pages do -->
+
+**The third counter**, [`tests/hundred-count/count.py`](tests/hundred-count/), was written without sight of the other two, and each round keeps its word in `third-count.txt`. It reads the files unpacked. It ends with `HELD through 2`: <!-- not a result: what the commands say -->
+
+```sh
+cp -r results/rented-11/round-9 /tmp/third && for f in /tmp/third/*.xz; do xz -dk "$f"; done
+python3 tests/hundred-count/count.py /tmp/third
 ```
 
 **Plant a mistake.** Copy round 9 of the trial, and take one line out of what the caller wrote down. The count of the round ends with `HELD`, that of the copy with `LOST`: <!-- not a result: what the commands say, held by tests/rounds/test_readme.py -->

@@ -242,11 +242,14 @@ Again, `./try check`.
         planted = [('README.md', command) for command in (
             'cp -r results/rented-11/round-9 /tmp/planted', 'xzcat /tmp/planted/asks.txt.xz | sed 1000d > /tmp/planted/asks.txt',
             'python3 tests/hundred/count.py results/rented-11/round-9', 'python3 tests/hundred/count.py /tmp/planted')]
+        counted = [('README.md', command) for command in (
+            'cp -r results/rented-11/round-9 /tmp/third && for f in /tmp/third/*.xz; do xz -dk "$f"; done',
+            'python3 tests/hundred-count/count.py /tmp/third')]
         for options, typed in (((), [
-                ('README.md', stranger.START), ('README.md', fuller), ('README.md', trial), ('README.md', ways), ('README.md', third), *planted, ('docs/NUMBERS.md', waits), ('docs/NUMBERS.md', './try plain'),
+                ('README.md', stranger.START), ('README.md', fuller), ('README.md', trial), ('README.md', ways), ('README.md', third), *counted, *planted, ('docs/NUMBERS.md', waits), ('docs/NUMBERS.md', './try plain'),
                 ('docs/NUMBERS.md', './try forget'), ('docs/NUMBERS.md', before), ('docs/NUMBERS.md', hundred), ('docs/NUMBERS.md', count),
                 ('docs/TESTS.md', stranger.CHECK), ('docs/TESTS.md', theirs)]), (
-                ('--no-kvm',), [('docs/TESTS.md', stranger.CHECK), ('README.md', fuller), ('README.md', trial), ('README.md', ways), ('README.md', third), *planted, ('docs/NUMBERS.md', waits), ('docs/NUMBERS.md', before), ('docs/NUMBERS.md', hundred),
+                ('--no-kvm',), [('docs/TESTS.md', stranger.CHECK), ('README.md', fuller), ('README.md', trial), ('README.md', ways), ('README.md', third), *counted, *planted, ('docs/NUMBERS.md', waits), ('docs/NUMBERS.md', before), ('docs/NUMBERS.md', hundred),
                                 ('docs/NUMBERS.md', count), ('docs/TESTS.md', theirs)])):
             code, said = self.real(*options)
             self.assertEqual(code, 0, said)

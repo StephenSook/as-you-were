@@ -52,6 +52,8 @@ RULES = {
     'python3 tests/hundred/count.py results/rented-11/round-9': Type(120),
     'python3 tests/hundred/count.py /tmp/planted': Type(120, code=1),
     'python3 tests/hundred/count.py results/rented-8/row': Type(120),
+    'cp -r results/rented-11/round-9 /tmp/third && for f in /tmp/third/*.xz; do xz -dk "$f"; done': Type(60),
+    'python3 tests/hundred-count/count.py /tmp/third': Type(120),
     'python3 tests/second-count/count.py --table': Type(120),
     'vx machine back --silent': 'can start a second copy of a running machine',
     'vx machine hibernate': 'needs a cluster and a machine',

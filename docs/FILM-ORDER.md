@@ -1,6 +1,6 @@
 # What comes before what, in the film and in the files
 
-For [the film](FILM.md), and made by a program of the film that is not in this repository. It stops when two of these times are exchanged, or when the film says a "before", "after", "then", "still" or "again" that has no row here. Folders whose names begin with `raw/` are the film's recordings on my own computer, and they are not in this repository either. The voice's seconds are those of the film.
+For film 18, the film before [the one that I hand in](FILM.md), and made by a program of that film that is not in this repository. It stops when two of these times are exchanged, or when the film says a "before", "after", "then", "still" or "again" that has no row here. Folders whose names begin with `raw/` are the film's recordings on my own computer, and they are not in this repository either. The voice's seconds are those of film 18. Film 19 uses three of its clips again, `live`, `caller` and `ways`, with other words of the voice, and its new scenes have no row here.
 Seconds count from the order to crash or from the panic, whichever stands at zero. A number without a unit is a place in a file, or a turn of the counting program.
 
 | Scene | Words of the film | What the files say, in this order | Files |
