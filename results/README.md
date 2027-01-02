@@ -14,7 +14,7 @@ Which of these ran on a real server and which on virtual ones stands in [`WHERE.
 - [`rented-13`](rented-13/) has 100 crashes of a real server, two in each of 50 rounds, and [`rented-11`](rented-11/) ten such rounds on another one.
 - [`rented-12`](rented-12/) has 25 crashes in five other ways, with the two that are not held.
 - [`rented-15`](rented-15/) is the installation from the public pages as they are written, and five rounds after it.
-- [`live-1`](live-1/) is the plan of the crashes that come from 1 January 2027, 12:00 UTC, on [the live page](https://stephensook.github.io/as-you-were/live/).
+- [`live-1`](live-1/) has what came of crashes 1 to 12 of the 33 that began on 1 January 2027, 12:00 UTC, on [the live page](https://stephensook.github.io/as-you-were/live/): 12 of 12 held, and none was lost. Crashes 13 to 33 stand on that page only until the judging is over ([why](live-1/changes.txt)).
 
 Of the older builds, [`rented-4`](rented-4/) is a real server with the 100-round build, 100 crashes of it, [`rented-2`](rented-2/) the same server beside virtax alone, with the build before that one, and [`three-59704e324`](three-59704e324/) the three servers. [`tests/rounds/README.md`](../tests/rounds/README.md) says how to ask the judges about a folder again. [`docs/NUMBERS.md`](../docs/NUMBERS.md) goes the other way, from each number on the front page to its folder.
 
