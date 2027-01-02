@@ -19,3 +19,16 @@ Begin with [DESIGN.md](DESIGN.md), which says how it works and where the code of
 - **Not finished:** [HOLD.md](HOLD.md) is in work, [TAIL.md](TAIL.md) is planned, and the test in [METAL-CLUSTER.md](METAL-CLUSTER.md) was not played: [a smaller one](../results/rented-cluster/README.md) was, and it did not pass.
 - **The checks:** [CI-SEEN-RED.md](CI-SEEN-RED.md) lists checks that were seen to fail, and [PLANTED.md](PLANTED.md) the faults that I planted to see whether a check notices them: first nine in short, then all of them, beginning with those that a check missed. The [pictures](pictures/README.md) are made from raw files.
 - [Virtual servers](../tests/qemu/) and [rented servers](../tests/metal/) run the crash tests. See also [mirrored drives](../tests/raid/), [delayed replies](../tests/strict/), [virtax patches](../tests/hooks/), [models](../models/), [Git hooks](../tools/) and [GitHub checks](../tests/ci/).
+
+## A clone without the results
+
+`results/` holds the raw files of the rounds: 27,353 of the 31,255 files of this repository on 1 January 2027, and 496 of its 546 MB. <!-- not a result: counted with git ls-tree -r -l --> This clone leaves it out, and is for reading the code:
+
+```sh
+git clone --filter=blob:none --no-checkout --depth 1 https://github.com/StephenSook/as-you-were.git
+cd as-you-were
+git sparse-checkout set --no-cone '/*' '!/results/'
+git checkout main
+```
+
+In one try on 1 January 2027 it took 16 seconds and brought 3,902 files with 50 MB. <!-- not a result: one try on one PC, and a count with git ls-tree -r -l --> In Git Bash on Windows, `MSYS_NO_PATHCONV=1` has to stand before the third line. [Count its crashes again](../README.md#count-its-crashes-again) needs `results/`, so it needs the whole clone. I did not run `./try` in this one.

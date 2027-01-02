@@ -47,6 +47,8 @@ The first row is from the rented server, the other two from virtual ones, the po
 
 A third round with my build [broke off](../results/points/README.md) before its crash, so it is in no number.
 
+One way is not in this table: a point with a log of what came into the machine after it, which is played again at the takeover. I did not try that way, so I say nothing of what it loses or costs.
+
 ## How it was tested
 
 I published the [plan](../results/rented-2/before.md) before the first panic of [the comparison on the real server](EARLIER-BUILDS.md#on-a-real-server), and show all eight runs: three with my build, three with virtax alone, and two with a part of mine left out. One control was [started twice](../results/rented-controls-2/README.md), because my own script stopped its first start before the order to crash. Two counting programs of mine, one in Python and one in Go, agreed on which machines resumed.

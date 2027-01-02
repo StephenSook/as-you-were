@@ -4,7 +4,7 @@ This page is about my own code: what it keeps, who can read or change that, what
 
 Each line names the code that enforces it. **Open** means that nothing does, and says what would close it. This page has had no review from outside.
 
-In short: root on the server can read and change everything here, as without As You Were. Other users, the machines and the network get no new way to change anything that I know of. But some of what is kept stays longer than it has to.
+In short: root on the server can read and change everything here, as without As You Were. virtax's monitors run as root too: the unit of its worker names no other user (`virtax/installer/node/systemd/virtax-worker.service`), and the worker starts each monitor as the user that it is itself (`virtax/worker/bin/src/vmm.rs::spawn`). So a machine that gets out of its monitor has root's rights on the server, and what is kept is open to it as everything else is. That is virtax's own setup, and I did not change it. Other users, the machines and the network get no new way to change anything that I know of. But some of what is kept stays longer than it has to.
 
 ## Kept memory: who can read it, and for how long
 
