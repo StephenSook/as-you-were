@@ -4,9 +4,9 @@ I made a rented virtax server's own Linux panic, the one under all its machines.
 
 <!-- picture slot: the poster of the film, with a link to the film -->
 
-<a href="https://youtu.be/usq4B-0tlP0"><img alt="The poster of film 19: As You Were, over a drawing of one server in three dimensions, with the words: The server's Linux crashes. Its machines go on." src="docs/pictures/poster-19.webp" width="100%"></a>
+<a href="https://youtu.be/usq4B-0tlP0"><img alt="The poster of film 19: As You Were, over a drawing of one server in three dimensions, with the words: The server's Linux crashes. Its machines go on." src="docs/pictures/poster-19.webp" width="960"></a>
 
-*[The film](https://youtu.be/usq4B-0tlP0), 2 minutes 58 seconds: a real crash of my live series, then a drawing of how it works, then the counts and the limits. [What each scene shows, and what it does not](docs/FILM.md).*
+*[The film](https://youtu.be/usq4B-0tlP0), 2 minutes 58 seconds: a real crash of my live series, then a drawing of how it works, then the counts and the limits. [What each scene shows, and what it does not](docs/FILM.md).* <!-- not a result: the length of the film file -->
 
 <a href="https://stephensook.github.io/as-you-were/">
 <picture>
@@ -61,7 +61,7 @@ I made a rented virtax server's own Linux panic, the one under all its machines.
 <a href="docs/pictures/README.md#squares">
 <picture>
 <source media="(max-width: 640px)" srcset="docs/pictures/squares-narrow.svg">
-<img alt="One square for each of the 145 crashes of the build that I hand in, on two rented servers, in three groups: the trial, the counted series, and the third server. Each square has the longer silence of its two callers, in seconds. The two squares with an outline are the hangs that are not held." src="docs/pictures/squares.svg" width="100%"> <!-- not a result: drawn from the files of each round by tests/pictures/squares.py -->
+<img alt="One square for each of the 145 crashes of the build that I hand in, on two rented servers, in three groups: the trial, the counted series, and the third server. Each square has the longer silence of its two callers, in seconds. The two squares with an outline are the hangs that are not held." src="docs/pictures/squares.svg" width="960"> <!-- not a result: drawn from the files of each round by tests/pictures/squares.py -->
 </picture>
 </a>
 
@@ -101,7 +101,7 @@ virtax can ["Move a running VM to another server; its IP addresses and open conn
 
 <!-- picture slot: a strip in three dimensions of how it works, said to be a drawing -->
 
-<img alt="A drawing in three dimensions of one server, in four frames. 1, before: two machines in memory that is set aside at boot, and the second Linux waiting beside them; a box names load, raise/arm/src/load.rs:342. 2, the panic: the rest of memory goes dark, and each processor saves what it holds of the machines; a box names virtax_crash_save, virtax/worker/kernel/c/crash.c:433. 3, kexec: a jump around the firmware into the second Linux, and the machines' memory does not move; a box says kexec, the server's own kernel file. 4, back: the machines are taken back in the same memory; a box names Network::carry, virtax/worker/network/src/network.rs:1897." src="docs/pictures/how-3d.webp" width="100%">
+<img alt="A drawing in three dimensions of one server, in four frames. 1, before: two machines in memory that is set aside at boot, and the second Linux waiting beside them; a box names load, raise/arm/src/load.rs:342. 2, the panic: the rest of memory goes dark, and each processor saves what it holds of the machines; a box names virtax_crash_save, virtax/worker/kernel/c/crash.c:433. 3, kexec: a jump around the firmware into the second Linux, and the machines' memory does not move; a box says kexec, the server's own kernel file. 4, back: the machines are taken back in the same memory; a box names Network::carry, virtax/worker/network/src/network.rs:1897." src="docs/pictures/how-3d.webp" width="960">
 
 *A drawing, not a recording: four frames of scene 4 of [the film](docs/FILM.md), rendered in Blender. Three boxes name a function of the build that I hand in, with its file and line, and one names kexec.*
 
