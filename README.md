@@ -95,6 +95,10 @@ virtax can ["Move a running VM to another server; its IP addresses and open conn
 
 <!-- picture slot: a strip in three dimensions of how it works, said to be a drawing -->
 
+<img alt="A drawing in three dimensions of one server, in four frames. 1, before: two machines in memory that is set aside at boot, and the second Linux waiting beside them; a box names load, raise/arm/src/load.rs:342. 2, the panic: the rest of memory goes dark, and each processor saves what it holds of the machines; a box names virtax_crash_save, virtax/worker/kernel/c/crash.c:433. 3, kexec: a jump around the firmware into the second Linux, and the machines' memory does not move; a box says kexec, the server's own kernel file. 4, back: the machines are taken back in the same memory; a box names Network::carry, virtax/worker/network/src/network.rs:1897." src="docs/pictures/how-3d.webp" width="100%">
+
+*A drawing, not a recording: four frames of scene 4 of [the film](docs/FILM.md), rendered in Blender. Three boxes name a function of the build that I hand in, with its file and line, and one names kexec.*
+
 <!-- made by tests/pictures/draw.py -->
 
 <picture>
