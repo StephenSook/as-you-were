@@ -75,6 +75,12 @@ Each machine on a rented server in this table, and in that of the earlier tests,
 
 <!-- picture slot: a still of the live page, with its day and time -->
 
+<a href="https://stephensook.github.io/as-you-were/live/">
+<img alt="The live page on 2 January 2027 at 01:19 UTC. Its headline says: I crash a real server every two hours. Below it: Live, last news 01:17 UTC, and the next planned crash at 02:00 UTC. The last recorded crash, of 2 January at 00:00 UTC, is HELD, with a longest silence of 14.60 s, 3 of 3 connections open and 0 confirmed numbers missing. Six lines of the server's console stand under it. The count above the schedule says: rounds begun so far 7, HELD 7, NOT HELD 0, LOST 0." src="docs/pictures/live-page.png"> <!-- not a result: what the live page said at that moment, in its own words -->
+</a>
+
+*The live page as it stood on 2 January 2027 at 01:19 UTC, after crash 7. [The page itself](https://stephensook.github.io/as-you-were/live/) has what came since.*
+
 ## Without my build
 
 In virtax's own words on [a worker that fails](https://docs.virtax.dev/setup/worker-failure): "Its machines can't be started on another worker, so you bring the worker back, and it starts its machines again."
