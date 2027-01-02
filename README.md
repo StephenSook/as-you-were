@@ -77,7 +77,7 @@ Each machine on a rented server in this table, and in that of the earlier tests,
 
 ## The live page
 
-**See it run:** from 1 January 2027, 12:00 UTC, until 4 January I crash a rented server every two hours, and [the live page](https://stephensook.github.io/as-you-were/live/) shows each time what became of the machines on it. It is the third server of the table above. The 33 crashes were [planned in public](results/live-1/before.md) before the first one, and each comes after a usual start. Before the hand-in, what came of crashes 1 to 12 comes into [`results/live-1`](results/live-1/) too, and that of 1 to 17 if the tests of this repository are green in time. The others stand on the live page only until the judging is over ([why](results/live-1/changes.txt)). <!-- not a result: a plan with its dates -->
+**See it run:** from 1 January 2027, 12:00 UTC, until 4 January I crash a rented server every two hours, and [the live page](https://stephensook.github.io/as-you-were/live/) shows each time what became of the machines on it. It is the third server of the table above. The 33 crashes were [planned in public](results/live-1/before.md) before the first one, and each comes after a usual start. What came of crashes 1 to 12 is in [`results/live-1`](results/live-1/) too: 12 of 12 held, and none was lost. Crashes 13 to 33 stand on the live page only until the judging is over ([why](results/live-1/changes.txt)). <!-- not a result: a plan with its dates, and the words of crashes 1 to 12 counted in results/live-1/now.json -->
 
 <!-- picture slot: a still of the live page, with its day and time -->
 

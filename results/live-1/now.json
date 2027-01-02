@@ -1,0 +1,215 @@
+{
+ "schema": 1,
+ "at_utc": "2027-01-02T10:06:54Z",
+ "state": "live",
+ "stopped": null,
+ "lost": 0,
+ "playing": null,
+ "judging": null,
+ "rounds": [
+  {
+   "slot_utc": "2027-01-01T12:00:00Z",
+   "result": "HELD",
+   "longest_silence_ms": 14621,
+   "connections_open": 3,
+   "connections_total": 3,
+   "confirmed_missing": 0,
+   "console": [
+    "[  946.839258] sysrq: Trigger a crash",
+    "[  946.839275] Kernel panic - not syncing: sysrq triggered crash",
+    "raise-first: all 16 processors of the dead Linux stopped, 6310 ms ago; processor 8 had crashed",
+    "raise-next:   7897 ms machine mch_17767ebc46cb2ef7e147 goes on",
+    "raise-next:   7897 ms machine mch_008ba8a656512f13728c goes on",
+    "raise-first: it went on in a second Linux with 2 of 2 machines"
+   ],
+   "files": "results/live-1/round-1"
+  },
+  {
+   "slot_utc": "2027-01-01T14:00:00Z",
+   "result": "HELD",
+   "longest_silence_ms": 14655,
+   "connections_open": 3,
+   "connections_total": 3,
+   "confirmed_missing": 0,
+   "console": [
+    "[  930.794260] sysrq: Trigger a crash",
+    "[  930.794278] Kernel panic - not syncing: sysrq triggered crash",
+    "raise-first: all 16 processors of the dead Linux stopped, 6246 ms ago; processor 15 had crashed",
+    "raise-next:   7819 ms machine mch_e86e1b684c146df61936 goes on",
+    "raise-next:   7819 ms machine mch_95a210209fec506edfbe goes on",
+    "raise-first: it went on in a second Linux with 2 of 2 machines"
+   ],
+   "files": "results/live-1/round-2"
+  },
+  {
+   "slot_utc": "2027-01-01T16:00:00Z",
+   "result": "HELD",
+   "longest_silence_ms": 14427,
+   "connections_open": 3,
+   "connections_total": 3,
+   "confirmed_missing": 0,
+   "console": [
+    "[  933.585594] sysrq: Trigger a crash",
+    "[  933.585611] Kernel panic - not syncing: sysrq triggered crash",
+    "raise-first: all 16 processors of the dead Linux stopped, 6192 ms ago; processor 1 had crashed",
+    "raise-next:   7729 ms machine mch_bbde2f7ea091094aae1c goes on",
+    "raise-next:   7733 ms machine mch_da56766d104e15997e05 goes on",
+    "raise-first: it went on in a second Linux with 2 of 2 machines"
+   ],
+   "files": "results/live-1/round-3"
+  },
+  {
+   "slot_utc": "2027-01-01T18:00:00Z",
+   "result": "HELD",
+   "longest_silence_ms": 14790,
+   "connections_open": 3,
+   "connections_total": 3,
+   "confirmed_missing": 0,
+   "console": [
+    "[  912.322374] sysrq: Trigger a crash",
+    "[  912.322390] Kernel panic - not syncing: sysrq triggered crash",
+    "raise-first: all 16 processors of the dead Linux stopped, 6437 ms ago; processor 5 had crashed",
+    "raise-next:   8023 ms machine mch_7b97ba6d484e81bd3b0a goes on",
+    "raise-next:   8023 ms machine mch_d09d2df033981117a16e goes on",
+    "raise-first: it went on in a second Linux with 2 of 2 machines"
+   ],
+   "files": "results/live-1/round-4"
+  },
+  {
+   "slot_utc": "2027-01-01T20:00:00Z",
+   "result": "HELD",
+   "longest_silence_ms": 14607,
+   "connections_open": 3,
+   "connections_total": 3,
+   "confirmed_missing": 0,
+   "console": [
+    "[  914.557869] sysrq: Trigger a crash",
+    "[  914.557887] Kernel panic - not syncing: sysrq triggered crash",
+    "raise-first: all 16 processors of the dead Linux stopped, 6250 ms ago; processor 11 had crashed",
+    "raise-next:   7791 ms machine mch_dde4705cfbf44a904258 goes on",
+    "raise-next:   7792 ms machine mch_a8c126cfaf7ca273a22d goes on",
+    "raise-first: it went on in a second Linux with 2 of 2 machines"
+   ],
+   "files": "results/live-1/round-5"
+  },
+  {
+   "slot_utc": "2027-01-01T22:00:00Z",
+   "result": "HELD",
+   "longest_silence_ms": 14762,
+   "connections_open": 3,
+   "connections_total": 3,
+   "confirmed_missing": 0,
+   "console": [
+    "[  932.137724] sysrq: Trigger a crash",
+    "[  932.137740] Kernel panic - not syncing: sysrq triggered crash",
+    "raise-first: all 16 processors of the dead Linux stopped, 6368 ms ago; processor 1 had crashed",
+    "raise-next:   7969 ms machine mch_0ac01dfd7b38fe212752 goes on",
+    "raise-next:   7973 ms machine mch_2fe1c6f245ed4c82eb99 goes on",
+    "raise-first: it went on in a second Linux with 2 of 2 machines"
+   ],
+   "files": "results/live-1/round-6"
+  },
+  {
+   "slot_utc": "2027-01-02T00:00:00Z",
+   "result": "HELD",
+   "longest_silence_ms": 14601,
+   "connections_open": 3,
+   "connections_total": 3,
+   "confirmed_missing": 0,
+   "console": [
+    "[  933.463287] sysrq: Trigger a crash",
+    "[  933.463305] Kernel panic - not syncing: sysrq triggered crash",
+    "raise-first: all 16 processors of the dead Linux stopped, 6188 ms ago; processor 8 had crashed",
+    "raise-next:   7718 ms machine mch_618baafe3816bf1f4f69 goes on",
+    "raise-next:   7718 ms machine mch_0890cecb76195f2bc0b0 goes on",
+    "raise-first: it went on in a second Linux with 2 of 2 machines"
+   ],
+   "files": "results/live-1/round-7"
+  },
+  {
+   "slot_utc": "2027-01-02T02:00:00Z",
+   "result": "HELD",
+   "longest_silence_ms": 14590,
+   "connections_open": 3,
+   "connections_total": 3,
+   "confirmed_missing": 0,
+   "console": [
+    "[  937.586735] sysrq: Trigger a crash",
+    "[  937.586750] Kernel panic - not syncing: sysrq triggered crash",
+    "raise-first: all 16 processors of the dead Linux stopped, 6470 ms ago; processor 2 had crashed",
+    "raise-next:   8013 ms machine mch_c1d7daf7f6bbed1b9e48 goes on",
+    "raise-next:   8013 ms machine mch_cb3e00eccafb2d5db751 goes on",
+    "raise-first: it went on in a second Linux with 2 of 2 machines"
+   ],
+   "files": "results/live-1/round-8"
+  },
+  {
+   "slot_utc": "2027-01-02T04:00:00Z",
+   "result": "HELD",
+   "longest_silence_ms": 14581,
+   "connections_open": 3,
+   "connections_total": 3,
+   "confirmed_missing": 0,
+   "console": [
+    "[  939.438069] sysrq: Trigger a crash",
+    "[  939.438089] Kernel panic - not syncing: sysrq triggered crash",
+    "raise-first: all 16 processors of the dead Linux stopped, 6237 ms ago; processor 10 had crashed",
+    "raise-next:   7817 ms machine mch_f5f0d4d0a5c910230a04 goes on",
+    "raise-next:   7817 ms machine mch_ddd56c1efec64fed36b3 goes on",
+    "raise-first: it went on in a second Linux with 2 of 2 machines"
+   ],
+   "files": "results/live-1/round-9"
+  },
+  {
+   "slot_utc": "2027-01-02T06:00:00Z",
+   "result": "HELD",
+   "longest_silence_ms": 14606,
+   "connections_open": 3,
+   "connections_total": 3,
+   "confirmed_missing": 0,
+   "console": [
+    "[  913.090820] sysrq: Trigger a crash",
+    "[  913.090845] Kernel panic - not syncing: sysrq triggered crash",
+    "raise-first: all 16 processors of the dead Linux stopped, 6283 ms ago; processor 12 had crashed",
+    "raise-next:   7870 ms machine mch_b5496a13b411fd26a182 goes on",
+    "raise-next:   7871 ms machine mch_362062e6907cdb49c55c goes on",
+    "raise-first: it went on in a second Linux with 2 of 2 machines"
+   ],
+   "files": "results/live-1/round-10"
+  },
+  {
+   "slot_utc": "2027-01-02T08:00:00Z",
+   "result": "HELD",
+   "longest_silence_ms": 14257,
+   "connections_open": 3,
+   "connections_total": 3,
+   "confirmed_missing": 0,
+   "console": [
+    "[  918.838600] sysrq: Trigger a crash",
+    "[  918.838614] Kernel panic - not syncing: sysrq triggered crash",
+    "raise-first: all 16 processors of the dead Linux stopped, 6283 ms ago; processor 7 had crashed",
+    "raise-next:   7840 ms machine mch_387fd82f563846d20981 goes on",
+    "raise-next:   7840 ms machine mch_b1ee789c165ec375fc10 goes on",
+    "raise-first: it went on in a second Linux with 2 of 2 machines"
+   ],
+   "files": "results/live-1/round-11"
+  },
+  {
+   "slot_utc": "2027-01-02T10:00:00Z",
+   "result": "HELD",
+   "longest_silence_ms": 14426,
+   "connections_open": 3,
+   "connections_total": 3,
+   "confirmed_missing": 0,
+   "console": [
+    "[  931.509989] sysrq: Trigger a crash",
+    "[  931.510006] Kernel panic - not syncing: sysrq triggered crash",
+    "raise-first: all 16 processors of the dead Linux stopped, 6370 ms ago; processor 14 had crashed",
+    "raise-next:   7904 ms machine mch_b60bc63867bd1dfe8755 goes on",
+    "raise-next:   7904 ms machine mch_2652feffaa51b9d43462 goes on",
+    "raise-first: it went on in a second Linux with 2 of 2 machines"
+   ],
+   "files": "results/live-1/round-12"
+  }
+ ]
+}
