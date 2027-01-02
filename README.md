@@ -19,7 +19,7 @@ I made a rented virtax server's own Linux panic, the one under all its machines.
 
 [The website](https://stephensook.github.io/as-you-were/) replays one such crash at real speed, from its recording.
 
-**Judging this? One minute:** [the table below](#what-was-crashed-and-what-was-held), and [one crash of an older build, replayed](https://stephensook.github.io/as-you-were/). **Three more:** [the limits](#limits), [the code, step by step](docs/DESIGN.md#how-a-comeback-goes), and [one command](#count-its-crashes-again) that counts the crashes of this build again.
+**Judging this? One minute:** [the table below](#what-was-crashed-and-what-was-held), [the live page](https://stephensook.github.io/as-you-were/live/) where a real server crashes every two hours, and [one crash of an older build, replayed](https://stephensook.github.io/as-you-were/). **Three more:** [the limits](#limits), [the code, step by step](docs/DESIGN.md#how-a-comeback-goes), and [one command](#count-its-crashes-again) that counts the crashes of this build again.
 
 **Reading the code? Five minutes:** [`virtax/worker/kernel/c/crash.c`](virtax/worker/kernel/c/crash.c), my file in virtax's kernel module that writes down each processor's state at the panic (1,320 lines). Then [`raise/first/src/main.rs`](raise/first/src/main.rs) and [`raise/next/src/main.rs`](raise/next/src/main.rs), the way back from the start of the second Linux to a machine that goes on (579 and 975 lines). <!-- not a result: counted with wc -l --> **The virtax that I changed** is in [`virtax/`](virtax/), whole and as source: virtax v0.1.19 with my changes in 311 of its files ([where it comes from](docs/VIRTAX-IMPORT.md), [what I changed](docs/HOOKS.md#what-i-changed-in-it)). My own programs are in [`raise/`](raise/). <!-- not a result: counted with git diff --numstat against the import -->
 
@@ -61,7 +61,7 @@ I made a rented virtax server's own Linux panic, the one under all its machines.
 <a href="docs/pictures/README.md#squares">
 <picture>
 <source media="(max-width: 640px)" srcset="docs/pictures/squares-narrow.svg">
-<img alt="One square for each of the 145 crashes of the build that I hand in, on two rented servers, in three groups: the trial, the counted series, and the third server. Each square has the longer silence of its two callers, in seconds. The two squares with an outline are the hangs that are not held." src="docs/pictures/squares.svg" width="640"> <!-- not a result: drawn from the files of each round by tests/pictures/squares.py -->
+<img alt="One square for each of the 145 crashes of the build that I hand in, on two rented servers, in three groups: the trial, the counted series, and the third server. Each square has the longer silence of its two callers, in seconds. The two squares with an outline are the hangs that are not held." src="docs/pictures/squares.svg" width="100%"> <!-- not a result: drawn from the files of each round by tests/pictures/squares.py -->
 </picture>
 </a>
 
