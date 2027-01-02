@@ -4,6 +4,10 @@ I made a rented virtax server's own Linux panic, the one under all its machines.
 
 <!-- picture slot: the poster of the film, with a link to the film -->
 
+<a href="https://youtu.be/usq4B-0tlP0"><img alt="The poster of film 19: As You Were, over a drawing of one server in three dimensions, with the words: The server's Linux crashes. Its machines go on." src="docs/pictures/poster-19.webp" width="100%"></a>
+
+*[The film](https://youtu.be/usq4B-0tlP0), 2 minutes 58 seconds: a real crash of my live series, then a drawing of how it works, then the counts and the limits. [What each scene shows, and what it does not](docs/FILM.md).*
+
 <a href="https://stephensook.github.io/as-you-were/">
 <picture>
 <source media="(max-width: 640px)" srcset="docs/pictures/moving-narrow.svg">
